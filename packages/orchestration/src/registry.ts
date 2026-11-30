@@ -888,6 +888,8 @@ const trustKind = (text: string): string => /adding a new directory/i.test(text)
 export class SessionRegistry {
   private eng: Engine;
   private trustAsked = new Set<string>();
+  /** How often the office looked again at a question it could not read yet (`promptOnScreen`). */
+  private trustLooks = new Map<string, number>();
   private bypassAsked = new Set<string>();
 
   /**
@@ -2081,10 +2083,19 @@ export class SessionRegistry {
       // only if the answers still cannot be read after a moment is a person asked — and even then the office
       // answers by itself once it can read them.
       if (!this.trustWaits.has(asked)) {
-        const t = setTimeout(() => {
+        const t = setTimeout(async () => {
           this.trustWaits.delete(asked);
           const now = this.core.sessions.get(s.id);
           if (this.trustAsked.has(asked) || !now || now.status !== 'running') return;
+          // A question that stands still sends no more screens: the office looks again itself (a woken session stood
+          // 22 minutes in front of the question about the added folder, 2026-11-30, until the owner opened its terminal).
+          const tries = (this.trustLooks.get(asked) ?? 0) + 1;
+          this.trustLooks.set(asked, tries);
+          const fresh = await this.core.agents.rpc(now.hostId, { method: 'term.history', params: { sessionId: now.id, lines: 60 } }).catch(() => null);
+          if (fresh && typeof (fresh as { text?: unknown }).text === 'string') this.onScreen(now.id, { ...screen, lines: String((fresh as { text: string }).text).split('\n'), ts: nowIso(), hash: `again-${Date.now()}` });
+          if (this.trustAsked.has(asked)) return;
+          // Still being drawn: looked at again, a few times, before a person is asked.
+          if (this.trustWaits.has(asked) && tries < 4) return;
           if (this.core.questions.find((x) => x.sessionId === s.id && x.kind === 'trust_prompt' && x.status === 'open' && !x.tool)) return;
           this.askTrust(now, employee, folder);
         }, this.core.timings.terminalPromptMs ?? 5000);
@@ -2336,6 +2347,7 @@ export class SessionRegistry {
     session.resumed = resume;
     this.turnSince.delete(session.id);
     for (const k of [...this.trustAsked]) if (k.startsWith(`${session.id}|`)) this.trustAsked.delete(k);
+    for (const k of [...this.trustLooks.keys()]) if (k.startsWith(`${session.id}|`)) this.trustLooks.delete(k);
     for (const k of [...this.trustWaits.keys()]) if (k.startsWith(`${session.id}|`)) this.clearTrustWait(k);
     this.bypassAsked.delete(session.id);
     this.importsAsked.delete(session.id);

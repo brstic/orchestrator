@@ -87,15 +87,13 @@ test('the question about a folder added to the session, caught while Claude Code
   assert.equal(said[0]!.detail.cwd, path.join(h.agentHome, 'files'), 'the added folder is the one on the record');
 });
 
-test('answers that are slow to appear: the owner is asked after a moment, and the question goes away when the office can answer it after all', async () => {
+test('answers that are slow to appear: the office looks again itself and answers — nobody is asked (2026-11-30: a session stood 22 minutes, waiting for a screen that never came)', async () => {
   await h.api('POST', `/employees/${ids.Dora}/stop`, {});
   fs.writeFileSync(path.join(repo, '.fake-untrusted-dir'), '7000');
   await h.api('POST', `/employees/${ids.Dora}/start`, {});
-  const q = await waitFor(async () => (await asked('Dora')).find((x) => x.status === 'open'), { label: 'the owner is asked', timeout: 15000 });
-  assert.match(q.text, new RegExp(`trust the folder ${path.join(h.agentHome, 'files').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `));
   await up('Dora');
   assert.ok(!fs.existsSync(path.join(repo, '.fake-untrusted-dir')), '"Yes, add it" was chosen');
-  assert.equal((await asked('Dora')).find((x) => x.id === q.id)?.status, 'superseded');
+  assert.equal((await asked('Dora')).filter((x) => x.status === 'open').length, 0, 'nobody was left asked');
   assert.equal((await audit('trust.auto_accepted', 'Dora')).length, 2);
 });
 
