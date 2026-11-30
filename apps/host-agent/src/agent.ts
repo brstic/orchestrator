@@ -57,7 +57,7 @@ import {
   startBranch,
   commitWip,
 } from '@orchestrator/execution';
-import { AGENT_VERSION, type AgentConfig, paths, readJson, saveConfig, toWsUrl, writePrivate } from './config.ts';
+import { AGENT_VERSION, type AgentConfig, coalesced, paths, readJson, saveConfig, toWsUrl, writePrivate } from './config.ts';
 import type { CodexSpec } from './codex-runner.ts';
 import type { ManagedSpec } from './managed-runner.ts';
 import { locateSdk } from './sdk.ts';
@@ -305,6 +305,7 @@ export class HostAgent {
     for (const rt of this.runtime.values()) rt.stream?.close();
     this.persistOutbox(true);
     this.saveState();
+    this.stateWrites.flush();
     try {
       this.ws?.close();
     } catch {
@@ -367,8 +368,17 @@ export class HostAgent {
     this.outbox = readJson<RawHookEvent[]>(this.p.outbox, []);
   }
 
+  /** Asked for on every change; written at most once a second, compact (`coalesced`). */
+  private stateWrites = coalesced(() => {
+    try {
+      writePrivate(this.p.state, JSON.stringify({ sessions: [...this.tracked.values()] }));
+    } catch (e) {
+      this.log('warn', `could not save state: ${(e as Error).message}`);
+    }
+  }, 1000);
+
   private saveState(): void {
-    writePrivate(this.p.state, JSON.stringify({ sessions: [...this.tracked.values()] }, null, 2));
+    this.stateWrites.request();
   }
 
   private persistOutbox(force = false): void {

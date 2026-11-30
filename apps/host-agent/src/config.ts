@@ -160,3 +160,28 @@ export function isLoopback(serverUrl: string): boolean {
     return false;
   }
 }
+
+/**
+ * A write asked for many times in a moment, done once: the first ask writes after `ms`, the asks in between join it;
+ * `flush` writes at once what is waiting (on shutdown). (The agent wrote its whole state — 1.7 MB, 55 sessions — on every
+ * change, about twice a second on a busy server: 4 GB in twelve minutes, until the disk throttled it and it stopped
+ * answering the office, 2026-11-30.)
+ */
+export function coalesced(write: () => void, ms: number): { request(): void; flush(): void } {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const run = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    write();
+  };
+  return {
+    request() {
+      if (timer) return;
+      timer = setTimeout(run, ms);
+      timer.unref?.();
+    },
+    flush() {
+      if (timer) run();
+    },
+  };
+}
