@@ -68,6 +68,9 @@ The tab is shown to whoever may *work* with that employee (an owner; a colleague
   `pending`). Before 2026-11-30 the first turn to end after a message was sent as its answer: a manager busy with
   another ticket answered "and Pink?" with that ticket, and the real answer, a turn later, was never sent — the owner
   asked five times. A message still waiting for its turn keeps "typing…" going.
+- **Said while the employee is in a long turn, it is read in that turn**: after their next tool call (PostToolUse
+  `additionalContext`, the same for *Talk*; `docs/CLAUDE-CODE-INTEGRATION.md`), not when the turn is over. Before
+  2026-11-30 a person writing to an employee busy with a half-hour review was read by nobody until it had finished.
 - **What went to a phone is on the record**: each question, message or waiting work the office puts on a person's
   Telegram by itself is an event `telegram.sent` — the employee, the person, the kind (`question`, `message`,
   `review`); never the text, and not in the feed (`quiet`). So how often a person away from the office is interrupted

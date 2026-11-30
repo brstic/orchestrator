@@ -160,6 +160,8 @@ export type AgentRpc =
   | { method: 'session.fence'; params: { sessionId: ID; fence: RentFence | null } }
   | { method: 'session.release'; params: { sessionId: ID; release: ReleaseRules | null } }
   | { method: 'session.context'; params: { sessionId: ID; context: ContextPack | null } }
+  /** What a person said to the employee while it was in a turn: the whole list now waiting, shown to the model after its next tool call (PostToolUse `additionalContext`); an empty list takes them back. */
+  | { method: 'session.notes'; params: { sessionId: ID; notes: Array<{ id: ID; text: string }> } }
   | { method: 'term.subscribe'; params: { sessionId: ID } }
   | { method: 'term.unsubscribe'; params: { sessionId: ID } }
   | { method: 'term.input'; params: { sessionId: ID; data: string } }

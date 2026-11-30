@@ -9,7 +9,7 @@ What Orchestrator uses from Claude Code, how, and what was observed with the rea
 | What it is | a real interactive `claude` process in a tmux pane | the real `claude` binary driven through the Claude Agent SDK by a small runner process in a tmux pane |
 | What the terminal shows | Claude Code's own TUI | a plain transcript of the turn (prompts, tool calls, results, replies) |
 | Terminal observation and takeover | yes — the point of this mode | observation yes; with control you can type a prompt, answer an approval (`y`/`n`) or interrupt (Esc) — not the Claude Code TUI |
-| Messages and tasks | typed into the terminal as a paste, or handed over as Stop-hook feedback | handed to the SDK as structured streaming input; nothing is typed |
+| Messages and tasks | typed into the terminal as a paste, or handed over as Stop-hook feedback; a person's message in the middle of a turn is shown after the next tool call (PostToolUse `additionalContext`) | handed to the SDK as structured streaming input; nothing is typed |
 | Approvals | `PermissionRequest` hook, with Claude Code's terminal prompt as fallback | the SDK's `canUseTool` callback, with a `y/N` prompt in the pane as fallback |
 | Interrupt | Escape sent to the pane | the SDK's `interrupt()` |
 | Activity | Claude Code hooks (shell commands in `--settings`) | the same hook events, as SDK hook callbacks |
@@ -29,6 +29,7 @@ The owner can always tell these apart:
 | Direct terminal control | your keystrokes → `tmux send-keys` into the pane | you see the terminal |
 | Structured task assignment | prompt pasted into the session (or handed over via a Stop hook) | `UserPromptSubmit` hook with the task's marker |
 | Message to an agent | same delivery queue | hook marker, or `check_messages` pull |
+| A person's message while the agent is in a turn | handed to the machine's agent (`session.notes`), put in front of the model with the next `PostToolUse` as `additionalContext` | that `PostToolUse` names it (`orch_notes`); not shown before the turn ends → it goes with the Stop hook instead |
 | Permission approval | decision written to the held `PermissionRequest` hook | `PostToolUse` for that tool |
 | Process interruption | Escape sent to the pane (Claude Code's interrupt key); for an SDK-managed worker, the SDK's `interrupt()` | terminal output; state shows `PAUSED`; the event records which was used |
 | Visual event | an avatar walking, raising a hand | always derived from one of the above — never free-standing |

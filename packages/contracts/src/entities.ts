@@ -1039,7 +1039,8 @@ export type DeliveryStatus = 'none' | 'queued' | 'sent' | 'confirmed' | 'failed'
 
 export interface DeliveryState {
   status: DeliveryStatus;
-  via: 'terminal_paste' | 'stop_hook' | 'mcp_pull' | 'sdk' | 'codex' | null;
+  /** `tool_hook`: shown to the model in the middle of a turn, after a tool call (what a person said while it worked). */
+  via: 'terminal_paste' | 'stop_hook' | 'tool_hook' | 'mcp_pull' | 'sdk' | 'codex' | null;
   ts: ISODate | null;
   detail: string | null;
 }

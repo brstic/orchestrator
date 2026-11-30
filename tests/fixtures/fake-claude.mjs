@@ -154,9 +154,12 @@ let currentHook = null;
  * order, so a test can ask what this session was given — the office's central context (docs/CONTEXT.md).
  */
 const contextSeen = [];
+/** Scripts in what a PostToolUse put in front of the model (a person's words mid-turn): carried out before the turn ends, as a model would act on them. */
+const midTurnScripts = [];
 function noteContext(out, when) {
   const add = out?.hookSpecificOutput?.additionalContext;
   if (typeof add === 'string' && add) {
+    if (when === 'tool' && hasScript(add)) midTurnScripts.push(add);
     contextSeen.push(`[${when}]\n${add}`);
     say(`\x1b[2m  ⎿ context (${when}): ${add.split('\n')[0].slice(0, 90)}\x1b[0m`);
   }
@@ -286,7 +289,8 @@ async function useTool(tool, input, run) {
   const started = Date.now();
   try {
     const response = await run(input);
-    await fireHook('PostToolUse', { tool_name: tool, tool_input: input, tool_response: response ?? {}, tool_use_id, duration_ms: Date.now() - started });
+    // (Claude Code puts a PostToolUse hook's additionalContext in front of the model with the tool's result.)
+    noteContext(await fireHook('PostToolUse', { tool_name: tool, tool_input: input, tool_response: response ?? {}, tool_use_id, duration_ms: Date.now() - started }), 'tool');
     return { response };
   } catch (e) {
     say(`  ⎿ \x1b[31mfailed\x1b[0m ${String(e.message).split('\n')[0]}`);
@@ -600,6 +604,7 @@ async function handlePrompt(text, viaStopHook = false) {
   // A review request quotes the author's task text; a reviewer reviews, it does not replay that script.
   const scripted = hasScript(text) && !/Review request —/.test(text);
   let last = scripted ? await runDirectives(text) : ((await defaultBehaviour(text)) ?? (FAKE_KEY ? await demoBehaviour(text) : 'Understood.'));
+  while (midTurnScripts.length && !turnFailed) last = await runDirectives(midTurnScripts.shift());
   transcript({ type: 'assistant', message: { id: `msg_fake_${Date.now()}`, role: 'assistant', content: [{ type: 'text', text: last }], usage: { input_tokens: 120, output_tokens: 45, cache_read_input_tokens: 1000, cache_creation_input_tokens: 10 } } });
   say(`\x1b[2m${String(last).split('\n')[0].slice(0, 160)}\x1b[0m`);
   // Stop hook: a "block" decision means "keep going with this reason", possibly repeatedly.

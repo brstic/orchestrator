@@ -255,7 +255,10 @@ export class Telegram {
       // (Handed over as a turn's Stop-hook feedback a message is "sent", not "confirmed": it reached the session all the same.)
       if (kind === 'message' && op === 'upsert') {
         const m = data as Message;
-        if (m.delivery?.status === 'sent' || m.delivery?.status === 'confirmed') this.delivered(m.toEmployeeId, { messageId: m.id }, m.delivery.ts ?? undefined);
+        // (Handed to the machine to be shown after a tool call, it has not reached the model until that hook says so; and one
+        // taken back because no tool call came is waiting again.)
+        if (m.delivery?.status === 'confirmed' || (m.delivery?.status === 'sent' && m.delivery.via !== 'tool_hook')) this.delivered(m.toEmployeeId, { messageId: m.id }, m.delivery.ts ?? undefined);
+        else if (m.delivery?.status === 'queued') this.undelivered(m.toEmployeeId, m.id);
       }
       if (kind === 'notification' && op === 'upsert') void this.personMessage(data as Notification);
       if (kind === 'employee' && op === 'remove') void this.disconnect((data as { id: string }).id);
@@ -586,6 +589,12 @@ export class Telegram {
       const p = w.pending.get(id);
       if (p && p.deliveredAt === null) p.deliveredAt = at;
     }
+  }
+
+  /** A message that was on its way is waiting again: no turn answers it before it is handed over again. */
+  private undelivered(employeeId: string, messageId: string): void {
+    const p = this.waiting.get(employeeId)?.pending.get(messageId);
+    if (p) p.deliveredAt = null;
   }
 
   /**

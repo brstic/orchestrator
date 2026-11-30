@@ -155,7 +155,7 @@ export interface Delivery {
   createdAt: number;
   attempts: number;
   sentAt: number | null;
-  via: 'terminal_paste' | 'stop_hook' | 'sdk' | 'codex' | null;
+  via: 'terminal_paste' | 'stop_hook' | 'tool_hook' | 'sdk' | 'codex' | null;
   /** Stop-hook request this delivery rode on, until the host settles it. */
   stopRequestId: string | null;
   /** Start the employee's session for this if they have none (a routine that is due), as talking to them does. */
@@ -198,6 +198,10 @@ export class Comms {
   private eng: Engine;
   private queue = new Map<string, Delivery[]>();
   private inflight = new Map<string, Delivery>();
+  /** What a person said in the middle of a turn, handed to the session's machine to be shown after the next tool call (`session.notes`). */
+  private notes = new Map<string, { sessionId: string; hostId: string; list: Delivery[] }>();
+  /** Machines whose agent is too old to take notes in the middle of a turn: what is said there waits for the end of the turn, as before. */
+  private noNotes = new Set<string>();
   /** Deliveries Claude Code has acknowledged. One of these is done with, whatever is heard about it afterwards. */
   private taken = new WeakSet<Delivery>();
   private pumpTimers = new Map<string, { timer: NodeJS.Timeout; due: number }>();
@@ -1383,6 +1387,12 @@ export class Comms {
   }
 
   async pump(employeeId: string): Promise<void> {
+    // Notes handed over in a turn that is now over (or a session that is gone) and never shown: they go the usual way.
+    const noted = this.notes.get(employeeId);
+    if (noted) {
+      const now = this.core.runningSessionOf(employeeId);
+      if (!now || now.id !== noted.sessionId || now.inTurn === false) this.takeBackNotes(employeeId);
+    }
     const flying = this.inflight.get(employeeId);
     // (What was typed and not acknowledged yet is looked at also when nothing else waits behind it: before, it was
     // only noticed when the next thing came — and a prompt that stood unsent in a terminal stood there until then.)
@@ -1401,7 +1411,12 @@ export class Comms {
     }
     const list = this.queue.get(employeeId);
     if (!list?.length) return;
-    if (this.blockedReason(session)) return;
+    const blocked = this.blockedReason(session);
+    if (blocked) {
+      // In the middle of a turn: what a person said is not kept until the turn is over (docs/CLAUDE-CODE-INTEGRATION.md).
+      if (session.inTurn === true && blocked.startsWith('mid-turn')) await this.noteMidTurn(employeeId, session, list);
+      return;
+    }
     // A session that was only just started: what is typed before its input box is up arrives without its Enter.
     // (Only where the office sees the screen; and not for ever — a terminal it cannot read is typed into as before.)
     if (session.mode === 'interactive_cli' && session.capabilities.hooks && Date.now() - Date.parse(session.startedAt) < 20_000) {
@@ -1454,11 +1469,94 @@ export class Comms {
   }
 
   /**
+   * A person's words (the owner, a member): what is worth reading in the middle of a turn. Not a client of the Rent
+   * portal's: their turn is theirs alone (which turn answers a client is how their conversation is kept apart, rent.ts).
+   */
+  private saidByPerson(d: Delivery): boolean {
+    if (d.ref.kind !== 'message') return false;
+    const m = this.core.messages.get(d.ref.id);
+    return !!m && m.from.kind === 'owner' && m.kind !== 'system' && !m.routineId && m.channel !== 'rent';
+  }
+
+  /**
+   * An employee is in the middle of a turn — a long review, a build — and a person writes to them. Typed into the
+   * terminal it would wait for the turn to end, and so would the Stop hook: they would go on for half an hour doing what
+   * they were just told not to (2026-11-30). Handed to the session's machine instead, it is put in front of the model
+   * after its next tool call (PostToolUse `additionalContext`) and confirmed when it was. What a colleague or the office
+   * says still waits for the turn's end: it is not worth breaking somebody's work for.
+   */
+  private async noteMidTurn(employeeId: string, session: AgentSession, list: Delivery[]): Promise<void> {
+    if (session.mode !== 'interactive_cli' || !session.capabilities.hooks || this.noNotes.has(session.hostId)) return;
+    const picked = list.filter((d) => this.saidByPerson(d));
+    if (!picked.length) return;
+    const held = this.notes.get(employeeId);
+    if (held && held.sessionId !== session.id) this.takeBackNotes(employeeId);
+    const notes = this.notes.get(employeeId) ?? { sessionId: session.id, hostId: session.hostId, list: [] };
+    for (const d of picked) list.splice(list.indexOf(d), 1);
+    notes.list.push(...picked);
+    this.notes.set(employeeId, notes);
+    for (const d of picked) {
+      d.attempts++;
+      d.via = 'tool_hook';
+      d.sentAt = Date.now();
+    }
+    try {
+      await this.core.agents.rpc(session.hostId, { method: 'session.notes', params: { sessionId: session.id, notes: notes.list.map((d) => ({ id: d.id, text: d.text })) } }, 8000);
+    } catch (e) {
+      // An agent that does not know notes, or a link that dropped: they wait for the end of the turn, as before.
+      if (/unsupported rpc method/.test((e as Error).message)) this.noNotes.add(session.hostId);
+      for (const d of picked) {
+        const at = notes.list.indexOf(d);
+        if (at >= 0) notes.list.splice(at, 1);
+        d.via = null;
+        d.sentAt = null;
+      }
+      if (!notes.list.length) this.notes.delete(employeeId);
+      list.unshift(...picked);
+      return;
+    }
+    // (Shown already, while the answer to the handing over was on its way? Then it is confirmed, not "sent" again.)
+    for (const d of picked) if (notes.list.includes(d)) this.markSent(d, session);
+  }
+
+  /** The machine showed these notes to the model, with a PostToolUse (`orch_notes`). */
+  notesShown(sessionId: string, ids: string[]): void {
+    const employeeId = this.core.sessions.get(sessionId)?.employeeId;
+    const notes = employeeId ? this.notes.get(employeeId) : undefined;
+    if (!employeeId || !notes || notes.sessionId !== sessionId) return;
+    for (const id of ids) {
+      const at = notes.list.findIndex((d) => d.id === id);
+      if (at < 0) continue;
+      const [d] = notes.list.splice(at, 1);
+      this.markConfirmed(d!, 'Shown to the agent after a tool call, in the turn it was working on');
+    }
+    if (!notes.list.length) this.notes.delete(employeeId);
+  }
+
+  /** Notes that were not shown in the turn they were handed over in: back to the front of the queue (and off the machine). */
+  private takeBackNotes(employeeId: string): void {
+    const notes = this.notes.get(employeeId);
+    if (!notes) return;
+    this.notes.delete(employeeId);
+    if (!notes.list.length) return;
+    void this.core.agents.rpc(notes.hostId, { method: 'session.notes', params: { sessionId: notes.sessionId, notes: [] } }, 8000).catch(() => undefined);
+    let list = this.queue.get(employeeId);
+    if (!list) this.queue.set(employeeId, (list = []));
+    for (const d of [...notes.list].reverse()) {
+      d.via = null;
+      d.sentAt = null;
+      list.unshift(d);
+      this.applyState(d, 'queued', null, 'Not shown during the turn; it goes with the end of it');
+    }
+  }
+
+  /**
    * A Stop hook is waiting on a host. If prompts are queued for this employee,
    * hand them over as the hook's "keep going" reason — a structured path that
    * needs no typing into the terminal.
    */
   takeForStopHook(employeeId: string, requestId: string): string | null {
+    this.takeBackNotes(employeeId);
     const list = this.queue.get(employeeId);
     const session = this.core.runningSessionOf(employeeId);
     if (!list?.length || !session) return null;
@@ -1524,7 +1622,7 @@ export class Comms {
   }
 
   private markSent(d: Delivery, session: AgentSession): void {
-    const detail = d.via === 'stop_hook' ? 'Handed to Claude Code as Stop-hook feedback' : d.via === 'codex' ? 'Handed to Codex as structured input; waiting for turn acceptance' : d.via === 'sdk' ? 'Handed to the worker as structured input through the Agent SDK; waiting for it to acknowledge' : session.capabilities.hooks ? 'Typed into the terminal; waiting for Claude Code to acknowledge' : 'Typed into the terminal (this session has no hooks, so receipt cannot be confirmed)';
+    const detail = d.via === 'stop_hook' ? 'Handed to Claude Code as Stop-hook feedback' : d.via === 'tool_hook' ? 'Handed to Claude Code; shown to the agent after its next tool call' : d.via === 'codex' ? 'Handed to Codex as structured input; waiting for turn acceptance' : d.via === 'sdk' ? 'Handed to the worker as structured input through the Agent SDK; waiting for it to acknowledge' : session.capabilities.hooks ? 'Typed into the terminal; waiting for Claude Code to acknowledge' : 'Typed into the terminal (this session has no hooks, so receipt cannot be confirmed)';
     this.applyState(d, 'sent', d.via, detail);
   }
 

@@ -94,6 +94,17 @@ test('said on Telegram while she is busy with something else: what comes back is
   assert.equal(tg.sent.filter(textTo(ME.id, /other-ticket-5521/)).length, 0, 'the turn that was running is not sent as the answer');
 });
 
+test('said on Telegram while she works with her tools: she reads it in that turn, and its end is the answer (2026-11-30: a long review went on past a dozen messages)', async () => {
+  await h.api('POST', `/employees/${kira.id}/message`, { body: 'Review the site. @@fake: bash sleep 3; bash true; say review-only-6060@@' });
+  await waitFor(async () => (await h.session(kira.id))?.inTurn === true, { label: 'Kira in her turn', timeout: 20_000 });
+  await sleep(800);
+  tg.message(TOKEN, ME, 'Stop, the footer first @@fake: say footer-first-6161@@');
+  await tg.waitSent(textTo(ME.id, /footer-first-6161/), 40_000);
+  const m = (await h.state()).messages.find((x) => /the footer first/.test(x.body))!;
+  assert.equal(m.delivery.via, 'tool_hook', 'it waited for the end of the turn');
+  assert.equal(tg.sent.filter(textTo(ME.id, /review-only-6060/)).length, 0);
+});
+
 test('a picture sent to the bot goes to the employee with the message', async () => {
   tg.message(TOKEN, ME, 'Look at the banner @@fake: say got-the-picture-9031@@', { photo: true });
   await tg.waitSent(textTo(ME.id, /got-the-picture-9031/), 30_000);

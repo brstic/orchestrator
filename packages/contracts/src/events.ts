@@ -201,4 +201,6 @@ export interface HookPayload {
   [k: string]: unknown;
   /** Added by the machine's agent: the version of the central context it gave the model with this hook (docs/CONTEXT.md). */
   orch_context?: string;
+  /** Added by the machine's agent to a PostToolUse: the ids of what a person said that it showed the model with it (`session.notes`). */
+  orch_notes?: string[];
 }

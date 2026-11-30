@@ -469,6 +469,7 @@ export class HookReceiver {
     // Any hook after a permission prompt proves the prompt was dealt with (possibly in the terminal).
     if (payload.hook_event_name === 'PostToolUse' || payload.hook_event_name === 'PostToolUseFailure' || payload.hook_event_name === 'PermissionDenied') {
       this.eng.comms.confirmBySignal(session.id, { tool: payload.tool_name ?? null, orchestratorTool: interp.orchestratorTool, ran: payload.hook_event_name === 'PostToolUse' });
+      if (Array.isArray(payload.orch_notes) && payload.orch_notes.length) this.eng.comms.notesShown(session.id, payload.orch_notes.map(String));
       this.eng.comms.resolveNotifications((n) => n.kind === 'permission' && n.sessionId === session.id && !n.questionId);
       // A prompt the office was asking about through the terminal: the session has moved past it.
       for (const q of this.core.questions.filter((x) => x.sessionId === session.id && x.status === 'open' && x.kind === 'permission' && x.channel === 'terminal')) this.eng.comms.supersede(q.id, 'The prompt was answered in the terminal.');

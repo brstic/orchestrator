@@ -141,6 +141,8 @@ interface Runtime {
   costUsdEstimate: number | null;
   /** Exact tool calls the owner allowed once after Claude Code refused them (see `session.grant`). */
   grants?: Array<{ key: string; until: number }>;
+  /** What a person said while the session was in a turn, waiting for its next tool call to be shown (see `session.notes`). */
+  notes?: Array<{ id: string; text: string }>;
 }
 
 interface PendingHook {
@@ -159,6 +161,11 @@ interface PendingHook {
 type Logger = (level: 'info' | 'warn' | 'error', msg: string) => void;
 
 const OUTBOX_LIMIT = 5000;
+
+/** How what a person said in the middle of a turn is put in front of the model (with a PostToolUse). */
+export function midTurnNotes(texts: string[]): string {
+  return `While you were working, ${texts.length === 1 ? 'this message came in' : 'these messages came in'}. Read ${texts.length === 1 ? 'it' : 'them'} now: ${texts.length === 1 ? 'it' : 'they'} may change what you are doing. Take ${texts.length === 1 ? 'it' : 'them'} into account before your next step, and answer in your reply.\n\n${texts.join('\n\n---\n\n')}`;
+}
 
 /** Where Claude Code is sent for Z.AI's GLM Coding Plan (their instructions: docs.z.ai/devpack/tool/claude). */
 const ZAI_BASE_URL = 'https://api.z.ai/api/anthropic';
@@ -1274,6 +1281,15 @@ export class HostAgent {
         this.saveState();
         return { ok: true };
       }
+      case 'session.notes': {
+        // What a person said to an employee in the middle of a turn: shown to the model with the next PostToolUse, so
+        // it is read while the work it is about is still going on, not when the turn is over (docs/CLAUDE-CODE-INTEGRATION.md).
+        const t = this.requireTracked(rpc.params.sessionId);
+        if (t.mode !== 'interactive_cli') throw new Error('only interactive sessions take notes in the middle of a turn');
+        const notes = Array.isArray(rpc.params.notes) ? rpc.params.notes.filter((n) => n && typeof n.id === 'string' && typeof n.text === 'string').slice(0, 50) : [];
+        this.rt(t.sessionId).notes = notes;
+        return { ok: true };
+      }
       case 'session.release': {
         // The release gate was switched or changed: it holds from the next command on (docs/RELEASE-GATE.md).
         const t = this.requireTracked(rpc.params.sessionId);
@@ -2241,6 +2257,8 @@ export class HostAgent {
       payload,
     };
 
+    // The turn is over (or a new one starts): what was not shown in it goes with the end of the turn, from the office.
+    if (payload.hook_event_name === 'Stop' || payload.hook_event_name === 'UserPromptSubmit' || payload.hook_event_name === 'SessionEnd') this.rt(tracked.sessionId).notes = [];
     let local = this.localPolicy(tracked, payload);
     // Bypass mode and a high-risk command: wait for the owner's decision; without one, the call is refused.
     let held: string | null = null;
@@ -2286,6 +2304,19 @@ export class HostAgent {
         this.enqueue(event);
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: text } }));
+        return;
+      }
+    }
+    // A tool call came back in the middle of a turn: what a person said meanwhile is put in front of the model now.
+    if (held === null && payload.hook_event_name === 'PostToolUse' && tracked.mode === 'interactive_cli') {
+      const rt = this.rt(tracked.sessionId);
+      const notes = rt.notes ?? [];
+      if (notes.length) {
+        rt.notes = [];
+        event.payload = { ...payload, orch_notes: notes.map((n) => n.id) };
+        this.enqueue(event);
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: midTurnNotes(notes.map((n) => n.text)) } }));
         return;
       }
     }
