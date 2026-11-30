@@ -363,7 +363,11 @@ export function planClaudeLaunch(opts: {
   const vault = spec.mcp ? vaultHelper(opts.sessionDir) : null;
   if (vault) files.push(...vault.files);
   const envPairs = Object.entries({ ...spec.env, ORCH_SESSION_ID: opts.sessionId, ...(vault ? { ORCH_VAULT: vault.command } : {}) }).map(([k, v]) => `${k}=${v}`);
-  const argv = ['/usr/bin/env', ...unset, ...envPairs, opts.claudeBin, '--settings', settingsPath];
+  // Below the office: what an employee runs (a build of fifty processes) gets the processor after the office and its
+  // agent, so it cannot starve them — on 2026-11-30 a .NET build left the server's office unanswering, terminals and
+  // all. Everything the session starts inherits it.
+  const nice = fs.existsSync('/usr/bin/nice') ? ['/usr/bin/nice', '-n', '10'] : [];
+  const argv = [...nice, '/usr/bin/env', ...unset, ...envPairs, opts.claudeBin, '--settings', settingsPath];
   if (spec.resume) argv.push('--resume', spec.claudeSessionId);
   // Pick up the most recent conversation Claude Code has for this folder (one that was started outside the office).
   else if (spec.continueLast) argv.push('--continue');

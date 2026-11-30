@@ -96,3 +96,11 @@ test('the limit is tmux\'s: the same command given to tmux itself is refused bef
   await sleep(300);
   assert.equal(startedWith(), null);
 });
+
+test("a session runs below the office: started with nice where the machine has it, so an employee's build cannot starve the office (2026-11-30: a .NET build of fifty processes left the server's office and agent unanswering)", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nice-'));
+  const p = planClaudeLaunch({ claudeBin: '/usr/local/bin/claude', spec: spec({}), sessionId: 's-nice', sessionDir: tmp, hookSocket: path.join(tmp, 'sock'), hookToken: 't', claudeVersion: '2.1.322', approvalWaitSeconds: 60 });
+  if (fs.existsSync('/usr/bin/nice')) assert.deepEqual(p.argv.slice(0, 4), ['/usr/bin/nice', '-n', '10', '/usr/bin/env']);
+  else assert.equal(p.argv[0], '/usr/bin/env');
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
