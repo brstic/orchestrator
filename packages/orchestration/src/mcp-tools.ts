@@ -206,6 +206,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     complete_task: async (a, { employee }) => eng.tasks.completeFromAgent(employee, { summary: String(a.summary), tests_run: a.tests_run ? String(a.tests_run) : undefined, no_code_changes: a.no_code_changes === true, release_plan: typeof a.release_plan === 'string' ? a.release_plan : undefined }),
     report_released: async (a, { employee }) => eng.release.reported(employee, String(a.task ?? ''), String(a.note ?? '')),
 
+    approve_for_boss: async (_a, { employee }) => eng.tasks.standInOnWord(employee),
+
     submit_result: async (a, { employee, session }) => {
       const task = eng.tasks.currentTask(employee.id);
       const art = eng.addArtifact({ kind: a.kind ?? 'report', title: truncate(String(a.title), 160), content: String(a.content), projectId: task?.projectId ?? employee.projectId, taskId: task?.id ?? null, employeeId: employee.id });

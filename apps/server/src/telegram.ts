@@ -545,7 +545,7 @@ export class Telegram {
     const sent = await engine.saidFiles.deliver(employee, fileIds, as.id);
     const from = group?.from ?? (as.id === 'owner' ? 'the boss' : as.owner ? `${as.name} (an owner of this office)` : `${as.name} (a colleague the boss invited; not the boss)`);
     // The employee gets the whole of it (a group's context and how to answer); a window shows what was said.
-    engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: from }, toEmployeeId: employee.id, body: text + (sent.lines.length ? `\n\n${sent.lines.join('\n')}` : ''), files: sent.files, said: group?.said ?? text, channel: 'telegram', ...(group ? { chat: group.title } : {}) });
+    engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: from }, fromOwner: !group && (as.id === 'owner' || as.owner), toEmployeeId: employee.id, body: text + (sent.lines.length ? `\n\n${sent.lines.join('\n')}` : ''), files: sent.files, said: group?.said ?? text, channel: 'telegram', ...(group ? { chat: group.title } : {}) });
     // "typing…" while they work on it, and their answer back here when the turn ends.
     const w = this.waiting.get(employee.id) ?? { chats: new Map<number, { replyTo: number | null; group: boolean }>(), since: Date.now(), timer: setInterval(() => this.typing(employee.id), 4500) };
     w.chats.set(chatId, { replyTo, group: !!group });

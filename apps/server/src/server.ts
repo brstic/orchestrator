@@ -917,7 +917,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const who = whoOf(req);
       // Files that go with it (a pasted screenshot, a document) are on the employee's machine before the words are.
       const sent = await engine.saidFiles.deliver(engine.core.employees.require(param(req, 'id')), ids, who.id);
-      return engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: who.kind === 'owner' ? (who.id === 'owner' ? 'the boss' : `${who.name} (an owner of this office)`) : `${who.name} (a colleague the boss invited; not the boss)` }, toEmployeeId: param(req, 'id'), body: text + SaidFiles.note(sent.lines), files: sent.files, said: text });
+      return engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: who.kind === 'owner' ? (who.id === 'owner' ? 'the boss' : `${who.name} (an owner of this office)`) : `${who.name} (a colleague the boss invited; not the boss)` }, fromOwner: who.kind === 'owner', toEmployeeId: param(req, 'id'), body: text + SaidFiles.note(sent.lines), files: sent.files, said: text });
     });
     // A goal: they keep working toward it until it holds (`Goals`). From a colleague, the goal says who gave it.
     api.put('/employees/:id/goal', async (req) => {

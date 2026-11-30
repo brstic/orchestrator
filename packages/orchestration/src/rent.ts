@@ -61,6 +61,8 @@ const RENT_TOOLS = new Set([
   'submit_result',
   'request_review',
   'submit_review',
+  // The boss's own word in their conversation (never the client's: the portal's words do not count, `standInOnWord`).
+  'approve_for_boss',
   'send_message',
   'request_collaboration',
   'respond_to_request',

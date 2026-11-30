@@ -2174,6 +2174,25 @@ export class TaskManager {
     return { until };
   }
 
+  /**
+   * The boss told this employee, in its own conversation, to approve in their place ("a odobri ti umesto mene sta god
+   * treba na tabli" — and it was still refused, on 2026-11-30: rented by a client, it could not even ask). An owner's
+   * word written to it directly in the last two hours that says approve is the boss's click: the employee takes it up
+   * (`approve_for_boss`), for 4 hours, and the record quotes the word. Not a client's word, nor a colleague's, nor a group's.
+   */
+  standInOnWord(employee: Employee): string {
+    const since = new Date(Date.now() - 2 * 3600_000).toISOString();
+    const word = this.core.messages
+      .filter((m) => m.toEmployeeId === employee.id && m.fromOwner === true && m.channel !== 'rent' && !m.chat && m.createdAt >= since && /\b(odobr|approv|potvrd|okej?\s+za\s+tabl)/i.test(m.said ?? m.body))
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+    if (!word) throw new EngineError('No word of an owner in your conversation in the last two hours lets you approve in their place. Ask them to say it to you there, or to click "Approve for me" in your conversation.');
+    const said = truncate((word.said ?? word.body).replace(/\s+/g, ' '), 200);
+    const by = word.from.name.replace(/\s*\(an owner of this office\)$/, '');
+    const { until } = this.standIn(employee.id, 4, by === 'the boss' ? 'The boss' : by);
+    this.core.event({ type: 'task.updated', source: 'owner', summary: `${employee.name} approves on the board in their place on ${by === 'the boss' ? "the boss's" : `${by}'s`} word until ${until.slice(11, 16)} UTC`, employeeId: employee.id, data: { standIn: true, until, word: said, messageId: word.id } });
+    return `You may approve on the board in the boss's place until ${until.slice(11, 16)} UTC, on their word: "${said}". submit_review as for any verdict (with "checked"); never on work you did or helped with.`;
+  }
+
   /** Until when this employee may approve in the boss's place (null: not now). */
   standInUntil(employeeId: string): string | null {
     const now = nowIso();
@@ -2192,7 +2211,7 @@ export class TaskManager {
     if (task.status !== 'REVIEW') throw new EngineError(`${task.key} is not waiting for review (status ${task.status})`);
     // Let by an owner approve in their place (`standIn`): the boss's own steps are open to it.
     const standIn = by !== 'owner' && !!this.standInUntil(by.id);
-    const ask = ' If the boss asked you to approve in their place: ask_boss with an option marked stand_in: true — when they pick it you may, for a few hours.';
+    const ask = ' If the boss told you in your conversation to approve in their place, call approve_for_boss; otherwise ask_boss with an option marked stand_in: true — when they pick it you may, for a few hours.';
     if (by !== 'owner') {
       if (by.id === task.assigneeId || by.id === task.authorId) throw new EngineError('you cannot review your own task');
       // Waiting for the boss's verdict: only the manager given it in the boss's place may give it.

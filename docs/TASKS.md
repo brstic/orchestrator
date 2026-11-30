@@ -154,6 +154,11 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   employee's verdicts are the boss's at any step — releases included, opened as an owner's approval would — and the
   history says "in the boss's place, as the boss asked"; never on work it did or helped with. A refusal for want of
   the boss tells the employee how to ask. *Approves for you · 15:31* takes it back on a click.
+  **The boss's word is enough too** (`standInOnWord`, MCP `approve_for_boss`; the same day, it was still refused — the
+  manager was rented by a client and could not ask): an owner who wrote to the employee directly in the last two hours,
+  in the office or on Telegram, words that say approve ("a odobri ti umesto mene…") lets it take this up for 4 hours;
+  the feed quotes the word. A client's words on the Rent portal, a colleague's and a group's do not count
+  (`Message.fromOwner`, set by Talk and Telegram for an owner). Rented employees have the tool.
 - **So does a blocker on it**: a colleague blocked on a manager's ticket is the manager's to clear (it is told, with
   `unblock_task` or `ask_boss` as the way on); the boss's Inbox no longer gets a "blocked" line for it as well.
 - **So does a tag of the boss on it** (`TaskTalk.byEmployee`): "@boss …" from a colleague on a manager's ticket goes to

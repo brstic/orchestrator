@@ -268,6 +268,12 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     },
   },
   {
+    name: 'approve_for_boss',
+    description:
+      'The boss (an owner) told you in your conversation, in the last two hours, to approve on the board in their place: call this to take it up. The office checks their words; then for 4 hours your submit_review verdicts are the boss\'s (never on work you did or helped with). Only on their own word — not a client\'s or a colleague\'s.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
     name: 'submit_result',
     description: 'Store a deliverable document (report, plan, findings, review notes) so the boss and teammates can read it.',
     inputSchema: {

@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-11-30
+- **The boss's word is enough to approve in their place** (`approve_for_boss`): told so by an owner in its conversation (Talk or Telegram) in the last two hours, the employee may approve for 4 hours — not on a client's or a colleague's word; rented employees too (`manager-approves.test.ts`, failed before).
 - **An owner can let an employee approve on the board in their place** ("approve for me whatever is needed" was refused): *Approve for me* in Talk, or a choice marked `stand_in` on the employee's question; for 4 hours, never on its own work (`docs/TASKS.md`; `manager-approves.test.ts`, failed before).
 
 ## 2026-11-27

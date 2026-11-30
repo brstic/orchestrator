@@ -1059,6 +1059,11 @@ export interface Message {
   id: ID;
   kind: MessageKind;
   from: { kind: 'owner' | 'employee' | 'system'; id: ID | null; name: string };
+  /**
+   * Written to the employee directly by an owner of the office (in the office's window or on Telegram, not in a group).
+   * `from.kind` is 'owner' for any person's word — a colleague's, a client's on the Rent portal — so this says which.
+   */
+  fromOwner?: boolean;
   toEmployeeId: ID;
   body: string;
   taskId: ID | null;

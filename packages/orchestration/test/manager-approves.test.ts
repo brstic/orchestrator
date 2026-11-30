@@ -220,3 +220,19 @@ test("the boss lets an employee approve in their place: asked with a stand-in ch
   await o.eng.comms.answer(q2.id, { answer: 'Yes' }, 'member:Kim', null, { owner: false });
   assert.equal(o.eng.tasks.standInUntil(o.alex.id), null);
 });
+
+test("the boss's word is enough: told in its conversation to approve in their place, the employee takes it up — not on a client's or a colleague's word (the owner, 2026-11-30: still refused)", async () => {
+  const o = await office();
+  const say = (body: string, extra: Record<string, unknown>) => o.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'x' }, toEmployeeId: o.zed.id, body, ...extra } as any);
+  assert.throws(() => o.eng.tasks.standInOnWord(o.zed), /No word of an owner/);
+  say('approve everything for me on the board', { channel: 'rent' });
+  say('odobri umesto mene sta treba', { fromOwner: false, channel: 'telegram' });
+  assert.throws(() => o.eng.tasks.standInOnWord(o.zed), /No word of an owner/, "a client's or a colleague's words are not the boss's");
+  say('kazi supportu da radim', { fromOwner: true, channel: 'telegram' });
+  assert.throws(() => o.eng.tasks.standInOnWord(o.zed), /No word of an owner/, 'a word that does not say approve');
+  say('a odobri ti umesto mene sta god treba na tabli', { fromOwner: true, channel: 'telegram' });
+  const r = o.eng.tasks.standInOnWord(o.zed);
+  assert.match(r, /until/);
+  assert.ok(o.eng.tasks.standInUntil(o.zed.id));
+  assert.ok(o.eng.core.store.queryEvents({ types: ['task.updated'], limit: 20 }).some((e) => /approves on the board in their place on/.test(e.summary) && /odobri ti umesto mene/.test(JSON.stringify(e.data))));
+});
