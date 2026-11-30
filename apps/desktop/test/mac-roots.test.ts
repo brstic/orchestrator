@@ -19,6 +19,8 @@ test("a Mac's roots: the home and the disks under /Volumes, not the alias of the
   fs.mkdirSync(path.join(volumes, 'WORK'), { recursive: true });
   fs.symlinkSync('/', path.join(volumes, 'Macintosh HD'));
   fs.writeFileSync(path.join(volumes, '.DS_Store'), '');
+  fs.mkdirSync(path.join(volumes, 'Recovery'));
+  fs.mkdirSync(path.join(volumes, 'C62F63B4-EA3E-4F1B-A580-610ACA51EBCF'));
   const roots = macRoots(volumes, '/Users/someone');
   assert.deepEqual(roots, ['/Users/someone', path.join(volumes, 'WORK')]);
   assert.deepEqual(macRoots(path.join(tmp, 'none'), '/Users/someone'), ['/Users/someone']);

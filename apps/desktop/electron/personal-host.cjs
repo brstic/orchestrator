@@ -363,7 +363,8 @@ function macRoots(volumes = '/Volumes', home = require('node:os').homedir()) {
     return out;
   }
   for (const name of names) {
-    if (name.startsWith('.')) continue;
+    // (macOS's own volumes: recovery, preboot, updates, and those it names by an id.)
+    if (name.startsWith('.') || /^(Recovery|Preboot|VM|Update|xarts|iSCPreboot|Hardware)$/i.test(name) || /^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/i.test(name)) continue;
     const p = path.join(volumes, name);
     try {
       if (fs.realpathSync(p) === '/' || !fs.statSync(p).isDirectory()) continue;
