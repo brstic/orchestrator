@@ -2183,7 +2183,7 @@ export class TaskManager {
   standInOnWord(employee: Employee): string {
     const since = new Date(Date.now() - 2 * 3600_000).toISOString();
     const word = this.core.messages
-      .filter((m) => m.toEmployeeId === employee.id && m.fromOwner === true && m.channel !== 'rent' && !m.chat && m.createdAt >= since && /\b(odobr|approv|potvrd|okej?\s+za\s+tabl)/i.test(m.said ?? m.body))
+      .filter((m) => m.toEmployeeId === employee.id && (m.fromOwner === true || (m.fromOwner === undefined && m.from.kind === 'owner' && /^the boss$|\(an owner of this office\)$/.test(m.from.name))) && m.channel !== 'rent' && !m.chat && m.createdAt >= since && /\b(odobr|approv|potvrd|okej?\s+za\s+tabl)/i.test(m.said ?? m.body))
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
     if (!word) throw new EngineError('No word of an owner in your conversation in the last two hours lets you approve in their place. Ask them to say it to you there, or to click "Approve for me" in your conversation.');
     const said = truncate((word.said ?? word.body).replace(/\s+/g, ' '), 200);
