@@ -349,4 +349,30 @@ function startPersonalHost(opts) {
   };
 }
 
-module.exports = { startPersonalHost, startRelay, askOffice, homeFor, MCP_WAIT_MS };
+/**
+ * On a Mac, the folders employees may work in: the person's home and their own disks under /Volumes — never the alias
+ * of the startup disk there (it is the whole machine). The owner, 2026-11-30: a folder on an external disk was refused
+ * ("outside this host's allowed roots"). A disk connected later counts from the next start of the app.
+ */
+function macRoots(volumes = '/Volumes', home = require('node:os').homedir()) {
+  const out = [home];
+  let names = [];
+  try {
+    names = fs.readdirSync(volumes);
+  } catch {
+    return out;
+  }
+  for (const name of names) {
+    if (name.startsWith('.')) continue;
+    const p = path.join(volumes, name);
+    try {
+      if (fs.realpathSync(p) === '/' || !fs.statSync(p).isDirectory()) continue;
+    } catch {
+      continue;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+module.exports = { startPersonalHost, startRelay, askOffice, homeFor, macRoots, MCP_WAIT_MS };

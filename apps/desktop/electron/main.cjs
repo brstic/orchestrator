@@ -201,7 +201,7 @@ function askAsGuest(address, token, fingerprint) {
 
 // ───────────── this computer's place in someone else's office ─────────────
 
-const { startPersonalHost } = require('./personal-host.cjs');
+const { startPersonalHost, macRoots } = require('./personal-host.cjs');
 
 /**
  * The app's icon — the logo the repository shows (scripts/make-icons.cjs makes these from docs/assets/logo.svg). On
@@ -233,6 +233,8 @@ function bringThisComputer(target) {
     node: findNode(),
     agentEntry,
     PATH,
+    // (On a Mac: the home and the person's own disks — a project on an external disk was refused.)
+    ...(process.platform === 'darwin' && !process.env.ORCH_ALLOW_ROOT ? { allowedRoots: macRoots() } : {}),
     onState: (state) => {
       myHostState = state;
       if (forWindow && !forWindow.isDestroyed()) forWindow.webContents.send('orch:my-host-state', state);

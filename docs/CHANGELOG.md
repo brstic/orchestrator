@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-11-30
+- **An employee on one's own Mac can work in a folder on an external disk** (`/Volumes/…`; it was refused: "outside this host's allowed roots"). A disk connected later counts from the next start of the app (`mac-roots.test.ts`).
 - **Fixed: a session stood in front of "Adding a new directory… Yes, add it" until somebody opened its terminal** (22 minutes on the live office): caught half drawn, the office waited for the next screen, and a question that stands still sends none. It now takes the screen itself and answers (`trust-look-again.test.ts`, failed before).
 - **The boss's word is enough to approve in their place** (`approve_for_boss`): told so by an owner in its conversation (Talk or Telegram) in the last two hours, the employee may approve for 4 hours — not on a client's or a colleague's word; rented employees too (`manager-approves.test.ts`, failed before).
 - **An owner can let an employee approve on the board in their place** ("approve for me whatever is needed" was refused): *Approve for me* in Talk, or a choice marked `stand_in` on the employee's question; for 4 hours, never on its own work (`docs/TASKS.md`; `manager-approves.test.ts`, failed before).
