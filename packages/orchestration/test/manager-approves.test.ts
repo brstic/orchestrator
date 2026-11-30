@@ -234,7 +234,7 @@ test("the boss's word is enough: told in its conversation to approve in their pl
   const r = o.eng.tasks.standInOnWord(o.zed);
   // (A word from before messages said who wrote them as an owner: by the name the office gave it, never a client's.)
   o.eng.tasks.endStandIn(o.zed.id, 'test');
-  o.eng.core.put('message', { ...o.eng.core.messages.filter((m) => m.toEmployeeId === o.zed.id && m.fromOwner).at(-1)!, fromOwner: undefined, from: { kind: 'owner', id: null, name: 'Branko (an owner of this office)' } } as any);
+  o.eng.core.put('message', { ...o.eng.core.messages.filter((m) => m.toEmployeeId === o.zed.id && m.fromOwner === true).at(-1)!, fromOwner: undefined, from: { kind: 'owner', id: null, name: 'Branko (an owner of this office)' } } as any);
   assert.match(o.eng.tasks.standInOnWord(o.zed), /until/);
   assert.match(r, /until/);
   assert.ok(o.eng.tasks.standInUntil(o.zed.id));
