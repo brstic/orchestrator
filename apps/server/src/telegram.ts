@@ -121,6 +121,28 @@ export function pieces(text: string, size = TELEGRAM_LIMITS.textChars - 96): str
   return out.length ? out : [''];
 }
 
+/**
+ * An employee's Markdown as Telegram shows it (parse_mode HTML): bold, italics, strike, code, code blocks, links,
+ * headings as bold lines, list items as bullets. Everything else is escaped; nothing inside code is formatted. Without it
+ * a person on Telegram read `**Done:**` with its stars (2026-11-30).
+ */
+export function telegramHtml(md: string): string {
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const kept: string[] = [];
+  const keep = (html: string) => `\u0000${kept.push(html) - 1}\u0000`;
+  let t = md.replace(/\u0000/g, '');
+  t = t.replace(/```([\w+#.-]*)[^\S\n]*\n?([\s\S]*?)```/g, (_m, lang: string, code: string) => keep(lang ? `<pre><code class="language-${esc(lang)}">${esc(code.replace(/\n$/, ''))}</code></pre>` : `<pre>${esc(code.replace(/\n$/, ''))}</pre>`));
+  t = t.replace(/`([^`\n]+)`/g, (_m, code: string) => keep(`<code>${esc(code)}</code>`));
+  t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label: string, url: string) => keep(`<a href="${esc(url).replace(/"/g, '&quot;')}">${esc(label)}</a>`));
+  t = esc(t);
+  t = t.replace(/^#{1,6}[^\S\n]+(.+?)[^\S\n]*#*$/gm, '**$1**');
+  t = t.replace(/^([^\S\n]*)[-*+][^\S\n]+/gm, '$1• ');
+  t = t.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<b>$1</b>').replace(/(^|\W)__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1<b>$2</b>');
+  t = t.replace(/~~(?=\S)([^\n]*?\S)~~/g, '<s>$1</s>');
+  t = t.replace(/(^|[^\w*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![\w*])/g, '$1<i>$2</i>');
+  return t.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => kept[Number(i)] ?? '');
+}
+
 /** What a `/start` carries after it (the pairing code), if anything. */
 export function startPayload(text: string): string | null {
   const m = /^\/start(?:@\w+)?(?:\s+(\S+))?\s*$/.exec(text.trim());
@@ -629,7 +651,7 @@ export class Telegram {
       if (how.group && (!said || /^NO_REPLY\b/.test(said))) continue;
       let first = 0;
       for (const [i, part] of pieces(said || '(They finished without a word.)').entries()) {
-        const id = await this.send(b, chat, part, i === 0 ? replyTo : null).catch(() => 0);
+        const id = await this.send(b, chat, part, i === 0 ? replyTo : null, true).catch(() => 0);
         if (i === 0) first = id;
       }
       if (how.group) {
@@ -784,7 +806,12 @@ export class Telegram {
       if (!already) return;
       this.sent.delete(q.id);
       const how = q.kind === 'permission' ? (q.decision === 'allow' ? '✅ Allowed' : q.decision === 'deny' ? '⛔ Denied' : '— closed') : q.answer ? `✅ Answered: ${q.answer.slice(0, 200)}` : '— closed';
-      for (const s of already) await this.call(this.token(b), 'editMessageText', { chat_id: s.chatId, message_id: s.messageId, text: `${s.text}\n\n${how}` }).catch(() => undefined);
+      // (Formatted as it was sent; as it was written if Telegram cannot read that.)
+      for (const s of already) {
+        const edit = { chat_id: s.chatId, message_id: s.messageId };
+        const html = telegramHtml(`${s.text}\n\n${how}`);
+        await this.call(this.token(b), 'editMessageText', { ...edit, text: html, parse_mode: 'HTML' }).catch(() => this.call(this.token(b), 'editMessageText', { ...edit, text: `${s.text}\n\n${how}` })).catch(() => undefined);
+      }
       return;
     }
     if (!b.questions) return;
@@ -815,7 +842,7 @@ export class Telegram {
         this.heldQuestions.add(q.id);
         continue;
       }
-      const r = await this.call<{ message_id: number }>(this.token(b), 'sendMessage', { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(buttons.length ? { reply_markup: { inline_keyboard: buttons } } : {}) }).catch(() => null);
+      const r = await this.sendRich<{ message_id: number }>(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(buttons.length ? { reply_markup: { inline_keyboard: buttons } } : {}) }).catch(() => null);
       if (r) {
         this.noteSent(q.employeeId, p.as.id, 'question');
         out.push({ employeeId: q.employeeId, chatId: p.chatId, messageId: r.message_id, text: text.slice(0, 3500) });
@@ -852,7 +879,7 @@ export class Telegram {
       }
       this.toldPeople.add(key);
       const text = review ? `🔎 ${n.title}\n${n.body}\n\nDecide it in the office (Tasks → ${this.deps.engine.core.tasks.get(n.taskId!)?.key ?? 'the ticket'}).` : `${n.severity === 'warning' ? '❗ ' : ''}${n.body}`;
-      const ok = await this.call(this.token(b), 'sendMessage', { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars) }).then(() => true, () => false);
+      const ok = await this.sendRich(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars) }).then(() => true, () => false);
       if (ok) this.noteSent(b.employeeId, p.as.id, review ? 'review' : 'message');
     }
   }
@@ -939,9 +966,26 @@ export class Telegram {
   }
 
   /** A message from the bot; its id in that chat. */
-  private async send(b: Bot, chatId: number, text: string, replyTo: number | null = null): Promise<number> {
-    const r = await this.call<{ message_id?: number }>(this.token(b), 'sendMessage', { chat_id: chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) });
+  private async send(b: Bot, chatId: number, text: string, replyTo: number | null = null, rich = false): Promise<number> {
+    const body = { chat_id: chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(replyTo ? { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } } : {}) };
+    const r = await (rich ? this.sendRich(this.token(b), body) : this.call<{ message_id?: number }>(this.token(b), 'sendMessage', body));
     return Number(r?.message_id ?? 0);
+  }
+
+  /**
+   * A message whose text an employee wrote (Markdown), formatted as Telegram shows it (`telegramHtml`). Refused as
+   * formatted (Telegram could not read it), or too long once formatted, it goes as it was written.
+   */
+  private async sendRich<T extends { message_id?: number }>(token: string, body: { chat_id: number; text: string } & Record<string, unknown>): Promise<T> {
+    const html = telegramHtml(body.text);
+    if (html !== body.text && html.length <= TELEGRAM_LIMITS.textChars) {
+      try {
+        return await this.call<T>(token, 'sendMessage', { ...body, text: html, parse_mode: 'HTML' });
+      } catch (e) {
+        if (!/: 400 /.test((e as Error).message)) throw e;
+      }
+    }
+    return this.call<T>(token, 'sendMessage', body);
   }
 
   /** One call to Telegram's Bot API. Errors never carry the token (it is part of the address). */

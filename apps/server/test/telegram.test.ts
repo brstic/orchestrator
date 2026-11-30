@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOLLOW_UP_MS, addressedTo, answerOf, groupPrompt, pieces, startPayload } from '../src/telegram.ts';
+import { FOLLOW_UP_MS, addressedTo, answerOf, groupPrompt, pieces, startPayload, telegramHtml } from '../src/telegram.ts';
 
 const base = { botUsername: 'kira_office_bot', botId: 9001, name: 'Kira', replyToFrom: null, entities: [], from: 1, lastAnswer: null, now: 1_000_000 };
 
@@ -76,4 +76,16 @@ test('a long answer is cut into Telegram-sized pieces, at a paragraph or a line 
   assert.deepEqual(parts.map((p) => p.length), [3000, 3000]);
   const one = pieces('x'.repeat(9000));
   assert.ok(one.every((p) => p.length <= 4000) && one.join('') === 'x'.repeat(9000));
+});
+
+test("an employee's Markdown is shown as Telegram formats it, not as stars (2026-11-30: answers came with **…** in them)", () => {
+  assert.equal(telegramHtml('**Done:** the footer & the <logo>'), '<b>Done:</b> the footer &amp; the &lt;logo&gt;');
+  assert.equal(telegramHtml('use `npm test` and *maybe* ~~not~~ this'), 'use <code>npm test</code> and <i>maybe</i> <s>not</s> this');
+  assert.equal(telegramHtml('## Status\n- one\n* two'), '<b>Status</b>\n• one\n• two');
+  assert.equal(telegramHtml('see [the site](https://example.test/a?b=1&c=2)'), 'see <a href="https://example.test/a?b=1&amp;c=2">the site</a>');
+  assert.equal(telegramHtml('```ts\nconst a = 1 < 2;\n```'), '<pre><code class="language-ts">const a = 1 &lt; 2;</code></pre>');
+  // Inside code nothing is formatted; a name with underscores or a lone star stays as it is.
+  assert.equal(telegramHtml('`**x**` my_file_name 2 * 3'), '<code>**x**</code> my_file_name 2 * 3');
+  // A link that is not http(s) is not a link.
+  assert.equal(telegramHtml('[x](javascript:alert(1))'), '[x](javascript:alert(1))');
 });

@@ -105,6 +105,14 @@ test('said on Telegram while she works with her tools: she reads it in that turn
   assert.equal(tg.sent.filter(textTo(ME.id, /review-only-6060/)).length, 0);
 });
 
+test('an answer written in Markdown arrives formatted, not with its stars (2026-11-30)', async () => {
+  tg.message(TOKEN, ME, 'Status? @@fake: say **Done:** the footer-bold-7171@@');
+  await tg.waitSent(textTo(ME.id, /footer-bold-7171/), 40_000);
+  const sent = tg.sent.find(textTo(ME.id, /footer-bold-7171/))!;
+  assert.equal(sent.body.parse_mode, 'HTML');
+  assert.equal(sent.body.text, '<b>Done:</b> the footer-bold-7171');
+});
+
 test('a picture sent to the bot goes to the employee with the message', async () => {
   tg.message(TOKEN, ME, 'Look at the banner @@fake: say got-the-picture-9031@@', { photo: true });
   await tg.waitSent(textTo(ME.id, /got-the-picture-9031/), 30_000);

@@ -63,6 +63,10 @@ The tab is shown to whoever may *work* with that employee (an owner; a colleague
   - A group the bot was added to **without** a group link is told the bot is private, and the bot leaves.
 - **Rights are checked on every message**, not only at pairing: a colleague who loses access to the employee (removed from the office, or the employee closed to them) is refused at their next message; so is a group connected by them.
 
+- **What an employee writes arrives formatted**: their Markdown (bold, italics, strike, `code`, code blocks, links,
+  headings, list items) is sent as Telegram's HTML (`telegramHtml`, `parse_mode: HTML`) — answers, their messages to a
+  person, their questions. What Telegram cannot read, or what grows past its length once formatted, goes as it was
+  written. Before 2026-11-30 it went as plain text, and a person read `**Done:**` with its stars.
 - **Each message gets its own answer.** What is said on Telegram is answered by the turn that ends after it reached the
   session — not by the turn that was running when it was said, nor by one whose end handed it over (`turnEnded`,
   `pending`). Before 2026-11-30 the first turn to end after a message was sent as its answer: a manager busy with
