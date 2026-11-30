@@ -177,6 +177,9 @@ export function policyShaped(policy: Partial<ProjectPolicy> | undefined): void {
 /** How the reason of a task begins that is approved and waits only for its merge (its machine was away). */
 const WAITS_FOR_MERGE = 'Waiting to be merged into';
 
+/** Who an owner lets approve in their place, until when (`TaskManager.standIn`). */
+const STAND_INS = 'board.standIns';
+
 export class TaskManager {
   private eng: Engine;
   private scheduleTimer: NodeJS.Timeout | null = null;
@@ -2154,16 +2157,48 @@ export class TaskManager {
   }
 
   /** `who`: the person, when it is one (their name stands on the verdict; `by` is then 'owner'). */
+  /**
+   * An owner lets an employee approve on the board in their place, for a while (the owner, 2026-11-30: "approve for me
+   * whatever is needed on the board" was refused — only the boss could). Given by an owner's click: their choice on a
+   * question that offered it (`QuestionOption.standsIn`), or *Approve for me* in the employee's conversation. Its verdicts
+   * are the boss's in all but name: also a release, as the boss's approval would. Never on work it did or helped with.
+   */
+  standIn(employeeId: string, hours: number, by: string): { until: string } {
+    const e = this.core.employees.require(employeeId);
+    const h = Math.max(1, Math.min(24, Math.round(hours) || 4));
+    const until = new Date(Date.now() + h * 3600_000).toISOString();
+    const list = this.core.store.kvGet<Array<{ employeeId: string; until: string; by: string }>>(STAND_INS, []).filter((x) => x.until > nowIso() && x.employeeId !== e.id);
+    this.core.store.kvSet(STAND_INS, [...list, { employeeId: e.id, until, by }]);
+    this.core.audit(by, 'board.stand_in', e.id, { employee: e.name, hours: h });
+    this.core.event({ type: 'task.updated', source: 'owner', summary: `${by} lets ${e.name} approve on the board in their place until ${until.slice(11, 16)} UTC`, employeeId: e.id, data: { standIn: true, until } });
+    return { until };
+  }
+
+  /** Until when this employee may approve in the boss's place (null: not now). */
+  standInUntil(employeeId: string): string | null {
+    const now = nowIso();
+    return this.core.store.kvGet<Array<{ employeeId: string; until: string }>>(STAND_INS, []).find((x) => x.employeeId === employeeId && x.until > now)?.until ?? null;
+  }
+
+  /** An owner takes it back. */
+  endStandIn(employeeId: string, by: string): void {
+    this.core.store.kvSet(STAND_INS, this.core.store.kvGet<Array<{ employeeId: string; until: string }>>(STAND_INS, []).filter((x) => x.employeeId !== employeeId));
+    this.core.audit(by, 'board.stand_in_ended', employeeId, {});
+  }
+
   async submitReview(by: Employee | 'owner', taskRef: string, verdict: 'approve' | 'request_changes', comments: string, who?: Person, opts: { checked?: string | null } = {}): Promise<Task> {
     const task = this.taskByKey(taskRef, by === 'owner' ? null : by.projectId);
     if (!task) throw new EngineError(`no task "${taskRef}"`);
     if (task.status !== 'REVIEW') throw new EngineError(`${task.key} is not waiting for review (status ${task.status})`);
+    // Let by an owner approve in their place (`standIn`): the boss's own steps are open to it.
+    const standIn = by !== 'owner' && !!this.standInUntil(by.id);
+    const ask = ' If the boss asked you to approve in their place: ask_boss with an option marked stand_in: true — when they pick it you may, for a few hours.';
     if (by !== 'owner') {
       if (by.id === task.assigneeId || by.id === task.authorId) throw new EngineError('you cannot review your own task');
       // Waiting for the boss's verdict: only the manager given it in the boss's place may give it.
-      if (task.reviewStage === 'boss' && task.approverId && by.id !== task.approverId) throw new EngineError(`${task.key} waits for ${this.core.employees.get(task.approverId)?.name ?? 'its manager'}'s verdict, in the boss's place`);
+      if (task.reviewStage === 'boss' && task.approverId && by.id !== task.approverId && !standIn) throw new EngineError(`${task.key} waits for ${this.core.employees.get(task.approverId)?.name ?? 'its manager'}'s verdict, in the boss's place`);
       // (And with nobody given it, it is the boss's: a colleague finishing it here would be a verdict nobody gave them.)
-      if (task.reviewStage === 'boss' && !task.approverId && !task.evidence.peerReview && !task.evidence.contested && reviewByOf(task) === 'boss') throw new EngineError(`${task.key} waits for the boss's verdict`);
+      if (task.reviewStage === 'boss' && !task.approverId && !task.evidence.peerReview && !task.evidence.contested && reviewByOf(task) === 'boss' && !standIn) throw new EngineError(`${task.key} waits for the boss's verdict.${ask}`);
       // Measured on the live office: reviewers who had done part of the work themselves approved it ("not an
       // independent review", in their own words). Who worked on it does not judge it.
       if (task.helperIds?.includes(by.id)) throw new EngineError(`you worked on ${task.key} with its author: somebody who did not do the work reviews it`);
@@ -2172,8 +2207,8 @@ export class TaskManager {
       if (!assigned && this.core.settings.employeesManageBoard === false) throw new EngineError(`you were not asked to review ${task.key}`);
       if (!this.canSee(by, task)) throw new EngineError(`no task "${taskRef}"`);
       // A colleague has approved it already: what it waits for now is the boss.
-      if (task.reviewStage === 'boss' && task.evidence.contested) throw new EngineError(`${task.key} was sent back ${REVIEW_SEND_BACKS} times already and now waits for the boss`);
-      if (task.reviewStage === 'boss' && task.evidence.peerReview && by.id !== task.approverId) throw new EngineError(`${task.key} was approved by ${this.core.employees.get(task.evidence.peerReview.reviewerId)?.name ?? 'a colleague'} and now waits for the boss`);
+      if (task.reviewStage === 'boss' && task.evidence.contested && !standIn) throw new EngineError(`${task.key} was sent back ${REVIEW_SEND_BACKS} times already and now waits for the boss`);
+      if (task.reviewStage === 'boss' && task.evidence.peerReview && by.id !== task.approverId && !standIn) throw new EngineError(`${task.key} was approved by ${this.core.employees.get(task.evidence.peerReview.reviewerId)?.name ?? 'a colleague'} and now waits for the boss.${ask}`);
     }
     const approved = verdict === 'approve';
     if (!approved && !comments.trim()) throw new EngineError('say what should change: it is what the author reads');
@@ -2206,7 +2241,8 @@ export class TaskManager {
     });
     this.eng.comms.resolveNotifications((n) => n.kind === 'review' && n.taskId === task.id);
     if (by !== 'owner') this.awardXp(xpForReview(by.id, task));
-    const inBossPlace = by !== 'owner' && task.reviewStage === 'boss' && task.approverId === by.id;
+    // (Let approve in the boss's place, its verdict is the boss's at any step, as the boss's own would be.)
+    const inBossPlace = by !== 'owner' && ((task.reviewStage === 'boss' && task.approverId === by.id) || standIn);
     if (approved && by !== 'owner' && reviewByOf(task) === 'both' && !inBossPlace) {
       // A colleague's approval is the first of two: the work goes on to the boss.
       task.evidence.peerReview = { reviewerId: by.id, comments, ts: nowIso(), checked };
@@ -2218,12 +2254,12 @@ export class TaskManager {
       return task;
     }
     if (approved) {
-      this.history(task, `Review approved by ${reviewerName}${inBossPlace ? ", the manager, in the boss's place" : ''}`, reviewerName);
+      this.history(task, `Review approved by ${reviewerName}${inBossPlace ? (standIn ? ", in the boss's place, as the boss asked" : ", the manager, in the boss's place") : ''}`, reviewerName);
       this.eng.talk.add(task, { from, body: said(comments.trim() || 'Approved.'), kind: 'approved', mentions: [] }, { store: false, quiet: true });
       await this.finalize(task);
       // A person approved it: the gate opens for those who release it (release.ts). A colleague's approval does not.
       // So does the manager's verdict in the boss's place: it is given one only for a low-risk release (`managerFor`).
-      if ((by === 'owner' || inBossPlace) && (task.status as string) === 'DONE') this.eng.release.approved(task, by === 'owner' ? (who?.name ?? 'The boss') : `${by.name} (the manager, in the boss's place)`);
+      if ((by === 'owner' || inBossPlace) && (task.status as string) === 'DONE') this.eng.release.approved(task, by === 'owner' ? (who?.name ?? 'The boss') : `${by.name} (${standIn ? "in the boss's place, as the boss asked" : "the manager, in the boss's place"})`);
     } else {
       this.eng.talk.add(task, { from, body: said(comments), kind: 'sent_back', mentions: [] }, { store: false, quiet: true });
       task.reviewStage = null;

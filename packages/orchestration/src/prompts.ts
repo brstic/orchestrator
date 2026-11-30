@@ -349,7 +349,10 @@ export function answerPrompt(q: Question): string {
 
 /** An owner's yes to a release opened the gate: said with the answer. */
 function releaseNote(q: Question): string {
-  return q.releaseOpened ? `\n(The office: the release gate is open for you until ${q.releaseOpened.slice(11, 16)} UTC — release what you asked about now, exactly that.)` : '';
+  return (
+    (q.releaseOpened ? `\n(The office: the release gate is open for you until ${q.releaseOpened.slice(11, 16)} UTC — release what you asked about now, exactly that.)` : '') +
+    (q.standInUntil ? `\n(The office: you may approve on the board in the boss's place until ${q.standInUntil.slice(11, 16)} UTC — submit_review with "checked", as any verdict; never on work you did or helped with.)` : '')
+  );
 }
 
 /** What an employee is told when a question of theirs is answered through a tool call. */

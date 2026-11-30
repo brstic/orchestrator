@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-11-30
+- **An owner can let an employee approve on the board in their place** ("approve for me whatever is needed" was refused): *Approve for me* in Talk, or a choice marked `stand_in` on the employee's question; for 4 hours, never on its own work (`docs/TASKS.md`; `manager-approves.test.ts`, failed before).
+
 ## 2026-11-27
 - **The owner chooses which risky releases managers may let out too** (Settings → Employees), and the office suggests one when the owner approved ten of a kind on managers' work in a month and sent none back — learning from the owner's own verdicts (`manager-approves.test.ts`).
 - **A question put to the boss as a message is sent, and the employee is told to use ask_boss for one** — so the answer comes back as an answer, and the project manager sees it first (`message-person.test.ts`).

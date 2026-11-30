@@ -364,7 +364,7 @@ export class Comms {
     context?: string;
     why?: string;
     /** `release`: the employee's mark on the choice that lets it release (a deployment question, the gate on). */
-    options?: Array<QuestionOption & { release?: boolean }>;
+    options?: Array<QuestionOption & { release?: boolean; stand_in?: boolean }>;
     tool?: Question['tool'];
     parts?: Question['parts'];
     taskId?: string | null;
@@ -402,7 +402,7 @@ export class Comms {
       confirmedAt: null,
       deliveryDetail: null,
     };
-    question.options = this.releaseChoices(question, q.options ?? [], q.employee);
+    question.options = this.standInChoices(this.releaseChoices(question, q.options ?? [], q.employee), q.options ?? [], q.employee);
     // Asked before in this project? The earlier answer is shown with it; the question stays open for a person.
     const answeredBefore = this.eng.improver.capture.repeatedQuestion(question);
     // About work a Project Manager put on the board: its to answer first (set before it is stored, so that nothing —
@@ -734,7 +734,7 @@ export class Comms {
    */
   private releaseChoices(question: Question, given: Array<QuestionOption & { release?: boolean }>, employee: Employee | null): QuestionOption[] {
     const plain = question.options.map((o) => {
-      const { release: _r, releases: _rs, ...rest } = o as QuestionOption & { release?: boolean };
+      const { release: _r, releases: _rs, stand_in: _s, standsIn: _ss, ...rest } = o as QuestionOption & { release?: boolean; stand_in?: boolean };
       return rest as QuestionOption;
     });
     if (question.kind !== 'deployment' || !employee || !this.eng.release.rulesFor(employee)) return plain;
@@ -742,6 +742,15 @@ export class Comms {
     const marked = new Set(given.filter((o) => o.release === true).map((o) => o.label));
     if (!marked.size) return [{ label: 'Yes, let them release it', description: `${employee.name} may push to the protected branches and change production for an hour.`, consequence: says, releases: true }, ...plain];
     return plain.map((o) => (marked.has(o.label) ? { ...o, releases: true, consequence: o.consequence ? `${says} ${o.consequence}` : says } : o));
+  }
+
+  /** The choice the employee marked `stand_in` says, in the office's words, what choosing it does (`TaskManager.standIn`). */
+  private standInChoices(options: QuestionOption[], given: Array<QuestionOption & { stand_in?: boolean }>, employee: Employee | null): QuestionOption[] {
+    if (!employee) return options;
+    const marked = new Set(given.filter((o) => o.stand_in === true).map((o) => o.label));
+    if (!marked.size) return options;
+    const says = `Lets ${employee.name} approve on the board in your place for 4 hours — your verdicts, releases included; never on work they did.`;
+    return options.map((o) => (marked.has(o.label) ? { ...o, standsIn: true, consequence: o.consequence ? `${says} ${o.consequence}` : says } : o));
   }
 
   async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean } = { owner: actor === 'owner' }): Promise<Question> {
@@ -769,6 +778,10 @@ export class Comms {
     // An owner chose the release: it goes through, for an hour (set before the answer reaches them).
     if (q.kind === 'deployment' && !by && caller.owner && q.employeeId && this.eng.release.on() && q.options.some((o) => o.releases && o.label === q.answer)) {
       q.releaseOpened = this.eng.release.grant(q.employeeId, 60, actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '')).until;
+    }
+    // An owner chose to let them approve in their place.
+    if (!by && caller.owner && q.employeeId && q.kind !== 'permission' && q.options.some((o) => o.standsIn && o.label === q.answer)) {
+      q.standInUntil = this.eng.tasks.standIn(q.employeeId, 4, actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '')).until;
     }
     this.core.put('question', q);
     this.core.audit(actor, q.kind === 'permission' ? 'approval.decide' : 'question.answer', q.id, { decision: q.decision, employee: employee?.name, ...(by ? { onBehalfOfOwner: true } : {}) });

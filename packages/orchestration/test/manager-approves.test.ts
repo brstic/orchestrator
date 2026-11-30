@@ -198,3 +198,25 @@ test("a kind of risk the boss lets managers release is the manager's; and the bo
   o.eng.improver.apply(s!.id, 'owner');
   assert.deepEqual(o.eng.core.settings.managerReleases, ['payments'], 'applying it ticks it');
 });
+
+test("the boss lets an employee approve in their place: asked with a stand-in choice and clicked, it may give the boss's verdicts for a while — not on its own work (the owner, 2026-11-30: \"approve for me whatever is needed on the board\" was refused)", async () => {
+  const o = await office();
+  const task = o.handedIn('Schema fix');
+  o.eng.core.put('task', { ...task(), approverId: null } as Task); // waits for the boss, nobody in their place
+  await assert.rejects(o.eng.tasks.submitReview(o.zed, task().key, 'approve', 'ok', undefined, { checked: 'Opened both pages: the JSON-LD matches.' }), /waits for the boss[\s\S]*stand_in/);
+  const q = o.eng.comms.createQuestion({ kind: 'decision', channel: 'mcp_tool', employee: o.zed, session: null, text: 'May I approve the board in your place?', options: [{ label: 'Yes, approve for me', stand_in: true } as any, { label: 'No' }] });
+  assert.equal(q.options[0]!.standsIn, true);
+  assert.match(q.options[0]!.consequence ?? '', /approve on the board in your place/);
+  await o.eng.comms.answer(q.id, { answer: 'Yes, approve for me' }, 'owner');
+  const done = await o.eng.tasks.submitReview(o.zed, task().key, 'approve', 'Matches what Support asked.', undefined, { checked: 'Opened both pages: the JSON-LD matches.' });
+  assert.equal(done.status, 'DONE');
+  assert.ok(done.history.some((h) => /in the boss's place/.test(h.note)));
+  // Not on its own work.
+  const own = o.handedIn('Zed work', { assigneeId: o.zed.id, authorId: o.zed.id } as Partial<Task>);
+  o.eng.core.put('task', { ...own(), approverId: null } as Task);
+  await assert.rejects(o.eng.tasks.submitReview(o.zed, own().key, 'approve', 'ok', undefined, { checked: 'read it all through' }), /your own task/);
+  // A colleague's click gives nothing.
+  const q2 = o.eng.comms.createQuestion({ kind: 'decision', channel: 'mcp_tool', employee: o.alex, session: null, text: 'May I approve for you?', options: [{ label: 'Yes', stand_in: true } as any] });
+  await o.eng.comms.answer(q2.id, { answer: 'Yes' }, 'member:Kim', null, { owner: false });
+  assert.equal(o.eng.tasks.standInUntil(o.alex.id), null);
+});

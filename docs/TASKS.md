@@ -147,6 +147,13 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
 - **And its news**: a ticket of a manager's that is done puts no "completed" line in the boss's Inbox — the manager
   hears it and reports the whole when it is delivered (34 such lines a week on the live office, beside the managers'
   own reports).
+- **An owner can let an employee approve in their place** (`TaskManager.standIn`; the owner, 2026-11-30: "approve for
+  me whatever is needed on the board" was refused — after a colleague's review only the boss could). Given by an owner's
+  click: *Approve for me* in the employee's conversation (Talk; `POST /api/employees/:id/stand-in`, owners only), or the
+  choice the employee marked `stand_in: true` on an `ask_boss` question (it says on it what it does). For 4 hours the
+  employee's verdicts are the boss's at any step — releases included, opened as an owner's approval would — and the
+  history says "in the boss's place, as the boss asked"; never on work it did or helped with. A refusal for want of
+  the boss tells the employee how to ask. *Approves for you · 15:31* takes it back on a click.
 - **So does a blocker on it**: a colleague blocked on a manager's ticket is the manager's to clear (it is told, with
   `unblock_task` or `ask_boss` as the way on); the boss's Inbox no longer gets a "blocked" line for it as well.
 - **So does a tag of the boss on it** (`TaskTalk.byEmployee`): "@boss …" from a colleague on a manager's ticket goes to

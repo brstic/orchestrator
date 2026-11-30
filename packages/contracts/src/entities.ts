@@ -960,6 +960,12 @@ export interface QuestionOption {
    * let it through even with my permission"). The office says so in `consequence`.
    */
   releases?: boolean;
+  /**
+   * Set by the office where the employee marked it: an owner choosing this lets the asker approve on the board in the
+   * owner's place for a while (`TaskManager.standIn`; the owner, 2026-11-30: "approve for me whatever is needed on the
+   * board" was refused).
+   */
+  standsIn?: boolean;
 }
 
 export interface Question {
@@ -1000,6 +1006,8 @@ export interface Question {
   escalated?: { by: string; why: string; ts: ISODate } | null;
   /** An owner chose the option that `releases`: until when the asker may release. */
   releaseOpened?: ISODate | null;
+  /** An owner chose the option that `standsIn`: until when the asker may approve in their place. */
+  standInUntil?: ISODate | null;
   createdAt: ISODate;
   answeredAt: ISODate | null;
   deliveredAt: ISODate | null;

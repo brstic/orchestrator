@@ -201,6 +201,39 @@ function LetRelease({ employeeId, name }: { employeeId: string; name: string }) 
   );
 }
 
+/**
+ * The owner lets this employee approve on the board in their place for four hours (the owner, 2026-11-30: "approve for
+ * me whatever is needed on the board" was refused). Owners only; a click again takes it back.
+ */
+function StandIn({ employeeId, name }: { employeeId: string; name: string }) {
+  const s = useOffice();
+  const owner = s.me?.role === 'owner';
+  const [until, setUntil] = useState<string | null>(null);
+  const load = useCallback(() => {
+    if (!owner) return;
+    api<{ until: string | null }>('GET', `/employees/${employeeId}/stand-in`).then(
+      (r) => setUntil(r.until),
+      () => undefined,
+    );
+  }, [employeeId, owner]);
+  useEffect(() => {
+    load();
+    const t = window.setInterval(load, 30_000);
+    return () => window.clearInterval(t);
+  }, [load]);
+  if (!owner) return null;
+  const time = until ? new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  return until ? (
+    <Button small variant="ghost" title={`${name} approves on the board in your place until ${time}. Click to take it back now.`} onClick={() => void act(() => api('DELETE', `/employees/${employeeId}/stand-in`), `${name} no longer approves for you`).then(() => setUntil(null))} data-talk-stand-in="on">
+      Approves for you · {time}
+    </Button>
+  ) : (
+    <Button small title={`Let ${name} approve work on the board in your place for 4 hours — your verdicts, releases included; never on work they did. On the record as theirs, in your place.`} onClick={() => void act(() => api<{ until: string }>('POST', `/employees/${employeeId}/stand-in`, { hours: 4 }), `${name} approves for you for 4 hours`).then((r) => r && setUntil(r.until))} data-talk-stand-in="off">
+      Approve for me
+    </Button>
+  );
+}
+
 function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }) {
   const s = useOffice();
   const e = arg ? s.employees[arg] : undefined;
@@ -456,6 +489,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
             </Button>
           )}
           <LetRelease employeeId={e.id} name={e.name} />
+          <StandIn employeeId={e.id} name={e.name} />
           <Button small onClick={() => (finding ? closeFind() : (setFinding(true), window.setTimeout(() => findBox.current?.focus(), 0)))} title="Search the whole conversation (Ctrl/⌘ F)" data-talk-search-open>
             Search
           </Button>

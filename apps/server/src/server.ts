@@ -900,6 +900,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       engine.release.close({ employeeId: param(req, 'id') }, whoOf(req).name || 'The boss');
       return { ok: true };
     });
+    // An owner lets an employee approve on the board in their place, for a few hours (`TaskManager.standIn`). Owners only.
+    api.get('/employees/:id/stand-in', async (req) => ({ until: engine.tasks.standInUntil(param(req, 'id')) }));
+    api.post('/employees/:id/stand-in', async (req) => engine.tasks.standIn(param(req, 'id'), Number(body(req).hours) || 4, whoOf(req).name || 'The boss'));
+    api.delete('/employees/:id/stand-in', async (req) => {
+      engine.tasks.endStandIn(param(req, 'id'), whoOf(req).name || 'The boss');
+      return { ok: true };
+    });
     api.post('/employees/:id/message', async (req) => {
       const b = body(req);
       const ids: string[] = Array.isArray(b.fileIds) ? b.fileIds.map(String) : [];
