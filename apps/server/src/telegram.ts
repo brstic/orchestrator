@@ -22,7 +22,7 @@
  */
 import crypto from 'node:crypto';
 import { EngineError, type Engine } from '@orchestrator/orchestration';
-import type { Notification, Question } from '@orchestrator/contracts';
+import type { Message, Notification, Question } from '@orchestrator/contracts';
 import { ACTIVITY_LABEL, notificationFor } from '@orchestrator/contracts';
 import type { Storage } from '@orchestrator/database';
 
@@ -222,7 +222,11 @@ export class Telegram {
   private bots = new Map<string, Bot>();
   private loops = new Map<string, AbortController>();
   /** Chats waiting for what an employee says when the current turn ends, and their "typing…" timers. */
-  private waiting = new Map<string, { chats: Map<number, { replyTo: number | null; group: boolean }>; since: number; timer: NodeJS.Timeout }>();
+  /**
+   * Who waits for an answer in which chat, and for which messages: `pending` is each message said here and when it
+   * reached the session. Only a turn that ends after a message reached it answers that message (`turnEnded`).
+   */
+  private waiting = new Map<string, { chats: Map<number, { replyTo: number | null; group: boolean }>; pending: Map<string, { chat: number; deliveredAt: number | null }>; since: number; timer: NodeJS.Timeout }>();
   /** What was said lately in each group (for context), and whom the employee last answered there, when. */
   private heard = new Map<number, Array<Heard & { at: number }>>();
   private lastAnswer = new Map<number, { to: number; at: number }>();
@@ -242,11 +246,17 @@ export class Telegram {
     const saved = deps.store.kvGet<Record<string, Bot>>(STORE_KEY, {});
     for (const b of Object.values(saved)) if (deps.engine.core.employees.get(b.employeeId)) this.bots.set(b.employeeId, b);
     const core = deps.engine.core;
-    core.bus.on('event', (e: { type: string; employeeId: string | null; data: Record<string, unknown> }) => {
-      if (e.type === 'agent.turn_finished' && e.employeeId) void this.turnEnded(e.employeeId, String(e.data?.lastMessage ?? ''));
+    core.bus.on('event', (e: { type: string; ts?: string; employeeId: string | null; data: Record<string, unknown> }) => {
+      if (e.type === 'agent.message_delivered' && e.employeeId) this.delivered(e.employeeId, e.data ?? {}, e.ts);
+      if (e.type === 'agent.turn_finished' && e.employeeId) void this.turnEnded(e.employeeId, String(e.data?.lastMessage ?? ''), e.ts);
     });
     core.bus.on('entity', (kind: string, op: string, data: unknown) => {
       if (kind === 'question' && op === 'upsert') void this.question(data as Question);
+      // (Handed over as a turn's Stop-hook feedback a message is "sent", not "confirmed": it reached the session all the same.)
+      if (kind === 'message' && op === 'upsert') {
+        const m = data as Message;
+        if (m.delivery?.status === 'sent' || m.delivery?.status === 'confirmed') this.delivered(m.toEmployeeId, { messageId: m.id }, m.delivery.ts ?? undefined);
+      }
       if (kind === 'notification' && op === 'upsert') void this.personMessage(data as Notification);
       if (kind === 'employee' && op === 'remove') void this.disconnect((data as { id: string }).id);
     });
@@ -545,10 +555,11 @@ export class Telegram {
     const sent = await engine.saidFiles.deliver(employee, fileIds, as.id);
     const from = group?.from ?? (as.id === 'owner' ? 'the boss' : as.owner ? `${as.name} (an owner of this office)` : `${as.name} (a colleague the boss invited; not the boss)`);
     // The employee gets the whole of it (a group's context and how to answer); a window shows what was said.
-    engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: from }, fromOwner: !group && (as.id === 'owner' || as.owner), toEmployeeId: employee.id, body: text + (sent.lines.length ? `\n\n${sent.lines.join('\n')}` : ''), files: sent.files, said: group?.said ?? text, channel: 'telegram', ...(group ? { chat: group.title } : {}) });
+    const said = engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: from }, fromOwner: !group && (as.id === 'owner' || as.owner), toEmployeeId: employee.id, body: text + (sent.lines.length ? `\n\n${sent.lines.join('\n')}` : ''), files: sent.files, said: group?.said ?? text, channel: 'telegram', ...(group ? { chat: group.title } : {}) });
     // "typing…" while they work on it, and their answer back here when the turn ends.
-    const w = this.waiting.get(employee.id) ?? { chats: new Map<number, { replyTo: number | null; group: boolean }>(), since: Date.now(), timer: setInterval(() => this.typing(employee.id), 4500) };
+    const w = this.waiting.get(employee.id) ?? { chats: new Map<number, { replyTo: number | null; group: boolean }>(), pending: new Map<string, { chat: number; deliveredAt: number | null }>(), since: Date.now(), timer: setInterval(() => this.typing(employee.id), 4500) };
     w.chats.set(chatId, { replyTo, group: !!group });
+    w.pending.set(said.id, { chat: chatId, deliveredAt: said.delivery?.status === 'confirmed' ? Date.now() : null });
     this.waiting.set(employee.id, w);
     this.typing(employee.id);
   }
@@ -565,13 +576,44 @@ export class Telegram {
     for (const chat of w.chats.keys()) void this.call(this.token(b), 'sendChatAction', { chat_id: chat, action: 'typing' }).catch(() => undefined);
   }
 
-  private async turnEnded(employeeId: string, last: string): Promise<void> {
+  /** A message said here reached the session: the turn that ends after it is its answer. */
+  private delivered(employeeId: string, data: Record<string, unknown>, ts?: string): void {
+    const w = this.waiting.get(employeeId);
+    if (!w) return;
+    const ids = [data.messageId, ...(Array.isArray(data.messageIds) ? data.messageIds : [])].filter((x): x is string => typeof x === 'string');
+    const at = ts ? Date.parse(ts) : Date.now();
+    for (const id of ids) {
+      const p = w.pending.get(id);
+      if (p && p.deliveredAt === null) p.deliveredAt = at;
+    }
+  }
+
+  /**
+   * A turn ended: its words are the answer to the messages that reached the session before it — not to one said
+   * while it was busy with something else (on 2026-11-30 a manager's answer about another ticket went to the owner as the
+   * answer to "and Pink?", and the real answer, a turn later, was never sent: the owner asked five times). A turn that
+   * whose end came before the message reached the session — the one whose Stop handed it over — is not its answer.
+   */
+  private async turnEnded(employeeId: string, last: string, ts?: string): Promise<void> {
     const w = this.waiting.get(employeeId);
     const b = this.bots.get(employeeId);
     if (!w || !b) return;
-    clearInterval(w.timer);
-    this.waiting.delete(employeeId);
-    for (const [chat, how] of w.chats) {
+    const end = ts ? Date.parse(ts) : Date.now();
+    const answered = new Set<number>();
+    for (const [id, p] of w.pending) {
+      if (p.deliveredAt === null || end <= p.deliveredAt) continue;
+      answered.add(p.chat);
+      w.pending.delete(id);
+    }
+    if (!answered.size) return;
+    const chats = new Map([...w.chats].filter(([chat]) => answered.has(chat)));
+    // (A chat that still has a message waiting keeps waiting for it.)
+    for (const chat of answered) if (![...w.pending.values()].some((p) => p.chat === chat)) w.chats.delete(chat);
+    if (!w.pending.size) {
+      clearInterval(w.timer);
+      this.waiting.delete(employeeId);
+    }
+    for (const [chat, how] of chats) {
       // Posted as an ordinary message; as a reply only to the message they chose (`[reply #id]`) — in a group.
       const { text: said, replyTo } = answerOf(last, new Set(how.group ? (this.heard.get(chat) ?? []).map((h) => h.id).filter(Boolean) : []));
       // In a group they may decide that nothing was for them: then nothing is posted.

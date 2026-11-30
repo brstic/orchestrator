@@ -85,6 +85,15 @@ test('pairing with the link: the person is in, and what they write goes into the
   await tg.waitSent(textTo(ME.id, /^Kira/));
 });
 
+test('said on Telegram while she is busy with something else: what comes back is the answer to it, not the turn that was running (2026-11-30: a manager answered "and Pink?" with another ticket, and the real answer never came)', async () => {
+  // Busy: a long turn about something else, given in the office.
+  await h.api('POST', `/employees/${kira.id}/message`, { body: 'Look at the release. @@fake: sleep 4000; say other-ticket-5521@@' });
+  await sleep(1500);
+  tg.message(TOKEN, ME, 'And Pink? @@fake: say pink-answer-7730@@');
+  await tg.waitSent(textTo(ME.id, /pink-answer-7730/), 40_000);
+  assert.equal(tg.sent.filter(textTo(ME.id, /other-ticket-5521/)).length, 0, 'the turn that was running is not sent as the answer');
+});
+
 test('a picture sent to the bot goes to the employee with the message', async () => {
   tg.message(TOKEN, ME, 'Look at the banner @@fake: say got-the-picture-9031@@', { photo: true });
   await tg.waitSent(textTo(ME.id, /got-the-picture-9031/), 30_000);

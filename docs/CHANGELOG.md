@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-11-30
+- **Fixed: on Telegram an employee busy with something else answered with that, and the real answer never came** — each message said there is now answered by the turn that follows it (`59-telegram.test.ts`, failed before).
 - **Employees' sessions run below the office** (`nice -n 10`, inherited by everything they start): a .NET build of some fifty processes left the server's office and agent unanswering — terminals did not open anywhere (`launch.test.ts`).
 - **Fixed: a machine's agent wrote its whole state on every change** — 1.7 MB (55 sessions) about twice a second on the busy server, 4 GB in twelve minutes, until the disk throttled it and it stopped answering the office: terminals did not open, start-up questions were not answered (a session stood in front of "Accessing workspace"). It now writes at most once a second, compact, and at once on shutdown (`coalesced` in `apps/host-agent/src/config.ts`; `coalesced.test.ts`).
 - **An employee on one's own Mac can work in a folder on an external disk** (`/Volumes/…`; it was refused: "outside this host's allowed roots"). A disk connected later counts from the next start of the app (`mac-roots.test.ts`).

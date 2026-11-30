@@ -63,6 +63,11 @@ The tab is shown to whoever may *work* with that employee (an owner; a colleague
   - A group the bot was added to **without** a group link is told the bot is private, and the bot leaves.
 - **Rights are checked on every message**, not only at pairing: a colleague who loses access to the employee (removed from the office, or the employee closed to them) is refused at their next message; so is a group connected by them.
 
+- **Each message gets its own answer.** What is said on Telegram is answered by the turn that ends after it reached the
+  session — not by the turn that was running when it was said, nor by one whose end handed it over (`turnEnded`,
+  `pending`). Before 2026-11-30 the first turn to end after a message was sent as its answer: a manager busy with
+  another ticket answered "and Pink?" with that ticket, and the real answer, a turn later, was never sent — the owner
+  asked five times. A message still waiting for its turn keeps "typing…" going.
 - **What went to a phone is on the record**: each question, message or waiting work the office puts on a person's
   Telegram by itself is an event `telegram.sent` — the employee, the person, the kind (`question`, `message`,
   `review`); never the text, and not in the feed (`quiet`). So how often a person away from the office is interrupted
