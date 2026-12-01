@@ -822,8 +822,13 @@ if (fs.existsSync(path.join(cwd, '.fake-untrusted'))) {
   say(' Enter to confirm · Esc to cancel');
   let onYes = false;
   dialogOpen = true;
+  // The dialog is drawn before it takes keys: what is pressed in its first moment is lost. A test asks for this with
+  // the milliseconds in `.fake-untrusted` (2026-12-01: the office's answer, a second after the start, went nowhere).
+  const deafMs = Number(fs.readFileSync(path.join(cwd, '.fake-untrusted'), 'utf8').trim()) || 0;
+  const drawnAt = Date.now();
   for (;;) {
     const key = await nextKey();
+    if (Date.now() - drawnAt < deafMs) continue;
     if (key === '\x1b') {
       const a = await Promise.race([nextKey(), sleep(150).then(() => null)]);
       if (a === null) {

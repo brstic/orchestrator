@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-01
+- **Fixed: a session stood for hours in front of "Accessing workspace… Yes, I trust this folder"** while the office believed it had answered: pressed a second after the start, before Claude Code took keys, the answer was lost, and nobody looked again; the owner's Telegram messages waited behind it. The office now looks again a moment after it answers and answers again (three times, then a person is asked) (`54-start-prompts.test.ts`, failed before).
+
 ## 2026-11-30
 - **Telegram shows an employee's bold, code and lists** instead of `**stars**` (Markdown sent as Telegram's HTML; plain text if Telegram refuses it) (`telegram.test.ts`, `59-telegram.test.ts`).
 - **What a person says to an employee in the middle of a long turn reaches them in that turn** — after their next tool call, not when the turn is over (an owner wrote a dozen times on Telegram to an employee busy with a long site review; it saw none of it until it had finished). Only a person's words: a colleague's and the office's still wait for the end of the turn; never a Rent client's. On Telegram the answer is the end of that turn; a message handed over but not yet shown no longer counts as delivered (`74-mid-turn.test.ts`, `59-telegram.test.ts`, failed before).

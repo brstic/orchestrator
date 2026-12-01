@@ -2072,6 +2072,7 @@ export class SessionRegistry {
           this.core.event({ type: 'session.started', source: 'server', summary: added ? `The folder ${folder}, where files given to ${employee.name} are kept, was trusted for Claude Code without asking you` : `The folder ${folder} was trusted for Claude Code without asking you (${employee.name} was put there)`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { trust: 'auto', cwd: folder, ...(added ? { quiet: true } : {}) } });
           // Asked already while the question could not be read yet: answered now, nothing is left for anybody.
           for (const q of this.core.questions.filter((x) => x.sessionId === s.id && x.kind === 'trust_prompt' && x.status === 'open' && !x.tool)) this.eng.comms.supersede(q.id, 'The office answered it by itself.');
+          this.checkTrustTook(s.id, asked);
         })
         .catch(() => this.trustAsked.delete(asked));
       return;
@@ -2153,6 +2154,37 @@ export class SessionRegistry {
         { label: 'Decide in the terminal', description: 'Leave the question for you to answer at the workstation' },
       ],
     });
+  }
+
+  /**
+   * Keys pressed in the first moment of the question are lost: Claude Code draws it before it takes keys (2026-12-01:
+   * the office answered a second after the start, the question stayed, and a session stood four hours in front of it
+   * with the owner's messages waiting). So the office looks again a moment after it answered; still there, it answers
+   * again — three times at most, then a person is asked.
+   */
+  private trustAnswers = new Map<string, number>();
+  private checkTrustTook(sessionId: string, asked: string): void {
+    const t = setTimeout(async () => {
+      const now = this.core.sessions.get(sessionId);
+      if (!now || now.status !== 'running') return;
+      const fresh = await this.core.agents.rpc(now.hostId, { method: 'term.history', params: { sessionId: now.id, lines: 60 } }).catch(() => null);
+      const text = fresh && typeof (fresh as { text?: unknown }).text === 'string' ? (fresh as { text: string }).text : null;
+      // (Only what is on the screen now, and never once the input box is up: the question was answered after all.)
+      const lines = text === null ? [] : text.replace(/\s+$/, '').split('\n').slice(-30);
+      const shown = lines.join('\n').replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+      if (!lines.length || inputBox(lines) || !TRUST_PROMPT.test(shown) || !/Enter to confirm/i.test(shown) || !trustPromptKeys(lines)) return;
+      const tries = (this.trustAnswers.get(asked) ?? 1) + 1;
+      this.trustAnswers.set(asked, tries);
+      this.trustAsked.delete(asked);
+      if (tries > 3) {
+        const employee = this.core.employees.get(now.employeeId) ?? null;
+        this.trustAsked.add(asked);
+        if (!this.core.questions.find((x) => x.sessionId === now.id && x.kind === 'trust_prompt' && x.status === 'open' && !x.tool)) this.askTrust(now, employee, now.cwd);
+        return;
+      }
+      this.onScreen(now.id, { cols: 200, rows: 60, cursor: { x: 0, y: 0, visible: false }, lines, ts: nowIso(), hash: `again-${Date.now()}` });
+    }, Math.max(1000, (this.core.timings.terminalPromptMs ?? 5000) / 2));
+    t.unref?.();
   }
 
   /** Waits, per session and question, for a trust question's answers to become readable on the screen. */
@@ -2348,6 +2380,7 @@ export class SessionRegistry {
     this.turnSince.delete(session.id);
     for (const k of [...this.trustAsked]) if (k.startsWith(`${session.id}|`)) this.trustAsked.delete(k);
     for (const k of [...this.trustLooks.keys()]) if (k.startsWith(`${session.id}|`)) this.trustLooks.delete(k);
+    for (const k of [...this.trustAnswers.keys()]) if (k.startsWith(`${session.id}|`)) this.trustAnswers.delete(k);
     for (const k of [...this.trustWaits.keys()]) if (k.startsWith(`${session.id}|`)) this.clearTrustWait(k);
     this.bypassAsked.delete(session.id);
     this.importsAsked.delete(session.id);

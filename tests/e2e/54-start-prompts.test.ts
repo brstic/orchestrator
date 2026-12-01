@@ -97,6 +97,15 @@ test('answers that are slow to appear: the office looks again itself and answers
   assert.equal((await audit('trust.auto_accepted', 'Dora')).length, 2);
 });
 
+test('the answer pressed before the question took keys was lost: the office sees the question still there and answers again (2026-12-01: a session stood four hours in front of it)', async () => {
+  fs.writeFileSync(path.join(repo, '.fake-untrusted'), '2500');
+  ids.Deaf = (await h.employee('Deaf', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  await h.api('POST', `/employees/${ids.Deaf}/start`, {});
+  await up('Deaf');
+  assert.ok(!fs.existsSync(path.join(repo, '.fake-untrusted')), '"Yes, I trust this folder" was chosen');
+  assert.deepEqual(await asked('Deaf'), []);
+});
+
 test('switched off, the owner is asked as before: about the folder for somebody on Standard, and about the warning', async () => {
   await h.api('PATCH', '/settings', { acceptStartPrompts: false });
   // The folder, for somebody on Standard.
