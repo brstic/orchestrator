@@ -246,6 +246,7 @@ An employee's bot (`docs/TELEGRAM.md`) is a way to **talk** to them, not a termi
 - **The token** is sealed with the vault key (AES-256-GCM, kv `telegram.bots`), sent once from the window and never returned to a window, an event, an error (Telegram's errors are redacted) or a log.
 - **Who is served**: only people who paired with a one-time code (random, kept as a SHA-256 hash, ten minutes, made by somebody with **work** on that employee), and groups connected with such a code. Anybody else is told the bot is private; an unconnected group is left. A paired person or a group speaks **as the member who made the code**, and that member's rights are checked again **on every message** — losing access to the employee ends the chat. A button on a permission request decides as the person who pressed it, only if paired; questions and permissions never go to a group.
 - **No open port**: the office polls Telegram (`getUpdates`); no webhook.
+- **Voice messages** are written down on the office's machine (`speech.ts`): only from a paired person, at most 20 MB (Telegram's own limit), in a private temporary folder (mode 600) removed afterwards; ffmpeg and whisper.cpp are run without a shell (`execFile`), with a time limit, and the language setting is checked against a pattern. No audio and no text leaves the machine. The words are the person's message, as if typed (the vault still takes a credential said aloud).
 - The public demo refuses every Telegram route.
 
 ## Phones

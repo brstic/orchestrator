@@ -8,6 +8,23 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 import { fakeTelegram, type FakeTelegram } from './fake-telegram.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// Speech-to-text stand-ins (a voice message is written down on the office's machine, `speech.ts`): "ffmpeg" gives a
+// short loud tone, and "whisper.cpp" says what Whisper says of Serbian — in Cyrillic. Nothing here is a real transcription.
+const voiceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-tg-voice-'));
+const loud = Buffer.alloc(44 + 3200);
+loud.write('RIFF', 0, 'ascii');
+for (let i = 44; i < loud.length; i += 2) loud.writeInt16LE(Math.round(8000 * Math.sin(i / 7)), i);
+fs.writeFileSync(path.join(voiceDir, 'loud.wav'), loud);
+fs.writeFileSync(path.join(voiceDir, 'ffmpeg'), `#!/bin/sh\nwhile [ $# -gt 1 ]; do shift; done; cp '${path.join(voiceDir, 'loud.wav')}' "$1"\n`, { mode: 0o755 });
+fs.writeFileSync(path.join(voiceDir, 'whisper-cli'), '#!/bin/sh\nprintf " Упали климу у кухињи на тридесет. @@fake: say voice-heard-8282@@\\n [BLANK_AUDIO]\\n"\n', { mode: 0o755 });
+fs.writeFileSync(path.join(voiceDir, 'model.bin'), 'not a model');
+process.env.ORCH_FFMPEG_BIN = path.join(voiceDir, 'ffmpeg');
+process.env.ORCH_WHISPER_BIN = path.join(voiceDir, 'whisper-cli');
+process.env.ORCH_WHISPER_MODEL = path.join(voiceDir, 'model.bin');
 
 const TOKEN = '123456789:AAFakeTokenForTheTestsOnly_abcdefghij';
 const OTHER = '987654321:AAAnotherFakeTokenForTheTests_klmnopq';
@@ -36,6 +53,7 @@ before(async () => {
   kira = await h.employee('Kira', 'backend', { projectId: project.id, autonomy: 'auto' });
 });
 after(async () => {
+  fs.rmSync(voiceDir, { recursive: true, force: true });
   await h.cleanup();
   await tg.close();
 });
@@ -119,6 +137,15 @@ test('a picture sent to the bot goes to the employee with the message', async ()
   const msg = (await h.state()).messages.find((m) => m.toEmployeeId === kira.id && /Look at the banner/.test(m.body))!;
   assert.equal(msg.files?.length, 1);
   assert.match(msg.files![0]!.name, /^photo-\d+\.jpg$/);
+});
+
+test('a voice message is written down on the office\'s machine — Serbian in Latin script — and given to her as words; the person sees what was understood', async () => {
+  tg.message(TOKEN, ME, '', { voice: true });
+  await tg.waitSent(textTo(ME.id, /voice-heard-8282/), 40_000);
+  assert.ok(tg.sent.some(textTo(ME.id, /^🎤 Upali klimu u kuhinji na trideset\./)), 'what was understood was not shown');
+  const msg = (await h.state()).messages.find((m) => m.toEmployeeId === kira.id && /Upali klimu/.test(m.body))!;
+  assert.match(msg.body, /A voice message, written down by the office/);
+  assert.ok(!msg.files?.length, 'the audio itself is not handed over: she cannot listen to it');
 });
 
 test('her question comes to Telegram, and a reply to it answers it', async () => {

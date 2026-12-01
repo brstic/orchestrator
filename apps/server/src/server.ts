@@ -9,6 +9,7 @@ import { Knocks, type Admission } from './knocks.ts';
 import { allowed, closedTo, eventFor, mayCall, mayReadMessage, mayReadRoutine, memberOf, outcomesScopeFor, stateFor } from './access.ts';
 import { talkPage, talkSearch, type TalkDeps } from './talk-history.ts';
 import { Telegram } from './telegram.ts';
+import { transcribe, voiceConfig } from './speech.ts';
 import { RentDoor, pageAt } from './rent-door.ts';
 import { renderContext } from '@orchestrator/contracts';
 import { HiFi, nowPlaying } from './radio.ts';
@@ -261,6 +262,11 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     },
     here: (personId) => clients.isHere(personId),
     heldSweepMs: opts.telegramHeldSweepMs,
+    // Voice messages to text on this machine, when it is set up (scripts/setup-voice.sh; speech.ts).
+    hear: async (audio) => {
+      const cfg = voiceConfig(opts.dataDir);
+      return cfg ? transcribe(cfg, audio) : null;
+    },
   });
   telegram.start();
   // Whom an employee may write to (`message_person`): the owners and colleagues who are in now.

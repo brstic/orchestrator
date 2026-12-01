@@ -4,6 +4,8 @@ _Last updated: 2026-11-27. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Voice messages on Telegram** (2026-12-01): written down on the server by whisper.cpp (`large-v3-turbo-q8_0`, Serbian, Latin script; `speech.ts`, `scripts/setup-voice.sh`, set up on the server in `~/.orchestrator-office/server/voice`). Checked on the server with two real voice messages of the owner's: "Kaži mi, il čuješ šta pričam sad?" (about 11 s, the server busy), and a silent one that Whisper alone turned into "Hvala što pratite kanal." — now said to be silence. Private chats only. [TELEGRAM.md](TELEGRAM.md).
+
 **The office checks that its answer to Claude Code's trust question took** (2026-12-01): a woken session stood four hours in front of "Yes, I trust this folder" — the office had pressed it a second after the start, before the dialog took keys, and counted it answered. It now looks again (`checkTrustTook`, registry.ts) and answers again, three times at most, then asks a person. `54-start-prompts.test.ts`.
 
 **A person's words reach a busy employee in the middle of their turn** (2026-11-30): what the owner or a member says to an employee who is working is handed to the machine's agent and shown to the model after its next tool call (`session.notes`, PostToolUse `additionalContext`, confirmed by `orch_notes`); before, it waited for the end of the turn — half an hour of work on a long review, with a dozen messages unread. Colleagues' and the office's messages still wait for the turn's end; Rent clients' never come in the middle. Machines need the new agent (an old one says it does not know `session.notes`, and the office goes back to the end of the turn for it). `74-mid-turn.test.ts`; not yet seen with the real CLI.

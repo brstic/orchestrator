@@ -20,7 +20,7 @@ export interface FakeTelegram {
   /** A bot this stand-in knows: its token, id and name; whether its privacy mode is off. */
   bot(token: string, id: number, username: string, hearsAll?: boolean): void;
   /** A message from a person, in a private chat (chat = person) or a group (`chat` given). Returns its message id. */
-  message(token: string, from: { id: number; first_name: string; username?: string }, text: string, more?: { chat?: { id: number; type: 'group' | 'supergroup'; title: string }; replyTo?: { message_id: number; from: { id: number } }; photo?: boolean }): number;
+  message(token: string, from: { id: number; first_name: string; username?: string }, text: string, more?: { chat?: { id: number; type: 'group' | 'supergroup'; title: string }; replyTo?: { message_id: number; from: { id: number } }; photo?: boolean; voice?: boolean }): number;
   press(token: string, from: { id: number; first_name: string }, data: string): void;
   added(token: string, chat: { id: number; title: string }, status?: 'member' | 'left'): void;
   /** Wait for something a bot sent that fits. */
@@ -82,7 +82,7 @@ export async function fakeTelegram(): Promise<FakeTelegram> {
     message: (token, from, text, more = {}) => {
       const id = nextMessage++;
       const chat = more.chat ?? { id: from.id, type: 'private' as const, first_name: from.first_name };
-      push(token, { message: { message_id: id, from: { is_bot: false, ...from }, chat, date: Math.floor(Date.now() / 1000), ...(more.photo ? { photo: [{ file_id: `ph${id}`, file_size: 10, width: 1, height: 1 }], caption: text } : { text }), ...(more.replyTo ? { reply_to_message: more.replyTo } : {}) } });
+      push(token, { message: { message_id: id, from: { is_bot: false, ...from }, chat, date: Math.floor(Date.now() / 1000), ...(more.photo ? { photo: [{ file_id: `ph${id}`, file_size: 10, width: 1, height: 1 }], caption: text } : more.voice ? { voice: { file_id: `vo${id}`, file_size: 10, duration: 2, mime_type: 'audio/ogg' }, ...(text ? { caption: text } : {}) } : { text }), ...(more.replyTo ? { reply_to_message: more.replyTo } : {}) } });
       return id;
     },
     press: (token, from, data) => push(token, { callback_query: { id: `cb${nextUpdate}`, from, data } }),

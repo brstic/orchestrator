@@ -63,6 +63,23 @@ The tab is shown to whoever may *work* with that employee (an owner; a colleague
   - A group the bot was added to **without** a group link is told the bot is private, and the bot leaves.
 - **Rights are checked on every message**, not only at pairing: a colleague who loses access to the employee (removed from the office, or the employee closed to them) is refused at their next message; so is a group connected by them.
 
+- **Voice messages** (2026-12-01, the owner: "support voice messages — find a good way; Serbian first"): a voice
+  message (or an audio file) said to the bot in a private chat is written down **on the office's own machine** —
+  ffmpeg, then whisper.cpp with the `large-v3-turbo-q8_0` model, `-l sr` (`apps/server/src/speech.ts`) — and given to
+  the employee as words, marked as written down by the office; the audio itself is not handed over (an employee cannot
+  listen). The person gets back at once what was understood (`🎤 …`, a reply to their voice message), so a misheard
+  word can be said again; "typing…" shows while it is written down. Whisper writes Serbian mostly in Cyrillic: it is
+  put in Latin script (`latinize`). Silence (under −50 dBFS) is not given to Whisper — it makes up "Hvala što pratite
+  kanal." from nothing — and a text that is only such a known made-up phrase counts as nothing; then the person is told
+  nothing was heard, and nothing goes to the employee.
+  - **Set up** once on the machine the office runs on: `sh scripts/setup-voice.sh` (builds whisper.cpp `v1.7.5`, fetches
+    the model, 0.9 GB, into `<data dir>/voice/`). Looked for at each voice message: no restart. Elsewhere:
+    `ORCH_WHISPER_BIN`, `ORCH_WHISPER_MODEL`, `ORCH_VOICE_DIR`, `ORCH_FFMPEG_BIN`; `ORCH_VOICE_LANGUAGE` (`sr` by
+    default, `auto` to let Whisper decide). Not set up, or failing: the voice message goes as a file, as before.
+  - **Cost**: nothing paid, no audio leaves the machine. Time on the server (48 cores, busy): about 10–13 s for a short
+    message — Whisper always works on 30 s of audio; a shorter window (`-ac`) was 3× faster but misheard words
+    ("čuššta pričim"), so it is not used. Not yet in groups (every voice message there would be written down to know
+    whether it was for the employee).
 - **What an employee writes arrives formatted**: their Markdown (bold, italics, strike, `code`, code blocks, links,
   headings, list items) is sent as Telegram's HTML (`telegramHtml`, `parse_mode: HTML`) — answers, their messages to a
   person, their questions. What Telegram cannot read, or what grows past its length once formatted, goes as it was

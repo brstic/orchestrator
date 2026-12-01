@@ -61,6 +61,8 @@ pnpm desktop            # opens the start screen: Connect to an office → paste
 
 For a room of your own (sessions on your computer) you also need tmux and the Claude Code CLI logged in. `node scripts/package.mjs` makes an installable app from the same checkout.
 
+**Voice messages on Telegram** (optional): on the server, `sh scripts/setup-voice.sh` once — it builds whisper.cpp and fetches its model (0.9 GB) into the office's data folder; needs ffmpeg, cmake and a C++ compiler (`docs/TELEGRAM.md`).
+
 **More members:** any owner can invite from **Menu → People**, or on the server: `pnpm office invite <name> --role owner|colleague|visitor`, `pnpm office role <name> <role>`, `pnpm office reinvite <name>`, `pnpm office revoke <name>`.
 
 Not tried yet on a real server with two people on two computers; it is covered by the automated suites on one machine (see `docs/STATUS.md`).

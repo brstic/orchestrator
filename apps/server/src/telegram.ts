@@ -233,6 +233,11 @@ export interface TelegramDeps {
   here?: (personId: string) => boolean;
   /** How often what was kept back is looked at again (default `HELD_SWEEP_MS`). */
   heldSweepMs?: number;
+  /**
+   * What was said in a voice message, as text (`speech.ts`); null when this office has no speech-to-text set up.
+   * Absent: voice messages go to the employee as files.
+   */
+  hear?: (audio: Buffer) => Promise<string | null>;
 }
 
 /** How often what was kept back while somebody was in the office is looked at again. */
@@ -531,16 +536,29 @@ export class Telegram {
     const photo = Array.isArray(m.photo) && m.photo.length ? m.photo[m.photo.length - 1] : null;
     const doc = m.document ?? m.video ?? m.audio ?? m.voice ?? null;
     const attach = photo ? { id: photo.file_id, name: `photo-${m.message_id}.jpg`, size: Number(photo.file_size ?? 0) } : doc ? { id: doc.file_id, name: String(doc.file_name ?? `${m.voice ? 'voice' : 'file'}-${m.message_id}${m.voice ? '.ogg' : ''}`), size: Number(doc.file_size ?? 0) } : null;
+    let said = text;
     if (attach) {
       try {
-        fileIds.push(await this.fetchFile(b, attach, as));
+        const data = await this.download(b, attach);
+        // A voice message is written down here and given as words — the employee cannot listen to it.
+        if ((m.voice || m.audio) && this.deps.hear) void this.call(this.token(b), 'sendChatAction', { chat_id: p.chatId, action: 'typing' }).catch(() => undefined);
+        const heard = m.voice || m.audio ? await this.hearVoice(b, data) : null;
+        if (heard === '') {
+          // Nothing said in it (or only what Whisper makes up from silence): said so, and nothing goes to the employee.
+          await this.send(b, p.chatId, '🎤 I could not hear anything in that voice message. Say it again?', Number(m.message_id) || null);
+          if (!text) return;
+        } else if (heard) {
+          said = `${text ? `${text}\n\n` : ''}(A voice message, written down by the office — a word may be misheard:) ${heard}`;
+          // What was understood, so the person sees it at once and can say it again if it was not.
+          void this.send(b, p.chatId, `🎤 ${heard}`, Number(m.message_id) || null).catch(() => undefined);
+        } else fileIds.push(this.keepFile(b, attach, data, as));
       } catch (e) {
         await this.send(b, p.chatId, `I could not take that file: ${(e as Error).message}`);
         if (!text) return;
       }
     }
-    if (!text && !fileIds.length) return;
-    await this.deliver(b, p, as, text || 'Look at this.', fileIds);
+    if (!said && !fileIds.length) return;
+    await this.deliver(b, p, as, said || 'Look at this.', fileIds);
   }
 
   private async paired(b: Bot, m: Record<string, any>, code: string): Promise<void> {
@@ -939,7 +957,7 @@ export class Telegram {
   // ───────────── helpers ─────────────
 
   private help(b: Bot): string {
-    return `I am ${this.nameOf(b.employeeId)}'s line to the office.\n\nWrite anything: it goes into their real Claude Code session, and their answer comes back here. Send a picture or a file and it goes to them too.${b.questions ? '\nTheir questions and permission requests come here with buttons; reply to a question to answer it in words.' : ''}\n\n/status — what they are doing now\n/help — this`;
+    return `I am ${this.nameOf(b.employeeId)}'s line to the office.\n\nWrite anything: it goes into their real Claude Code session, and their answer comes back here. Send a picture or a file and it goes to them too.${this.deps.hear ? ' Send a voice message and it is written down here and given to them as words (Serbian first).' : ''}${b.questions ? '\nTheir questions and permission requests come here with buttons; reply to a question to answer it in words.' : ''}\n\n/status — what they are doing now\n/help — this`;
   }
 
   private status(employeeId: string): string {
@@ -954,15 +972,39 @@ export class Telegram {
   }
 
   private async fetchFile(b: Bot, f: { id: string; name: string; size: number }, as: TelegramPerson): Promise<string> {
+    return this.keepFile(b, f, await this.download(b, f), as);
+  }
+
+  private async download(b: Bot, f: { id: string; name: string; size: number }): Promise<Buffer> {
     if (f.size > TELEGRAM_LIMITS.fileBytes) throw new Error('it is larger than 20 MB (Telegram lets a bot fetch no more)');
     const info = await this.call<{ file_path: string; file_size?: number }>(this.token(b), 'getFile', { file_id: f.id });
     const r = await fetch(`${this.deps.api}/file/bot${this.token(b)}/${info.file_path}`, { signal: AbortSignal.timeout(60_000) });
     if (!r.ok) throw new Error(`Telegram answered ${r.status}`);
     const data = Buffer.from(await r.arrayBuffer());
     if (!data.length) throw new Error('it is empty');
+    return data;
+  }
+
+  /** A file said to the employee: to their machine, as from the office's own window. */
+  private keepFile(b: Bot, f: { name: string }, data: Buffer, as: TelegramPerson): string {
     const said = this.deps.engine.saidFiles.begin(b.employeeId, { name: f.name, size: data.length }, as.id);
     this.deps.engine.saidFiles.append(b.employeeId, said.id, 0, data, as.id);
     return said.id;
+  }
+
+  /**
+   * A voice message as words; '' when nothing was said in it; null when there is no speech-to-text here or it failed
+   * (then it goes as a file, as before). "typing…" is shown while it is written down: a long message takes some seconds.
+   */
+  private async hearVoice(b: Bot, data: Buffer): Promise<string | null> {
+    if (!this.deps.hear) return null;
+    try {
+      const heard = await this.deps.hear(data);
+      return heard === null ? null : heard.trim();
+    } catch (e) {
+      this.deps.log('warn', `telegram: a voice message for ${this.nameOf(b.employeeId)} could not be written down: ${(e as Error).message}`);
+      return null;
+    }
   }
 
   /** A message from the bot; its id in that chat. */
