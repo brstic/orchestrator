@@ -37,3 +37,15 @@ test('only a real picture, not too large; words are one plain line', () => {
   assert.equal(cleanWords('x'.repeat(500)).length, MEMORIAL_LIMITS.wordsChars);
   assert.throws(() => a.get('nope'), /no such memorial/);
 });
+
+test('somebody who was never a member is remembered by their name alone: one per name, a name that is only a name', () => {
+  const a = new Memorials(memStore(), () => undefined);
+  const m = a.add({ id: null, name: '  Ana  ' }, '', 'owner');
+  assert.equal(m.memberId, null);
+  assert.equal(m.name, 'Ana');
+  assert.equal(a.add({ id: null, name: 'ana' }, 'Rest well', 'owner').id, m.id, 'the same name again changes the first');
+  assert.equal(a.add({ id: null, name: 'Iva' }, '', 'owner').memberId, null);
+  assert.equal(a.all().length, 2);
+  assert.throws(() => a.add({ id: null, name: '  ‏ ' }, '', 'owner'), /name/);
+  assert.equal(a.add({ id: null, name: 'x'.repeat(200) }, '', 'owner').name.length, 40);
+});

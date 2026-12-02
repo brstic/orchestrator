@@ -809,11 +809,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     // ── colleagues remembered in the office (docs/MEMORIAL.md) ──
     api.get('/memorials', async () => ({ memorials: memorials.all() }));
     api.post('/memorials', async (req) => {
-      const b = (req.body ?? {}) as { memberId?: string; words?: string };
-      const guest = guests.get(String(b.memberId ?? ''));
-      if (!guest) throw Object.assign(new Error('There is no such member.'), { statusCode: 404 });
-      const m = memorials.add({ id: guest.id, name: guest.name }, b.words, actorOf(req));
-      engine.core.audit(actorOf(req), 'memorial.put_up', m.id, { member: guest.name });
+      // A member ({memberId}), or somebody who was never one, by name alone ({name}): a grave and no room.
+      const b = (req.body ?? {}) as { memberId?: string; name?: string; words?: string };
+      const guest = b.memberId ? guests.get(String(b.memberId)) : null;
+      if (b.memberId && !guest) throw Object.assign(new Error('There is no such member.'), { statusCode: 404 });
+      const m = memorials.add(guest ? { id: guest.id, name: guest.name } : { id: null, name: String(b.name ?? '') }, b.words, actorOf(req));
+      engine.core.audit(actorOf(req), 'memorial.put_up', m.id, { name: m.name, member: !!guest });
       return { memorial: m };
     });
     api.patch('/memorials/:id', async (req) => ({ memorial: memorials.update(param(req, 'id'), ((req.body ?? {}) as { words?: string }).words) }));

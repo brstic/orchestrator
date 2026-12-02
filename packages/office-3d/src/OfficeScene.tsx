@@ -26,6 +26,7 @@ import { usePacedLoop } from './pace.ts';
 import { StableFrame } from './stable-frame.tsx';
 import { PartBatches } from './batch.tsx';
 import { Memorials, type MemorialView } from './Memorial.tsx';
+import { Graveyard } from './Graveyard.tsx';
 
 // Each part of the office is gone through by React again only when what it shows has changed. The office's state
 // changes many times a second while people work (and something always does); without this every such change
@@ -264,6 +265,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       {world.memberDesks.length > 0 && <Desks desks={world.memberDesks} seats={memberSeats} subscribe={props.subscribeScreen} />}
       <Zones world={world} zones={props.zones} onOpen={props.onOpenProject} />
       {!!props.memorials?.length && <Memorials world={world} memorials={props.memorials} quality={props.quality} />}
+      {!!props.memorials?.length && <Graveyard world={world} memorials={props.memorials} quality={props.quality} />}
       <Documents world={world} docs={props.docs} onOpen={props.onOpenDocs} />
       <TV world={world} tv={props.tv} frames={props.tvFrames} onOpen={props.onOpenTv} />
       <Vault world={world} onOpen={props.onOpenVault} />

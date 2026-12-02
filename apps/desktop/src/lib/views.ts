@@ -35,7 +35,7 @@ let lastOffice: { layout: OfficeState['layout']; key: string; value: OfficeWithR
 export function officeWithRooms(s: OfficeState, unlocked: string[]): OfficeWithRooms | null {
   if (!s.layout) return null;
   // Remembered colleagues (docs/MEMORIAL.md): their rooms stay, dark and locked, with the memorial at the door.
-  const kept = new Set(s.memorials.map((m) => m.memberId));
+  const kept = new Set(s.memorials.flatMap((m) => (m.memberId ? [m.memberId] : [])));
   const personal = Object.values(s.hosts)
     .filter((h) => !!h.memberId && (h.status !== 'revoked' || kept.has(h.memberId)))
     .sort((a, b) => a.enrolledAt.localeCompare(b.enrolledAt) || a.id.localeCompare(b.id));

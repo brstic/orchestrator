@@ -4,7 +4,7 @@ _Last updated: 2026-12-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**Remembering a colleague** (2026-12-02, [MEMORIAL.md](MEMORIAL.md)): an owner puts up a memorial for a member who left — their room kept and locked, their picture, candles, flowers and a plate at its door. Checked with unit tests and captures from a development office; not with the UI suite.
+**Remembering a colleague** (2026-12-02, [MEMORIAL.md](MEMORIAL.md)): an owner puts up a memorial for a member who left — their room kept and locked, their picture, candles, flowers and a plate at its door; and a grave for everybody remembered in a little graveyard outside, on the floor round the building (names alone too). Checked with unit tests and captures from a development office; not with the UI suite.
 
 **Voice messages on Telegram** (2026-12-01): written down on the server by whisper.cpp (`large-v3-turbo-q8_0`, Serbian, Latin script; `speech.ts`, `scripts/setup-voice.sh`, set up on the server in `~/.orchestrator-office/server/voice`). Checked on the server with two real voice messages of the owner's: "Kaži mi, il čuješ šta pričam sad?" (about 11 s, the server busy), and a silent one that Whisper alone turned into "Hvala što pratite kanal." — now said to be silence. Private chats only. [TELEGRAM.md](TELEGRAM.md).
 

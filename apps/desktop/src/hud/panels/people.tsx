@@ -327,10 +327,13 @@ function OwnerAccess({ here }: { here: Set<string> }) {
 function Remembered({ busy, run }: { busy: boolean; run: <T>(fn: () => Promise<T>, ok?: string) => Promise<T | undefined> }) {
   const memorials = useOffice((s) => s.memorials);
   const [words, setWords] = useState<Record<string, string>>({});
-  if (!memorials.length) return null;
+  const [someone, setSomeone] = useState('');
   return (
     <div>
-      <div className="section-title">Remembered ({memorials.length})</div>
+      <div className="section-title">Remembered{memorials.length ? ` (${memorials.length})` : ''}</div>
+      <div className="small faint" style={{ marginBottom: 6 }}>
+        Everybody remembered has a grave in the little graveyard outside; a member also keeps their room, with their picture and candles at its door.
+      </div>
       {memorials.map((m) => (
         <div key={m.id} className="col" style={{ padding: '6px 0', gap: 6 }} data-memorial={m.name}>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -369,6 +372,20 @@ function Remembered({ busy, run }: { busy: boolean; run: <T>(fn: () => Promise<T
           </form>
         </div>
       ))}
+      <form
+        className="row"
+        style={{ gap: 6, paddingTop: 6 }}
+        onSubmit={(ev) => {
+          ev.preventDefault();
+          const name = someone.trim();
+          if (name) void run(() => api('POST', '/memorials', { name, words: 'Forever in our hearts' }), `${name} has a grave outside`).then(() => setSomeone(''));
+        }}
+      >
+        <input className="grow" maxLength={40} value={someone} placeholder="Somebody who was not a member: their name" aria-label="Remember somebody by name" onChange={(ev) => setSomeone(ev.target.value)} />
+        <Button small type="submit" disabled={busy || !someone.trim()}>
+          Remember
+        </Button>
+      </form>
     </div>
   );
 }

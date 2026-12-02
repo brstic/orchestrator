@@ -1874,8 +1874,9 @@ export interface RadioSettings {
  */
 export interface Memorial {
   id: ID;
-  /** The member remembered (a guest's id): their room is the one that stays. */
-  memberId: ID;
+  /** The member remembered (a guest's id): their room is the one that stays. Null for somebody remembered by name
+   *  alone (never a member of this office): a grave, no room. */
+  memberId: ID | null;
   name: string;
   /** What the plaque says. */
   words: string;
@@ -1885,7 +1886,7 @@ export interface Memorial {
   by: string;
 }
 
-export const MEMORIAL_LIMITS = { wordsChars: 160, photoBytes: 1_500_000 } as const;
+export const MEMORIAL_LIMITS = { nameChars: 40, wordsChars: 160, photoBytes: 1_500_000 } as const;
 
 export interface RadioNow {
   /** One of the office's saved stations, as it was when it was switched on. */

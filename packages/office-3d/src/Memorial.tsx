@@ -7,7 +7,8 @@ import type { Quality } from './types.ts';
 
 /** A colleague remembered in the office, as the scene draws it (docs/MEMORIAL.md). */
 export interface MemorialView {
-  memberId: string;
+  /** The member remembered; null for somebody remembered by name alone (a grave, no room). */
+  memberId: string | null;
   name: string;
   words: string;
   /** Their picture, as an address a window can load (a blob: URL); null while there is none. */
@@ -55,7 +56,7 @@ export function Memorials({ world, memorials, quality }: { world: World; memoria
   return (
     <>
       {memorials.map((m) => {
-        const room = world.memberRooms.find((r) => r.memberId === m.memberId);
+        const room = m.memberId ? world.memberRooms.find((r) => r.memberId === m.memberId) : undefined;
         return room ? <Shrine key={m.memberId} memorial={{ ...m, color: m.color ?? room.color }} spot={memorialSpot(room, world.solids)} quality={quality} /> : null;
       })}
     </>

@@ -29,6 +29,19 @@ export function cleanWords(input: unknown): string {
   return words || 'Forever in our hearts';
 }
 
+/** A name remembered without a member: one line of plain text, not empty. */
+export function cleanName(input: unknown): string {
+  const name = String(input ?? '')
+    .normalize('NFKC')
+    .replace(/[\u0000-\u001f\u007f\p{Cf}]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MEMORIAL_LIMITS.nameChars)
+    .trim();
+  if (!name) throw Object.assign(new Error('Whom to remember: a name is needed.'), { statusCode: 400 });
+  return name;
+}
+
 /**
  * The colleagues remembered in the office (docs/MEMORIAL.md): one memorial per member, its picture kept beside it in
  * the office's store. Changes are told to every window (`onChange`).
@@ -54,11 +67,15 @@ export class Memorials {
     return m;
   }
 
-  /** Put one up for a member (or change its words, when there is one already). */
-  add(member: { id: string; name: string }, words: unknown, by: string): Memorial {
-    const had = this.list.find((x) => x.memberId === member.id);
+  /**
+   * Put one up for a member, or for somebody by name alone (`id` null); when there is one already for them, its words
+   * change.
+   */
+  add(member: { id: string | null; name: string }, words: unknown, by: string): Memorial {
+    const name = member.id ? member.name : cleanName(member.name);
+    const had = this.list.find((x) => (member.id ? x.memberId === member.id : !x.memberId && x.name.toLowerCase() === name.toLowerCase()));
     if (had) return this.update(had.id, words);
-    const m: Memorial = { id: newId(), memberId: member.id, name: member.name, words: cleanWords(words), photo: 0, createdAt: nowIso(), by };
+    const m: Memorial = { id: newId(), memberId: member.id, name, words: cleanWords(words), photo: 0, createdAt: nowIso(), by };
     this.list = [...this.list, m];
     this.save();
     return m;
