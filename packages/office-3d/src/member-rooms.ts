@@ -19,6 +19,8 @@ export interface MemberHost {
   prefs?: MemberRoomPrefs | null;
   /** The member is not in the office right now: their room stands where it is, dark and locked. */
   locked?: boolean;
+  /** The member is remembered here (docs/MEMORIAL.md): gone, their room stays, locked, with the memorial at its door. */
+  memorial?: boolean;
   /**
    * The member closed their room to everyone else (and this window is someone else's): the lights are on and the
    * employees at work, but the door is shut — nobody walks in. In the member's own window this is never set.
@@ -42,6 +44,8 @@ export interface MemberRoom {
   locked: boolean;
   /** The member closed their room to everyone else: lit and at work, and no way in for whoever looks at this window. */
   closed: boolean;
+  /** The member is remembered here: the memorial stands at the door (docs/MEMORIAL.md). */
+  memorial: boolean;
   /** The wall of the building the room is attached to. */
   side: MemberSide;
   /** Id of the room in the effective layout: `m:<hostId>`. */
@@ -312,6 +316,7 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost): { room: MemberRoom;
     memberName: host.memberName,
     title: prefs.title?.trim() ? prefs.title.trim().toUpperCase() : memberRoomTitle(host.memberName),
     locked: host.locked === true,
+    memorial: host.memorial === true,
     closed: host.closed === true && host.locked !== true,
     side: slot.side,
     roomId,

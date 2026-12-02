@@ -241,6 +241,9 @@ Clients of the office talk to the employees they rent at `<address>/rent` (`docs
 - **Two switches reach further, and are off by default**: *Anywhere* takes the folder fence away (the whole machine and servers; the office's own files stay fenced), *Never waits* lets what the other switches allow run without the owner's approval, the high-risk hold included — the owner's per-employee choice, audited as `rent.allowed_unasked` (`DECISIONS.md`, 2026-11-16).
 - **A rented employee is walled and fenced**: they reach only the employees of the same client (`reaches`), are given only a fixed set of the office's tools (no vault, no memory unless the owner allows; no board, lessons, hiring), and on their machine every tool call is checked against their folders and the owner's switches (`rentFence`) — changed live. The command check reads the paths a command writes out; it is not a sandbox (`RENT.md`, "Limits"). The office's own-files fence and the high-risk gate stay in front of it as for everyone.
 
+## Memorials
+A memorial's picture is uploaded by an owner only, checked by its first bytes (JPEG, PNG, WebP), at most 1.5 MB, kept in the office's store and sent back with its own type and `nosniff`; anybody in the office may see it. The words are one line of plain text (control and format characters removed), drawn on a canvas, never as HTML. A memorial gives back no access: a revoked member's room is drawn, nothing of theirs is let in (`docs/MEMORIAL.md`).
+
 ## Telegram bots
 An employee's bot (`docs/TELEGRAM.md`) is a way to **talk** to them, not a terminal: what comes in is delivered as a message from the person, through the same delivery, deny rules, high-risk gate and permission prompts as *Talk*.
 - **The token** is sealed with the vault key (AES-256-GCM, kv `telegram.bots`), sent once from the window and never returned to a window, an event, an error (Telegram's errors are redacted) or a log.

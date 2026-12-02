@@ -1,5 +1,6 @@
 import { PageViews } from './page-view.ts';
 import { Characters } from './characters.ts';
+import { Memorials } from './memorials.ts';
 import { Door, inviteCode } from './door.ts';
 import { Guests, whoIs, type Who } from './guests.ts';
 import { Invites, inviteLink, invitePage } from './invites.ts';
@@ -209,6 +210,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   clients.attach(engine);
   const characters = new Characters(engine);
   clients.characters = characters;
+  const memorials = new Memorials(store, (list) => clients.memorials(list));
+  clients.memorialsNow = () => memorials.all();
   // The office's hi-fi: what is on is told to every window, and follows the list of stations when an owner edits it.
   // The arcade's shelf: the games the members brought, kept with the office (docs/ARCADE.md).
   const shelf = new ArcadeShelf(path.join(opts.dataDir, 'arcade'), () => clients.arcadeChanged());
@@ -803,6 +806,34 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return { text: station?.nowPlayingUrl ? await nowPlaying(station.nowPlayingUrl, { insideToo: door?.status().open !== true }) : null };
     });
     // The hi-fi plays for the whole office. Owners and colleagues switch it (`access.ts`); the station is one of the saved ones.
+    // ── colleagues remembered in the office (docs/MEMORIAL.md) ──
+    api.get('/memorials', async () => ({ memorials: memorials.all() }));
+    api.post('/memorials', async (req) => {
+      const b = (req.body ?? {}) as { memberId?: string; words?: string };
+      const guest = guests.get(String(b.memberId ?? ''));
+      if (!guest) throw Object.assign(new Error('There is no such member.'), { statusCode: 404 });
+      const m = memorials.add({ id: guest.id, name: guest.name }, b.words, actorOf(req));
+      engine.core.audit(actorOf(req), 'memorial.put_up', m.id, { member: guest.name });
+      return { memorial: m };
+    });
+    api.patch('/memorials/:id', async (req) => ({ memorial: memorials.update(param(req, 'id'), ((req.body ?? {}) as { words?: string }).words) }));
+    api.put('/memorials/:id/photo', async (req) => {
+      const data = String(((req.body ?? {}) as { data?: string }).data ?? '').replace(/^data:[^,]*,/, '');
+      const m = memorials.setPhoto(param(req, 'id'), Buffer.from(data, 'base64'));
+      engine.core.audit(actorOf(req), 'memorial.photo', m.id, { member: m.name });
+      return { memorial: m };
+    });
+    api.get('/memorials/:id/photo', async (req, reply) => {
+      const photo = memorials.photo(param(req, 'id'));
+      if (!photo) throw Object.assign(new Error('No picture yet.'), { statusCode: 404 });
+      reply.header('content-type', photo.type).header('x-content-type-options', 'nosniff').header('cache-control', 'private, max-age=300');
+      return reply.send(photo.data);
+    });
+    api.delete('/memorials/:id', async (req) => {
+      const m = memorials.remove(param(req, 'id'));
+      engine.core.audit(actorOf(req), 'memorial.taken_down', m.id, { member: m.name });
+      return { ok: true };
+    });
     api.get('/radio', async () => ({ radio: hifi.current }));
     api.post('/radio/play', async (req) => {
       const who = whoOf(req);

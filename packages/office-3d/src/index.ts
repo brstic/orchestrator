@@ -16,3 +16,4 @@ export type { TalkMark } from './TalkMarks.tsx';
 export { CEO_LOOK, defaultLook, filledLook } from './looks.ts';
 export { paceView, powerSaving, isWarm } from './pace.ts';
 export type { PowerSaving } from './pace.ts';
+export { memorialSpot, type MemorialView } from './Memorial.tsx';

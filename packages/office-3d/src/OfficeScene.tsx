@@ -25,6 +25,7 @@ import { CityWalkers } from './city/CityWalkers.tsx';
 import { usePacedLoop } from './pace.ts';
 import { StableFrame } from './stable-frame.tsx';
 import { PartBatches } from './batch.tsx';
+import { Memorials, type MemorialView } from './Memorial.tsx';
 
 // Each part of the office is gone through by React again only when what it shows has changed. The office's state
 // changes many times a second while people work (and something always does); without this every such change
@@ -107,6 +108,8 @@ export interface OfficeSceneProps {
   board: BoardView;
   wall: WallView;
   ceo: CeoView;
+  /** Colleagues remembered in the office: their picture, candles and flowers at their room's door (docs/MEMORIAL.md). */
+  memorials?: MemorialView[];
   /** Usage clocks for members' rooms: by member computer (host id), that member's Claude accounts. */
   memberClocks?: Record<string, UsageClockView[]>;
   /** What the meeting-room whiteboard says (the running meeting or the last decision), and what a click on it opens. */
@@ -260,6 +263,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       <Desks desks={core.layout.desks} seats={seats} subscribe={props.subscribeScreen} />
       {world.memberDesks.length > 0 && <Desks desks={world.memberDesks} seats={memberSeats} subscribe={props.subscribeScreen} />}
       <Zones world={world} zones={props.zones} onOpen={props.onOpenProject} />
+      {!!props.memorials?.length && <Memorials world={world} memorials={props.memorials} quality={props.quality} />}
       <Documents world={world} docs={props.docs} onOpen={props.onOpenDocs} />
       <TV world={world} tv={props.tv} frames={props.tvFrames} onOpen={props.onOpenTv} />
       <Vault world={world} onOpen={props.onOpenVault} />

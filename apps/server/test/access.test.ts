@@ -303,3 +303,15 @@ test('the Rent portal is the owners\': what a client writes, what is said back, 
   assert.equal(call(jovan, 'POST', '/rent/clients', { name: 'x' }), false);
   assert.equal(call(jovan, 'GET', '/rent/clients/c-1/chats/e-shared'), false);
 });
+
+test('a colleague remembered in the office: everybody sees it; only an owner puts it up, changes it or takes it down (docs/MEMORIAL.md)', () => {
+  for (const who of [root, vera, ana, mila]) {
+    assert.equal(call(who, 'GET', '/memorials'), true, who.name);
+    assert.equal(call(who, 'GET', '/memorials/m1/photo'), true, who.name);
+  }
+  for (const [method, route] of [['POST', '/memorials'], ['PATCH', '/memorials/m1'], ['PUT', '/memorials/m1/photo'], ['DELETE', '/memorials/m1']] as const) {
+    assert.equal(call(vera, method, route, {}), true, `${method} ${route} as an owner`);
+    assert.equal(call(ana, method, route, {}), false, `${method} ${route} as a colleague`);
+    assert.equal(call(mila, method, route, {}), false, `${method} ${route} as a visitor`);
+  }
+});

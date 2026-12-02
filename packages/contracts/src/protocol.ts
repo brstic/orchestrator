@@ -22,6 +22,7 @@ import type {
   PerformanceStat,
   Project,
   RadioNow,
+  Memorial,
   RentFence,
   ServiceProvider,
   Question,
@@ -495,6 +496,8 @@ export type ServerToClient =
   | { t: 'knocks'; knocks: KnockView[] }
   /** What the office's hi-fi is playing (null: it is off). Sent to everyone when they come in and whenever it changes. */
   | { t: 'radio'; radio: RadioNow | null }
+  /** The colleagues remembered in the office (docs/MEMORIAL.md): told to everyone when they come in and when it changes. */
+  | { t: 'memorials'; memorials: Memorial[] }
   | { t: 'said'; from: ChatFrom; text: string; ts: string }
   /** What was said in the office lately, for someone who has just walked in. */
   | { t: 'chat.history'; lines: Array<{ from: ChatFrom; text: string; ts: string; emote?: boolean }> }

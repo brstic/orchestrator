@@ -79,6 +79,13 @@ const RULES: Rule[] = [
   rule('POST', '/arcade/games', 'work'),
   rule('POST', '/arcade/games/:id/data', 'work'),
   rule('DELETE', '/arcade/games/:id', 'work'),
+  // Colleagues remembered in the office (docs/MEMORIAL.md): everyone who comes in sees them; putting one up is an owner's.
+  rule('GET', '/memorials', 'read'),
+  rule('GET', '/memorials/:id/photo', 'read'),
+  rule('POST', '/memorials', 'admin'),
+  rule('PATCH', '/memorials/:id', 'admin'),
+  rule('PUT', '/memorials/:id/photo', 'admin'),
+  rule('DELETE', '/memorials/:id', 'admin'),
   rule('POST', '/radio/play', 'work'),
   rule('POST', '/radio/stop', 'work'),
   // How much of each Claude account is used (the clocks): for those who work here. Whose account it is, is told only to those who may work on that machine.

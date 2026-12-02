@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { eventFor, mayCall, mayDrive, mayReadMessage, mayReadQuestion, mayReadRoutine, maySee, shownTo, stateFor } from './access.ts';
 import { VOICE_FRAMES_PER_SECOND, hears, validFrame } from './voice.ts';
-import type { AgentRequest, AgentRpc, AgentToServer, ClientToServer, EntityKind, KnockView, Notification, OrchestratorEvent, OutsideAt, PersonPresence, RadioNow, ServerToAgent, ServerToClient } from '@orchestrator/contracts';
+import type { AgentRequest, AgentRpc, AgentToServer, ClientToServer, EntityKind, KnockView, Memorial, Notification, OrchestratorEvent, OutsideAt, PersonPresence, RadioNow, ServerToAgent, ServerToClient } from '@orchestrator/contracts';
 import type { Characters } from './characters.ts';
 import { hueOf, type Who } from './guests.ts';
 import { AUTONOMY_LEVELS, PROTOCOL_VERSION, ROLE_CATALOGUE, apart, cleanOutside, isAutonomyLevel, isEmote, matchRole, notificationFor, nowIso, roleByKey } from '@orchestrator/contracts';
@@ -540,6 +540,12 @@ export class ClientHub {
     this.arcadeTimer.unref();
   }
 
+  /** The colleagues remembered in the office (docs/MEMORIAL.md): told to everyone, now and when they walk in. */
+  memorialsNow: () => Memorial[] = () => [];
+  memorials(list: Memorial[]): void {
+    this.broadcast({ t: 'memorials', memorials: list });
+  }
+
   private onAir: RadioNow | null = null;
   radio(now: RadioNow | null): void {
     this.onAir = now;
@@ -621,6 +627,7 @@ export class ClientHub {
     if (this.atDoor.length && this.answers(conn)) this.send(id, { t: 'knocks', knocks: this.atDoor });
     // Always said, also when it is off: a window that comes back after the office restarted must not go on playing.
     this.send(id, { t: 'radio', radio: this.onAir });
+    this.send(id, { t: 'memorials', memorials: this.memorialsNow() });
     this.send(id, this.arcadeNow());
 
     ws.on('message', (data) => {

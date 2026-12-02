@@ -111,6 +111,7 @@ function OwnerAccess({ here }: { here: Set<string> }) {
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const memorials = useOffice((s) => s.memorials);
   const load = () =>
     api<Sharing>('GET', '/sharing').then((s) => {
       setSharing(s);
@@ -263,6 +264,11 @@ function OwnerAccess({ here }: { here: Set<string> }) {
             >
               {g.hasPassword ? 'Password ✓' : 'Password…'}
             </Button>
+            {!memorials.some((m) => m.memberId === g.id) && (
+              <Button small variant="ghost" disabled={busy} title={`${g.name} has left: keep their room in the office, with their picture, candles and flowers at the door`} onClick={() => void run(() => api('POST', '/memorials', { memberId: g.id, words: 'Forever in our hearts' }), `${g.name} is remembered in the office`)}>
+                Remember…
+              </Button>
+            )}
             <Button small variant="ghost" disabled={busy} onClick={() => void ask({ title: `Take away ${g.name}'s access?`, body: 'They are disconnected at once and their invitation stops working.', ok: 'Take away access', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/guests/${g.id}`), `${g.name} can no longer come in`); })}>
               Revoke…
             </Button>
@@ -309,8 +315,74 @@ function OwnerAccess({ here }: { here: Set<string> }) {
           </div>
         ))}
       </div>
+      <Remembered busy={busy} run={run} />
     </div>
   );
+}
+
+/**
+ * Colleagues who left and are remembered in the office (docs/MEMORIAL.md): their room stays, dark and locked, and in
+ * front of its door their picture, candles, flowers and a plate with a few words. Kept when their access is taken away.
+ */
+function Remembered({ busy, run }: { busy: boolean; run: <T>(fn: () => Promise<T>, ok?: string) => Promise<T | undefined> }) {
+  const memorials = useOffice((s) => s.memorials);
+  const [words, setWords] = useState<Record<string, string>>({});
+  if (!memorials.length) return null;
+  return (
+    <div>
+      <div className="section-title">Remembered ({memorials.length})</div>
+      {memorials.map((m) => (
+        <div key={m.id} className="col" style={{ padding: '6px 0', gap: 6 }} data-memorial={m.name}>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span className="strong">🕯 {m.name}</span>
+            <span className="small faint grow">{m.photo ? 'with their picture' : 'no picture yet: their colour and initial stand in the frame'}</span>
+            <label className="btn btn-default btn-sm" style={{ cursor: busy ? 'default' : 'pointer' }}>
+              {m.photo ? 'Change picture…' : 'Add picture…'}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                disabled={busy}
+                onChange={(ev) => {
+                  const file = ev.target.files?.[0];
+                  ev.target.value = '';
+                  if (file) void run(async () => api('PUT', `/memorials/${m.id}/photo`, { data: await portraitOf(file) }), 'Their picture is in the frame');
+                }}
+              />
+            </label>
+            <Button small variant="ghost" disabled={busy} onClick={() => void ask({ title: `Take down ${m.name}'s memorial?`, body: 'The picture, the candles and the flowers go; their room goes with them if they no longer have access.', ok: 'Take it down', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/memorials/${m.id}`), 'Taken down'); })}>
+              Take down…
+            </Button>
+          </div>
+          <form
+            className="row"
+            style={{ gap: 6 }}
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              void run(() => api('PATCH', `/memorials/${m.id}`, { words: words[m.id] ?? m.words }), 'The plate says it now');
+            }}
+          >
+            <input className="grow" maxLength={160} value={words[m.id] ?? m.words} aria-label={`Words for ${m.name}`} onChange={(ev) => setWords({ ...words, [m.id]: ev.target.value })} />
+            <Button small type="submit" disabled={busy || (words[m.id] ?? m.words) === m.words}>
+              Save words
+            </Button>
+          </form>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A picture made small enough for the frame (at most 720 px, JPEG), as base64. */
+async function portraitOf(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 720 / Math.max(bitmap.width, bitmap.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bitmap.width * scale);
+  c.height = Math.round(bitmap.height * scale);
+  c.getContext('2d')!.drawImage(bitmap, 0, 0, c.width, c.height);
+  bitmap.close();
+  return c.toDataURL('image/jpeg', 0.86);
 }
 
 registerPanel('people', AccessPanel);

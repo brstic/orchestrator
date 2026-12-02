@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { hearTableNews } from '../arcade/net.ts';
 import { mayOpenPanel } from './visitor-panels.ts';
 import type { Appearance,
+  Memorial,
   ArcadeGame,
   ArcadeTable,
   EmoteName,
@@ -130,6 +131,8 @@ export interface OfficeState {
   docs: ById<DocListing>;
   /** The office's hi-fi, as the office says it is: what is on for everyone, since when and who switched it. Null: it is off. */
   hifi: RadioNow | null;
+  /** The colleagues remembered in the office (docs/MEMORIAL.md): their rooms stay, with their picture and candles at the door. */
+  memorials: Memorial[];
   /** The arcade as the office has it: the games on its shelf, and the games being played that others may join. */
   arcade: { games: ArcadeGame[]; tables: ArcadeTable[] };
   /**
@@ -442,6 +445,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
   control: {},
   docs: {},
   hifi: null,
+  memorials: [],
   arcade: { games: [], tables: [] },
   radio: { stationId: null, name: null, status: 'idle', error: null, nowPlaying: null },
   tv: { on: false, goto: null, page: null },
@@ -712,6 +716,9 @@ function handle(msg: ServerToClient): void {
     case 'arcade.key':
     case 'arcade.closed':
       hearTableNews(msg);
+      break;
+    case 'memorials':
+      useOffice.setState({ memorials: msg.memorials });
       break;
     case 'radio':
       // The office's hi-fi was switched (or this window has just come in): `lib/radio.ts` plays what it says.

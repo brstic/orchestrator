@@ -17,6 +17,7 @@ import { RadioNotice } from './hud/radio-bits.tsx';
 import { TvLayer } from './hud/tv.tsx';
 import { PanelHost } from './hud/panels/index.tsx';
 import './hud/panels/all.ts';
+import { useMemorialViews } from './lib/memorials.ts';
 
 function typing(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
@@ -336,6 +337,7 @@ export function App() {
   const award = useMemo(() => awardView(s.company, s.employees), [s.company?.employeeOfMonth, s.employees]); // eslint-disable-line react-hooks/exhaustive-deps
   const zones = useMemo(() => zoneViews(s, office), [s.layout, s.employees, s.projects, s.tasks, office]); // eslint-disable-line react-hooks/exhaustive-deps
   const clocks = useMemo(() => memberClocks(s), [s.accounts, s.hosts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const memorials = useMemorialViews();
   const ceo = useMemo(() => ceoView(s), [s.company, s.projects, s.tasks, s.questions, s.employees, s.accounts, s.hosts, s.settings?.companyName]); // eslint-disable-line react-hooks/exhaustive-deps
   // The folders on a desk stand for real files: one stack per employee whose folder has Markdown documents.
   const docViews = useMemo(
@@ -459,6 +461,7 @@ export function App() {
           wall={wall}
           ceo={ceo}
           memberClocks={clocks}
+          memorials={memorials}
           whiteboard={whiteboard}
           onOpenMeeting={on.openMeeting}
           surroundings={surroundingsOf(s.settings.surroundings)}

@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-02
+- **A colleague who left can be remembered in the office** (Menu → People → *Remember…*, owners): their room stays, locked, with "In memoriam" on its sign, and at its door their picture in a black frame, candles, flowers and a plate with their name and a few words ([MEMORIAL.md](MEMORIAL.md); `memorials.test.ts`, `access.test.ts`, `memorial-room.test.ts`).
+
 ## 2026-12-01
 - **Voice messages on Telegram**: written down on the office's own machine (whisper.cpp, Serbian, in Latin script), given to the employee as words, and what was understood is shown back to the person; silence is said to be silence. Set up with `scripts/setup-voice.sh` (`speech.test.ts`, `59-telegram.test.ts`).
 - **Fixed: a session stood for hours in front of "Accessing workspace… Yes, I trust this folder"** while the office believed it had answered: pressed a second after the start, before Claude Code took keys, the answer was lost, and nobody looked again; the owner's Telegram messages waited behind it. The office now looks again a moment after it answers and answers again (three times, then a person is asked) (`54-start-prompts.test.ts`, failed before).

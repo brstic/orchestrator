@@ -1868,6 +1868,25 @@ export interface RadioSettings {
  * What the office's hi-fi is playing right now, for everyone in the office. Kept by the server in memory: after a
  * restart the hi-fi is off. Each window plays the stream itself; the office only says what is on.
  */
+/**
+ * A colleague who left, remembered in the office (docs/MEMORIAL.md): their room stays where it stood, dark and locked,
+ * and in front of its door stand their picture, candles and flowers, with a few words. Put up by an owner.
+ */
+export interface Memorial {
+  id: ID;
+  /** The member remembered (a guest's id): their room is the one that stays. */
+  memberId: ID;
+  name: string;
+  /** What the plaque says. */
+  words: string;
+  /** The picture's version: 0 while there is none (then their colour and initial stand in the frame). */
+  photo: number;
+  createdAt: ISODate;
+  by: string;
+}
+
+export const MEMORIAL_LIMITS = { wordsChars: 160, photoBytes: 1_500_000 } as const;
+
 export interface RadioNow {
   /** One of the office's saved stations, as it was when it was switched on. */
   station: RadioStation;
