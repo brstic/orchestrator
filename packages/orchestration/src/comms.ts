@@ -194,6 +194,21 @@ interface HookPending {
  * Nothing here reports success early: a delivery is `sent` when it was handed
  * to the runtime and `confirmed` only when the runtime acknowledged it.
  */
+/**
+ * The answer is this choice: its label, or its label and then why ("Run it once. I read the script: …" — a manager
+ * says why it decided). Another choice that only starts with the same words is not it.
+ */
+export function chose(label: string, answer: string | null | undefined): boolean {
+  const a = (answer ?? '').trim();
+  if (!label || !a.toLowerCase().startsWith(label.toLowerCase())) return false;
+  return a.length === label.length || /^[\s.,;:!—–-]/.test(a.slice(label.length));
+}
+
+/** Which of the choices the answer is: the longest label it is ("Run it once with delete" is not "Run it once"). */
+export function choiceOf<T extends { label: string }>(options: T[], answer: string | null | undefined): T | undefined {
+  return options.filter((o) => chose(o.label, answer)).sort((a, b) => b.label.length - a.label.length)[0];
+}
+
 export class Comms {
   private eng: Engine;
   private queue = new Map<string, Delivery[]>();
@@ -806,11 +821,11 @@ export class Comms {
     // An owner chose the release: it goes through, for an hour (set before the answer reaches them).
     // (Or a manager the boss lets act as them.)
     const asBoss = (!by && caller.owner) || (!!by && this.eng.tasks.managersAsBoss());
-    if (q.kind === 'deployment' && asBoss && q.employeeId && this.eng.release.on() && q.options.some((o) => o.releases && o.label === q.answer)) {
+    if (q.kind === 'deployment' && asBoss && q.employeeId && this.eng.release.on() && choiceOf(q.options, q.answer)?.releases) {
       q.releaseOpened = this.eng.release.grant(q.employeeId, 60, by ? `${by.name} (the manager, in the boss's place)` : actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '')).until;
     }
     // An owner chose to let them approve in their place.
-    if (!by && caller.owner && q.employeeId && q.kind !== 'permission' && q.options.some((o) => o.standsIn && o.label === q.answer)) {
+    if (!by && caller.owner && q.employeeId && q.kind !== 'permission' && choiceOf(q.options, q.answer)?.standsIn) {
       q.standInUntil = this.eng.tasks.standIn(q.employeeId, 4, actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '')).until;
     }
     this.core.put('question', q);

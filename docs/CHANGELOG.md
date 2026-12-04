@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-04
+- **Fixed: a choice answered with why after it opened nothing** — a manager wrote "Run read + delete once. I read t635.sh …" and the release stayed shut: the answer had to be the label alone. Now the label and then why is that choice (the longest label it is) (`manager-approves.test.ts`, failed before).
 - **A Project Manager can act as the boss** (Settings → Employees → *Project managers act as me*): it decides its team's deployment questions (its yes opens the release gate) and permission requests, gives the verdict on any release, and on the boss's spoken yes ("može") may release its own work; what waited for the boss goes to it when it is switched on ([TASKS.md](TASKS.md); `manager-approves.test.ts`, failed before).
 
 ## 2026-12-02

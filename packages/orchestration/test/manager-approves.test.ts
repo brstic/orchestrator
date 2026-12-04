@@ -256,7 +256,8 @@ test("the boss lets managers act as them (the owner, 2026-12-04: \"the PM should
   const q = deploy();
   assert.equal(q.managerId, o.mia.id);
   assert.equal(o.eng.release.decide(o.alex, "ssh prod.example 'bash -s' < check.sh", 'x').allow, false);
-  const a = await o.eng.comms.answerAsManager(o.mia, q.id, { answer: 'Run it once' });
+  // (Its choice, then why — as a manager writes it: "Run it once. I read the script: …".)
+  const a = await o.eng.comms.answerAsManager(o.mia, q.id, { answer: 'Run it once. I read the script: it only counts.' });
   assert.ok(a.releaseOpened, "the manager's yes opens the release, as the boss's would");
   assert.equal(o.eng.release.decide(o.alex, "ssh prod.example 'bash -s' < check.sh", 'x').allow, true);
 
@@ -287,4 +288,14 @@ test("a manager acting as the boss may do anything on the boss's spoken yes: its
   // Not for an employee who is not a manager.
   o.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'x' }, toEmployeeId: o.zed.id, body: 'može', fromOwner: true, channel: 'telegram' } as any);
   assert.throws(() => o.eng.tasks.standInOnWord(o.zed), /No word of an owner/);
+});
+
+test('an answer is the choice it names, with why after it — the longest label it is', async () => {
+  const { choiceOf } = await import('../src/comms.ts');
+  const opts = [{ label: 'Run it once' }, { label: 'Run it once with delete' }, { label: "Don't run" }];
+  assert.equal(choiceOf(opts, 'Run it once')?.label, 'Run it once');
+  assert.equal(choiceOf(opts, 'Run it once. I read it.')?.label, 'Run it once');
+  assert.equal(choiceOf(opts, 'Run it once with delete — the 8 ids only')?.label, 'Run it once with delete');
+  assert.equal(choiceOf(opts, 'Run it onceagain'), undefined);
+  assert.equal(choiceOf(opts, 'No.'), undefined);
 });
