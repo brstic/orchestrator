@@ -1,10 +1,10 @@
-import type { AgentSession, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption } from '@orchestrator/contracts';
+import type { AgentSession, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchestrator/contracts';
 import { correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, truncate } from '@orchestrator/contracts';
 import { xpForAssist } from '@orchestrator/game-systems';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { answerPrompt, messagePrompt } from './prompts.ts';
-import { MANAGER_ANSWERS } from './tasks.ts';
+import { BOSS_ANSWERS, MANAGER_ANSWERS } from './tasks.ts';
 
 /**
  * Keys that select the affirmative option of Claude Code's workspace-trust
@@ -411,7 +411,7 @@ export class Comms {
     const answeredBefore = this.eng.improver.capture.repeatedQuestion(question);
     // About work a Project Manager put on the board: its to answer first (set before it is stored, so that nothing —
     // Telegram included — takes it to the boss meanwhile).
-    const manager = q.channel === 'mcp_tool' ? this.eng.tasks.managerForQuestion(question) : null;
+    const manager = q.channel === 'mcp_tool' || (q.kind === 'permission' && this.eng.tasks.managersAsBoss()) ? this.eng.tasks.managerForQuestion(question) : null;
     if (manager) question.managerId = manager.id;
     this.core.put('question', question);
     if (question.taskId && q.channel !== 'system' && q.kind !== 'permission' && q.kind !== 'trust_prompt') {
@@ -425,13 +425,12 @@ export class Comms {
     const isPermission = q.kind === 'permission';
     if (manager) {
       const task = question.taskId ? this.core.tasks.get(question.taskId) : undefined;
-      const choices = question.options.length ? `\nChoices: ${question.options.map((o) => o.label).join(' / ')}` : '';
       this.sendMessage({
         from: { kind: 'system', id: null, name: 'the office' },
         toEmployeeId: manager.id,
         kind: 'system',
         taskId: question.taskId,
-        body: `${who} asks about ${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}, work you put on the board — it waits for your answer, in the boss's place:\n${truncate(q.text, 1500)}${choices}${answeredBefore ? `\n${answeredBefore}` : ''}\nAnswer it with answer_team_question (question_id "${question.id}"). If it needs the boss — the direction of the work, money, anything that cannot be undone, or you are not sure — escalate_question with why: the boss answers it then.`,
+        body: this.managerBrief(question, who, task) + (answeredBefore ? `\n${answeredBefore}` : ''),
       });
     } else this.notify({
       kind: isPermission ? 'permission' : q.kind === 'merge_conflict' ? 'merge_conflict' : 'question',
@@ -708,11 +707,36 @@ export class Comms {
    * The owner's reply to a question or approval — or a project manager's reply on the owner's behalf (`by`,
    * `answerAsManager`). A permission request is never decided by anyone but the owner.
    */
+  /** What a manager is told of a question that waits for its answer in the boss's place. */
+  private managerBrief(question: Question, who: string, task: Task | undefined): string {
+    const about = `${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}, work you put on the board`;
+    const choices = question.options.length && question.kind !== 'permission' ? `\nChoices: ${question.options.map((o) => `${o.label}${o.releases ? ' (opens the release gate for them for an hour)' : ''}`).join(' / ')}` : '';
+    if (question.kind === 'permission')
+      return `${who} asks for permission on ${about} — it waits for your decision, in the boss's place:\n${truncate(question.text, 1500)}\nDecide it with answer_team_question (question_id "${question.id}", decision "allow" or "deny"). If it needs the boss, escalate_question with why.`;
+    return `${who} asks about ${about} — it waits for your answer, in the boss's place:\n${truncate(question.text, 1500)}${choices}\nAnswer it with answer_team_question (question_id "${question.id}"). If it needs the boss — the direction of the work, money, anything that cannot be undone, or you are not sure — escalate_question with why: the boss answers it then.`;
+  }
+
+  /**
+   * The boss now lets managers act as them: what waits for the boss that is now a manager's to decide goes to that
+   * manager (the owner's Inbox line is closed; the boss may still answer it).
+   */
+  handOverToManagers(): void {
+    for (const q of this.core.questions.filter((x) => x.status === 'open' && !x.managerId && !x.escalated)) {
+      const manager = this.eng.tasks.managerForQuestion(q);
+      if (!manager) continue;
+      q.managerId = manager.id;
+      this.core.put('question', q);
+      for (const n of this.core.notifications.filter((x) => x.questionId === q.id && !x.resolvedAt)) this.core.put('notification', { ...n, resolvedAt: nowIso() });
+      const task = q.taskId ? this.core.tasks.get(q.taskId) : undefined;
+      this.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: manager.id, kind: 'system', taskId: q.taskId, body: this.managerBrief(q, this.core.employees.get(q.employeeId)?.name ?? 'A colleague', task) });
+    }
+  }
+
   /** A project manager answers a question about work it put on the board, in the boss's place. */
-  async answerAsManager(manager: Employee, questionId: string, input: { answer?: string | null; answers?: Record<string, string> | null }): Promise<Question> {
+  async answerAsManager(manager: Employee, questionId: string, input: { answer?: string | null; answers?: Record<string, string> | null; decision?: 'allow' | 'deny' | null }): Promise<Question> {
     const q = this.core.questions.get(questionId);
     if (!q || q.managerId !== manager.id) throw new EngineError('That question is not waiting for your answer.');
-    return this.answer(q.id, input, `employee:${manager.name}`, { kind: 'manager', id: manager.id, name: manager.name });
+    return this.answer(q.id, q.kind === 'permission' ? { decision: input.decision ?? null } : input, `employee:${manager.name}`, { kind: 'manager', id: manager.id, name: manager.name });
   }
 
   /** A project manager hands a question to the boss: it needs the boss, or it is not sure. */
@@ -759,7 +783,7 @@ export class Comms {
 
   async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean } = { owner: actor === 'owner' }): Promise<Question> {
     const q = this.core.questions.require(questionId);
-    if (by && !MANAGER_ANSWERS.has(q.kind)) throw new EngineError('Only the owner can decide this.', 403);
+    if (by && !(this.eng.tasks.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) throw new EngineError('Only the owner can decide this.', 403);
     if (q.status !== 'open') throw new EngineError(`this ${q.kind === 'permission' ? 'request' : 'question'} is no longer open (${q.status})`, 409);
     const employee = this.core.employees.get(q.employeeId);
     if (q.kind === 'permission') {
@@ -780,8 +804,10 @@ export class Comms {
     q.status = 'answered';
     if (by) q.answeredBy = by;
     // An owner chose the release: it goes through, for an hour (set before the answer reaches them).
-    if (q.kind === 'deployment' && !by && caller.owner && q.employeeId && this.eng.release.on() && q.options.some((o) => o.releases && o.label === q.answer)) {
-      q.releaseOpened = this.eng.release.grant(q.employeeId, 60, actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '')).until;
+    // (Or a manager the boss lets act as them.)
+    const asBoss = (!by && caller.owner) || (!!by && this.eng.tasks.managersAsBoss());
+    if (q.kind === 'deployment' && asBoss && q.employeeId && this.eng.release.on() && q.options.some((o) => o.releases && o.label === q.answer)) {
+      q.releaseOpened = this.eng.release.grant(q.employeeId, 60, by ? `${by.name} (the manager, in the boss's place)` : actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '')).until;
     }
     // An owner chose to let them approve in their place.
     if (!by && caller.owner && q.employeeId && q.kind !== 'permission' && q.options.some((o) => o.standsIn && o.label === q.answer)) {

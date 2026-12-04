@@ -2101,6 +2101,13 @@ export interface OwnerSettings {
    */
   managersApprove?: boolean;
   /**
+   * A Project Manager acts as the boss on the work it put on the board (the owner, 2026-12-04: "the PM should have the
+   * same powers as me"): it decides its team's deployment questions (its yes opens the release gate) and permission
+   * requests, gives the verdict on any release whatever it touches, and on the boss's spoken yes may release its own
+   * work. Absent or false: off. Needs `managersApprove`.
+   */
+  managersAsBoss?: boolean;
+  /**
    * What of a release a project manager may let out too, besides low-risk ones (`RELEASE_RISK_NAMES`: 'the database',
    * 'payments', …). Empty or absent: none — those stay the boss's (`docs/RELEASE-GATE.md`, "Who lets a release out").
    */

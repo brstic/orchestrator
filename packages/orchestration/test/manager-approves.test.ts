@@ -240,3 +240,51 @@ test("the boss's word is enough: told in its conversation to approve in their pl
   assert.ok(o.eng.tasks.standInUntil(o.zed.id));
   assert.ok(o.eng.core.store.queryEvents({ types: ['task.updated'], limit: 20 }).some((e) => /approves on the board in their place on/.test(e.summary) && /odobri ti umesto mene/.test(JSON.stringify(e.data))));
 });
+
+test("the boss lets managers act as them (the owner, 2026-12-04: \"the PM should have the same powers as me\"): a deployment question and a permission request on the manager's work are its to decide, its yes opens the release, any release is its verdict", async () => {
+  const o = await office();
+  o.eng.core.updateSettings({ releaseGate: { on: true, hosts: ['prod.example'] } } as never);
+  const t = o.eng.tasks.createTask({ projectId: o.shop, title: 'Stuck builds', description: 'x', assigneeId: o.alex.id, released: false }, 'employee:Mia');
+  const deploy = () => o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: 'May I run the read-only check once on production?', taskId: t.id, options: [{ label: 'Run it once', release: true }, { label: "Don't run" }] } as never);
+  // Off (as before): the boss's.
+  const before = deploy();
+  assert.equal(before.managerId ?? null, null);
+  // On: open questions that are now the manager's are handed to it.
+  o.eng.core.updateSettings({ managersAsBoss: true } as never);
+  assert.equal(o.eng.core.questions.get(before.id)!.managerId, o.mia.id, 'what waited for the boss goes to the manager');
+  assert.match(o.toldMia().at(-1)!, /May I run the read-only check/);
+  const q = deploy();
+  assert.equal(q.managerId, o.mia.id);
+  assert.equal(o.eng.release.decide(o.alex, "ssh prod.example 'bash -s' < check.sh", 'x').allow, false);
+  const a = await o.eng.comms.answerAsManager(o.mia, q.id, { answer: 'Run it once' });
+  assert.ok(a.releaseOpened, "the manager's yes opens the release, as the boss's would");
+  assert.equal(o.eng.release.decide(o.alex, "ssh prod.example 'bash -s' < check.sh", 'x').allow, true);
+
+  // A permission request on its work: allowed or denied by the manager.
+  const p = o.eng.comms.createQuestion({ kind: 'permission', channel: 'permission_hook', employee: o.alex, session: null, text: 'Alex wants to run: rm -rf build', taskId: t.id, tool: { name: 'Bash', input: { command: 'rm -rf build' } } } as never);
+  assert.equal(p.managerId, o.mia.id);
+  assert.match(o.toldMia().at(-1)!, /decision "allow" or "deny"/);
+  const decided = await o.eng.comms.answerAsManager(o.mia, p.id, { decision: 'allow' });
+  assert.equal(decided.decision, 'allow');
+
+  // A release that touches what is risky is the manager's verdict too.
+  const risky = o.handedIn('Add the orders column', { release: { plan: 'Run the migration (ALTER TABLE orders ADD paid_at), then push master.' } } as Partial<Task>);
+  assert.equal(risky().approverId, o.mia.id);
+  // Never its own request.
+  const own = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.mia, session: null, text: 'May I pull on production?', taskId: t.id } as never);
+  assert.equal(own.managerId ?? null, null);
+});
+
+test("a manager acting as the boss may do anything on the boss's spoken yes: its own releases too", async () => {
+  const o = await office();
+  o.eng.core.updateSettings({ releaseGate: { on: true, hosts: ['prod.example'] }, managersAsBoss: true } as never);
+  const say = (body: string) => o.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'x' }, toEmployeeId: o.mia.id, body, fromOwner: true, channel: 'telegram' } as any);
+  say('kazi supportu da radim');
+  assert.throws(() => o.eng.tasks.standInOnWord(o.mia), /No word of an owner/);
+  say('može, samo napred');
+  assert.match(o.eng.tasks.standInOnWord(o.mia), /release/);
+  assert.equal(o.eng.release.decide(o.mia, 'git push origin master', 'x').allow, true);
+  // Not for an employee who is not a manager.
+  o.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'x' }, toEmployeeId: o.zed.id, body: 'može', fromOwner: true, channel: 'telegram' } as any);
+  assert.throws(() => o.eng.tasks.standInOnWord(o.zed), /No word of an owner/);
+});

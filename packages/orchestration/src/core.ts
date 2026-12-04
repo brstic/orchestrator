@@ -452,6 +452,7 @@ export class Core {
       ...(patch.unrestrictedAsksHighRisk === undefined ? {} : { unrestrictedAsksHighRisk: patch.unrestrictedAsksHighRisk !== false }),
       ...(patch.acceptStartPrompts === undefined ? {} : { acceptStartPrompts: patch.acceptStartPrompts !== false }),
       ...(patch.managersApprove === undefined ? {} : { managersApprove: patch.managersApprove !== false }),
+      ...(patch.managersAsBoss === undefined ? {} : { managersAsBoss: patch.managersAsBoss === true }),
       // Only the kinds of risk there are, each once.
       ...(patch.managerReleases === undefined ? {} : { managerReleases: Array.isArray(patch.managerReleases) ? [...new Set(patch.managerReleases.filter((x): x is string => typeof x === 'string' && RELEASE_RISK_NAMES.includes(x)))] : [] }),
       // The release gate: on or off, the protected branches and the production servers, as `releaseRulesOf` reads them.

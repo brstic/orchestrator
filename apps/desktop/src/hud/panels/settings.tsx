@@ -906,6 +906,11 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     Work a <b>Project Manager</b> put on the board waits for its verdict instead of yours: it approves it or sends it back, and hands it to you when it is not sure. With the release gate on it lets out low-risk releases too; a release that touches the database, payments, security, server configuration or public publishing stays yours. Off: you decide all of it.
                   </Toggle>
                   {settings.managersApprove !== false && (
+                    <Toggle checked={settings.managersAsBoss === true} onChange={(managersAsBoss) => void save({ managersAsBoss })} title="Project managers act as me">
+                      A <b>Project Manager</b> decides in your place on the work it put on the board: its team's <b>deployment questions</b> (its yes opens the release gate for an hour) and <b>permission requests</b>, and the verdict on <b>any release</b>, whatever it touches. On your spoken yes in its conversation (Talk or Telegram: "može", "odobri umesto mene") it may also release its own work, for 4 hours. Questions waiting for you that are now its go to it. You can still answer anything yourself.
+                    </Toggle>
+                  )}
+                  {settings.managersApprove !== false && settings.managersAsBoss !== true && (
                     <div className="field" data-manager-releases>
                       <span className="field-label">Managers may also let out releases that touch</span>
                       <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>

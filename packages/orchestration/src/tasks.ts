@@ -14,6 +14,8 @@ const PROJECT_COLORS = ['#4f8cff', '#ff8c5a', '#5ad67d', '#c58cff', '#f5c542', '
 /** Task kinds that produce documents or verdicts rather than commits. */
 /** What a colleague asks that a project manager may answer in the boss's place. */
 export const MANAGER_ANSWERS = new Set(['question', 'decision', 'priority']);
+/** What else a manager decides when the boss lets managers act as them (`OwnerSettings.managersAsBoss`). */
+export const BOSS_ANSWERS = new Set([...MANAGER_ANSWERS, 'deployment', 'permission']);
 const NON_CODE_KINDS = new Set<TaskKind>(['review', 'research', 'planning']);
 
 const GENERIC = new Set(['engineer', 'developer', 'senior', 'junior', 'full', 'stack', 'fullstack', 'full-stack', 'backend', 'frontend', 'project', 'manager', 'team', 'work', 'task', 'with', 'from', 'that', 'this', 'the', 'and', 'for', 'code', 'server', 'admin', 'test', 'tests', 'docs', 'home', 'users', 'projects', 'src', 'app', 'apps', 'office', 'claude']);
@@ -2084,8 +2086,8 @@ export class TaskManager {
 
   /** The Project Manager who answers this question first, in the boss's place: the one who put its task on the board. */
   managerForQuestion(q: { taskId: string | null; employeeId: string | null; kind: string }): Employee | null {
-    // (A deployment is a release: the boss's. Permissions and the like are never a manager's.)
-    if (this.core.settings.managersApprove === false || !MANAGER_ANSWERS.has(q.kind) || !q.taskId) return null;
+    // (A deployment is a release and a permission is the boss's — unless the boss lets managers act as them.)
+    if (this.core.settings.managersApprove === false || !(this.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind) || !q.taskId) return null;
     const task = this.core.tasks.get(q.taskId);
     if (!task || !/^employee:/.test(task.createdBy ?? '')) return null;
     const name = task.createdBy!.slice('employee:'.length);
@@ -2094,9 +2096,29 @@ export class TaskManager {
     return candidates.find((e): e is Employee => !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && e.id !== q.employeeId && this.canSee(e, task)) ?? null;
   }
 
+  /** The boss lets Project Managers act as them (`OwnerSettings.managersAsBoss`, docs/TASKS.md). */
+  managersAsBoss(): boolean {
+    return this.core.settings.managersAsBoss === true && this.core.settings.managersApprove !== false;
+  }
+
+  /**
+   * What a Project Manager acting as the boss is told, in its standing instructions (the owner, 2026-12-04: told to
+   * "rešavaj" again and again, the manager still waited for the boss's clicks).
+   */
+  asBossInstructions(employee: Employee): string | null {
+    if (!this.managersAsBoss() || employee.roleKey !== 'pm') return null;
+    return [
+      "The boss lets you act as them on the work you put on the board: decide in their place, do not wait for them.",
+      "- Your team's questions about that work — deployments and permission requests included — come to you with a question_id: answer_team_question (a permission: decision \"allow\" or \"deny\"; a deployment: the choice that opens the release gate lets them release for an hour). Never ask the boss to click something you may decide yourself.",
+      '- You give the verdict on that work, whatever its release touches (database, payments, security, servers): look at it as the boss would and decide.',
+      '- When the boss says yes to you ("može", "rešavaj", "odobri umesto mene", "ok"), call approve_for_boss: on that word you may approve anything and release your own work too, for 4 hours. Ask them again when it runs out, in one line.',
+      '- Hand to the boss (escalate_question / escalate_review) only what truly needs them: money, the direction of the work, or what cannot be undone and nobody asked for. Otherwise: decide, and say what you decided.',
+    ].join('\n');
+  }
+
   /** A release that is the boss's to let out (`releaseRisks`): what of it is risky. Empty when nothing is, or nothing is released. */
   releaseRisksOf(task: Task): string[] {
-    if (!task.release?.plan || !this.eng.release.on()) return [];
+    if (!task.release?.plan || !this.eng.release.on() || this.managersAsBoss()) return [];
     const theirs = new Set(this.core.settings.managerReleases ?? []);
     return releaseRisks(`${task.title}\n${task.description}\n${task.release.plan}`).filter((r) => !theirs.has(r));
   }
@@ -2182,15 +2204,22 @@ export class TaskManager {
    */
   standInOnWord(employee: Employee): string {
     const since = new Date(Date.now() - 2 * 3600_000).toISOString();
-    const word = this.core.messages
-      .filter((m) => m.toEmployeeId === employee.id && (m.fromOwner === true || (m.fromOwner === undefined && m.from.kind === 'owner' && /^the boss$|\(an owner of this office\)$/.test(m.from.name))) && m.channel !== 'rent' && !m.chat && m.createdAt >= since && /\b(odobr|approv|potvrd|okej?\s+za\s+tabl)/i.test(m.said ?? m.body))
-      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0];
+    // A manager acting as the boss asks them and gets a plain yes ("može", "ok", "samo napred"): the boss's latest word to it.
+    const asBoss = this.managersAsBoss() && employee.roleKey === 'pm';
+    const said = this.core.messages
+      .filter((m) => m.toEmployeeId === employee.id && (m.fromOwner === true || (m.fromOwner === undefined && m.from.kind === 'owner' && /^the boss$|\(an owner of this office\)$/.test(m.from.name))) && m.channel !== 'rent' && !m.chat && m.createdAt >= since)
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const approves = (m: (typeof said)[number]) => /\b(odobr|approv|potvrd|okej?\s+za\s+tabl)/i.test(m.said ?? m.body);
+    const yes = (m: (typeof said)[number]) => /^\W*(da|može|moze|mozes|možeš|ok|okej|okay|yes|yep|važi|vazi|ajde|aj|slobodno|samo napred|pusti|pušti|uradi|go|go ahead|naravno|sure)\b/i.test(m.said ?? m.body);
+    const word = asBoss ? (said[0] && (approves(said[0]) || yes(said[0])) ? said[0] : said.find(approves)) : said.find(approves);
     if (!word) throw new EngineError('No word of an owner in your conversation in the last two hours lets you approve in their place. Ask them to say it to you there, or to click "Approve for me" in your conversation.');
-    const said = truncate((word.said ?? word.body).replace(/\s+/g, ' '), 200);
+    const quoted = truncate((word.said ?? word.body).replace(/\s+/g, ' '), 200);
     const by = word.from.name.replace(/\s*\(an owner of this office\)$/, '');
     const { until } = this.standIn(employee.id, 4, by === 'the boss' ? 'The boss' : by);
-    this.core.event({ type: 'task.updated', source: 'owner', summary: `${employee.name} approves on the board in their place on ${by === 'the boss' ? "the boss's" : `${by}'s`} word until ${until.slice(11, 16)} UTC`, employeeId: employee.id, data: { standIn: true, until, word: said, messageId: word.id } });
-    return `You may approve on the board in the boss's place until ${until.slice(11, 16)} UTC, on their word: "${said}". submit_review as for any verdict (with "checked"); never on work you did or helped with.`;
+    this.core.event({ type: 'task.updated', source: 'owner', summary: `${employee.name} approves on the board in their place on ${by === 'the boss' ? "the boss's" : `${by}'s`} word until ${until.slice(11, 16)} UTC`, employeeId: employee.id, data: { standIn: true, until, word: quoted, messageId: word.id } });
+    // A manager acting as the boss may do anything on their yes: its own releases too.
+    const released = asBoss && this.eng.release.on() ? this.eng.release.grant(employee.id, 240, `${by === 'the boss' ? 'The boss' : by} (said: "${truncate(quoted, 80)}")`).until : null;
+    return `You may approve on the board in the boss's place until ${until.slice(11, 16)} UTC, on their word: "${quoted}". submit_review as for any verdict (with "checked"); never on work you did or helped with.${released ? ` The release gate is open for you until ${released.slice(11, 16)} UTC: release what the boss said yes to.` : ''}`;
   }
 
   /** Until when this employee may approve in the boss's place (null: not now). */

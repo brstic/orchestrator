@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-04
+- **A Project Manager can act as the boss** (Settings → Employees → *Project managers act as me*): it decides its team's deployment questions (its yes opens the release gate) and permission requests, gives the verdict on any release, and on the boss's spoken yes ("može") may release its own work; what waited for the boss goes to it when it is switched on ([TASKS.md](TASKS.md); `manager-approves.test.ts`, failed before).
+
 ## 2026-12-02
 - **A little graveyard outside the office**: a grave for everybody remembered — black granite with their picture and name in gold, a lantern, flowers, a fence and cypresses — on the terrace round the building; somebody who was never a member can be remembered by name alone ([MEMORIAL.md](MEMORIAL.md); `graveyard.test.ts`, `memorials.test.ts`, failed before).
 - **A colleague who left can be remembered in the office** (Menu → People → *Remember…*, owners): their room stays, locked, with "In memoriam" on its sign, and at its door their picture in a black frame, candles, flowers and a plate with their name and a few words ([MEMORIAL.md](MEMORIAL.md); `memorials.test.ts`, `access.test.ts`, `memorial-room.test.ts`).

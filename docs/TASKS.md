@@ -147,6 +147,20 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
 - **And its news**: a ticket of a manager's that is done puts no "completed" line in the boss's Inbox — the manager
   hears it and reports the whole when it is delivered (34 such lines a week on the live office, beside the managers'
   own reports).
+- **A Project Manager can act as the boss** (the owner, 2026-12-04: "the PM should have the same powers as me … it gets
+  my permission by word when it asks me"; a server admin waited all evening on Telegram for the boss's clicks on
+  read-only production checks, and the manager kept asking for a fresh "odobri umesto mene" every four hours).
+  Settings → Employees → *Project managers act as me* (`OwnerSettings.managersAsBoss`, off unless switched on; needs
+  `managersApprove`). On work a Project Manager put on the board (the same `managerForQuestion` as above):
+  **deployment questions** and **permission requests** go to the manager too (`BOSS_ANSWERS`), its choice that releases
+  opens the release gate for the asker for an hour as an owner's would ("<manager> (the manager, in the boss's place)"),
+  a permission is decided with `answer_team_question` `decision: allow|deny`; **any release** is its verdict, whatever
+  it touches (`releaseRisksOf` is empty); on the boss's **plain yes** to it ("može", "ok", "samo napred" — the boss's
+  latest word in its conversation, or any word that says approve) `approve_for_boss` also opens the release gate for the
+  manager itself for 4 hours. Switching it on hands the questions that wait for the boss and are now a manager's to it
+  (`Comms.handOverToManagers`; the Inbox line closes). The manager is told all this in its standing instructions
+  (`TaskManager.asBossInstructions`). Never its own request; the boss may still answer anything.
+  `manager-approves.test.ts` (two tests, failed before).
 - **An owner can let an employee approve in their place** (`TaskManager.standIn`; the owner, 2026-11-30: "approve for
   me whatever is needed on the board" was refused — after a colleague's review only the boss could). Given by an owner's
   click: *Approve for me* in the employee's conversation (Talk; `POST /api/employees/:id/stand-in`, owners only), or the

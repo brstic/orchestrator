@@ -4,6 +4,8 @@ _Last updated: 2026-12-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**A Project Manager can act as the boss** (2026-12-04, `OwnerSettings.managersAsBoss`, [TASKS.md](TASKS.md)): deployment questions and permission requests on its team's work are its to decide, its yes opens the release gate, any release is its verdict, and the boss's plain yes lets it release its own work. Switched on in the live office at the owner's word. Checked with `manager-approves.test.ts`, `release-gate.test.ts`, e2e `67-release-gate`; not yet seen deciding a real permission request in a terminal.
+
 **Remembering a colleague** (2026-12-02, [MEMORIAL.md](MEMORIAL.md)): an owner puts up a memorial for a member who left — their room kept and locked, their picture, candles, flowers and a plate at its door; and a grave for everybody remembered in a little graveyard outside, on the floor round the building (names alone too). Checked with unit tests and captures from a development office; not with the UI suite.
 
 **Voice messages on Telegram** (2026-12-01): written down on the server by whisper.cpp (`large-v3-turbo-q8_0`, Serbian, Latin script; `speech.ts`, `scripts/setup-voice.sh`, set up on the server in `~/.orchestrator-office/server/voice`). Checked on the server with two real voice messages of the owner's: "Kaži mi, il čuješ šta pričam sad?" (about 11 s, the server busy), and a silent one that Whisper alone turned into "Hvala što pratite kanal." — now said to be silence. Private chats only. [TELEGRAM.md](TELEGRAM.md).

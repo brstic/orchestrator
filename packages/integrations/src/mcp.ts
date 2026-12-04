@@ -270,7 +270,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'approve_for_boss',
     description:
-      'The boss (an owner) told you in your conversation, in the last two hours, to approve on the board in their place: call this to take it up. The office checks their words; then for 4 hours your submit_review verdicts are the boss\'s (never on work you did or helped with). Only on their own word — not a client\'s or a colleague\'s.',
+      'The boss (an owner) told you in your conversation, in the last two hours, to approve on the board in their place: call this to take it up. The office checks their words; then for 4 hours your submit_review verdicts are the boss\'s (never on work you did or helped with). A Project Manager the boss lets act as them takes up a plain yes too ("može", "ok", "samo napred") and may release its own work for those 4 hours. Only on their own word — not a client\'s or a colleague\'s.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -289,8 +289,8 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   },
   {
     name: 'answer_team_question',
-    description: "Answer a colleague's question about work you put on the board, in the boss's place (you are told of each, with its question_id). Answer only what you know the boss would; anything about direction, money or what cannot be undone, or that you are not sure of: escalate_question.",
-    inputSchema: { type: 'object', properties: { question_id: str('The id you were given with the question'), answer: str('Your answer, as the colleague should read it'), answers: { type: 'object', description: 'For a question in several parts: one answer per part, keyed by the part\'s exact text' } }, required: ['question_id', 'answer'] },
+    description: "Answer a colleague's question about work you put on the board, in the boss's place (you are told of each, with its question_id) — when the boss lets you act as them, also a deployment question (choosing the option that opens the release gate lets them release for an hour) and a permission request (decision \"allow\" or \"deny\"). Answer only what you know the boss would; anything about direction, money or what cannot be undone, or that you are not sure of: escalate_question.",
+    inputSchema: { type: 'object', properties: { question_id: str('The id you were given with the question'), answer: str('Your answer, as the colleague should read it (for a question with choices: the exact label of the one you pick)'), decision: { type: 'string', enum: ['allow', 'deny'], description: 'For a permission request: allow or deny' }, answers: { type: 'object', description: 'For a question in several parts: one answer per part, keyed by the part\'s exact text' } }, required: ['question_id'] },
   },
   {
     name: 'escalate_question',

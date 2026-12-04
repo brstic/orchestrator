@@ -117,6 +117,14 @@ export class Engine {
     this.core.bus.on('entity', (kind, op, data) => {
       if (kind === 'task' && op === 'remove') this.attachments.dropTask(String((data as { id?: string })?.id ?? ''));
     });
+    // The boss lets managers act as them: what waits for the boss that is now a manager's goes to it.
+    let asBoss = this.core.settings.managersAsBoss === true;
+    this.core.bus.on('entity', (kind) => {
+      if (kind !== 'settings') return;
+      const now = this.tasks.managersAsBoss();
+      if (now && !asBoss) this.comms.handOverToManagers();
+      asBoss = now;
+    });
     // What is worth remembering is filed as it happens: a task that is done, an answer that was given, a lesson in use, a meeting's decision.
     this.core.bus.on('entity', (kind, op, data) => {
       if (op !== 'upsert' || !this.memory.available()) return;
