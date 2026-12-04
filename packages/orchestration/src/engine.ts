@@ -119,6 +119,8 @@ export class Engine {
     });
     // The boss lets managers act as them: what waits for the boss that is now a manager's goes to it.
     let asBoss = this.core.settings.managersAsBoss === true;
+    // (And when the office starts: what came in meanwhile that is now a manager's.)
+    if (this.tasks.managersAsBoss()) queueMicrotask(() => this.comms.handOverToManagers());
     this.core.bus.on('entity', (kind) => {
       if (kind !== 'settings') return;
       const now = this.tasks.managersAsBoss();

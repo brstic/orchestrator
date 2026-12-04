@@ -2,6 +2,10 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-05
+- **Work waiting for the boss's verdict is no longer put on their phone** ("🔎 T-… needs your review"; the owner: "it annoys me, stop"). It waits in the office's Inbox (`59-telegram.test.ts`, failed before).
+- **Fixed: the boss's yes to a manager did not count for a question asked straight to the boss** — a server admin asked with no ticket ("Release Bundle B: T-663 + T-676"), the manager acting as the boss could not answer it and told the boss to click in the Inbox. A ticketless question that names a ticket now goes to that ticket's manager, and on the boss's word (`approve_for_boss`) such a manager may answer any question waiting for the boss, never its own (`manager-approves.test.ts`, failed before).
+
 ## 2026-12-04
 - **Fixed: a choice answered with why after it opened nothing** — a manager wrote "Run read + delete once. I read t635.sh …" and the release stayed shut: the answer had to be the label alone. Now the label and then why is that choice (the longest label it is) (`manager-approves.test.ts`, failed before).
 - **A Project Manager can act as the boss** (Settings → Employees → *Project managers act as me*): it decides its team's deployment questions (its yes opens the release gate) and permission requests, gives the verdict on any release, and on the boss's spoken yes ("može") may release its own work; what waited for the boss goes to it when it is switched on ([TASKS.md](TASKS.md); `manager-approves.test.ts`, failed before).

@@ -2085,10 +2085,12 @@ export class TaskManager {
   }
 
   /** The Project Manager who answers this question first, in the boss's place: the one who put its task on the board. */
-  managerForQuestion(q: { taskId: string | null; employeeId: string | null; kind: string }): Employee | null {
+  managerForQuestion(q: { taskId: string | null; employeeId: string | null; kind: string; text?: string }): Employee | null {
     // (A deployment is a release and a permission is the boss's — unless the boss lets managers act as them.)
-    if (this.core.settings.managersApprove === false || !(this.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind) || !q.taskId) return null;
-    const task = this.core.tasks.get(q.taskId);
+    if (this.core.settings.managersApprove === false || !(this.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) return null;
+    // Asked with no ticket, about one it names ("Release Bundle B: T-663 + T-676"): that ticket's — with managers acting as the boss.
+    const named = !q.taskId && this.managersAsBoss() ? [...(q.text ?? '').matchAll(/\bT-\d+\b/g)].map((m) => this.core.tasks.find((t) => t.key === m[0])).find(Boolean) : undefined;
+    const task = q.taskId ? this.core.tasks.get(q.taskId) : named;
     if (!task || !/^employee:/.test(task.createdBy ?? '')) return null;
     const name = task.createdBy!.slice('employee:'.length);
     const project = this.core.projects.get(task.projectId);
@@ -2111,7 +2113,7 @@ export class TaskManager {
       "The boss lets you act as them on the work you put on the board: decide in their place, do not wait for them.",
       "- Your team's questions about that work — deployments and permission requests included — come to you with a question_id: answer_team_question (a permission: decision \"allow\" or \"deny\"; a deployment: the choice that opens the release gate lets them release for an hour). Never ask the boss to click something you may decide yourself.",
       '- You give the verdict on that work, whatever its release touches (database, payments, security, servers): look at it as the boss would and decide.',
-      '- When the boss says yes to you ("može", "rešavaj", "odobri umesto mene", "ok"), call approve_for_boss: on that word you may approve anything and release your own work too, for 4 hours. Ask them again when it runs out, in one line.',
+      '- When the boss says yes to you ("može", "rešavaj", "odobri umesto mene", "ok"), call approve_for_boss: on that word you may approve anything, answer any question that waits for the boss (answer_team_question with its id — its release choice opens the gate) and release your own work too, for 4 hours. Never tell the boss to click in the Inbox what you may answer. Ask them again when it runs out, in one line.',
       '- Hand to the boss (escalate_question / escalate_review) only what truly needs them: money, the direction of the work, or what cannot be undone and nobody asked for. Otherwise: decide, and say what you decided.',
     ].join('\n');
   }

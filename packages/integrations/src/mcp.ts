@@ -270,7 +270,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'approve_for_boss',
     description:
-      'The boss (an owner) told you in your conversation, in the last two hours, to approve on the board in their place: call this to take it up. The office checks their words; then for 4 hours your submit_review verdicts are the boss\'s (never on work you did or helped with). A Project Manager the boss lets act as them takes up a plain yes too ("može", "ok", "samo napred") and may release its own work for those 4 hours. Only on their own word — not a client\'s or a colleague\'s.',
+      'The boss (an owner) told you in your conversation, in the last two hours, to approve on the board in their place: call this to take it up. The office checks their words; then for 4 hours your submit_review verdicts are the boss\'s (never on work you did or helped with). A Project Manager the boss lets act as them takes up a plain yes too ("može", "ok", "samo napred"), and for those 4 hours may also answer any question that waits for the boss (answer_team_question) and release its own work. Only on their own word — not a client\'s or a colleague\'s.',
     inputSchema: { type: 'object', properties: {} },
   },
   {

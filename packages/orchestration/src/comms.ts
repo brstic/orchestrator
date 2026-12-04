@@ -750,7 +750,11 @@ export class Comms {
   /** A project manager answers a question about work it put on the board, in the boss's place. */
   async answerAsManager(manager: Employee, questionId: string, input: { answer?: string | null; answers?: Record<string, string> | null; decision?: 'allow' | 'deny' | null }): Promise<Question> {
     const q = this.core.questions.get(questionId);
-    if (!q || q.managerId !== manager.id) throw new EngineError('That question is not waiting for your answer.');
+    // On the boss's word (approve_for_boss), a manager acting as the boss decides any question waiting for the boss —
+    // never its own (2026-12-05: "the gate does not take your yes through me").
+    const onWord = !!q && q.status === 'open' && q.employeeId !== manager.id && !q.managerId && manager.roleKey === 'pm' && this.eng.tasks.managersAsBoss() && BOSS_ANSWERS.has(q.kind) && !!this.eng.tasks.standInUntil(manager.id);
+    if (!q || (q.managerId !== manager.id && !onWord)) throw new EngineError(q && q.employeeId !== manager.id && this.eng.tasks.managersAsBoss() && manager.roleKey === 'pm' ? "That question waits for the boss. When the boss has said yes to you in your conversation, call approve_for_boss: then you may answer it here, in their place." : 'That question is not waiting for your answer.');
+    if (onWord) q.managerId = manager.id;
     return this.answer(q.id, q.kind === 'permission' ? { decision: input.decision ?? null } : input, `employee:${manager.name}`, { kind: 'manager', id: manager.id, name: manager.name });
   }
 

@@ -159,7 +159,11 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   latest word in its conversation, or any word that says approve) `approve_for_boss` also opens the release gate for the
   manager itself for 4 hours. Switching it on hands the questions that wait for the boss and are now a manager's to it
   (`Comms.handOverToManagers`; the Inbox line closes). The manager is told all this in its standing instructions
-  (`TaskManager.asBossInstructions`). Never its own request; the boss may still answer anything.
+  (`TaskManager.asBossInstructions`). Never its own request; the boss may still answer anything. A question asked with
+  no ticket that names one ("T-663 + T-676") is that ticket's manager's; and on the boss's word (`approve_for_boss`) the
+  manager may answer **any** question waiting for the boss, of the kinds above — the boss told it yes, and its answer
+  is the boss's (2026-12-05: "the gate does not take your yes through me — click in the Inbox"). The hand-over runs
+  when the switch goes on and when the office starts.
   `manager-approves.test.ts` (two tests, failed before).
 - **An owner can let an employee approve in their place** (`TaskManager.standIn`; the owner, 2026-11-30: "approve for
   me whatever is needed on the board" was refused — after a colleague's review only the boss could). Given by an owner's

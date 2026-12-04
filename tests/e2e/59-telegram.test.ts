@@ -197,15 +197,15 @@ test('while the boss is in the office nothing of hers goes to their Telegram; on
   office.close();
 });
 
-test('work that waits for the boss is told on Telegram while they are away — through a colleague\'s bot on the project when its author has none', async () => {
+test('work that waits for the boss is not put on their phone (the owner, 2026-12-05: "it annoys me, stop") — it waits in the office', async () => {
   const state = await h.state();
   const shop = state.employees.find((e) => e.id === kira.id)!.projectId!;
   const bo = await h.employee('Bo', 'frontend', { projectId: shop });
   const rita = await h.employee('Rita', 'reviewer', { projectId: shop });
   const t = await h.task({ projectId: shop, title: 'Add the receipt footer', assigneeId: bo.id, reviewBy: 'both', reviewerId: rita.id, description: '@@fake: write footer.txt ok; commit footer; complete footer added@@' });
-  const said = await tg.waitSent(textTo(ME.id, new RegExp(`🔎 ${t.key} needs your review\\n[^\\n]*Rita approved it[\\s\\S]*Checked: Read the diff`)), 60_000);
-  assert.equal(said.body.chat_id, ME.id);
-  assert.equal(tg.sent.filter(textTo(ME.id, new RegExp(`${t.key} needs your review`))).length, 1, 'once');
+  await waitFor(async () => (await h.state()).notifications.some((n) => n.taskId === t.id && /needs your review$/.test(n.title)), { label: 'it waits for the boss', timeout: 60_000 });
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(tg.sent.filter(textTo(ME.id, new RegExp(`${t.key} needs your review`))).length, 0, 'not on Telegram');
 });
 
 test('a permission request comes with Allow and Deny; a button decides it, as the person who paired', async () => {

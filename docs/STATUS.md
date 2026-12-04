@@ -4,6 +4,8 @@ _Last updated: 2026-12-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Review pushes on Telegram are off** (2026-12-05, the owner's word): "🔎 T-… needs your review" is no longer sent; such work waits in the Inbox. On the boss's word a manager acting as them answers any question waiting for the boss (`manager-approves.test.ts`).
+
 **A Project Manager can act as the boss** (2026-12-04, `OwnerSettings.managersAsBoss`, [TASKS.md](TASKS.md)): deployment questions and permission requests on its team's work are its to decide, its yes opens the release gate, any release is its verdict, and the boss's plain yes lets it release its own work. Switched on in the live office at the owner's word. Checked with `manager-approves.test.ts`, `release-gate.test.ts`, e2e `67-release-gate`; not yet seen deciding a real permission request in a terminal.
 
 **Remembering a colleague** (2026-12-02, [MEMORIAL.md](MEMORIAL.md)): an owner puts up a memorial for a member who left — their room kept and locked, their picture, candles, flowers and a plate at its door; and a grave for everybody remembered in a little graveyard outside, on the floor round the building (names alone too). Checked with unit tests and captures from a development office; not with the UI suite.

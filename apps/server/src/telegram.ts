@@ -875,9 +875,9 @@ export class Telegram {
    * people it is for who talk to it there. A reply in that chat goes to the employee, as everything said there does.
    */
   private async personMessage(n: Notification, late = false): Promise<void> {
-    // What an employee wrote to a person; or work that waits for an owner's verdict (the owner, 2026-11-23: "yes, when
-    // I am not there" — a ticket had waited five days).
-    const review = n.kind === 'review' && !!n.taskId && / needs your (?:review|decision)$/.test(n.title);
+    // What an employee wrote to a person. (Work that waits for an owner's verdict was put on their phone too, from
+    // 2026-11-23 — "yes, when I am not there"; until 2026-12-05: "it annoys me, stop". It waits in the office.)
+    const review = false as boolean;
     if ((n.kind !== 'message' || !n.for?.length) && !review) return;
     if (!n.employeeId || n.readAt || n.resolvedAt) return;
     // (Only as it is written — or, kept back while its person was in the office, when they leave: not again when the

@@ -299,3 +299,23 @@ test('an answer is the choice it names, with why after it — the longest label 
   assert.equal(choiceOf(opts, 'Run it onceagain'), undefined);
   assert.equal(choiceOf(opts, 'No.'), undefined);
 });
+
+test("a question with no ticket that names one goes to that ticket's manager; and on the boss's word a manager acting as the boss decides any question waiting for the boss (2026-12-05: \"the gate does not take your yes through me\")", async () => {
+  const o = await office();
+  o.eng.core.updateSettings({ releaseGate: { on: true, hosts: ['prod.example'] }, managersAsBoss: true } as never);
+  const t = o.eng.tasks.createTask({ projectId: o.shop, title: 'Bundle B', description: 'x', assigneeId: o.zed.id, released: false }, 'employee:Mia');
+  const named = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: `Release Bundle B (${t.key}) to production?`, taskId: null, options: [{ label: 'Yes, release Bundle B', release: true }, { label: 'No' }] } as never);
+  // (No task in progress of the asker's: none is guessed for it.)
+  assert.equal(named.managerId, o.mia.id, 'the ticket it names is the manager\'s');
+
+  const loose = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: 'Release the hotfix to production?', taskId: null, options: [{ label: 'Yes, release it', release: true }, { label: 'No' }] } as never);
+  assert.equal(loose.managerId ?? null, null);
+  await assert.rejects(o.eng.comms.answerAsManager(o.mia, loose.id, { answer: 'Yes, release it' }), /approve_for_boss/);
+  o.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'x' }, toEmployeeId: o.mia.id, body: 'da, pusti', fromOwner: true, channel: 'telegram' } as any);
+  o.eng.tasks.standInOnWord(o.mia);
+  const a = await o.eng.comms.answerAsManager(o.mia, loose.id, { answer: 'Yes, release it — the boss said yes' });
+  assert.ok(a.releaseOpened, "on the boss's word its yes opens the release");
+  // Never its own question.
+  const own = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.mia, session: null, text: 'Pull it on production?', taskId: null } as never);
+  await assert.rejects(o.eng.comms.answerAsManager(o.mia, own.id, { answer: 'yes' }), /not waiting for your answer|own/);
+});
