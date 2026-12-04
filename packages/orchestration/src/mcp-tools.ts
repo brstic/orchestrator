@@ -236,7 +236,9 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
 
     answer_team_question: async (a, { employee }) => {
       const answers = a.answers && typeof a.answers === 'object' && !Array.isArray(a.answers) ? (Object.fromEntries(Object.entries(a.answers as Record<string, unknown>).map(([k, v]) => [k, String(v)])) as Record<string, string>) : null;
-      const decision = a.decision === 'allow' || a.decision === 'deny' ? a.decision : null;
+      // (A session started before the tool had `decision` says it in the answer.)
+      const said = String(a.decision ?? a.answer ?? '').trim().toLowerCase();
+      const decision = said === 'allow' || said === 'deny' ? said : null;
       const q = await eng.comms.answerAsManager(employee, String(a.question_id ?? ''), { answer: String(a.answer ?? ''), answers, decision });
       return `${q.kind === 'permission' ? `${q.decision === 'allow' ? 'Allowed' : 'Denied'} ${core.employees.get(q.employeeId)?.name ?? 'the colleague'}'s request` : `Answered ${core.employees.get(q.employeeId)?.name ?? 'the colleague'}'s question`}, in the boss's place. It is on the record as decided by you.${q.releaseOpened ? ` The release gate is open for them until ${q.releaseOpened.slice(11, 16)} UTC.` : ''}`;
     },
