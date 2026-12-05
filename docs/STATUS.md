@@ -4,7 +4,7 @@ _Last updated: 2026-12-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**The interface, second pass** (2026-12-05, in progress, [UI.md](UI.md) "The second pass"): searchable combo boxes everywhere, window pictures, Settings, Access → Members done; going through the rest window by window. Checked: typechecks, desktop unit tests, captures in a development office, the UI suite's Settings/Access/decoration steps alone (steps that need earlier ones not yet run; the whole suite runs before this is deployed).
+**The interface, second pass** (2026-12-05, in progress, [UI.md](UI.md) "The second pass"): searchable combo boxes everywhere, a picture for every window, Settings, Access, Floor plan (and what a colleague sees of it), Company → Now, Meetings, Reports, Growth, Help, Terminals, Hi-fi, Talk, My work, My room, Arcade, a permission asked, the employee window's Session tab and every empty state done; deployed. Checked: typechecks, desktop unit tests, captures in a development office as owner, colleague and visitor, and the whole UI suite once (178 checks: the 8 that failed were older faults in the suite itself — it chose the assignee as a plain select, which it has not been since 2026-11-20, and its "owner-reviewed" task was reviewed by a colleague by default; both fixed, those steps pass). Not checked on the server or in the packaged app beyond the smoke test.
 
 **Always allow** (2026-12-05, [HELD-REQUESTS.md](HELD-REQUESTS.md)): an owner's standing yes to one high-risk reason for one employee, from a held request (Inbox, Telegram ♾); and Telegram no longer sends a permission request twice. Checked with unit and e2e tests (Inbox button and the employee-window list by typecheck only, not clicked through).
 

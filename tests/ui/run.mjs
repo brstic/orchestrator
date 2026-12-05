@@ -122,7 +122,7 @@ try {
   const s0 = await api('/state');
   const E = (n) => s0.employees.find((e) => e.name === n);
   // A change for the owner to review by hand: its appointed reviewer is busy with a long task.
-  const toReview = await post('/tasks', { projectId: E('Noor').projectId, title: 'Owner-reviewed change', assigneeId: E('Noor').id, requiresReview: true, reviewerId: E('Alex').id, description: '@@fake: write owner-review.txt please-look; commit owner reviewed change; complete ready for review@@' });
+  const toReview = await post('/tasks', { projectId: E('Noor').projectId, title: 'Owner-reviewed change', assigneeId: E('Noor').id, reviewBy: 'boss', description: '@@fake: write owner-review.txt please-look; commit owner reviewed change; complete ready for review@@' });
   await waitState('a task waiting for review', (s) => s.tasks.find((t) => t.id === toReview.id && t.status === 'REVIEW'));
   // Three approvals of the same kind of command: Orchestrator should suggest a rule.
   const pia = await post('/employees', { name: 'Pia', roleKey: 'devops', projectId: E('Noor').projectId, hostId: E('Noor').hostId, autonomy: 'standard' });

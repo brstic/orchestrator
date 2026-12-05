@@ -90,6 +90,13 @@ async function click(finder, what = finder) {
   await sleep(120);
 }
 const clickText = (text, sel = 'button') => click(`window.__t.byText(${JSON.stringify(text)}, ${JSON.stringify(sel)})`, `"${text}"`);
+/** The assignee, chosen as a person does it: the field opens a list, a name is typed, the one found is clicked (assignee-picker.tsx). */
+async function pickAssignee(name, id) {
+  await click(`window.__t.scope().querySelector('[data-assignee-picker] .ap-button')`, 'the assignee field');
+  await waitFor(`!!window.__t.scope().querySelector('[data-assignee-search]')`, 4000);
+  await win.webContents.insertText(name);
+  await click(`[...window.__t.scope().querySelectorAll('[data-assignee-option]')].find((o) => o.dataset.assigneeOption.endsWith(${id}))`, `${name} in the assignee list`);
+}
 
 /** Real text input into a field: click it, select what is there, type. */
 async function type(finder, text) {
@@ -413,7 +420,7 @@ async function scenario() {
     await clickText('New task');
     const titleBox = `window.__t.scope().querySelector('[data-ticket-new] input[aria-label="Title"]')`;
     await waitFor(`!!(${titleBox})`, 5000);
-    await js(`(() => { const sel = window.__t.field('Assignee'); const v = window.__t.emp('Noor').id; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, v); sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+    await pickAssignee('Noor', `window.__t.emp('Noor').id`);
     await type(titleBox, ctx.taskTitle);
     await type(`window.__t.field('Description')`, ctx.taskDescription);
     await shot('task-form');
@@ -1968,7 +1975,8 @@ async function scenario() {
     const title = 'Conversation ticket 4471';
     await type(`window.__t.scope().querySelector('[data-ticket-new] input[aria-label="Title"]')`, title);
     await type(`window.__t.field('Description')`, 'Make the banner. @@fake: sleep 5000; mcp comment_on_task {"text":"Which colour should the banner be?","ask":true,"options":[{"label":"Blue","description":"As on the home page"},{"label":"Red"}],"files":["sketch.png"]}; write banner.txt blue; commit banner; complete the banner is made@@');
-    await js(`(() => { window.__t.setSelect(window.__t.field('Assignee'), ${JSON.stringify(who.id)}); window.__t.setSelect(window.__t.field('Project'), ${JSON.stringify(who.projectId)}); })()`);
+    await pickAssignee(who.name, JSON.stringify(who.id));
+    await js(`window.__t.setSelect(window.__t.field('Project'), ${JSON.stringify(who.projectId)})`);
     // Who reviews it is chosen in plain view: here, me alone.
     const choices = await js(`[...window.__t.scope().querySelectorAll('[role=radiogroup][aria-label="Review"] button')].map((b) => b.dataset.review + (b.getAttribute('aria-checked') === 'true' ? '*' : '')).join(',')`);
     if (choices !== 'both,boss,peer,none*') throw new Error(`the review choices of this office (set to "none") are ${choices}`);
