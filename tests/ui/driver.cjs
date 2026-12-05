@@ -2114,7 +2114,7 @@ async function scenario() {
     await close();
   });
 
-  await step('Company: the window keeps its size from tab to tab, and so does the floor plan', async () => {
+  await step('A window with tabs keeps its size from tab to tab (Company, Floor plan and every other)', async () => {
     const measure = () => js(`(() => { const b = window.__t.scope().getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); })()`);
     const still = async () => {
       for (let last = await measure(), n = 0; n < 20; n++) {
@@ -2126,17 +2126,26 @@ async function scenario() {
       return measure();
     };
     const sizes = [];
-    for (const [panel, tabs] of [['overview', ['Now', 'Projects', 'Claude', 'History']], ['office', ['Who sits where', 'Rooms and furniture']]]) {
+    const bad = [];
+    // Every window with tabs: each of its tabs, as many as it has.
+    for (const panel of ['overview', 'office', 'people', 'meetings', 'reports', 'tasks', 'team', 'projects', 'context', 'growth', 'arcade']) {
       await open(panel);
+      await sleep(700);
+      const tabs = await js(`[...window.__t.scope().querySelectorAll('.tabs .tab')].map((b) => b.textContent.trim().replace(/[0-9]+$/, '').trim())`);
+      if (tabs.length < 2) {
+        await close();
+        continue;
+      }
       const seen = [];
       for (const t of tabs) {
         await click(`[...window.__t.scope().querySelectorAll('.tabs .tab')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(t)}))`, t);
         seen.push(`${t} ${await still()}`);
       }
-      if (new Set(seen.map((x) => x.replace(/^.* /, ''))).size !== 1) throw new Error(`the ${panel} window changes size between its tabs: ${seen.join(', ')}`);
+      if (new Set(seen.map((x) => x.replace(/^.* /, ''))).size !== 1) bad.push(`${panel}: ${seen.join(', ')}`);
       sizes.push(`${panel} ${seen[0].replace(/^.* /, '')}`);
       await close();
     }
+    if (bad.length) throw new Error(`windows that change size between their tabs — ${bad.join('; ')}`);
     return sizes.join('; ');
   });
 
