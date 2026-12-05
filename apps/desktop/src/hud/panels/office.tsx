@@ -9,6 +9,7 @@ import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
+import { Select } from '../select.tsx';
 
 type Selection = { kind: 'pod'; id: string } | { kind: 'decoration'; id: string } | { kind: 'room'; id: string } | null;
 type Edge = 'n' | 's' | 'e' | 'w';
@@ -160,7 +161,7 @@ function FloorPlan({ layout, unlocked }: { layout: OfficeLayout; unlocked: Set<s
         <div className="plan-side col" style={{ gap: 10 }}>
           <label className="field">
             <span className="small muted">Selected</span>
-            <select
+            <Select
               aria-label="Selected item"
               value={sel ? `${sel.kind}:${sel.id}` : ''}
               onChange={(ev) => {
@@ -191,7 +192,7 @@ function FloorPlan({ layout, unlocked }: { layout: OfficeLayout; unlocked: Set<s
                   </option>
                 ))}
               </optgroup>
-            </select>
+            </Select>
           </label>
 
           {(pod || decoration) && (
@@ -295,14 +296,14 @@ function FloorPlan({ layout, unlocked }: { layout: OfficeLayout; unlocked: Set<s
           <div className="col plan-add" style={{ gap: 6 }}>
             <div className="small muted">Add a decoration</div>
             <div className="row">
-              <select aria-label="Decoration to add" className="grow" value={kind} onChange={(ev) => setKind(ev.target.value)}>
+              <Select aria-label="Decoration to add" className="grow" value={kind} onChange={(ev) => setKind(ev.target.value)}>
                 {kinds.map((k) => (
                   <option key={k.kind} value={k.kind} disabled={!!k.locked}>
                     {k.label}
                     {k.locked ? ` — milestone reward (${k.locked.replace(/_/g, ' ')})` : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
               <Button small variant="primary" disabled={busy} onClick={add}>
                 Add decoration
               </Button>

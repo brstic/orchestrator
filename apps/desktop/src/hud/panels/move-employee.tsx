@@ -8,6 +8,7 @@ import { moveLine, movePercent } from '../../lib/move.ts';
 import { act } from '../core.tsx';
 import { FolderField } from './folder-picker.tsx';
 import { DeskPicker } from './hire-where.tsx';
+import { Select } from '../select.tsx';
 
 /** What the office answers when asked what a move would do (`Moves.plan`). */
 interface MovePlan {
@@ -98,7 +99,7 @@ export function MoveSection({ e }: { e: Employee }) {
       ) : (
         <div className="k-stack" data-move-sheet>
           <Field label="To">
-            <select value={to} onChange={(ev) => setTo(ev.target.value)} data-move-to>
+            <Select value={to} onChange={(ev) => setTo(ev.target.value)} data-move-to>
               <option value="">Choose a machine…</option>
               {choices.map((h) => (
                 <option key={h.id} value={h.id} disabled={h.status !== 'online' || !h.info?.moves}>
@@ -107,7 +108,7 @@ export function MoveSection({ e }: { e: Employee }) {
                   {h.status !== 'online' ? ' (not connected)' : !h.info?.moves ? ' (its program is too old)' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           {to && !plan && <div className="k-sub">Looking at what goes along…</div>}
           {plan?.why && <div className="k-warn k-text" data-move-why>{plan.why}</div>}

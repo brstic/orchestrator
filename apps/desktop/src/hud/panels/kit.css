@@ -849,6 +849,22 @@ button.k-row:focus-visible {
   flex: none;
   display: flex;
 }
+/* The window's picture (the menu's), in a soft tile of its family's colour: what kind of window this is, at a glance. */
+.win-icon {
+  flex: none;
+  display: flex;
+  margin-right: 12px;
+}
+.win-icon-in {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  color: var(--win-hue, var(--accent));
+  background: color-mix(in srgb, var(--win-hue, var(--accent)) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--win-hue, var(--accent)) 24%, transparent);
+}
 .win-kit > .win-head p .k-line {
   display: flex;
 }
@@ -872,6 +888,10 @@ button.k-row:focus-visible {
 .k-tools .k-find::placeholder {
   color: var(--faint);
 }
+.k-tools .k-select-wrap {
+  width: auto;
+}
+.k-tools .k-select,
 .k-tools select {
   width: auto;
   min-width: 150px;
@@ -1980,6 +2000,7 @@ button.k-row:focus-visible {
   gap: 8px;
   align-items: center;
 }
+.rent-add .k-select-wrap,
 .rent-add select {
   flex: 1;
   min-width: 0;
@@ -2161,4 +2182,231 @@ button.k-row:focus-visible {
 }
 ::highlight(rent-tab-found) {
   background-color: rgba(255, 209, 102, 0.32);
+}
+
+/* ───────────── pictures, settings, switches (the owner, 2026-12-05: "simpler, icons, order") ───────────── */
+.glyph {
+  flex: none;
+  display: inline-block;
+  vertical-align: -2px;
+}
+.pc-rowbtn-icon .glyph {
+  color: var(--faint);
+}
+.pc-rowbtn-icon.list-item-on .glyph,
+.pc-rowbtn-icon:hover .glyph {
+  color: var(--accent);
+}
+/* A button with a picture before its word. */
+.btn .glyph {
+  margin-right: 6px;
+  margin-left: -2px;
+}
+.btn-icon .glyph {
+  margin: 0;
+}
+
+/* One setting: its name and a switch on one line, what it does under it in two lines at most. */
+.k-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.022);
+}
+.k-setting + .k-setting {
+  margin-top: 0;
+}
+.k-setting-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+}
+.k-setting-title {
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.k-hint-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 68ch;
+}
+.k-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.k-hint[data-open] {
+  display: block;
+}
+.k-hint-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+.k-hint-more:hover {
+  text-decoration: underline;
+}
+
+/* A switch, as on a phone: still a checkbox underneath. */
+input[type='checkbox'].k-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+input[type='checkbox'].k-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+input[type='checkbox'].k-switch:checked {
+  background: var(--accent-strong);
+}
+input[type='checkbox'].k-switch:checked::after {
+  transform: translateX(16px);
+}
+input[type='checkbox'].k-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+input[type='checkbox'].k-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* "⋯": what else can be done with the thing on this row. */
+.k-dots {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.k-dots:hover,
+.k-dots-on {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--line);
+  color: var(--text);
+}
+.k-menu-pop .k-menu-item .glyph {
+  color: var(--muted);
+}
+.k-menu-pop .k-menu-item:hover:not(:disabled) .glyph {
+  color: var(--text);
+}
+.k-menu-pop .k-menu-danger,
+.k-menu-pop .k-menu-danger .glyph {
+  color: #ff8a9b;
+}
+.k-menu-sep {
+  margin-top: 5px;
+  position: relative;
+}
+.k-menu-sep::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -3px;
+  border-top: 1px solid var(--line);
+}
+.k-menu-noicon {
+  width: 15px;
+}
+.k-pop .k-menu-item:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+}
+.k-pop .k-menu-item:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+
+/* Access: whether people can come in, as one line with its picture. */
+.k-door {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.022);
+}
+.k-door-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+}
+.k-door-open .k-door-icon {
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+  color: var(--good);
+}
+/* A person's initial in a ring, where there is no face (a member). Lit while they are here. */
+.k-initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--muted);
+}
+.k-initial-here {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--good) 35%, transparent);
+}
+.k-member {
+  flex-wrap: wrap;
+}
+.k-member-form {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 2px 48px;
+}
+.k-title-note .glyph {
+  color: var(--faint);
 }

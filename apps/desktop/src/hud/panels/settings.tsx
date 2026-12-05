@@ -14,23 +14,26 @@ import { registerPanel } from './index.tsx';
 import { LoadState, fmtDateTime, keyLabel, useLoad, type PanelProps } from './company-shared.tsx';
 import { AutopilotDial } from './growth.tsx';
 import { REVIEW_CHOICES } from './task-shared.tsx';
+import { Select } from '../select.tsx';
+import { Glyph, type GlyphName } from '../glyph.tsx';
+import { Hint } from './kit.tsx';
 
 type SectionId = 'company' | 'surroundings' | 'graphics' | 'controls' | 'sound' | 'account' | 'improve' | 'workers' | 'audit';
 
 /** 'mine': kept on this computer, for whoever sits at it. 'office': the office's own settings, which its owners change. */
-const SECTIONS: Array<{ id: SectionId; label: string; group: 'mine' | 'office'; ownerOnly?: boolean; memberOnly?: boolean }> = [
-  { id: 'graphics', label: 'Graphics', group: 'mine' },
-  { id: 'controls', label: 'Controls', group: 'mine' },
-  { id: 'sound', label: 'Sound', group: 'mine' },
+const SECTIONS: Array<{ id: SectionId; icon: GlyphName; label: string; group: 'mine' | 'office'; ownerOnly?: boolean; memberOnly?: boolean }> = [
+  { id: 'graphics', icon: 'monitor', label: 'Graphics', group: 'mine' },
+  { id: 'controls', icon: 'keyboard', label: 'Controls', group: 'mine' },
+  { id: 'sound', icon: 'sound', label: 'Sound', group: 'mine' },
   // A member's own way in: their password, and signing out of a browser. The office's own computer has neither.
-  { id: 'account', label: 'Sign-in', group: 'mine', memberOnly: true },
-  { id: 'company', label: 'Company', group: 'office' },
+  { id: 'account', icon: 'key', label: 'Sign-in', group: 'mine', memberOnly: true },
+  { id: 'company', icon: 'building', label: 'Company', group: 'office' },
   // Where the office stands: what is seen around the building and through its windows.
-  { id: 'surroundings', label: 'Surroundings', group: 'office' },
-  { id: 'improve', label: 'Growth', group: 'office' },
-  { id: 'workers', label: 'Employees', group: 'office' },
+  { id: 'surroundings', icon: 'tree', label: 'Surroundings', group: 'office' },
+  { id: 'improve', icon: 'sprout', label: 'Growth', group: 'office' },
+  { id: 'workers', icon: 'users', label: 'Employees', group: 'office' },
   // The audit log is read from the office on request, and only owners may read it.
-  { id: 'audit', label: 'Audit log', group: 'office', ownerOnly: true },
+  { id: 'audit', icon: 'list', label: 'Audit log', group: 'office', ownerOnly: true },
 ];
 const GROUPS: Array<{ id: 'mine' | 'office'; label: string }> = [
   { id: 'mine', label: 'This computer' },
@@ -50,20 +53,16 @@ function savePrefs(patch: PrefsPatch, ok: string): void {
   useOffice.getState().toast(ok, 'success');
 }
 
+/** One setting that is on or off: its name, what it does in a line (the rest a click away), and a switch at the end. */
 function Toggle({ checked, onChange, title, children, disabled }: { checked: boolean; onChange: (v: boolean) => void; title: ReactNode; children?: ReactNode; disabled?: boolean }) {
   return (
-    <label className={`check ${disabled ? 'pc-dim' : ''}`}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(ev) => onChange(ev.target.checked)} />
-      <span>
-        <span className="strong">{title}</span>
-        {children && (
-          <>
-            <br />
-            <span className="small muted">{children}</span>
-          </>
-        )}
-      </span>
-    </label>
+    <div className={`k-setting ${disabled ? 'pc-dim' : ''}`}>
+      <label className="k-setting-main">
+        <span className="k-setting-title">{title}</span>
+        <input type="checkbox" className="k-switch" checked={checked} disabled={disabled} onChange={(ev) => onChange(ev.target.checked)} />
+      </label>
+      {children && <Hint>{children}</Hint>}
+    </div>
   );
 }
 
@@ -387,24 +386,24 @@ function SoundSection() {
           Devices
         </div>
         <Field label="Sound comes out of" hint={outputs ? 'Everything the office plays here: voices, the hi-fi, the small effects.' : 'This browser plays on the system’s own device only. Choose your headphones in the system’s sound settings, or use the Orchestrator app or a Chromium browser.'}>
-          <select value={prefs.outputDevice} disabled={!outputs} onChange={(ev) => savePrefs({ outputDevice: ev.target.value }, 'The office’s sound comes out there now')} aria-label="Output device">
+          <Select value={prefs.outputDevice} disabled={!outputs} onChange={(ev) => savePrefs({ outputDevice: ev.target.value }, 'The office’s sound comes out there now')} aria-label="Output device">
             <option value="">System default</option>
             {outs.choices.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Microphone" hint="What the people near you hear when you talk.">
-          <select value={prefs.micDevice} onChange={(ev) => savePrefs({ micDevice: ev.target.value }, 'That microphone is used from now on')} aria-label="Microphone">
+          <Select value={prefs.micDevice} onChange={(ev) => savePrefs({ micDevice: ev.target.value }, 'That microphone is used from now on')} aria-label="Microphone">
             <option value="">System default</option>
             {mics.choices.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         {!media?.enumerateDevices && <div className="pc-note">This page cannot see sound devices: it has to be opened over https, or in the Orchestrator app.</div>}
         {unnamed && (
@@ -847,7 +846,8 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
               {sections
                 .filter((s) => s.group === g.id)
                 .map((s) => (
-                  <button key={s.id} className={`pc-rowbtn ${section === s.id ? 'list-item-on' : ''}`} aria-current={section === s.id} onClick={() => pick(s.id)}>
+                  <button key={s.id} className={`pc-rowbtn pc-rowbtn-icon ${section === s.id ? 'list-item-on' : ''}`} aria-current={section === s.id} onClick={() => pick(s.id)}>
+                    <Glyph name={s.icon} size={16} />
                     {s.label}
                   </button>
                 ))}
@@ -929,13 +929,13 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                   )}
                   <div className="field" data-review-default>
                     <span className="field-label">Finished work is reviewed by</span>
-                    <select aria-label="Finished work is reviewed by" value={reviewDefaultOf(settings)} onChange={(e) => void save({ reviewDefault: e.target.value as ReviewBy })} style={{ width: 'auto', alignSelf: 'flex-start' }}>
+                    <Select aria-label="Finished work is reviewed by" value={reviewDefaultOf(settings)} onChange={(e) => void save({ reviewDefault: e.target.value as ReviewBy })} style={{ width: 'auto', alignSelf: 'flex-start' }}>
                       {REVIEW_CHOICES.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <span className="field-hint">
                       {REVIEW_CHOICES.find((c) => c.id === reviewDefaultOf(settings))!.hint} This is what every new task starts with, whoever makes it — you, an employee, a routine; each task can be set differently when it is made or
                       afterwards. A part of a divided task is not reviewed on its own: the whole is.

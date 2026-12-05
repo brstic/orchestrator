@@ -8,6 +8,7 @@ import { useOffice } from '../../lib/store.ts';
 import { PendingFiles, uploadFile } from './task-files.tsx';
 import { REVIEW_CHOICES, STATUS_META, activeEmployees, useAction } from './task-shared.tsx';
 import { AssigneePicker, patchOf } from './assignee-picker.tsx';
+import { Select } from '../select.tsx';
 
 /** Review tasks are created by Orchestrator for a specific task under review, never by hand. */
 const CREATABLE_KINDS: TaskKind[] = ['feature', 'bug', 'test', 'research', 'planning', 'security', 'docs', 'ops', 'refactor', 'chore'];
@@ -112,7 +113,7 @@ export function TicketNew({ employeeId, onCreated, onCancel }: { employeeId: str
         <PendingFiles files={files} onChange={setFiles} />
         <div className="tk-new-grid">
           <Field label="Project">
-            <select
+            <Select
               value={projectId}
               required
               onChange={(e) => {
@@ -129,7 +130,7 @@ export function TicketNew({ employeeId, onCreated, onCancel }: { employeeId: str
                   {p.status === 'paused' ? ' (paused)' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Assignee" hint={personId ? 'A person of the office: they are told in their Inbox, and move it on themselves.' : assigneeId ? undefined : 'Whoever fits and is free takes it.'}>
             <AssigneePicker
@@ -188,33 +189,33 @@ export function TicketNew({ employeeId, onCreated, onCancel }: { employeeId: str
               <textarea value={acceptance} onChange={(e) => setAcceptance(e.target.value)} placeholder="How to tell it is done." style={{ minHeight: 56 }} />
             </Field>
             <Field label="Kind">
-              <select value={kind} onChange={(e) => setKind(e.target.value as TaskKind)}>
+              <Select value={kind} onChange={(e) => setKind(e.target.value as TaskKind)}>
                 {CREATABLE_KINDS.map((k) => (
                   <option key={k} value={k}>
                     {k}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <Field label="Priority">
-              <select value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
+              <Select value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             {!assigneeId && !personId && (
               <Field label="Role hint" wide>
-                <select value={roleHint} onChange={(e) => setRoleHint(e.target.value)}>
+                <Select value={roleHint} onChange={(e) => setRoleHint(e.target.value)}>
                   <option value="">Any role that handles this kind of work</option>
                   {ROLE_CATALOGUE.map((r) => (
                     <option key={r.key} value={r.key}>
                       {r.title}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
             <div className="field field-wide">

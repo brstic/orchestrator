@@ -274,6 +274,112 @@ textarea {
   padding: 7px 10px;
   min-height: 32px;
 }
+/* A choice of one among many that can be searched (hud/select.tsx): looks like the field it replaces. The real
+   <select> stays under it, out of sight, for the form and for whatever sets its value. */
+.k-select-wrap {
+  display: inline-grid;
+  width: 100%;
+  vertical-align: middle;
+}
+.k-select-wrap > .k-select-native,
+.k-select-wrap > .k-select {
+  grid-area: 1 / 1;
+}
+/* In the flow, out of sight: it keeps the size the field always had, in every layout. */
+.k-select-native {
+  visibility: hidden;
+  pointer-events: none;
+}
+.k-select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 9px 6px 11px;
+  background: #0f141d;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.k-select:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.26);
+}
+.k-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.k-select:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.k-select-open {
+  border-color: var(--accent);
+}
+.k-select-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-select-none {
+  color: var(--faint);
+}
+.k-select-chev {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.12s ease;
+}
+.k-select-open .k-select-chev {
+  transform: rotate(180deg);
+}
+.k-pop-findrow {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+.k-pop-findrow > svg {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  color: var(--faint);
+  pointer-events: none;
+}
+.k-pop .k-pop-findrow .k-pop-find {
+  padding-left: 30px;
+}
+.k-pop-group {
+  padding: 8px 10px 3px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.k-pop .k-pop-item:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+.k-pop .k-pop-item-on {
+  color: var(--accent);
+  font-weight: 550;
+}
+.k-pop-check {
+  flex: none;
+}
+.k-pop-empty {
+  padding: 10px;
+  font-size: 13px;
+  color: var(--faint);
+}
 textarea {
   resize: vertical;
   min-height: 70px;
@@ -2797,6 +2903,7 @@ button.ops-row:hover {
   fill: rgba(255, 93, 115, 0.35);
 }
 .plan-side select,
+.plan-side .k-select-wrap,
 .plan-side input {
   min-width: 0;
 }

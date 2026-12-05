@@ -4,6 +4,7 @@ import { Badge, Button, Field } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { isThisComputer, useAccess } from '../../lib/access.ts';
+import { Select } from '../select.tsx';
 
 interface FolderEntry {
   name: string;
@@ -147,7 +148,7 @@ export function BulkHire({ onDone, onlyHostId }: { onDone: () => void; onlyHostI
         Tick the folders. One employee is hired for each and named after it; each starts working when you first talk to them or give them a task.</div>
       <div className="grid2">
         <Field label="Machine">
-          <select value={hostId} onChange={(ev) => setHostId(ev.target.value)} aria-label="Machine">
+          <Select value={hostId} onChange={(ev) => setHostId(ev.target.value)} aria-label="Machine">
             {hosts.length === 0 && <option value="">No machine is online</option>}
             {hosts.map((h) => (
               <option key={h.id} value={h.id}>
@@ -155,16 +156,16 @@ export function BulkHire({ onDone, onlyHostId }: { onDone: () => void; onlyHostI
                 {h.local ? ' (this computer)' : ''}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Role for all of them" hint="You can change anyone's role afterwards.">
-          <select value={roleKey} onChange={(ev) => setRoleKey(ev.target.value)} aria-label="Role">
+          <Select value={roleKey} onChange={(ev) => setRoleKey(ev.target.value)} aria-label="Role">
             {ROLE_CATALOGUE.filter((r) => r.key !== 'lead').map((r) => (
               <option key={r.key} value={r.key}>
                 {r.title}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       </div>
 

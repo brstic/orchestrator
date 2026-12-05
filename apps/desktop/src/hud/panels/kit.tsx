@@ -3,11 +3,127 @@ import { createPortal } from 'react-dom';
 import type { Employee } from '@orchestrator/contracts';
 import { Avatar } from '@orchestrator/ui';
 import type { Meter as MeterValue } from '../../lib/machines.ts';
+import { Glyph, type GlyphName } from '../glyph.tsx';
 
 /**
  * The pieces of the calm look (docs/UI.md) that are more than a class name. The styles are `kit.css`; a window that
  * has been moved to this look is `<Window kit>`.
  */
+
+export interface Action {
+  label: string;
+  icon?: GlyphName;
+  onClick: () => void;
+  /** Takes something away: red, and last. */
+  danger?: boolean;
+  disabled?: boolean;
+  title?: string;
+  /** Not offered at all. */
+  hidden?: boolean;
+}
+
+/**
+ * The rarer things that can be done with one thing in a list, behind one "⋯" button at the end of its row — so a row
+ * shows what it is, not five buttons (docs/UI.md, "One line says enough"). What takes something away comes last, in red.
+ */
+export function ActionMenu({ items, label = 'More', name }: { items: Action[]; label?: string; name?: string }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const shown = items.filter((i) => !i.hidden);
+  const ordered = [...shown.filter((i) => !i.danger), ...shown.filter((i) => i.danger)];
+  useLayoutEffect(() => {
+    if (!open) return setPlace(null);
+    const r = button.current?.getBoundingClientRect();
+    if (!r) return;
+    const width = 230;
+    const left = Math.max(12, Math.min(r.right - width, window.innerWidth - width - 12));
+    const under = window.innerHeight - r.bottom;
+    setPlace(under > 40 + ordered.length * 36 ? { left, top: r.bottom + 4 } : { left, bottom: window.innerHeight - r.top + 4 });
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const away = (ev: Event) => {
+      const t = ev.target as Node | null;
+      if (t && (pop.current?.contains(t) || button.current?.contains(t))) return;
+      setOpen(false);
+    };
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      ev.stopImmediatePropagation();
+      setOpen(false);
+      button.current?.focus();
+    };
+    const gone = () => setOpen(false);
+    window.addEventListener('mousedown', away, true);
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('scroll', gone, true);
+    return () => {
+      window.removeEventListener('mousedown', away, true);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('scroll', gone, true);
+    };
+  }, [open]);
+  if (!ordered.length) return null;
+  return (
+    <>
+      <button ref={button} type="button" className={`k-dots ${open ? 'k-dots-on' : ''}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} data-more={name ?? ''} onClick={() => setOpen(!open)}>
+        <Glyph name="more" size={18} />
+      </button>
+      {open &&
+        place &&
+        createPortal(
+          <div ref={pop} className="k-pop k-menu-pop" role="menu" style={{ left: place.left, top: place.top, bottom: place.bottom, width: 230 }} data-esc-first data-more-list={name ?? ''}>
+            {ordered.map((i, n) => (
+              <button
+                key={i.label}
+                type="button"
+                role="menuitem"
+                className={`k-pop-item k-menu-item ${i.danger ? 'k-menu-danger' : ''} ${i.danger && n > 0 && !ordered[n - 1]!.danger ? 'k-menu-sep' : ''}`}
+                disabled={i.disabled}
+                title={i.title}
+                onClick={() => {
+                  setOpen(false);
+                  i.onClick();
+                }}
+              >
+                {i.icon ? <Glyph name={i.icon} size={15} /> : <span className="k-menu-noicon" />}
+                <span className="k-pop-name">{i.label}</span>
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/**
+ * What a setting or a choice does, said in two lines; a longer text is cut there and opens with *More* (the owner:
+ * "too much of everything everywhere" — the explanation is there, not in the way).
+ */
+export function Hint({ children, lines = 2 }: { children: ReactNode; lines?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && !open) setLong(el.scrollHeight > el.clientHeight + 2);
+  }, [children, open]);
+  return (
+    <div className="k-hint-wrap">
+      <div ref={box} className="k-hint" style={open ? undefined : { WebkitLineClamp: lines }} data-open={open || undefined}>
+        {children}
+      </div>
+      {(long || open) && (
+        <button type="button" className="k-hint-more" onClick={() => setOpen(!open)}>
+          {open ? 'Less' : 'More'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** A measurement at a glance: its name, the number, a thin bar. Coloured only when it is worth a look. */
 export function Meter({ label, meter, title }: { label: string; meter: MeterValue; title?: string }) {

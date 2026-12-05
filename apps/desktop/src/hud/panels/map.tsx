@@ -5,6 +5,7 @@ import { Button, Window } from '@orchestrator/ui';
 import { activityOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { registerPanel } from './index.tsx';
 import { OfficeSvg, attentionOf, byName, isWorking, onActivate, useUnlocked, type PanelProps } from './company-shared.tsx';
+import { Select } from '../select.tsx';
 
 type MapState = 'working' | 'needs' | 'blocked' | 'idle' | 'unknown' | 'offline';
 
@@ -79,7 +80,7 @@ function MapPanel({ onClose }: PanelProps) {
     <Window kit title="Map" subtitle="Click someone to walk to their desk" onClose={onClose} width={1000}>
       <div className="col" style={{ gap: 10 }}>
         <div className="pc-toolbar" style={{ marginBottom: 0 }}>
-          <select value={filter.projectId ?? ''} onChange={(ev) => setFilter({ projectId: ev.target.value || null })} aria-label="Filter by project">
+          <Select value={filter.projectId ?? ''} onChange={(ev) => setFilter({ projectId: ev.target.value || null })} aria-label="Filter by project">
             <option value="">All projects</option>
             {Object.values(projectsById)
               .filter((p) => p.status !== 'archived' || p.id === filter.projectId)
@@ -89,8 +90,8 @@ function MapPanel({ onClose }: PanelProps) {
                   {p.name}
                 </option>
               ))}
-          </select>
-          <select value={filter.hostId ?? ''} onChange={(ev) => setFilter({ hostId: ev.target.value || null })} aria-label="Filter by machine">
+          </Select>
+          <Select value={filter.hostId ?? ''} onChange={(ev) => setFilter({ hostId: ev.target.value || null })} aria-label="Filter by machine">
             <option value="">All machines</option>
             {Object.values(hostsById)
               .filter((h) => h.status !== 'revoked' || h.id === filter.hostId)
@@ -100,8 +101,8 @@ function MapPanel({ onClose }: PanelProps) {
                   {h.name}
                 </option>
               ))}
-          </select>
-          <select value={filter.employeeId ?? ''} onChange={(ev) => setFilter({ employeeId: ev.target.value || null })} aria-label="Filter by employee">
+          </Select>
+          <Select value={filter.employeeId ?? ''} onChange={(ev) => setFilter({ employeeId: ev.target.value || null })} aria-label="Filter by employee">
             <option value="">All employees</option>
             {people
               .map((p) => p.e)
@@ -111,7 +112,7 @@ function MapPanel({ onClose }: PanelProps) {
                   {e.name}
                 </option>
               ))}
-          </select>
+          </Select>
           <Button small disabled={!filtered} onClick={() => setFilter({ projectId: null, hostId: null, employeeId: null })}>
             Clear filter
           </Button>

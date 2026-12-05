@@ -15,6 +15,7 @@ import { Marked, useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { act, ask } from '../core.tsx';
 import { copyText, onActivate } from './company-shared.tsx';
 import { PickMany } from './kit.tsx';
+import { Select } from '../select.tsx';
 
 interface Agent {
   employeeId: string;
@@ -278,7 +279,7 @@ function ClientRow({ c, view, open, onToggle, reload, onLink, focus }: { c: Clie
             )}
             {free.length > 0 && c.agents.length < 20 && (
               <div className="rent-add">
-                <select value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Another employee for them">
+                <Select value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Another employee for them">
                   <option value="">Another employee for {c.name}…</option>
                   {free.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -287,7 +288,7 @@ function ClientRow({ c, view, open, onToggle, reload, onLink, focus }: { c: Clie
                       {e.rentedTo ? ` (also rented to ${e.rentedTo})` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <Button small disabled={!adding} onClick={async () => (await run(() => api('POST', `/rent/clients/${c.id}/agents`, { employeeId: adding }), 'Rented')) && setAdding('')}>
                   Rent
                 </Button>

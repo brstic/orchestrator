@@ -8,6 +8,7 @@ import { ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { TaskChip, activeEmployees, stamp, useAction } from './tasks.tsx';
 import './panels-work.css';
+import { Select } from '../select.tsx';
 
 type PanelProps = { arg: string | null; onClose: () => void };
 type Round = MeetingContribution['round'];
@@ -122,24 +123,24 @@ function MeetingCreate({ onCreated }: { onCreated: (id: string) => void }) {
         </summary>
         <div className="pw-form" style={{ marginTop: 10 }}>
           <Field label="Project" hint="Follow-up tasks from the decision are created in this project.">
-            <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
               <option value="">The facilitator's project</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Facilitator" hint="Writes the decision in the last round.">
-            <select value={facilitatorId} onChange={(e) => setFacilitatorId(e.target.value)}>
+            <Select value={facilitatorId} onChange={(e) => setFacilitatorId(e.target.value)}>
               <option value="">Automatic (architect, then project manager, then anyone present)</option>
               {facilitators.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.name} — {e.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
       </details>

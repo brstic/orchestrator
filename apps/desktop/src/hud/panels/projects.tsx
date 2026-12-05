@@ -15,6 +15,7 @@ import { TaskChip, activeEmployees, plural, stamp, useAction } from './tasks.tsx
 import { REVIEW_CHOICES } from './task-shared.tsx';
 import { CheckFinder } from './check-finder.tsx';
 import './panels-work.css';
+import { Select } from '../select.tsx';
 
 type PanelProps = { arg: string | null; onClose: () => void };
 
@@ -404,23 +405,23 @@ function ProjectPolicyTab({ project }: { project: Project }) {
             <input type="number" min={1} step={1} value={draft.verifyTimeoutSec} onChange={(e) => set({ verifyTimeoutSec: e.target.value })} />
           </Field>
           <Field label="Finished work is reviewed by" hint={`${draft.review ? REVIEW_CHOICES.find((c) => c.id === draft.review)!.hint : `This project follows the office: ${reviewLabel(officeReview).toLowerCase()}.`} What every new task of this project starts with, whoever makes it; a task can still be set differently, and tasks that exist keep what they have.`}>
-            <select aria-label="Finished work of this project is reviewed by" data-project-review value={draft.review} onChange={(e) => set({ review: e.target.value as ReviewBy | '' })}>
+            <Select aria-label="Finished work of this project is reviewed by" data-project-review value={draft.review} onChange={(e) => set({ review: e.target.value as ReviewBy | '' })}>
               <option value="">As the office ({reviewLabel(officeReview).toLowerCase()})</option>
               {REVIEW_CHOICES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Colleagues' messages reach an idle employee" hint="What employees of this project write to each other (messages, comments on a ticket) can be gathered, so that several arrive in one turn instead of one turn each — every turn of an idle session costs usage. A person's words, tasks, answers and requests somebody waits on always go at once.">
-            <select aria-label="Colleagues' messages reach an idle employee" data-project-gather value={draft.gatherSec} onChange={(e) => set({ gatherSec: e.target.value })}>
+            <Select aria-label="Colleagues' messages reach an idle employee" data-project-gather value={draft.gatherSec} onChange={(e) => set({ gatherSec: e.target.value })}>
               {GATHER_CHOICES.concat(GATHER_CHOICES.some(([v]) => v === draft.gatherSec) ? [] : [[draft.gatherSec, `Gathered for ${draft.gatherSec} seconds`]]).map(([v, label]) => (
                 <option key={v} value={v}>
                   {label}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           {!draft.review && officeReview === 'none' && check('requireReview', 'Require review', 'Code tasks created from now on need an approved review before they count as done.')}
           {check('integrationTests', 'Integration tests', 'After every merge the verification command also runs on the integration branch itself, so work that passes alone but breaks together is caught.')}
@@ -500,7 +501,7 @@ function ProjectPlan({ project }: { project: Project }) {
           <textarea value={objective} onChange={(e) => setObjective(e.target.value)} placeholder="What should be built or changed, in your own words." style={{ minHeight: 110 }} autoFocus aria-label="Objective" />
         </Field>
         <Field label="Who plans it" hint="Architects and project managers are listed first.">
-          <select value={plannerId} onChange={(e) => setPlannerId(e.target.value)} aria-label="Planner">
+          <Select value={plannerId} onChange={(e) => setPlannerId(e.target.value)} aria-label="Planner">
             {planners.map((e) => {
               const status = sessionOfEmployee(s.sessions, e.id)?.status;
               return (
@@ -510,7 +511,7 @@ function ProjectPlan({ project }: { project: Project }) {
                 </option>
               );
             })}
-          </select>
+          </Select>
         </Field>
         <div className="k-actions">
           <Button variant="primary" type="submit" disabled={busy || !objective.trim() || !plannerId}>
@@ -577,7 +578,7 @@ function ProjectCreate({ onCreated }: { onCreated: (id: string) => void }) {
         <textarea value={form.description} onChange={(e) => set({ description: e.target.value })} style={{ minHeight: 56 }} />
       </Field>
       <Field label="Host" hint={hosts.length ? 'Only machines that are online can check the path.' : 'No machine is online, so a repository path cannot be checked right now.'}>
-        <select value={form.hostId} onChange={(e) => set({ hostId: e.target.value })}>
+        <Select value={form.hostId} onChange={(e) => set({ hostId: e.target.value })}>
           <option value="">First online machine</option>
           {hosts.map((h) => (
             <option key={h.id} value={h.id}>
@@ -585,7 +586,7 @@ function ProjectCreate({ onCreated }: { onCreated: (id: string) => void }) {
               {h.local ? ' (this machine)' : ''}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
       <Field label="Repository path" hint="Checked on the host when you create the project. Leave empty for a project without a repository.">
         <input className="mono" value={form.repoPath} onChange={(e) => set({ repoPath: e.target.value })} placeholder="/home/you/code/app" spellCheck={false} />

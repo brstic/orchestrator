@@ -48,6 +48,7 @@ import {
   useUnlocked,
   type PanelProps,
 } from './company-shared.tsx';
+import { Select } from '../select.tsx';
 
 /** The worker runtime choice, with what the chosen machine can actually provide. */
 function RuntimeField({ value, onChange, host, allowCodex }: { value: ExecutionMode; onChange: (v: ExecutionMode) => void; host: Host | undefined; allowCodex: boolean }) {
@@ -68,13 +69,13 @@ function RuntimeField({ value, onChange, host, allowCodex }: { value: ExecutionM
         : 'The real Claude Code terminal UI in tmux. Messages are typed into it; approvals go through hooks.';
   return (
     <Field label="Runtime" hint={hint}>
-      <select value={value} onChange={(ev) => onChange(ev.target.value as ExecutionMode)}>
+      <Select value={value} onChange={(ev) => onChange(ev.target.value as ExecutionMode)}>
         <option value="interactive_cli">Interactive Claude Code (terminal)</option>
         <option value="managed_sdk">SDK-managed (Claude Agent SDK){host && !sdkHere ? ' — not available on this machine' : ''}</option>
         {(allowCodex || value === 'codex_managed') && (
           <option value="codex_managed" disabled={!allowCodex || !codexHere}>Codex-managed (OpenAI Codex){codexHere ? '' : ' — not available on this machine'}</option>
         )}
-      </select>
+      </Select>
     </Field>
   );
 }
@@ -159,7 +160,7 @@ function ModelEffortFields({ model, effort, onModel, onEffort, host }: { model: 
   return (
     <>
       <Field label="Model" hint={other ? "A model's full name, as Claude Code takes it." : undefined}>
-        <select
+        <Select
           value={other ? 'other' : model}
           aria-label="Model"
           onChange={(ev) => {
@@ -174,18 +175,18 @@ function ModelEffortFields({ model, effort, onModel, onEffort, host }: { model: 
             </option>
           ))}
           <option value="other">Another model…</option>
-        </select>
+        </Select>
         {other && <input value={model} onChange={(ev) => onModel(ev.target.value)} className="mono" placeholder="the model's full name" spellCheck={false} aria-label="Model name" style={{ marginTop: 6 }} />}
       </Field>
       <Field label="Effort" hint={none ? whyNone : 'How hard it thinks on each turn. More is slower and uses more of the account.'}>
-        <select value={effort} disabled={none} aria-label="Effort" onChange={(ev) => onEffort(ev.target.value)}>
+        <Select value={effort} disabled={none} aria-label="Effort" onChange={(ev) => onEffort(ev.target.value)}>
           <option value="">Default</option>
           {EFFORT_CHOICES.filter((c) => !levels || levels.includes(c.value) || c.value === effort).map((c) => (
             <option key={c.value} value={c.value}>
               {c.label}
             </option>
           ))}
-        </select>
+        </Select>
       </Field>
     </>
   );
@@ -295,14 +296,14 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
         </Field>
         {!self && (
           <Field label="Role">
-            <select value={roleKey} onChange={(ev) => setRoleKey(ev.target.value)}>
+            <Select value={roleKey} onChange={(ev) => setRoleKey(ev.target.value)}>
               {ROLE_CATALOGUE.map((r) => (
                 <option key={r.key} value={r.key}>
                   {r.title}
                 </option>
               ))}
               <option value="custom">Custom role…</option>
-            </select>
+            </Select>
           </Field>
         )}
       </div>
@@ -363,14 +364,14 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
         <div className="col hire-more" style={{ gap: 14 }}>
           <div className="grid2">
             <Field label="…or an existing project there" hint={project && !project.repoPath ? 'This project has no repository path; give them a folder instead.' : 'Instead of their own folder: an isolated worktree, merged when work is verified.'}>
-              <select value={projectId} onChange={(ev) => setProjectId(ev.target.value)}>
+              <Select value={projectId} onChange={(ev) => setProjectId(ev.target.value)}>
                 <option value="">None — they own the folder above</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           </div>
           {!codex && <div>
@@ -379,13 +380,13 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
           </div>}
           <div className="grid2">
             <Field label="Communication style">
-              <select value={style} onChange={(ev) => setStyle(ev.target.value as CommunicationStyle)}>
+              <Select value={style} onChange={(ev) => setStyle(ev.target.value as CommunicationStyle)}>
                 {STYLES.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <RuntimeField value={executionMode} onChange={setExecutionMode} host={host} allowCodex={allowCodex} />
             <Field label="Standing instructions" hint="Added to the system prompt of every session they start." wide>
@@ -584,7 +585,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
       <div className="k-stack" data-team>
         <div className="k-tools">
           <input className="k-find" value={search} onChange={(ev) => setSearch(ev.target.value)} placeholder="Find somebody by name, title or skill…" aria-label="Search employees" autoFocus />
-          <select value={projectId} onChange={(ev) => setProjectId(ev.target.value)} aria-label="Filter by project">
+          <Select value={projectId} onChange={(ev) => setProjectId(ev.target.value)} aria-label="Filter by project">
             <option value="">All projects</option>
             {Object.values(projects)
               .sort(byName)
@@ -593,8 +594,8 @@ function TeamPanel({ arg, onClose }: PanelProps) {
                   {p.name}
                 </option>
               ))}
-          </select>
-          <select value={hostId} onChange={(ev) => setHostId(ev.target.value)} aria-label="Filter by machine">
+          </Select>
+          <Select value={hostId} onChange={(ev) => setHostId(ev.target.value)} aria-label="Filter by machine">
             <option value="">All machines</option>
             {Object.values(hosts)
               .filter((h) => h.status !== 'revoked' || active.some((e) => e.hostId === h.id))
@@ -604,7 +605,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
                   {h.name}
                 </option>
               ))}
-          </select>
+          </Select>
           <ScopeSwitch what="employees" />
         </div>
 
@@ -771,7 +772,7 @@ function AccountField({ hostId, host, value, onChange }: { hostId: string; host:
   return (
     <div className="field">
       <span className="field-label">Account</span>
-      <select
+      <Select
         aria-label="Claude account"
         value={typing ? '\u0000other' : value}
         onChange={(ev) => {
@@ -786,7 +787,7 @@ function AccountField({ hostId, host, value, onChange }: { hostId: string; host:
           </option>
         ))}
         <option value={'\u0000other'}>Another folder…</option>
-      </select>
+      </Select>
       {typing && <input value={value} onChange={(ev) => onChange(ev.target.value)} className="mono" placeholder="~/.claude-work" spellCheck={false} aria-label="Claude account folder" style={{ marginTop: 6 }} />}
       <span className="field-hint">{typing ? 'The folder of a Claude login made by hand on that machine.' : 'Accounts are added and signed in to in Company → Claude.'}</span>
     </div>
@@ -1002,14 +1003,14 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
             <input value={d.name} onChange={(ev) => set('name', ev.target.value)} />
           </Field>
           <Field label="Role">
-            <select value={role ? d.roleKey : 'custom'} onChange={(ev) => pickRole(ev.target.value)}>
+            <Select value={role ? d.roleKey : 'custom'} onChange={(ev) => pickRole(ev.target.value)}>
               {ROLE_CATALOGUE.map((r) => (
                 <option key={r.key} value={r.key}>
                   {r.title}
                 </option>
               ))}
               <option value="custom">Custom role</option>
-            </select>
+            </Select>
           </Field>
           <Field label="Title">
             <input value={d.title} onChange={(ev) => set('title', ev.target.value)} />
@@ -1022,7 +1023,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
         <div className="k-label">Their folder</div>
         <div className="pf-home">
           <Field label="On" hint={live && (d.hostId || '') !== (e.hostId ?? '') ? 'Stop their session first: a running session cannot be moved to another machine.' : undefined}>
-            <select value={d.hostId} onChange={(ev) => setD((cur) => ({ ...cur, hostId: ev.target.value, projectId: '', workingDir: ev.target.value === (e.hostId ?? '') ? draftOf(e, projectsById).workingDir : '' }))} aria-label="Machine">
+            <Select value={d.hostId} onChange={(ev) => setD((cur) => ({ ...cur, hostId: ev.target.value, projectId: '', workingDir: ev.target.value === (e.hostId ?? '') ? draftOf(e, projectsById).workingDir : '' }))} aria-label="Machine">
               <option value="">No machine</option>
               {hosts.map((h) => (
                 <option key={h.id} value={h.id}>
@@ -1030,7 +1031,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
                   {h.status === 'online' ? '' : ` (${h.status})`}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <div className="field">
             <span className="field-label">Folder they live in</span>
@@ -1048,14 +1049,14 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
             </span>
           </div>
           <Field label="…or a shared project" hint="A project several employees work on, instead of a folder of their own.">
-            <select value={d.projectId} onChange={(ev) => set('projectId', ev.target.value)} aria-label="Shared project">
+            <Select value={d.projectId} onChange={(ev) => set('projectId', ev.target.value)} aria-label="Shared project">
               <option value="">None — they own the folder</option>
               {sharedProjects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
         {projects.filter((p) => p.id !== e.projectId && p.id !== d.projectId).length > 0 && (
@@ -1101,13 +1102,13 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
               <input value={d.specialization} onChange={(ev) => set('specialization', ev.target.value)} />
             </Field>
             <Field label="Communication style">
-              <select value={d.style} onChange={(ev) => set('style', ev.target.value as CommunicationStyle)}>
+              <Select value={d.style} onChange={(ev) => set('style', ev.target.value as CommunicationStyle)}>
                 {STYLES.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             <RuntimeField value={d.executionMode} onChange={(v) => set('executionMode', v)} host={host} allowCodex={allowCodex} />
           </div>
@@ -1246,7 +1247,7 @@ function AppearanceTab({ e }: { e: Employee }) {
             <div className="k-label">Hair and what they wear</div>
             <div className="grid2">
               <Field label="Hair style">
-                <select value={a.hairStyle} onChange={(ev) => set('hairStyle', ev.target.value as Appearance['hairStyle'])}>
+                <Select value={a.hairStyle} onChange={(ev) => set('hairStyle', ev.target.value as Appearance['hairStyle'])}>
                   {HAIR_STYLES.map((h) => {
                     const need = lockedAt('hairStyle', h);
                     return (
@@ -1256,10 +1257,10 @@ function AppearanceTab({ e }: { e: Employee }) {
                       </option>
                     );
                   })}
-                </select>
+                </Select>
               </Field>
               <Field label="Accessory">
-                <select value={a.accessory} onChange={(ev) => set('accessory', ev.target.value as Appearance['accessory'])}>
+                <Select value={a.accessory} onChange={(ev) => set('accessory', ev.target.value as Appearance['accessory'])}>
                   {ACCESSORIES.map((x) => {
                     const need = lockedAt('accessory', x);
                     return (
@@ -1269,7 +1270,7 @@ function AppearanceTab({ e }: { e: Employee }) {
                       </option>
                     );
                   })}
-                </select>
+                </Select>
               </Field>
             </div>
             {/* What is earned with levels, in a sentence: what they have, and what comes next. */}
@@ -1752,7 +1753,7 @@ function DeskTab({ e }: { e: Employee }) {
       <section className="k-section">
         <div className="k-head">
           <div className="k-label">Where they sit</div>
-          <select style={{ width: 'auto', maxWidth: 280 }} value={e.deskId ?? ''} disabled={busy || e.archived} onChange={(ev) => ev.target.value && void move(ev.target.value)} aria-label="Desk">
+          <Select style={{ width: 'auto', maxWidth: 280 }} value={e.deskId ?? ''} disabled={busy || e.archived} onChange={(ev) => ev.target.value && void move(ev.target.value)} aria-label="Desk">
             {!e.deskId && <option value="">No desk</option>}
             {layout.desks.map((desk) => {
               const o = occupants.get(desk.id);
@@ -1762,7 +1763,7 @@ function DeskTab({ e }: { e: Employee }) {
                 </option>
               );
             })}
-          </select>
+          </Select>
         </div>
         <div className="k-text">{e.archived ? 'Archived employees have no desk.' : `Click a desk on the plan to move ${e.name} there. A desk somebody sits at swaps the two.`}</div>
         <OfficeSvg layout={layout} unlocked={unlocked} label="Desk picker" style={{ maxHeight: 340 }}>

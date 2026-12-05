@@ -15,6 +15,7 @@ import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { onActivate } from './company-shared.tsx';
 import { More } from './kit.tsx';
+import { Select } from '../select.tsx';
 
 interface Change {
   id: string;
@@ -191,7 +192,7 @@ function Layer({ view, layer, scope, scopes, onScope, reload, onImported }: { vi
         </div>
       )}
       {scopes && (
-        <select value={scope ?? ''} onChange={(e) => onScope?.(e.target.value)} aria-label="Which" className="ctx-scope">
+        <Select value={scope ?? ''} onChange={(e) => onScope?.(e.target.value)} aria-label="Which" className="ctx-scope">
           {!scope && <option value="">Choose…</option>}
           {scopes.map((s) => (
             <option key={s.id} value={s.id}>
@@ -199,7 +200,7 @@ function Layer({ view, layer, scope, scopes, onScope, reload, onImported }: { vi
               {view.facts.some((f) => f.layer === layer && f.scope === s.id && f.status === 'active') ? ` · ${view.facts.filter((f) => f.layer === layer && f.scope === s.id && f.status === 'active').length}` : ''}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {adding && (
         <div className="k-sheet">

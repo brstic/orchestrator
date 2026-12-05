@@ -14,6 +14,7 @@ import { KINDS, KIND_LABEL, KIND_MANY, byService, commandFor, kindCounts, matche
 import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { copyText } from './company-shared.tsx';
+import { Select } from '../select.tsx';
 
 /** How long a value an owner asked to see stays in sight. */
 const SHOWN_MS = 30_000;
@@ -659,13 +660,13 @@ function EditForm({
           <input value={name} onChange={(ev) => setName(ev.target.value)} className="mono" spellCheck={false} />
         </Field>
         <Field label="Kind">
-          <select value={kind} onChange={(ev) => setKind(ev.target.value as Kind)} aria-label="Kind">
+          <Select value={kind} onChange={(ev) => setKind(ev.target.value as Kind)} aria-label="Kind">
             {KINDS.map(([k, label]) => (
               <option key={k} value={k}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="What it opens">
           <input value={service} onChange={(ev) => setService(ev.target.value)} />

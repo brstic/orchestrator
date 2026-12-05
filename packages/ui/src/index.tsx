@@ -1,7 +1,10 @@
-import { useEffect, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from 'react';
 import type { Appearance } from '@orchestrator/contracts';
 
 /** Small, dependency-free UI primitives shared by every panel. Styling lives in the app stylesheet. */
+
+/** The picture of the window that is open (the menu's, given by whoever opens it): before its title when it has no face of its own. */
+export const WindowIcon = createContext<ReactNode>(null);
 
 /**
  * A window over the office. `kit`: the calm look of docs/UI.md, for a window that has been moved to it (the styles
@@ -20,11 +23,12 @@ export function Window({ title, subtitle, onClose, children, width = 980, action
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
+  const icon = useContext(WindowIcon);
   return (
     <div className="win-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className={kit ? 'win win-kit' : 'win'} style={{ width, maxWidth: 'calc(100vw - 48px)' }} role="dialog" aria-label={typeof title === 'string' ? title : undefined}>
         <header className="win-head">
-          {lead && <div className="win-lead">{lead}</div>}
+          {lead ? <div className="win-lead">{lead}</div> : icon ? <div className="win-icon" aria-hidden>{icon}</div> : null}
           <div className="win-titles">
             <h2>{title}</h2>
             {subtitle && <p>{subtitle}</p>}

@@ -11,6 +11,7 @@ import { FileLinks, Pictures, TaskFiles, isPicture, uploadFile } from './task-fi
 import { REVIEW_CHOICES, STATUS_META, TASK_STATUSES, activeEmployees, needOf, openQuestionOf, stamp, useAction } from './task-shared.tsx';
 import { Delivery, GitChanges, TaskEvidence, TaskHistory } from './task-work.tsx';
 import { AssigneeLabel, AssigneePicker, patchOf, useAssignablePeople, valueOfTask } from './assignee-picker.tsx';
+import { Select } from '../select.tsx';
 
 export type TicketTab = 'talk' | 'work' | 'changes' | 'history';
 
@@ -623,13 +624,13 @@ function People({ task }: { task: Task }) {
         <label className="tk-meta-item">
           <span className="tk-meta-label">Reviewed by</span>
           {mayWork && task.status !== 'DONE' ? (
-            <select aria-label="Reviewed by" className="tk-select" value={review} disabled={busy} title={REVIEW_CHOICES.find((c) => c.id === review)?.hint} onChange={(e) => patch({ reviewBy: e.target.value as ReviewBy }, `${task.key}: ${REVIEW_CHOICES.find((c) => c.id === e.target.value)!.label.toLowerCase()}`)}>
+            <Select aria-label="Reviewed by" className="tk-select" value={review} disabled={busy} title={REVIEW_CHOICES.find((c) => c.id === review)?.hint} onChange={(e) => patch({ reviewBy: e.target.value as ReviewBy }, `${task.key}: ${REVIEW_CHOICES.find((c) => c.id === e.target.value)!.label.toLowerCase()}`)}>
               {REVIEW_CHOICES.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
                 </option>
               ))}
-            </select>
+            </Select>
           ) : (
             <span>{REVIEW_CHOICES.find((c) => c.id === review)!.label}</span>
           )}
@@ -638,13 +639,13 @@ function People({ task }: { task: Task }) {
       <label className="tk-meta-item">
         <span className="tk-meta-label">Priority</span>
         {editable ? (
-          <select aria-label="Priority" className="tk-select" value={task.priority} disabled={busy} onChange={(e) => patch({ priority: e.target.value }, `${task.key} priority set to ${e.target.value}`)}>
+          <Select aria-label="Priority" className="tk-select" value={task.priority} disabled={busy} onChange={(e) => patch({ priority: e.target.value }, `${task.key} priority set to ${e.target.value}`)}>
             {PRIORITIES.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>
             ))}
-          </select>
+          </Select>
         ) : (
           <span>{task.priority}</span>
         )}
@@ -685,7 +686,7 @@ function More({ task, onEdit }: { task: Task; onEdit: () => void }) {
         {(task.status !== 'IN_PROGRESS' || !!task.personId) && (
           <label className="tk-pop-item tk-pop-select">
             Move to
-            <select
+            <Select
               aria-label="Move to another status"
               value=""
               onChange={(e) => {
@@ -700,7 +701,7 @@ function More({ task, onEdit }: { task: Task; onEdit: () => void }) {
                   {st === 'DONE' && !task.personId ? ' (by hand, unverified)' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         <button type="button" className="tk-pop-item tk-danger" disabled={busy} onClick={remove}>

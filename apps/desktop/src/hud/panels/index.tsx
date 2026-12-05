@@ -1,5 +1,6 @@
 import { Suspense, lazy, type ComponentType, type ReactNode } from 'react';
-import { Button, Window } from '@orchestrator/ui';
+import { Button, Window, WindowIcon } from '@orchestrator/ui';
+import { Icon } from '../menu.tsx';
 import { officeWasUpdated } from '../../lib/page-version.ts';
 import { useOffice, type PanelId } from '../../lib/store.ts';
 import { Boundary, errorLine } from '../boundary.tsx';
@@ -94,6 +95,15 @@ function QuestionPanel({ arg, onClose }: { arg: string | null; onClose: () => vo
 }
 registerPanel('question', QuestionPanel);
 
+/** Each family of windows has its colour, the same as its picture's tile: work blue, people violet, the office teal, the break room amber. */
+const HUE: Partial<Record<PanelId, string>> = {
+  tasks: '#6ea8ff', task: '#6ea8ff', projects: '#6ea8ff', meetings: '#6ea8ff', reports: '#6ea8ff', docs: '#6ea8ff', growth: '#6ea8ff', notifications: '#ffb020', question: '#ffb020',
+  team: '#c792ea', people: '#c792ea', mine: '#c792ea', myroom: '#c792ea', character: '#c792ea', context: '#c792ea',
+  overview: '#4fd1c5', map: '#4fd1c5', office: '#4fd1c5', hosts: '#4fd1c5', wall: '#4fd1c5', vault: '#4fd1c5', seat: '#4fd1c5', ceo: '#4fd1c5',
+  radio: '#f6ad55', tv: '#f6ad55', arcade: '#f6ad55',
+  settings: '#94a0b4', help: '#94a0b4',
+};
+
 export function PanelHost() {
   const panel = useOffice((s) => s.panel);
   const arg = useOffice((s) => s.panelArg);
@@ -107,7 +117,9 @@ export function PanelHost() {
   return (
     <Boundary key={`${panel}:${arg ?? ''}`} fallback={(error) => <Unavailable id="This window could not be shown" why={`Something in it could not be drawn (${errorLine(error)}). The office is running and nobody's work is affected. Close it and open it again; if it keeps happening, reload this window.`} onClose={close} />}>
       <Suspense fallback={null}>
-        <Component arg={arg} onClose={close} />
+        <WindowIcon.Provider value={<span style={{ ['--win-hue' as string]: HUE[panel] ?? '#6ea8ff' }} className="win-icon-in"><Icon id={panel} size={20} /></span>}>
+          <Component arg={arg} onClose={close} />
+        </WindowIcon.Provider>
       </Suspense>
     </Boundary>
   );

@@ -11,6 +11,7 @@ import { registerPanel } from './index.tsx';
 import { Faces, Meter, More } from './kit.tsx';
 import { OutsideTmux, SshForm, freeEmployeeName, linkActs, useSshLinks, type Link } from './ssh-links.tsx';
 import { ConfirmBox, byName, copyText, fmtDateTime, isLive, onActivate, useTick, type PanelProps } from './company-shared.tsx';
+import { Select } from '../select.tsx';
 
 /**
  * Machines (docs/UI.md is the look, docs/OPERATIONS.md what a machine is): one line per machine says what it is
@@ -49,7 +50,7 @@ const NEW_EMPLOYEE = '__new';
 
 function EmployeeSelect({ value, onChange, employees, emptyLabel, withNew }: { value: string; onChange: (id: string) => void; employees: Employee[]; emptyLabel: string; withNew?: boolean }) {
   return (
-    <select value={value} onChange={(ev) => onChange(ev.target.value)} style={{ width: 'auto', minWidth: 170, maxWidth: 260 }} aria-label="Employee">
+    <Select value={value} onChange={(ev) => onChange(ev.target.value)} style={{ width: 'auto', minWidth: 170, maxWidth: 260 }} aria-label="Employee">
       {withNew && <option value={NEW_EMPLOYEE}>A new employee, in that folder</option>}
       <option value="">{emptyLabel}</option>
       {employees.map((e) => (
@@ -57,7 +58,7 @@ function EmployeeSelect({ value, onChange, employees, emptyLabel, withNew }: { v
           {e.name} — {e.title}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -550,13 +551,13 @@ function TokenForm() {
             <input value={url} onChange={(ev) => setUrl(ev.target.value)} className="mono" spellCheck={false} />
           </Field>
           <Field label="Token valid for">
-            <select value={ttl} onChange={(ev) => setTtl(Number(ev.target.value))}>
+            <Select value={ttl} onChange={(ev) => setTtl(Number(ev.target.value))}>
               {TTL_CHOICES.map((c) => (
                 <option key={c.minutes} value={c.minutes}>
                   {c.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
           <Field label="Label, for the audit log">
             <input value={label} onChange={(ev) => setLabel(ev.target.value)} placeholder="e.g. build-server" />

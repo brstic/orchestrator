@@ -14,6 +14,7 @@ import { scoped, taskIsMine } from '../../lib/mine.ts';
 import { ScopeSwitch, useScope } from '../mine.tsx';
 import './panels-work.css';
 import { AssigneeLabel, AssigneePicker } from './assignee-picker.tsx';
+import { Select } from '../select.tsx';
 
 // (Other panels take these from here, as they always did.)
 export { Person, STATUS_META, TASK_STATUSES, TaskChip, activeEmployees, plural, stamp, useAction } from './task-shared.tsx';
@@ -166,7 +167,7 @@ function TasksPanel({ onClose }: PanelProps) {
         <div className="pw-toolbar">
           <ScopeSwitch what="tasks" />
           <input type="search" aria-label="Search tasks" placeholder="Search tasks…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 190 }} />
-          <select aria-label="Project" value={projectId ?? ''} onChange={(e) => s.setFilter({ projectId: e.target.value || null })}>
+          <Select aria-label="Project" value={projectId ?? ''} onChange={(e) => s.setFilter({ projectId: e.target.value || null })}>
             <option value="">All projects</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -174,7 +175,7 @@ function TasksPanel({ onClose }: PanelProps) {
                 {p.status !== 'active' ? ` (${p.status})` : ''}
               </option>
             ))}
-          </select>
+          </Select>
           <div style={{ width: 200 }}>
             <AssigneePicker value={assignee} onChange={setAssignee} employees={activeEmployees(s.employees)} none="Everyone" filter label="Whose tasks" />
           </div>

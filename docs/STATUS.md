@@ -4,6 +4,8 @@ _Last updated: 2026-12-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**The interface, second pass** (2026-12-05, in progress, [UI.md](UI.md) "The second pass"): searchable combo boxes everywhere, window pictures, Settings, Access → Members done; going through the rest window by window. Checked: typechecks, desktop unit tests, captures in a development office, the UI suite's Settings/Access/decoration steps alone (steps that need earlier ones not yet run; the whole suite runs before this is deployed).
+
 **Always allow** (2026-12-05, [HELD-REQUESTS.md](HELD-REQUESTS.md)): an owner's standing yes to one high-risk reason for one employee, from a held request (Inbox, Telegram ♾); and Telegram no longer sends a permission request twice. Checked with unit and e2e tests (Inbox button and the employee-window list by typecheck only, not clicked through).
 
 **Services tell employees things** (2026-12-05, [SYSTEM-NOTIFY.md](SYSTEM-NOTIFY.md)): `POST /system/notify` / `GET /system/whois` with a service token, local only; an inbox folder while the office is down. Asked for by the server's watchdog (it kills agents' processes that choke the server and wants the employee told). Checked with unit and e2e tests; the token for `srv-watchdog` is made on the server.

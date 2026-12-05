@@ -6,6 +6,7 @@ import { accountChoices } from '../../lib/accounts.ts';
 import { useAccess } from '../../lib/access.ts';
 import { loadAccounts, useOffice } from '../../lib/store.ts';
 import { pending, pendingWords, setForMany, useOf, type Use } from '../../lib/who-uses.ts';
+import { Select } from '../select.tsx';
 
 /**
  * Who is on which Claude account and thinks with what (Company → Claude; docs/ACCOUNTS.md, "Who is on what").
@@ -107,7 +108,7 @@ export function WhoUsesWhat() {
           <span className="small">
             <b>{picked.length}</b> chosen — set for all of them:
           </span>
-          <select
+          <Select
             aria-label="Account for the chosen"
             value={KEEP}
             disabled={!oneHost}
@@ -116,15 +117,15 @@ export function WhoUsesWhat() {
           >
             <option value={KEEP}>{oneHost ? 'Account…' : 'Account (one machine at a time)'}</option>
             {oneHost && accountChoices(accounts, oneHost.id, oneHost).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-          </select>
-          <select aria-label="Model for the chosen" value={KEEP} onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { model: ev.target.value })}>
+          </Select>
+          <Select aria-label="Model for the chosen" value={KEEP} onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { model: ev.target.value })}>
             <option value={KEEP}>Model…</option>
             {modelOptions('').map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-          </select>
-          <select aria-label="Effort for the chosen" value={KEEP} onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { effort: ev.target.value })}>
+          </Select>
+          <Select aria-label="Effort for the chosen" value={KEEP} onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { effort: ev.target.value })}>
             <option value={KEEP}>Effort…</option>
             {effortOptions(undefined, '').map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-          </select>
+          </Select>
           <button type="button" className="k-quiet" onClick={() => setChosen(new Set())}>
             Clear
           </button>
@@ -161,15 +162,15 @@ export function WhoUsesWhat() {
                       <span className="strong">{e.name}</span> <span className="small faint">{e.title}</span>
                     </span>
                   </span>
-                  <select className={`use-select${changed('account')}`} aria-label={`${e.name}'s account`} value={d.account} onChange={(ev) => set([e.id], { account: ev.target.value })}>
+                  <Select className={`use-select${changed('account')}`} aria-label={`${e.name}'s account`} value={d.account} onChange={(ev) => set([e.id], { account: ev.target.value })}>
                     {mine.map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-                  </select>
-                  <select className={`use-select${changed('model')}`} aria-label={`${e.name}'s model`} value={d.model} onChange={(ev) => set([e.id], { model: ev.target.value })}>
+                  </Select>
+                  <Select className={`use-select${changed('model')}`} aria-label={`${e.name}'s model`} value={d.model} onChange={(ev) => set([e.id], { model: ev.target.value })}>
                     {modelOptions(d.model).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-                  </select>
-                  <select className={`use-select${changed('effort')}`} aria-label={`${e.name}'s effort`} value={d.effort} onChange={(ev) => set([e.id], { effort: ev.target.value })}>
+                  </Select>
+                  <Select className={`use-select${changed('effort')}`} aria-label={`${e.name}'s effort`} value={d.effort} onChange={(ev) => set([e.id], { effort: ev.target.value })}>
                     {effortOptions(host, d.effort).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-                  </select>
+                  </Select>
                 </div>
               );
             })}

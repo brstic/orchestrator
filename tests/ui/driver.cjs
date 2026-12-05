@@ -2968,7 +2968,10 @@ async function scenario() {
     await waitFor(`!!(${row}) && /invited · the link works until/.test((${row}).textContent)`, 8000);
     await sleep(250);
     await shot('access');
-    await click(`[...(${row}).querySelectorAll('button')].find((b) => b.textContent.trim() === 'Revoke…')`, 'Revoke… in the row of Lena');
+    // (The rarer actions of a member are behind the "⋯" at the end of their row.)
+    await click(`(${row}).querySelector('[data-more]')`, '⋯ in the row of Lena');
+    await waitFor(`!!document.querySelector('[data-more-list="Lena"]')`, 4000);
+    await click(`[...document.querySelectorAll('[data-more-list="Lena"] button')].find((b) => b.textContent.trim() === 'Revoke…')`, 'Revoke… in the menu of Lena');
     await waitFor(`!(${row})`, 8000);
     const asked = await js(`(window.__confirms || []).slice(-1)[0] || ''`);
     if (!/Take away Lena's access\?/.test(asked)) throw new Error(`revoking asked: "${asked.slice(0, 120)}"`);

@@ -8,6 +8,7 @@ import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { byName } from './company-shared.tsx';
 import { registerPanel } from './index.tsx';
+import { Select } from '../select.tsx';
 
 const KIND_LABEL: Record<Artifact['kind'], string> = { decision_doc: 'decision', report: 'report', plan: 'plan', review: 'review', test_output: 'test output', summary: 'summary' };
 const KIND_MANY: Record<Artifact['kind'], string> = { decision_doc: 'Decisions', report: 'Reports', plan: 'Plans', review: 'Reviews', test_output: 'Test output', summary: 'Summaries' };
@@ -40,14 +41,14 @@ function AskForReport({ onClose }: { onClose: () => void }) {
     >
       <div className="k-text">They write what they did, what they found and what is left, and hand it in through the office. It is listed here, and stays.</div>
       <div className="k-actions">
-        <select value={who} onChange={(ev) => setWho(ev.target.value)} aria-label="Who writes the report" style={{ width: 'auto', minWidth: 240 }} autoFocus>
+        <Select value={who} onChange={(ev) => setWho(ev.target.value)} aria-label="Who writes the report" style={{ width: 'auto', minWidth: 240 }} autoFocus>
           <option value="">Choose somebody…</option>
           {askable.map((e) => (
             <option key={e.id} value={e.id}>
               {e.name} — {e.title}
             </option>
           ))}
-        </select>
+        </Select>
         <Button small type="submit" disabled={!who || busy}>
           {busy ? 'Asking…' : 'Ask for a report'}
         </Button>

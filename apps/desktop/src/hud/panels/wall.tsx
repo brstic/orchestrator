@@ -6,6 +6,7 @@ import { TerminalView } from '../../terminal/TerminalView.tsx';
 import { registerPanel } from './index.tsx';
 import { OpsDashboard } from './ops-dashboard.tsx';
 import { ActivityBadge, attentionOf, byName, fmtBytes, hostDotClass, type PanelProps } from './company-shared.tsx';
+import { Select } from '../select.tsx';
 
 const LAYOUTS = [
   { id: '2x2', label: '2 × 2', cols: 2, rows: 2 },
@@ -122,7 +123,7 @@ function WallPanel({ onClose }: PanelProps) {
           {view === 'terminals' && (<>
           <label className="row small">
             <span className="muted">Layout</span>
-            <select
+            <Select
               value={layoutId}
               onChange={(ev) => {
                 setLayoutId(ev.target.value as LayoutId);
@@ -134,11 +135,11 @@ function WallPanel({ onClose }: PanelProps) {
                   {l.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="row small">
             <span className="muted">Machine</span>
-            <select
+            <Select
               value={hostId}
               onChange={(ev) => {
                 setHostId(ev.target.value);
@@ -151,7 +152,7 @@ function WallPanel({ onClose }: PanelProps) {
                   {h.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="check small" style={{ alignItems: 'center' }}>
             <input

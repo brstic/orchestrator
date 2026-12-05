@@ -28,6 +28,7 @@
   border-bottom: 1px solid var(--line);
   flex: none;
 }
+.pw-toolbar .k-select-wrap,
 .pw-toolbar select {
   width: auto;
   min-width: 170px;
@@ -585,6 +586,10 @@ button.tk-person-chip:hover {
   justify-content: space-between;
   cursor: default;
 }
+.tk-pop-select .k-select-wrap {
+  width: auto;
+}
+.tk-pop-select .k-select,
 .tk-pop-select select {
   width: auto;
   min-height: 24px;

@@ -8,6 +8,7 @@ import { registerPanel } from './index.tsx';
 import { activeEmployees, plural, stamp, useAction } from './tasks.tsx';
 import './panels-work.css';
 import { CheckFinder } from './check-finder.tsx';
+import { Select } from '../select.tsx';
 
 type PanelProps = { arg: string | null; onClose: () => void };
 type Dial = SelfImprovementSettings['autopilot'];
@@ -630,34 +631,34 @@ function AddLesson({ onDone }: { onDone: () => void }) {
     <form className="k-sheet pw-form" onSubmit={submit}>
       <div className="small muted field-wide">Tell your team something once. It is used immediately: added, in your words, to the task prompts of whoever it is for.</div>
       <Field label="Who is it for">
-        <select value={scope} onChange={(e) => setScope(e.target.value as Lesson['scope'])}>
+        <Select value={scope} onChange={(e) => setScope(e.target.value as Lesson['scope'])}>
           <option value="employee">One employee</option>
           <option value="project">Everyone on a project</option>
           <option value="company">The whole company</option>
-        </select>
+        </Select>
       </Field>
       {scope === 'employee' && (
         <Field label="Employee">
-          <select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
+          <Select value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
             {employees.length === 0 && <option value="">No employees yet</option>}
             {employees.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name} — {e.title}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       )}
       {scope === 'project' && (
         <Field label="Project">
-          <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
             {projects.length === 0 && <option value="">No projects yet</option>}
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
       )}
       {scope === 'company' && <div className="field" />}

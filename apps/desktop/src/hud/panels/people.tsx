@@ -6,6 +6,9 @@ import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { copyText } from './company-shared.tsx';
 import { RentTab } from './rent.tsx';
+import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
+import { ActionMenu, More } from './kit.tsx';
 
 type Role = 'visitor' | 'colleague' | 'owner';
 const ROLES: Role[] = ['visitor', 'colleague', 'owner'];
@@ -145,175 +148,185 @@ function OwnerAccess({ here }: { here: Set<string> }) {
       .join(' · ');
 
   return (
-    <div className="col" style={{ gap: 14, minWidth: 0 }}>
-      <div className="card col" style={{ gap: 10 }}>
-        <div className="row" style={{ gap: 12 }}>
-          <div className="grow" style={{ minWidth: 0 }}>
-            <div className="strong">{open ? 'The office is open to the people you invite' : 'The office is closed'}</div>
-            <div className="small muted">{open ? 'They come in over the network, encrypted, each with access of their own.' : 'It answers only on its own computer. Nobody can come in until you open it; nobody is removed.'}</div>
-          </div>
-          <Button variant={open ? 'default' : 'primary'} disabled={busy} onClick={() => void run(() => api('POST', '/sharing', { open: !open }), open ? 'The office is closed to the network' : 'The office is open to its members')}>
-            {open ? 'Close' : 'Open'}
-          </Button>
+    <div className="k-stack" style={{ minWidth: 0 }}>
+      {/* Whether people can come in, and where. */}
+      <div className={`k-door ${open ? 'k-door-open' : ''}`} data-door>
+        <div className="k-door-icon">
+          <Glyph name="door" size={20} />
         </div>
-        {sharing.door.error && !open && <div className="small bad">{sharing.door.error}</div>}
-        {open && (
-          <Field label="Address people come to" hint="Where this office is reached from outside: a domain that points here, a VPN name, or this computer's address on your network. Invitation links start with it.">
+        <div className="k-main">
+          <div className="k-title">{open ? 'The office is open to the people you invite' : 'The office is closed'}</div>
+          <div className="k-sub">{open ? (saved ? <span className="mono">{saved}</span> : 'Encrypted, each person with access of their own.') : 'It answers only on its own computer. Nobody is removed.'}</div>
+        </div>
+        <Button variant={open ? 'default' : 'primary'} disabled={busy} onClick={() => void run(() => api('POST', '/sharing', { open: !open }), open ? 'The office is closed to the network' : 'The office is open to its members')}>
+          {open ? 'Close' : 'Open'}
+        </Button>
+      </div>
+      {sharing.door.error && !open && <div className="small bad">{sharing.door.error}</div>}
+      {open && (
+        <More summary={saved ? 'The address people come to' : 'Set the address people come to'} startOpen={!saved}>
+          <div className="col" style={{ gap: 6, paddingTop: 8 }}>
             <div className="row">
-              <input className="mono" value={address} onChange={(ev) => setAddress(ev.target.value)} placeholder="https://office.example.com" spellCheck={false} />
+              <input className="mono" value={address} onChange={(ev) => setAddress(ev.target.value)} placeholder="https://office.example.com" spellCheck={false} aria-label="Address people come to" />
               <Button small disabled={busy || address.trim().replace(/\/+$/, '') === saved} onClick={() => void run(() => api('POST', '/sharing', { address: address.trim() }), 'Saved')}>
                 Save
               </Button>
             </div>
-          </Field>
-        )}
-        {open && !saved && sharing.door.addresses.length > 0 && (
-          <div className="small muted">
-            No address of your own? This computer answers at{' '}
-            {sharing.door.addresses.map((a) => (
-              <button key={a} type="button" className="fp-link mono" style={{ marginRight: 10 }} onClick={() => setAddress(a)}>
-                {a}
-              </button>
-            ))}
+            <div className="small faint">A domain that points here, a VPN name, or this computer's address on your network. Invitation links start with it.</div>
+            {!saved && sharing.door.addresses.length > 0 && (
+              <div className="small muted">
+                No address of your own? This computer answers at{' '}
+                {sharing.door.addresses.map((a) => (
+                  <button key={a} type="button" className="fp-link mono" style={{ marginRight: 10 }} onClick={() => setAddress(a)}>
+                    {a}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
-
-      {open && (
-      <div className="card col" style={{ gap: 8 }}>
-        <div className="section-title" style={{ margin: 0 }}>
-          Invite someone
-        </div>
-        <form
-          className="row"
-          onSubmit={async (ev) => {
-            ev.preventDefault();
-            const res = await run(() => api<Made>('POST', '/guests', { name: name.trim(), role }));
-            if (!res) return;
-            setMade(res);
-            setName('');
-          }}
-        >
-          <input value={name} onChange={(ev) => setName(ev.target.value)} placeholder="Their name" maxLength={40} aria-label="Their name" />
-          <select value={role} onChange={(ev) => setRole(ev.target.value as Role)} aria-label="Role" style={{ width: 'auto' }}>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r[0]!.toUpperCase() + r.slice(1)}
-              </option>
-            ))}
-          </select>
-          <Button variant="primary" type="submit" disabled={!name.trim() || busy || !!cannotInvite} title={cannotInvite}>
-            Invite
-          </Button>
-        </form>
-        <div className="small faint">{saved ? ROLE_TEXT[role] : 'Save the address people come to first: the invitation link starts with it.'}</div>
-        {made && (
-          <div className="col access-made" style={{ gap: 6 }} data-invite-for={made.guest.name}>
-            <div className="small">
-              Send this {made.link ? 'link' : 'text'} to <span className="strong">{made.guest.name}</span>. They paste it into the Orchestrator app, under <span className="strong">Connect to an office</span>.{' '}
-              {made.link && made.expiresAt ? `It works once, until ${day(made.expiresAt)}.` : `Anyone who has it can come in as ${made.guest.name}.`}
-            </div>
-            <div className="row">
-              <input className="mono" readOnly value={made.invite} aria-label="Invitation" onFocus={(ev) => ev.currentTarget.select()} />
-              <Button small variant="primary" onClick={() => void copyText(made.invite, made.link ? 'Link copied' : 'Invitation copied')}>
-                {made.link ? 'Copy link' : 'Copy'}
-              </Button>
-            </div>
-            <div className="small faint">It is shown only now. If it gets lost, make another with New link.</div>
-          </div>
-        )}
-        {!made && saved && <div className="small faint">Or give them only the address: they type it into the app, and you let them in at the door.</div>}
-      </div>
+        </More>
       )}
 
-      <div>
-        <div className="section-title">Members ({active.length})</div>
-        {active.length === 0 && <div className="small faint">Nobody is invited.</div>}
-        {active.map((g) => (
-          <div key={g.id} className="row" style={{ padding: '5px 0', gap: 8, flexWrap: 'wrap' }} data-member={g.name}>
-            <span className="strong truncate" style={{ minWidth: 90 }}>
-              {g.name}
-            </span>
-            <select value={g.role} disabled={busy} aria-label={`Role of ${g.name}`} style={{ width: 'auto' }} onChange={(ev) => void run(() => api('PATCH', `/guests/${g.id}`, { role: ev.target.value }), `${g.name} is now a ${ev.target.value}`)}>
+      {open && (
+        <div className="col" style={{ gap: 8 }}>
+          <div className="k-label">Invite someone</div>
+          <form
+            className="row"
+            onSubmit={async (ev) => {
+              ev.preventDefault();
+              const res = await run(() => api<Made>('POST', '/guests', { name: name.trim(), role }));
+              if (!res) return;
+              setMade(res);
+              setName('');
+            }}
+          >
+            <input value={name} onChange={(ev) => setName(ev.target.value)} placeholder="Their name" maxLength={40} aria-label="Their name" />
+            <Select value={role} onChange={(ev) => setRole(ev.target.value as Role)} aria-label="Role" style={{ width: 'auto' }}>
               {ROLES.map((r) => (
                 <option key={r} value={r}>
-                  {r}
+                  {r[0]!.toUpperCase() + r.slice(1)}
                 </option>
               ))}
-            </select>
-            {here.has(g.id) ? <Badge tone="good">here now</Badge> : null}
-            <span className="small faint grow truncate">{here.has(g.id) ? '' : statusOf(g)}</span>
-            <Button
-              small
-              disabled={busy || !!cannotInvite}
-              title={cannotInvite ?? 'A new invitation link for them; what they have now stops working'}
-              onClick={async () => {
-                // Someone who is already in loses that access until they use the new link: say so first.
-                if (g.lastSeenAt && !(await ask({ title: `Give ${g.name} a new link?`, body: `${g.name} is disconnected at once and comes back in only with the new link.`, ok: 'Make a new link' }))) return;
-                const res = await run(() => api<Made>('POST', `/guests/${g.id}/reissue`, {}));
-                if (res) setMade(res);
-              }}
-            >
-              New link
+            </Select>
+            <Button variant="primary" type="submit" disabled={busy || !name.trim() || !!cannotInvite} title={cannotInvite}>
+              <Glyph name="plus" />
+              Invite
             </Button>
-            <Button
-              small
-              disabled={busy}
-              title={g.hasPassword ? `${g.name} can sign in at the office's address with their name and a password. Set a new one, or remove it.` : `Let ${g.name} sign in at the office's address with their name and a password — beside their invitation.`}
-              onClick={() => setPasswordFor(passwordFor === g.id ? null : g.id)}
-            >
-              {g.hasPassword ? 'Password ✓' : 'Password…'}
-            </Button>
-            {!memorials.some((m) => m.memberId === g.id) && (
-              <Button small variant="ghost" disabled={busy} title={`${g.name} has left: keep their room in the office, with their picture, candles and flowers at the door`} onClick={() => void run(() => api('POST', '/memorials', { memberId: g.id, words: 'Forever in our hearts' }), `${g.name} is remembered in the office`)}>
-                Remember…
-              </Button>
-            )}
-            <Button small variant="ghost" disabled={busy} onClick={() => void ask({ title: `Take away ${g.name}'s access?`, body: 'They are disconnected at once and their invitation stops working.', ok: 'Take away access', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/guests/${g.id}`), `${g.name} can no longer come in`); })}>
-              Revoke…
-            </Button>
-            {passwordFor === g.id && (
-              <form
-                className="row"
-                style={{ gap: 6, flexBasis: '100%', flexWrap: 'wrap' }}
-                onSubmit={async (ev) => {
-                  ev.preventDefault();
-                  const ok = await run(() => api('POST', `/guests/${g.id}/password`, { password }), `${g.name} can sign in with that password`);
-                  if (ok) {
-                    setPassword('');
-                    setPasswordFor(null);
-                    await load();
-                  }
-                }}
-              >
-                <input type="password" className="grow" value={password} minLength={8} maxLength={200} autoFocus autoComplete="new-password" placeholder={`A password for ${g.name} (8 characters or more)`} aria-label={`Password for ${g.name}`} onChange={(ev) => setPassword(ev.target.value)} style={{ minWidth: 220 }} />
-                <Button small variant="primary" type="submit" disabled={busy || password.length < 8}>
-                  {g.hasPassword ? 'Set the new password' : 'Set password'}
+          </form>
+          {cannotInvite && <div className="small faint">{cannotInvite}: the invitation link starts with it.</div>}
+          {made && (
+            <div className="card col access-made" style={{ gap: 8 }}>
+              <div className="strong">
+                {made.link ? `Send this link to ${made.guest.name}.` : `Send this to ${made.guest.name}.`} In the Orchestrator app they choose “Connect to an office” and paste it.
+              </div>
+              <div className="small muted">{made.link && made.expiresAt ? `It works once, until ${day(made.expiresAt)}.` : `Anyone who has it can come in as ${made.guest.name}.`}</div>
+              <div className="row">
+                <input className="mono" readOnly value={made.invite} aria-label="Invitation" onFocus={(ev) => ev.currentTarget.select()} />
+                <Button small variant="primary" onClick={() => void copyText(made.invite, made.link ? 'Link copied' : 'Invitation copied')}>
+                  <Glyph name="copy" />
+                  {made.link ? 'Copy link' : 'Copy'}
                 </Button>
-                {g.hasPassword && (
-                  <Button
-                    small
-                    variant="ghost"
-                    type="button"
-                    disabled={busy}
-                    onClick={async () => {
-                      const ok = await run(() => api('DELETE', `/guests/${g.id}/password`), `${g.name} can no longer sign in with a password`);
+              </div>
+              <div className="small faint">It is shown only now. If it gets lost, make another with New link.</div>
+            </div>
+          )}
+          {!made && saved && <div className="small faint">Or give them only the address: they type it into the app, and you let them in at the door.</div>}
+        </div>
+      )}
+
+      <div className="col" style={{ gap: 8 }}>
+        <div className="k-label">Members · {active.length}</div>
+        {active.length === 0 ? (
+          <div className="small faint">Nobody is invited.</div>
+        ) : (
+          <div className="k-group">
+            {active.map((g) => (
+              <div key={g.id} className="k-row k-row-sm k-member" data-member={g.name}>
+                <span className={`k-initial ${here.has(g.id) ? 'k-initial-here' : ''}`} aria-hidden>
+                  {g.name.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="k-main">
+                  <div className="k-title">
+                    {g.name}
+                    {g.hasPassword && (
+                      <span className="k-title-note" title="Can also sign in with a name and password">
+                        <Glyph name="key" size={13} />
+                      </span>
+                    )}
+                  </div>
+                  <div className="k-sub">{here.has(g.id) ? <span className="good">here now</span> : statusOf(g)}</div>
+                </div>
+                <Select value={g.role} disabled={busy} aria-label={`Role of ${g.name}`} style={{ width: 'auto' }} onChange={(ev) => void run(() => api('PATCH', `/guests/${g.id}`, { role: ev.target.value }), `${g.name} is now a ${ev.target.value}`)}>
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r[0]!.toUpperCase() + r.slice(1)}
+                    </option>
+                  ))}
+                </Select>
+                <ActionMenu
+                  name={g.name}
+                  label={`More for ${g.name}`}
+                  items={[
+                    {
+                      label: 'New link',
+                      icon: 'link',
+                      disabled: busy || !!cannotInvite,
+                      title: cannotInvite ?? 'A new invitation link for them; what they have now stops working',
+                      onClick: async () => {
+                        // Someone who is already in loses that access until they use the new link: say so first.
+                        if (g.lastSeenAt && !(await ask({ title: `Give ${g.name} a new link?`, body: `${g.name} is disconnected at once and comes back in only with the new link.`, ok: 'Make a new link' }))) return;
+                        const res = await run(() => api<Made>('POST', `/guests/${g.id}/reissue`, {}));
+                        if (res) setMade(res);
+                      },
+                    },
+                    { label: g.hasPassword ? 'Password ✓' : 'Password…', icon: 'key', disabled: busy, title: g.hasPassword ? `${g.name} can sign in with their name and a password. Set a new one, or remove it.` : `Let ${g.name} sign in at the office's address with their name and a password.`, onClick: () => setPasswordFor(passwordFor === g.id ? null : g.id) },
+                    { label: 'Remember…', icon: 'flag', hidden: memorials.some((m) => m.memberId === g.id), disabled: busy, title: `${g.name} has left: keep their room in the office, with their picture, candles and flowers at the door`, onClick: () => void run(() => api('POST', '/memorials', { memberId: g.id, words: 'Forever in our hearts' }), `${g.name} is remembered in the office`) },
+                    { label: 'Revoke…', icon: 'out', danger: true, disabled: busy, onClick: () => void ask({ title: `Take away ${g.name}'s access?`, body: 'They are disconnected at once and their invitation stops working.', ok: 'Take away access', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/guests/${g.id}`), `${g.name} can no longer come in`); }) },
+                  ]}
+                />
+                {passwordFor === g.id && (
+                  <form
+                    className="row k-member-form"
+                    onSubmit={async (ev) => {
+                      ev.preventDefault();
+                      const ok = await run(() => api('POST', `/guests/${g.id}/password`, { password }), `${g.name} can sign in with that password`);
                       if (ok) {
+                        setPassword('');
                         setPasswordFor(null);
                         await load();
                       }
                     }}
                   >
-                    Remove password
-                  </Button>
+                    <input type="password" className="grow" value={password} minLength={8} maxLength={200} autoFocus autoComplete="new-password" placeholder={`A password for ${g.name} (8 characters or more)`} aria-label={`Password for ${g.name}`} onChange={(ev) => setPassword(ev.target.value)} style={{ minWidth: 220 }} />
+                    <Button small variant="primary" type="submit" disabled={busy || password.length < 8}>
+                      {g.hasPassword ? 'Set the new password' : 'Set password'}
+                    </Button>
+                    {g.hasPassword && (
+                      <Button
+                        small
+                        variant="ghost"
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          const ok = await run(() => api('DELETE', `/guests/${g.id}/password`), `${g.name} can no longer sign in with a password`);
+                          if (ok) {
+                            setPasswordFor(null);
+                            await load();
+                          }
+                        }}
+                      >
+                        Remove password
+                      </Button>
+                    )}
+                    <span className="small faint" style={{ flexBasis: '100%' }}>
+                      They sign in at the office's address with the name “{g.name}” and this password, as {g.role}. Five wrong passwords in a row close the name for a while. Tell them the password yourself; the office does not show it again.
+                    </span>
+                  </form>
                 )}
-                <span className="small faint" style={{ flexBasis: '100%' }}>
-                  They sign in at the office's address with the name “{g.name}” and this password, as {g.role}. Five wrong passwords in a row close the name for a while. Tell them the password yourself; the office does not show it again.
-                </span>
-              </form>
-            )}
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
       <Remembered busy={busy} run={run} />
     </div>
@@ -329,9 +342,8 @@ function Remembered({ busy, run }: { busy: boolean; run: <T>(fn: () => Promise<T
   const [words, setWords] = useState<Record<string, string>>({});
   const [someone, setSomeone] = useState('');
   return (
-    <div>
-      <div className="section-title">Remembered{memorials.length ? ` (${memorials.length})` : ''}</div>
-      <div className="small faint" style={{ marginBottom: 6 }}>
+    <More summary={`Remembered${memorials.length ? ` · ${memorials.length}` : ''}`}>
+      <div className="small faint" style={{ margin: '8px 0 6px' }}>
         Everybody remembered has a grave in the little graveyard outside; a member also keeps their room, with their picture and candles at its door.
       </div>
       {memorials.map((m) => (
@@ -386,7 +398,7 @@ function Remembered({ busy, run }: { busy: boolean; run: <T>(fn: () => Promise<T
           Remember
         </Button>
       </form>
-    </div>
+    </More>
   );
 }
 

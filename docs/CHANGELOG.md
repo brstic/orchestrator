@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-05
+- **The interface, second pass begun** ([UI.md](UI.md), "The second pass"): every combo box searchable (`<Select>`), a picture before every window's name and in Settings' sections, settings as a name and a switch with what they do in two lines, "⋯" for a row's rarer actions, Access → Members as one list.
 - **Telegram sent each permission request twice**: a request is written twice as it is made, and each write sent it (the check for "already sent" came before the first send had finished). Now the looks at one question wait for each other (`askInTurn`; `59-telegram.test.ts` fails without it).
 - **"Always allow" on a held high-risk command** (an owner, in the Inbox or with ♾ on Telegram): the reasons it is high-risk ("sudo", "git push") are not asked about again for that employee; another reason still is; taken back in the employee's window ([HELD-REQUESTS.md](HELD-REQUESTS.md), "Always allow"; `always-allow.test.ts`, `35-unrestricted.test.ts`, `59-telegram.test.ts`).
 - **A service on the office's machine can tell an employee something** (a watchdog that killed a process choking the server): a lasting token of its own (`office-admin system-token <name>`), `POST /system/notify` from this machine only (wakes a sleeping employee, once per `dedupe_key`, 20 an hour), `GET /system/whois` (whose tmux session it is), and an inbox folder for when the office is down ([SYSTEM-NOTIFY.md](SYSTEM-NOTIFY.md); `system-inbox.test.ts`, `75-system-notify.test.ts`).
