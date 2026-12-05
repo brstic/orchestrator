@@ -2114,6 +2114,32 @@ async function scenario() {
     await close();
   });
 
+  await step('Company: the window keeps its size from tab to tab, and so does the floor plan', async () => {
+    const measure = () => js(`(() => { const b = window.__t.scope().getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); })()`);
+    const still = async () => {
+      for (let last = await measure(), n = 0; n < 20; n++) {
+        await sleep(150);
+        const now = await measure();
+        if (now === last) return now;
+        last = now;
+      }
+      return measure();
+    };
+    const sizes = [];
+    for (const [panel, tabs] of [['overview', ['Now', 'Projects', 'Claude', 'History']], ['office', ['Who sits where', 'Rooms and furniture']]]) {
+      await open(panel);
+      const seen = [];
+      for (const t of tabs) {
+        await click(`[...window.__t.scope().querySelectorAll('.tabs .tab')].find((b) => b.textContent.trim().startsWith(${JSON.stringify(t)}))`, t);
+        seen.push(`${t} ${await still()}`);
+      }
+      if (new Set(seen.map((x) => x.replace(/^.* /, ''))).size !== 1) throw new Error(`the ${panel} window changes size between its tabs: ${seen.join(', ')}`);
+      sizes.push(`${panel} ${seen[0].replace(/^.* /, '')}`);
+      await close();
+    }
+    return sizes.join('; ');
+  });
+
   await step('Overview: the search box filters the people list', async () => {
     await open('overview');
     const rows = `window.__t.scope().querySelectorAll('tr.tbl-click').length`;

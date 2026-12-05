@@ -1466,6 +1466,8 @@ button.k-row:focus-visible {
   height: min(820px, calc(100vh - 215px));
 }
 .win-kit .pc-tabbody {
+  /* Its own height, not the flex share of a column with none (that "flex: 1" made it as tall as each tab's content). */
+  flex: none;
   height: min(640px, calc(100vh - 255px));
 }
 .win-kit .pc-fixed {

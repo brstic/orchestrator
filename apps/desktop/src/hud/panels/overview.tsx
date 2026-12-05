@@ -11,7 +11,7 @@ import { registerPanel } from './index.tsx';
 import { ActivityBadge, HostLabel, NOT_AVAILABLE, attentionOf, byName, fmtDateTime, fmtInt, humanize, isLive, isWorking, onActivate, openNotificationTarget, useTick, type PanelProps } from './company-shared.tsx';
 import { needsYou } from '../../lib/attention.ts';
 import { employeeState } from '../../lib/my-work.ts';
-import { State } from './kit.tsx';
+import { More, State } from './kit.tsx';
 import { Glyph, type GlyphName } from '../glyph.tsx';
 
 interface AttentionItem {
@@ -89,6 +89,9 @@ const COMPANY_STATS: Array<{ key: keyof CompanyStats; label: string }> = [
   { key: 'deployments', label: 'Deployments' },
   { key: 'debtReduced', label: 'Debt tasks paid down' },
 ];
+
+/** The counts the Record shows at once; the rest are folded under "Every other count". */
+const FIRST_STATS: Array<keyof CompanyStats> = ['tasksCompleted', 'projectsDelivered', 'bugsResolved'];
 
 type CompanyTab = 'now' | 'projects' | 'usage' | 'history' | 'record';
 
@@ -327,7 +330,7 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
                           {m.unlockedAt ? 'Unlocked' : 'Unlocks'}: {humanize(m.unlocks)}
                         </div>
                       )}
-                      <div className="small faint">{m.unlockedAt ? fmtDateTime(m.unlockedAt) : 'Not reached yet'}</div>
+                      {m.unlockedAt && <div className="small faint">{fmtDateTime(m.unlockedAt)}</div>}
                     </div>
                   ))}
                 </div>
@@ -337,7 +340,7 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
               <div>
                 <div className="section-title">Company record — counted from verified work</div>
                 <div className="pc-stats">
-                  {COMPANY_STATS.map((c) => (
+                  {COMPANY_STATS.filter((c) => FIRST_STATS.includes(c.key)).map((c) => (
                     <Stat key={c.key} label={c.label} value={fmtInt(company[c.key] as number)} />
                   ))}
                   <Stat label="Review completion" value={rate == null ? <span className="muted" style={{ fontSize: 14 }}>{NOT_AVAILABLE}</span> : `${Math.round(rate <= 1 ? rate * 100 : rate)}%`} sub={company.reviewsRequested ? `${fmtInt(company.reviewsCompleted)} of ${fmtInt(company.reviewsRequested)} requested` : undefined} />
@@ -353,6 +356,13 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
                     tone={company.infrastructureReliability != null && company.infrastructureReliability < 0.9 ? 'warn' : undefined}
                   />
                 </div>
+                <More summary="Every other count">
+                  <div className="pc-stats" style={{ marginTop: 8 }}>
+                    {COMPANY_STATS.filter((c) => !FIRST_STATS.includes(c.key)).map((c) => (
+                      <Stat key={c.key} label={c.label} value={fmtInt(company[c.key] as number)} />
+                    ))}
+                  </div>
+                </More>
               </div>
             )}
           </>
