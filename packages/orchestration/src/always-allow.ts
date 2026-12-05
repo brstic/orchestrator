@@ -10,7 +10,7 @@ import { DEFAULT_HIGH_RISK_PATTERNS } from './prompts.ts';
 
 /** What each of the default patterns is about, in a few words (in the order of `DEFAULT_HIGH_RISK_PATTERNS`). */
 export const HIGH_RISK_LABELS = [
-  'deleting a whole folder tree (rm -rf on /, ~ or ..)',
+  'rm -r of an absolute path, ~ or ..',
   'git push',
   'git reset --hard',
   'git clean -f',
