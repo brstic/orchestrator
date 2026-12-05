@@ -200,7 +200,7 @@ function ModelEffortFields({ model, effort, onModel, onEffort, host }: { model: 
  * `self`: not an employee to give work to but the person's own Claude Code session at that desk — it is named
  * after them, started at once, and its terminal opens with the keyboard in their hands.
  */
-function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) => void; place: HirePlace; desk?: string; self?: boolean }) {
+function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId?: string) => void; place: HirePlace; desk?: string; self?: boolean; /** The number of its first part: 2 when "Where do they work?" came before it. */ first?: number }) {
   const hostsById = useOffice((s) => s.hosts);
   const projectsById = useOffice((s) => s.projects);
   const hosts = useMemo(() => Object.values(hostsById).filter((h) => h.status !== 'revoked').sort(byName), [hostsById]);
@@ -293,7 +293,7 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
     >
       {!self && (
         <div className="section-title" style={{ margin: 0 }}>
-          1 · Who they are
+          {first} · Who they are
         </div>
       )}
       <div className="grid2">
@@ -335,7 +335,7 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
         </div>
       )}
       <div className="section-title" style={{ margin: 0 }}>
-        {self ? 'The folder to open' : '2 · Their folder'} {place.mine && !place.host.ownerId ? 'on your computer' : `on ${place.host.name}`}
+        {self ? 'The folder to open' : `${first + 1} · Their folder`} {place.mine && !place.host.ownerId ? 'on your computer' : `on ${place.host.name}`}
       </div>
       <Field label={self ? 'Claude Code starts in this folder' : 'Folder they live in'} hint={projectId ? `They join the shared project "${project?.name}", so they get their own worktree instead of a folder.` : undefined} wide>
         <FolderField value={workingDir} onChange={setWorkingDir} host={host} disabled={!!projectId} />
@@ -344,7 +344,7 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
       {self ? null : (
         <>
           <div className="section-title" style={{ margin: 0 }}>
-            3 · Their desk {place.mine ? 'in your room' : 'in the office'}
+            {first + 2} · Their desk {place.mine ? 'in your room' : 'in the office'}
           </div>
           {/* Automatic unless one is picked: the tables are there for whoever wants to choose (open when a desk is already chosen). */}
           <More summary={deskId ? 'A desk you picked' : place.mine ? 'Automatic: a free seat in your room — or pick one' : "Automatic: a free desk near their project's people — or pick one"} startOpen={!!deskId}>
@@ -529,7 +529,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
           (hiring === 'many' ? (
             <BulkHire key={place.host.id} onlyHostId={place.host.id} onDone={() => setHiring(false)} />
           ) : (
-            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} onDone={(id) => (self ? sitDown(id) : atDesk ? onClose() : setHiring(false))} />
+            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} first={places.length > 1 ? 2 : 1} onDone={(id) => (self ? sitDown(id) : atDesk ? onClose() : setHiring(false))} />
           ))}
       </Window>
     );

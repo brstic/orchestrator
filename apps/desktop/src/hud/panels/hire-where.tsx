@@ -42,6 +42,7 @@ export function useHirePlaces(): { places: HirePlace[]; myRoomUnavailable: strin
 /** Step one of hiring: the shared office, or my own room. Nothing is chosen for the person. */
 export function WherePicker({ value, onChange, only }: { value: string; onChange: (hostId: string) => void; only?: 'shared' | 'mine' }) {
   const { places: all, myRoomUnavailable } = useHirePlaces();
+  const { visitor } = useAccess();
   const places = only ? all.filter((p) => (only === 'mine' ? p.mine : !p.mine)) : all;
   // More than one shared machine: each is named, or the choices would read the same.
   const severalShared = places.filter((p) => !p.mine).length > 1;
@@ -69,7 +70,7 @@ export function WherePicker({ value, onChange, only }: { value: string; onChange
             </span>
           </button>
         ))}
-        {places.length === 0 && <div className="card small bad">No machine is available to hire on.</div>}
+        {places.length === 0 && (visitor ? <div className="card small muted">A visitor looks around; hiring is for an owner or a colleague.</div> : <div className="card small bad">No machine is available to hire on.</div>)}
       </div>
       {myRoomUnavailable && only !== 'shared' && <div className="small faint">My room is not offered: {myRoomUnavailable}</div>}
     </div>
