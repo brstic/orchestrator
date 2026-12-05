@@ -9,6 +9,7 @@ import { registerPanel } from './index.tsx';
 import { TaskChip, activeEmployees, stamp, useAction } from './tasks.tsx';
 import './panels-work.css';
 import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
 
 type PanelProps = { arg: string | null; onClose: () => void };
 type Round = MeetingContribution['round'];
@@ -87,11 +88,13 @@ function MeetingCreate({ onCreated }: { onCreated: (id: string) => void }) {
       <div className="field field-wide">
         <span className="row spread">
           <span className="field-label">
-            Participants ({picked.length} picked, {present.length} who can take part)
+            Participants{picked.length ? ` · ${picked.length}` : ''}
           </span>
-          <Button small type="button" variant="ghost" onClick={() => pick(employees.filter((e) => live(e.id)).map((e) => e.id))}>
-            Pick everyone who can take part
-          </Button>
+          {present.length > 0 && (
+            <button type="button" className="fp-link small" title={`Everyone whose session is running (${present.length})`} onClick={() => pick(employees.filter((e) => live(e.id)).map((e) => e.id))}>
+              Everyone who can take part
+            </button>
+          )}
         </span>
         {employees.length === 0 ? (
           <span className="field-hint">There are no employees yet.</span>
@@ -352,6 +355,7 @@ function MeetingsPanel({ arg, onClose }: PanelProps) {
         <div className="split">
           <div className="split-side col">
             <Button variant={selected === NEW ? 'primary' : 'default'} onClick={() => setSelected(NEW)}>
+              <Glyph name="plus" />
               New meeting
             </Button>
             <div className="list">
@@ -366,7 +370,12 @@ function MeetingsPanel({ arg, onClose }: PanelProps) {
                   <Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>
                 </button>
               ))}
-              {meetings.length === 0 && <div className="small muted">No meetings yet.</div>}
+              {meetings.length === 0 && (
+                <div className="k-empty-line">
+                  <Glyph name="meeting" size={16} />
+                  No meetings yet
+                </div>
+              )}
             </div>
           </div>
           <div className="split-main">{meeting ? <MeetingDetail key={meeting.id} meeting={meeting} /> : selected === NEW ? <MeetingCreate onCreated={setSelected} /> : <Empty title="This meeting is no longer available" />}</div>

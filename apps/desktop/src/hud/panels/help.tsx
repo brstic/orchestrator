@@ -25,13 +25,13 @@ const ROOMS: Array<{ name: string; text: string }> = [
 
 const BINDINGS: Array<{ id: string; label: string }> = [
   { id: 'talk', label: 'Talk to the employee next to you' },
-  { id: 'interact', label: 'Use what you are standing at: a desk, a room, a seat — and jump where there is nothing' },
+  { id: 'interact', label: 'Use what you stand at: a desk, a room, a seat' },
   { id: 'notifications', label: 'Inbox: what needs you' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'projects', label: 'Projects' },
   { id: 'overview', label: 'Company' },
   { id: 'map', label: 'Map' },
-  { id: 'command', label: 'Tell Orchestrator what to do, in your own words' },
+  { id: 'command', label: 'Tell the office what to do, in your own words' },
   { id: 'camera', label: 'Next camera' },
   { id: 'exit', label: 'Close a window, stand up' },
 ];
@@ -61,12 +61,34 @@ function HelpPanel({ onClose }: PanelProps) {
               <b>Every employee is a real Claude Code session</b> working in a folder on one of your machines. Walk up to one and press <Key>{k('talk')}</Key> to tell them what to do, or <Key>{k('interact')}</Key> to open their terminal.
             </li>
             <li>
-              <b>When someone needs you</b> — a question, a permission, a blocker — the Inbox at the top right counts it and their name tag shows it. Nothing else needs your attention.
+              <b>When someone needs you</b> — a question, a permission, a blocker — the Inbox at the top right counts it. Nothing else needs your attention.
             </li>
             <li>
-              <b>A task is done when it was checked</b>, not when an employee says so: the office runs the project’s own check and, if the project asks for it, waits for a review.
+              <b>A task is done when it was checked</b> — by the project’s own check, and a review where the project asks for one — not when an employee says so.
             </li>
           </ul>
+        </section>
+
+        <section style={{ gridColumn: '1 / -1' }} data-help-windows>
+          <h3>What each window is for</h3>
+          <div className="hp-windows">
+            {(Object.keys(ABOUT) as PanelId[])
+              .filter((id) => id !== 'help' && id !== 'mine' && id !== 'myroom' && mayOpenPanel(role, id))
+              .map((id) => (
+                <button key={id} type="button" className="mn-item" onClick={() => useOffice.getState().openPanel(id)} title={`Open ${LABEL[id] ?? id}`}>
+                  <span className="mn-icon">
+                    <Icon id={id} />
+                  </span>
+                  <span className="mn-words">
+                    <span className="mn-name">{LABEL[id] ?? id}</span>
+                    <span className="mn-about">{ABOUT[id]}</span>
+                  </span>
+                </button>
+              ))}
+          </div>
+          <p className="small muted" style={{ marginTop: 8 }}>
+            All of them are in the <b>Menu</b> at the top left, which finds one by a word — “password”, “hire”, “radio”.
+          </p>
         </section>
 
         <section>
@@ -95,7 +117,7 @@ function HelpPanel({ onClose }: PanelProps) {
             <dt>
               <Key>{k('interact')}</Key>
             </dt>
-            <dd>At a sofa, an armchair or a chair at a table: sit down (a step, or the key again, gets you up). With nothing in front of you: jump. The others in the office see both.</dd>
+            <dd>Sit on a sofa or a chair (again to get up); jump where there is nothing</dd>
             <dt>
               <Key>Enter</Key>
             </dt>
@@ -103,15 +125,15 @@ function HelpPanel({ onClose }: PanelProps) {
             <dt>
               <Key>{k('whip')}</Key>
             </dt>
-            <dd>Crack the whip at the employee — or the person — next to you. At somebody asleep it gets them up (if you may start them); somebody who has left their chair runs back to it — some at the first crack, some after two or three. Otherwise for show. An owner can make it approve what an employee is waiting for permission to do.</dd>
+            <dd>Crack the whip at whoever is next to you: a sleeper gets up, a wanderer runs back to their chair</dd>
             <dt>
               <Key>{k('voice')}</Key> (hold)
             </dt>
-            <dd>Talk: the people near your character hear you, louder the nearer they stand. What is said in the meeting room stays in it. Settings → Sound can keep your microphone always on instead; the key then switches it off and on.</dd>
+            <dd>Talk: whoever stands near you hears you (Settings → Sound keeps the microphone on instead)</dd>
             <dt>
               <Key>{k('emotes')}</Key> (hold)
             </dt>
-            <dd>Gestures: a wheel opens — move the mouse to wave, dance, clap, bow… and let go.</dd>
+            <dd>Gestures: wave, dance, clap, bow…</dd>
           </dl>
         </section>
 
@@ -136,15 +158,12 @@ function HelpPanel({ onClose }: PanelProps) {
         <section>
           <h3>At someone’s terminal</h3>
           <ul className="small">
-            <li>You see their real terminal, live. At first you only watch: what you type goes nowhere.</li>
-            <li>
-              <b>Take the keyboard</b> to type into it yourself. The office sends them nothing while you do. <b>Give it back</b> when you are done.
-            </li>
+            <li>You watch their real terminal, live. <b>Take the keyboard</b> to type into it; <b>Give it back</b> when you are done.</li>
             <li>
               <Key>Esc</Key> inside a terminal belongs to Claude Code (it interrupts). Use <b>Leave</b> to stand up.
             </li>
             <li>
-              <b>Pause</b> stops what they are doing until you resume them. <b>Stop session</b> closes Claude Code; it continues where it was when started again.
+              <b>Pause</b> holds them until you resume; <b>Stop session</b> closes Claude Code, which goes on where it was when started again.
             </li>
           </ul>
         </section>
@@ -183,28 +202,6 @@ function HelpPanel({ onClose }: PanelProps) {
           <div className="small faint" style={{ marginTop: 6 }}>
             Desks and rooms are used in CEO and First person.
           </div>
-        </section>
-
-        <section style={{ gridColumn: '1 / -1' }} data-help-windows>
-          <h3>What each window is for</h3>
-          <div className="hp-windows">
-            {(Object.keys(ABOUT) as PanelId[])
-              .filter((id) => id !== 'help' && id !== 'mine' && id !== 'myroom' && mayOpenPanel(role, id))
-              .map((id) => (
-                <button key={id} type="button" className="mn-item" onClick={() => useOffice.getState().openPanel(id)} title={`Open ${LABEL[id] ?? id}`}>
-                  <span className="mn-icon">
-                    <Icon id={id} />
-                  </span>
-                  <span className="mn-words">
-                    <span className="mn-name">{LABEL[id] ?? id}</span>
-                    <span className="mn-about">{ABOUT[id]}</span>
-                  </span>
-                </button>
-              ))}
-          </div>
-          <p className="small muted" style={{ marginTop: 8 }}>
-            All of them are in the <b>Menu</b>, at the top left; its box finds one by a word of what you want — “password”, “hire”, “radio”.
-          </p>
         </section>
 
         <section>

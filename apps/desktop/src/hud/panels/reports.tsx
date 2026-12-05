@@ -9,6 +9,7 @@ import { act } from '../core.tsx';
 import { byName } from './company-shared.tsx';
 import { registerPanel } from './index.tsx';
 import { Select } from '../select.tsx';
+import { EmptyArt } from './kit.tsx';
 
 const KIND_LABEL: Record<Artifact['kind'], string> = { decision_doc: 'decision', report: 'report', plan: 'plan', review: 'review', test_output: 'test output', summary: 'summary' };
 const KIND_MANY: Record<Artifact['kind'], string> = { decision_doc: 'Decisions', report: 'Reports', plan: 'Plans', review: 'Reviews', test_output: 'Test output', summary: 'Summaries' };
@@ -198,10 +199,10 @@ function ReportsPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
           ) : (
             !asking && (
               <div className="k-empty" style={{ margin: 'auto' }}>
+                <EmptyArt name="doc" />
                 <div className="k-title">{all.length === 0 ? 'Nothing has been written yet' : 'Nothing to show'}</div>
                 <div className="k-text">
-                  This is where what employees write for you is kept, to be read when you have the time:
-                  <br />a <b>report</b> you asked somebody for · a <b>plan</b> or a <b>review</b> handed in with a task · what a <b>meeting</b> decided.
+                  Reports you ask for, plans and reviews handed in with a task, and what meetings decided — kept here to read when you have the time.
                 </div>
                 {!visitor && (
                   <Button variant="primary" onClick={() => setAsking(true)}>

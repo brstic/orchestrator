@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import type { Employee, OfficeLayout } from '@orchestrator/contracts';
-import { Avatar, Button } from '@orchestrator/ui';
+import { Avatar } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
+import { Glyph } from '../glyph.tsx';
 
 const podOf = (deskId: string): string => deskId.replace(/-[a-z]$/, '');
 
@@ -90,8 +91,8 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
 
   return (
     <div>
-      <div className="small muted" style={{ marginBottom: 8 }}>
-        Drag a person to another seat. Dropping onto someone swaps the two. Each table can carry a label and have between one and six seats.
+      <div className="small faint" style={{ marginBottom: 10 }}>
+        Drag a person to another seat; onto someone, the two swap.
       </div>
       <div className="seat-tables">
         {[...pods.entries()].map(([pod, desks]) => {
@@ -101,19 +102,29 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
           const stand = seatsAsTheyStand(desks);
           return (
             <div key={pod} className="seat-table" data-pod={pod}>
-              <div className="row" style={{ gap: 6 }}>
+              <div className="seat-head">
                 <input
+                  className="seat-label"
                   value={text}
                   maxLength={40}
-                  placeholder={`Table ${pod} — write something on it`}
+                  placeholder={`Table ${pod}`}
+                  title="Write something on the table: it stands on it in the office"
                   aria-label={`Label of table ${pod}`}
                   onChange={(ev) => setLabels({ ...labels, [pod]: ev.target.value })}
                   onBlur={() => text.trim() !== saved && void act(() => api('PUT', `/layout/pods/${pod}/label`, { label: text }), text.trim() ? 'Written on the table' : 'Label removed')}
                   onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()}
                 />
-                <span className="small faint" style={{ flex: 'none' }} title="Seated / seats">
+                <span className="seat-count" title="Seated / seats">
                   {seated}/{desks.length}
                 </span>
+                <button type="button" className="icon-btn" data-add-seat disabled={desks.length >= 6} title={desks.length >= 6 ? 'A table has at most six seats' : 'Add a seat to this table'} aria-label={`Add a seat to table ${pod}`} onClick={() => void act(() => api('POST', `/layout/pods/${pod}/desks`, {}), 'A seat was added')}>
+                  <Glyph name="plus" size={14} />
+                </button>
+                {seated === 0 && (
+                  <button type="button" className="icon-btn icon-btn-danger" data-remove-table title="Take this empty table off the floor (Rooms and furniture → Add a table puts one back)" aria-label={`Remove table ${pod}`} onClick={() => void act(() => api('POST', '/layout/desks/remove', { ids: desks.map((d) => d.id) }), 'Table removed')}>
+                    <Glyph name="trash" size={14} />
+                  </button>
+                )}
               </div>
               <div className="seat-grid" style={{ gridTemplateColumns: `repeat(${stand.columns}, minmax(0, 1fr))` }}>
                 {stand.cells.map((d, i) => {
@@ -125,7 +136,7 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
                         chip(e)
                       ) : (
                         <>
-                          <span className="small faint">empty</span>
+                          <span className="seat-free">free</span>
                           <button className="seat-x" title="Remove this empty seat" aria-label={`Remove seat ${d.id}`} onClick={() => void act(() => api('DELETE', `/layout/desks/${d.id}`), 'Seat removed')}>
                             ✕
                           </button>
@@ -135,20 +146,12 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
                   );
                 })}
               </div>
-              <Button small variant="ghost" disabled={desks.length >= 6} title={desks.length >= 6 ? 'A table has at most six seats' : 'Add a seat to this table'} onClick={() => void act(() => api('POST', `/layout/pods/${pod}/desks`, {}), 'A seat was added')}>
-                + seat
-              </Button>
-              {seated === 0 && (
-                <Button small variant="ghost" title="Take this empty table off the floor. It can be put back with “Add a table”." onClick={() => void act(() => api('POST', '/layout/desks/remove', { ids: desks.map((d) => d.id) }), 'Table removed')}>
-                  Remove table
-                </Button>
-              )}
             </div>
           );
         })}
         <div className={`seat-table seat-none ${over === 'none' ? 'seat-over' : ''}`} {...dropOn('none')}>
-          <div className="strong small">No desk</div>
-          <div className="small faint">Drop someone here to stand them up; drag from here to seat them.</div>
+          <div className="seat-head-title">No desk</div>
+          <div className="small faint">Drop someone here to stand them up.</div>
           <div className="row row-wrap" style={{ gap: 6 }}>
             {standing.map((e) => (
               <span key={e.id}>{chip(e)}</span>
@@ -158,8 +161,8 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
         </div>
         {inRooms.length > 0 && (
           <div className="seat-table" data-in-rooms>
-            <div className="strong small">In members' own rooms</div>
-            <div className="small faint">They sit in the room of the computer they run on; its member arranges it (My room).</div>
+            <div className="seat-head-title">In members' own rooms</div>
+            <div className="small faint">Their member arranges them (My room).</div>
             <div className="row row-wrap" style={{ gap: 6 }}>
               {inRooms.map((e) => (
                 <span key={e.id} className="seat-chip" title={`${e.name} — on ${hosts[e.hostId ?? '']?.memberName ?? 'a member'}'s computer`}>

@@ -680,7 +680,28 @@ button.k-row:focus-visible {
   text-align: center;
 }
 .k-empty .k-text {
+  max-width: 520px;
   margin-bottom: 10px;
+}
+.k-empty-art {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 8px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+/* A list that is empty, in a column: one quiet line with its picture. */
+.k-empty-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px;
+  font-size: 12.5px;
+  color: var(--faint);
 }
 
 @media (max-width: 820px) {
@@ -2409,4 +2430,32 @@ input[type='checkbox'].k-switch:focus-visible {
 }
 .k-title-note .glyph {
   color: var(--faint);
+}
+
+/* A row's picture: what kind of thing it is, in a small tile of the colour that says how much it matters. */
+.k-row-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+}
+.k-row-icon-warn {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+.k-row-icon-bad {
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+  color: var(--bad);
+}
+.k-row-icon-good {
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+  color: var(--good);
+}
+.k-row-icon-info {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }

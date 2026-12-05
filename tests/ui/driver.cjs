@@ -2561,7 +2561,7 @@ async function scenario() {
     await key('Enter');
     await waitFor(`(window.__t.store().layout.podLabels || {})[${JSON.stringify(pod)}] === ${JSON.stringify(ctx.tableLabel)}`, 8000);
     const seats = await js(`window.__t.store().layout.desks.filter((d) => d.id.replace(/-[a-z]$/, '') === ${JSON.stringify(pod)}).length`);
-    await click(`window.__t.byText('+ seat', 'button', window.__t.scope().querySelector('.seat-table[data-pod=${JSON.stringify(pod)}]'))`, '+ seat');
+    await click(`window.__t.scope().querySelector('.seat-table[data-pod=${JSON.stringify(pod)}] [data-add-seat]')`, '+ (a seat) on the table');
     await waitFor(`window.__t.store().layout.desks.filter((d) => d.id.replace(/-[a-z]$/, '') === ${JSON.stringify(pod)}).length === ${seats} + 1`, 8000);
     await shot('seating');
     await close();

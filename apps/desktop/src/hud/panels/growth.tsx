@@ -9,6 +9,7 @@ import { activeEmployees, plural, stamp, useAction } from './tasks.tsx';
 import './panels-work.css';
 import { CheckFinder } from './check-finder.tsx';
 import { Select } from '../select.tsx';
+import { EmptyArt } from './kit.tsx';
 
 type PanelProps = { arg: string | null; onClose: () => void };
 type Dial = SelfImprovementSettings['autopilot'];
@@ -732,8 +733,9 @@ function ShelfView({ shelf, adding, onAdded }: { shelf: Shelf; adding: boolean; 
       {here.length > 0 && <input className="lib-find" value={query} onChange={(ev) => setQuery(ev.target.value)} aria-label="Search lessons" placeholder={`Find among ${plural(here.length, 'lesson')} by a word…`} />}
       {here.length === 0 && !adding && (
         <div className="k-empty">
+          <EmptyArt name="sprout" />
           <div className="k-title">Nothing on this shelf yet</div>
-          <div className="k-text">Lessons come from three places: an employee writes one after a task that went wrong, an answer you give to a question is kept, or you add one yourself — Add a lesson, above.</div>
+          <div className="k-text">An employee writes a lesson after a task that went wrong, an answer you give is kept as one, or you add one yourself.</div>
         </div>
       )}
       {here.length > 0 && lessons.length === 0 && <div className="k-sub">No lesson matches “{query}”.</div>}

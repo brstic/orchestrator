@@ -12,11 +12,13 @@ import { ActivityBadge, HostLabel, NOT_AVAILABLE, attentionOf, byName, fmtDateTi
 import { needsYou } from '../../lib/attention.ts';
 import { employeeState } from '../../lib/my-work.ts';
 import { State } from './kit.tsx';
+import { Glyph, type GlyphName } from '../glyph.tsx';
 
 interface AttentionItem {
   key: string;
   tone: Tone;
   tag: string;
+  icon: GlyphName;
   text: ReactNode;
   sub?: string;
   when?: string | null;
@@ -39,7 +41,14 @@ function useAttention(): AttentionItem[] {
         key: `q:${q.id}`,
         tone: 'warn',
         tag: q.kind === 'permission' ? 'approval' : humanize(q.kind),
-        text: (
+        icon: q.kind === 'permission' ? 'shield' : 'chat',
+        // "David wants to run: …" already says who: not "David asks for approval: David wants to run: …".
+        text: q.text.startsWith(who) ? (
+          <>
+            <span className="strong">{who}</span>
+            {q.text.slice(who.length)}
+          </>
+        ) : (
           <>
             <span className="strong">{who}</span> {q.kind === 'permission' ? 'asks for approval' : 'asks'}: {q.text}
           </>
@@ -55,6 +64,7 @@ function useAttention(): AttentionItem[] {
         key: `n:${n.id}`,
         tone: n.severity === 'critical' ? 'bad' : 'warn',
         tag: humanize(n.kind).toLowerCase(),
+        icon: 'warn',
         text: n.title,
         sub: n.body || undefined,
         when: n.createdAt,
@@ -174,6 +184,9 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
             <div className="k-group k-notice">
               {attention.map((a) => (
                 <button key={a.key} type="button" className="k-row k-row-sm" onClick={a.go}>
+                  <span className={`k-row-icon k-row-icon-${a.tone === 'bad' ? 'bad' : 'warn'}`} aria-hidden>
+                    <Glyph name={a.icon} size={16} />
+                  </span>
                   <span className="k-main">
                     <span className="k-title k-title-sm">{a.text}</span>
                     {a.sub && <span className="k-sub">{a.sub}</span>}
@@ -192,7 +205,7 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
         </section>
         <div>
           <div className="k-head" style={{ marginBottom: 8 }}>
-            <div className="k-label">Everyone — who is doing what (a click walks to their desk)</div>
+            <div className="k-label" title="A click on someone walks to their desk">Everyone · {team.length}</div>
             <input style={{ width: 280 }} value={search} onChange={(ev) => setSearch(ev.target.value)} placeholder="Find by name, task or state…" aria-label="Search employees" />
           </div>
           {team.length === 0 ? (

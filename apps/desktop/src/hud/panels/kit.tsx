@@ -180,6 +180,15 @@ export function More({ summary, startOpen = false, children }: { summary: ReactN
   );
 }
 
+/** The picture over a "nothing here yet": the thing's own, large and quiet, in a soft tile. */
+export function EmptyArt({ name }: { name: GlyphName }) {
+  return (
+    <div className="k-empty-art" aria-hidden>
+      <Glyph name={name} size={30} />
+    </div>
+  );
+}
+
 /** One thing that can be chosen: its name, and for whoever looks closer a picture before it and a word after it. */
 export interface Choice {
   id: string;
