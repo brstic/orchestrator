@@ -79,7 +79,7 @@ The owner, of the whole interface: "go through all of it, slowly, and simplify �
 - **Small picture buttons** (`.icon-btn`): where a row has a few things to do with it that are always the same — a terminal tile (pin, open, enlarge), a station (its site, remove), a table on the floor plan (a seat, take it away), Talk's search, profile and terminal — they are pictures, their words in the tooltip and for a screen reader (`.sr-only`, which a test also finds by).
 - **A row's picture says what kind of thing it is** (`k-row-icon`): Company → Now's "Needs you" — a shield for an approval, a bubble for a question, a warning for someone stuck — in the colour of how much it matters.
 - **A permission asked** shows who, the command once, and the decision; where it runs and why it asks are folded under *Details*; a high-risk reason stays in view.
-- **Floor plan → Who sits where**: a table is its name (written on it in place), how many sit there, and two small buttons; free seats are quiet, their × only on hover.
+- **Floor plan → Who sits where**: a table is its name (written on it in place), how many sit there, and two small buttons; free seats are quiet, their × only on hover. Changing the plan is an owner's (`/layout/...` needs one): a colleague sees who sits where and no controls, and no *Rooms and furniture* tab (`floorPlanView`, `lib/visitor-panels.ts`).
 - **Texts were cut** where they explained what the window already shows (Help, Hi-fi, My room, My work, Arcade, the empty states).
 
 ## Several of many

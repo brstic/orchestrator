@@ -27,7 +27,7 @@ export function seatsAsTheyStand(desks: OfficeLayout['desks']): { columns: numbe
  * is in each. Drag a person onto another seat to move them (onto someone else: the two swap),
  * or onto "No desk" to stand them up. Only where people are shown changes — never their work.
  */
-export function Seating({ layout }: { layout: OfficeLayout }) {
+export function Seating({ layout, arrange = true }: { layout: OfficeLayout; arrange?: boolean }) {
   const employees = useOffice((s) => s.employees);
   const projects = useOffice((s) => s.projects);
   const [drag, setDrag] = useState<string | null>(null);
@@ -103,6 +103,9 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
           return (
             <div key={pod} className="seat-table" data-pod={pod}>
               <div className="seat-head">
+                {!arrange ? (
+                  <span className="seat-head-title grow truncate">{saved || `Table ${pod}`}</span>
+                ) : (
                 <input
                   className="seat-label"
                   value={text}
@@ -114,13 +117,16 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
                   onBlur={() => text.trim() !== saved && void act(() => api('PUT', `/layout/pods/${pod}/label`, { label: text }), text.trim() ? 'Written on the table' : 'Label removed')}
                   onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()}
                 />
+                )}
                 <span className="seat-count" title="Seated / seats">
                   {seated}/{desks.length}
                 </span>
+                {arrange && (
                 <button type="button" className="icon-btn" data-add-seat disabled={desks.length >= 6} title={desks.length >= 6 ? 'A table has at most six seats' : 'Add a seat to this table'} aria-label={`Add a seat to table ${pod}`} onClick={() => void act(() => api('POST', `/layout/pods/${pod}/desks`, {}), 'A seat was added')}>
                   <Glyph name="plus" size={14} />
                 </button>
-                {seated === 0 && (
+                )}
+                {arrange && seated === 0 && (
                   <button type="button" className="icon-btn icon-btn-danger" data-remove-table title="Take this empty table off the floor (Rooms and furniture → Add a table puts one back)" aria-label={`Remove table ${pod}`} onClick={() => void act(() => api('POST', '/layout/desks/remove', { ids: desks.map((d) => d.id) }), 'Table removed')}>
                     <Glyph name="trash" size={14} />
                   </button>
@@ -137,9 +143,9 @@ export function Seating({ layout }: { layout: OfficeLayout }) {
                       ) : (
                         <>
                           <span className="seat-free">free</span>
-                          <button className="seat-x" title="Remove this empty seat" aria-label={`Remove seat ${d.id}`} onClick={() => void act(() => api('DELETE', `/layout/desks/${d.id}`), 'Seat removed')}>
+                          {arrange && <button className="seat-x" title="Remove this empty seat" aria-label={`Remove seat ${d.id}`} onClick={() => void act(() => api('DELETE', `/layout/desks/${d.id}`), 'Seat removed')}>
                             ✕
-                          </button>
+                          </button>}
                         </>
                       )}
                     </div>

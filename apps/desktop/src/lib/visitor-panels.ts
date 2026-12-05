@@ -8,3 +8,12 @@ export const VISITOR_PANELS: ReadonlySet<string> = new Set(['tasks', 'team', 'em
 
 /** May someone here as `role` open this window? */
 export const mayOpenPanel = (role: string | null | undefined, panel: string): boolean => role !== 'visitor' || VISITOR_PANELS.has(panel);
+
+/**
+ * What the floor plan shows to someone here as `role`. Changing it (tables, seats, labels, rooms, furniture) is an
+ * owner's: the office's `/layout/...` routes need one, so to anybody else those controls would only be refused.
+ */
+export function floorPlanView(role: string | null | undefined, gamification: boolean): { tabs: Array<'seats' | 'plan' | 'earned'>; arrange: boolean } {
+  const arrange = role === 'owner';
+  return { tabs: ['seats', ...(arrange ? (['plan'] as const) : []), ...(gamification ? (['earned'] as const) : [])], arrange };
+}

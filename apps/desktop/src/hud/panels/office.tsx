@@ -10,6 +10,7 @@ import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { Select } from '../select.tsx';
+import { floorPlanView } from '../../lib/visitor-panels.ts';
 
 type Selection = { kind: 'pod'; id: string } | { kind: 'decoration'; id: string } | { kind: 'room'; id: string } | null;
 type Edge = 'n' | 's' | 'e' | 'w';
@@ -323,6 +324,7 @@ function OfficePanel({ arg, onClose }: { arg: string | null; onClose: () => void
   const capacity = useQuery({ queryKey: ['layout-capacity', s.layout?.version], queryFn: () => api<{ desks: number; freePodSlots: number }>('GET', '/layout/capacity') });
   // Three things, one at a time: who sits where, the plan itself, and what the company has earned for the office.
   const [tab, setTab] = useState<'seats' | 'plan' | 'earned'>(arg === 'plan' || arg === 'earned' ? arg : 'seats');
+  const view = floorPlanView(s.me?.role, !!s.settings?.gamification);
   if (!s.layout) return null;
   const employees = Object.values(s.employees).filter((e) => !e.archived);
   const occupied = new Map(employees.filter((e) => e.deskId).map((e) => [e.deskId!, e]));
@@ -336,25 +338,24 @@ function OfficePanel({ arg, onClose }: { arg: string | null; onClose: () => void
       <Tabs<'seats' | 'plan' | 'earned'>
         value={tab}
         onChange={setTab}
-        tabs={[
-          { id: 'seats', label: 'Who sits where' },
-          { id: 'plan', label: 'Rooms and furniture' },
-          ...(s.settings?.gamification ? [{ id: 'earned' as const, label: 'Earned', count: earned.filter((m) => m.unlockedAt).length || undefined }] : []),
-        ]}
+        tabs={view.tabs.map((id) => (id === 'seats' ? { id, label: 'Who sits where' } : id === 'plan' ? { id, label: 'Rooms and furniture' } : { id, label: 'Earned', count: earned.filter((m) => m.unlockedAt).length || undefined }))}
       />
       <div className="pc-tabbody">
         {tab === 'seats' && (
           <div className="col" style={{ gap: 14 }}>
-            <Seating layout={s.layout} />
+            <Seating layout={s.layout} arrange={view.arrange} />
+            {!view.arrange && <div className="small faint">Only an owner changes the floor plan.</div>}
+            {view.arrange && (
             <div className="row">
               <Button disabled={!capacity.data?.freePodSlots} onClick={() => act(() => api('POST', '/layout/pods', {}), 'Four more desks were added').then(refresh)}>
                 Add a table of four desks
               </Button>
               <span className="small muted">{capacity.data?.freePodSlots ? `Room for ${capacity.data.freePodSlots} more on the engineering floor.` : 'The engineering floor is full.'} In the office you can also right-click someone → Move to another desk.</span>
             </div>
+            )}
           </div>
         )}
-        {tab === 'plan' && <FloorPlan layout={s.layout} unlocked={unlocked} />}
+        {tab === 'plan' && view.arrange && <FloorPlan layout={s.layout} unlocked={unlocked} />}
         {tab === 'earned' && (
           <div className="col" style={{ gap: 6 }}>
             <div className="small muted">What the company gets for the office as work is delivered and checked.</div>
