@@ -143,16 +143,16 @@ function MapPanel({ onClose }: PanelProps) {
           })}
         </OfficeSvg>
 
+        {/* Only the states someone is in; where they come from is on the legend's tooltip. */}
         <div className="row row-wrap">
-          <div className="pc-legend grow">
-            {counts.map(({ s, n }) => (
+          <div className="pc-legend grow" title="States come from real session signals; “unknown” means it cannot be observed.">
+            {counts.filter(({ n }) => n > 0).map(({ s, n }) => (
               <span key={s}>
                 <i style={{ background: STATE[s].fill, border: STATE[s].stroke ? `2px dashed ${STATE[s].stroke}` : undefined }} />
                 {STATE[s].label} <span className="faint">{n}</span>
               </span>
             ))}
           </div>
-          <span className="small faint">States come from real session signals; “unknown” means it cannot be observed.</span>
         </div>
 
         {unseated.length > 0 && (

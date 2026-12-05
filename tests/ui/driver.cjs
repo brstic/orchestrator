@@ -2176,6 +2176,8 @@ async function scenario() {
 
   await step('Map: filtering by one employee dims everyone else', async () => {
     await open('map');
+    // (The window first: the filters are in it.)
+    await waitFor(`!!window.__t.scope().querySelector('select[aria-label^="Filter by"]')`, 8000);
     await js(`(() => { const sel = window.__t.scope().querySelector('select[aria-label="Filter by employee"]'); const o = [...sel.options].find((x) => x.textContent.trim() === 'Ava'); window.__t.setSelect(sel, o.value); return true; })()`);
     const summary = await waitFor(`(window.__t.scope().textContent.match(/1 of \\d+ match/) || [])[0]`, 5000);
     await clickText('Clear filter');
@@ -2240,6 +2242,8 @@ async function scenario() {
 
   await step('Map: filtering by project dims everyone else, and the filter clears', async () => {
     await open('map');
+    // (The window first: the filters are in it.)
+    await waitFor(`!!window.__t.scope().querySelector('select[aria-label^="Filter by"]')`, 8000);
     await js(`(() => { const sel = window.__t.scope().querySelector('select[aria-label="Filter by project"]'); const o = [...sel.options].find((x) => x.textContent.trim() === ${JSON.stringify(ctx.projectName)}); window.__t.setSelect(sel, o.value); })()`);
     const summary = await waitFor(`(window.__t.scope().textContent.match(/\\d+ of \\d+ match/) || [])[0]`, 5000);
     await clickText('Clear filter');
