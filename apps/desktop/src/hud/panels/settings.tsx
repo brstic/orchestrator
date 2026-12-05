@@ -884,10 +884,11 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
               {section === 'improve' && <ImproveSection settings={settings} />}
               {section === 'workers' && (
                 <div className="col" style={{ gap: 12, maxWidth: 640 }}>
-                  <Toggle checked={settings.workersInheritMcp} onChange={(workersInheritMcp) => void save({ workersInheritMcp })} title="Employees also get your MCP servers and connectors">
-                    Off: employees get only the office's own tools — cheaper per request, and they reach their folder and the office, nothing else of yours. On: they also get your own MCP servers and connectors and whatever those can reach. Takes effect
-                    for a session the next time it starts.
-                  </Toggle>
+                  <div className="set-group-head">
+                    <Glyph name="shield" size={15} />
+                    <span className="set-group-title">Safety</span>
+                    <span className="set-group-note">what still comes to you first</span>
+                  </div>
                   <Toggle checked={settings.autoAsksHighRisk !== false} onChange={(autoAsksHighRisk) => void save({ autoAsksHighRisk })} title="On Auto, still ask me before high-risk commands">
                     Employees on <b>Auto</b> do not ask for permission; Claude Code's own auto mode decides what is safe. With this on, high-risk commands — pushing, sudo, deploying, publishing, broad deletions, reading credential files — still
                     come to you first.
@@ -901,14 +902,59 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     deploying, deleting, reading credential files all run at once, and nothing asks you. Switching it off takes effect at once, also for sessions that are already running (on a computer with an older desktop app, the session is started again between turns, once); switching it back on starts each such session again between turns.
                     Either way the office's own files on a machine stay fenced off, and a project's deny rules still refuse what they refuse.
                   </Toggle>
-                  <Toggle checked={settings.employeesSetModels !== false} onChange={(employeesSetModels) => void save({ employeesSetModels })} title="Employees may change models and effort">
-                    An employee may set the <b>model</b> and the <b>effort</b> of their own and their colleagues' sessions — a project manager putting routine work on a lighter model, say — with a reason that is in the feed and the audit log.
-                    Never the level, never the Claude account, never a member's team lead, and not across to or from a member's own computer. Off: only you change them.
-                  </Toggle>
                   <Toggle checked={settings.acceptStartPrompts !== false} onChange={(acceptStartPrompts) => void save({ acceptStartPrompts })} title="Answer Claude Code's start-up questions for me">
                     When a session starts in a folder for the first time, Claude Code asks whether to <b>trust the folder</b>; the first time an account runs an <b>Unrestricted</b> employee it shows its <b>Bypass Permissions warning</b> ("you accept
                     all responsibility…"). With this on, the office answers yes to both by itself — the folder for whoever you put there, the warning for whoever an owner put on Unrestricted, on the office's own machines — and says so in the feed.
                     Off: the folder is still trusted for employees on Auto and Unrestricted, and everything else waits for your answer in the Inbox.
+                  </Toggle>
+                  <Toggle checked={settings.whipApproves === true} onChange={(whipApproves) => void save({ whipApproves })} title="The whip approves">
+                    Off: the whip is only for show. On: cracking it at an employee who is waiting for a permission approves that request — for whoever may decide it anyway, and on the record as theirs, like an approval from the Inbox.
+                    It approves whatever they asked: look at the request first.
+                  </Toggle>
+                  <div className="set-group-head">
+                    <Glyph name="bolt" size={15} />
+                    <span className="set-group-title">What they work with</span>
+                    <span className="set-group-note">tools, accounts, rest</span>
+                  </div>
+                  <Toggle checked={settings.workersInheritMcp} onChange={(workersInheritMcp) => void save({ workersInheritMcp })} title="Employees also get your MCP servers and connectors">
+                    Off: employees get only the office's own tools — cheaper per request, and they reach their folder and the office, nothing else of yours. On: they also get your own MCP servers and connectors and whatever those can reach. Takes effect
+                    for a session the next time it starts.
+                  </Toggle>
+                  <Toggle checked={settings.employeesBrowser !== false} onChange={(employeesBrowser) => void save({ employeesBrowser })} title="Employees have a browser">
+                    On: on machines where a browser for employees is installed (Machines shows which), every session gets one of its own — headless, empty at each start — to look at what it builds, read documentation and take the screenshots it
+                    leaves as evidence. A page an employee opens can say anything, and what a page says can steer a model: leave this off for work that must not touch the web. Takes effect for a session the next time it starts.
+                  </Toggle>
+                  <Toggle checked={settings.employeesSetModels !== false} onChange={(employeesSetModels) => void save({ employeesSetModels })} title="Employees may change models and effort">
+                    An employee may set the <b>model</b> and the <b>effort</b> of their own and their colleagues' sessions — a project manager putting routine work on a lighter model, say — with a reason that is in the feed and the audit log.
+                    Never the level, never the Claude account, never a member's team lead, and not across to or from a member's own computer. Off: only you change them.
+                  </Toggle>
+                  <Toggle checked={settings.accountFailover !== false} onChange={(accountFailover) => void save({ accountFailover })} title="Move employees to another Claude account when theirs runs out">
+                    On: when the Claude account an employee runs on has used up its allowance and the same machine has another account with room, the employee is put on that one and their session starts again there, so nobody waits for a reset.
+                    Off: they wait. Accounts are added in Company → Claude.
+                  </Toggle>
+                  <SleepSetting settings={settings} />
+                  <div className="set-group-head">
+                    <Glyph name="users" size={15} />
+                    <span className="set-group-title">Who decides on the work</span>
+                    <span className="set-group-note">reviews, managers, releases</span>
+                  </div>
+                  <div className="field" data-review-default>
+                    <span className="field-label">Finished work is reviewed by</span>
+                    <Select aria-label="Finished work is reviewed by" value={reviewDefaultOf(settings)} onChange={(e) => void save({ reviewDefault: e.target.value as ReviewBy })} style={{ width: 'auto', alignSelf: 'flex-start' }}>
+                      {REVIEW_CHOICES.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <span className="field-hint">
+                      {REVIEW_CHOICES.find((c) => c.id === reviewDefaultOf(settings))!.hint} This is what every new task starts with, whoever makes it — you, an employee, a routine; each task can be set differently when it is made or
+                      afterwards. A part of a divided task is not reviewed on its own: the whole is.
+                    </span>
+                  </div>
+                  <Toggle checked={settings.employeesManageBoard !== false} onChange={(employeesManageBoard) => void save({ employeesManageBoard })} title="Employees manage the task board themselves">
+                    On: any employee can release a waiting task, unblock one (saying how), give a task to a colleague, review a colleague's finished work, and start a colleague who is needed — so work goes on without you. Off: those are yours.
+                    Either way no employee approves a permission request, marks work done without verification, or deletes anything.
                   </Toggle>
                   <Toggle checked={settings.managersApprove !== false} onChange={(managersApprove) => void save({ managersApprove })} title="Project managers approve their team's work for me">
                     Work a <b>Project Manager</b> put on the board waits for its verdict instead of yours: it approves it or sends it back, and hands it to you when it is not sure. With the release gate on it lets out low-risk releases too; a release that touches the database, payments, security, server configuration or public publishing stays yours. Off: you decide all of it.
@@ -935,37 +981,6 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                       <span className="small muted">Unticked: such a release waits for you. Growth suggests one when you have approved many of a kind and sent none back.</span>
                     </div>
                   )}
-                  <div className="field" data-review-default>
-                    <span className="field-label">Finished work is reviewed by</span>
-                    <Select aria-label="Finished work is reviewed by" value={reviewDefaultOf(settings)} onChange={(e) => void save({ reviewDefault: e.target.value as ReviewBy })} style={{ width: 'auto', alignSelf: 'flex-start' }}>
-                      {REVIEW_CHOICES.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </Select>
-                    <span className="field-hint">
-                      {REVIEW_CHOICES.find((c) => c.id === reviewDefaultOf(settings))!.hint} This is what every new task starts with, whoever makes it — you, an employee, a routine; each task can be set differently when it is made or
-                      afterwards. A part of a divided task is not reviewed on its own: the whole is.
-                    </span>
-                  </div>
-                  <Toggle checked={settings.employeesManageBoard !== false} onChange={(employeesManageBoard) => void save({ employeesManageBoard })} title="Employees manage the task board themselves">
-                    On: any employee can release a waiting task, unblock one (saying how), give a task to a colleague, review a colleague's finished work, and start a colleague who is needed — so work goes on without you. Off: those are yours.
-                    Either way no employee approves a permission request, marks work done without verification, or deletes anything.
-                  </Toggle>
-                  <Toggle checked={settings.whipApproves === true} onChange={(whipApproves) => void save({ whipApproves })} title="The whip approves">
-                    Off: the whip is only for show. On: cracking it at an employee who is waiting for a permission approves that request — for whoever may decide it anyway, and on the record as theirs, like an approval from the Inbox.
-                    It approves whatever they asked: look at the request first.
-                  </Toggle>
-                  <Toggle checked={settings.employeesBrowser !== false} onChange={(employeesBrowser) => void save({ employeesBrowser })} title="Employees have a browser">
-                    On: on machines where a browser for employees is installed (Machines shows which), every session gets one of its own — headless, empty at each start — to look at what it builds, read documentation and take the screenshots it
-                    leaves as evidence. A page an employee opens can say anything, and what a page says can steer a model: leave this off for work that must not touch the web. Takes effect for a session the next time it starts.
-                  </Toggle>
-                  <Toggle checked={settings.accountFailover !== false} onChange={(accountFailover) => void save({ accountFailover })} title="Move employees to another Claude account when theirs runs out">
-                    On: when the Claude account an employee runs on has used up its allowance and the same machine has another account with room, the employee is put on that one and their session starts again there, so nobody waits for a reset.
-                    Off: they wait. Accounts are added in Company → Claude.
-                  </Toggle>
-                  <SleepSetting settings={settings} />
                   <ReleaseGateSetting settings={settings} />
                 </div>
               )}
