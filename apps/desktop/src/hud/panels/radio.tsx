@@ -139,7 +139,8 @@ function RadioPanel({ onClose }: { arg: string | null; onClose: () => void }) {
               return (
                 <div key={s.id} className={`radio-row ${on ? 'radio-row-on' : ''}`}>
                   <Button small variant={on ? 'default' : 'primary'} onClick={() => (on ? stop() : play(s))} aria-label={on ? `Stop ${s.name} for everyone` : `Play ${s.name} for everyone`} title={on ? 'Stop the hi-fi for everyone in the office' : 'Play it for everyone in the office'}>
-                    {on ? '■ Stop' : '▶ Play'}
+                    <Glyph name={on ? 'stop' : 'play'} size={12} />
+                    {on ? 'Stop' : 'Play'}
                   </Button>
                   <div className="grow" style={{ minWidth: 0 }}>
                     <div className="strong truncate">
