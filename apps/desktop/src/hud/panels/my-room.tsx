@@ -205,7 +205,7 @@ function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void
                     {people.map((e) => {
                       const s = sessionOfEmployee(sessions, e.id);
                       const live = s?.status === 'running';
-                      const state = live ? employeeState(s!.activity) : { word: there(e) ? 'not started' : hosts[e.hostId ?? '']?.ownerId ? 'server not connected' : 'computer away', dot: 'off' as const, tone: 'calm' as const };
+                      const state = live ? employeeState(s!.activity) : { word: there(e) ? 'sleeping' : hosts[e.hostId ?? '']?.ownerId ? 'server not connected' : 'computer away', dot: 'off' as const, tone: 'calm' as const };
                       return (
                         <div key={e.id} className="k-row my-room-row">
                           <Avatar appearance={e.appearance} size={32} offline={!live} />

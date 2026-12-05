@@ -98,6 +98,7 @@ The owner, of the whole interface: "go through all of it, slowly, and simplify �
 - **Command bar**: a bolt beside the field, an icon beside each example (task, check, team, search, attention, summary), and the examples use the names of two people who really work in the office instead of fixed ones; the field's placeholder no longer repeats an example.
 - **Hi-fi**: *Play* and *Stop* on a station use the play and stop icons instead of "▶" and "■" typed in the label.
 - **An empty desk** (the Seat window): each of its three choices has its icon on the left — *Hire someone new* (plus), *Sit here myself* (a person), *Seat someone who already works here* (people). On the TV, *Turn off* has the stop icon.
+- **My room** calls an employee without a session *sleeping*, the office's word for it everywhere else (My work, the name tags), not "not started".
 - **A window with tabs keeps its size** (Company, Floor plan): their tab body had `flex: 1`, which in a column of no set height made it as tall as each tab's content — the window grew and shrank from tab to tab. Now `flex: none` with its own height (`kit.css`, `.win-kit .pc-tabbody`); the UI suite checks every window with tabs (*A window with tabs keeps its size from tab to tab*).
 - **Texts were cut** where they explained what the window already shows (Help, Hi-fi, My room, My work, Arcade, the empty states).
 
