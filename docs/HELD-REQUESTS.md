@@ -56,6 +56,15 @@ Tried by hand under `dash` with curl 7.81 (the server) and macOS's `sh`; every e
 
 `ask_boss` waits inside a tool call. A restart of the office cuts that call off and the employee asks again, in the same words. `CommunicationHub.sameQuestion`: the same employee, the same text (spaces aside), still open or answered-and-not-handed-over, is the same question — the call waits on it, or returns its answer. At start the office folds identical open questions of one employee into the later one.
 
+## Always allow
+
+On a command the high-risk gate holds (an employee on Unrestricted; `orch_held_for: 'pattern'`), an owner may answer **Always allow** instead of *Allow this once* — in the Inbox, or with the ♾ button on Telegram (`docs/TELEGRAM.md`). The office works out why the command is high-risk — every pattern of the list it matches (the office's list and the project's own), in words: "sudo", "git push", … (`packages/orchestration/src/always-allow.ts`, kept on the request as `Question.risks`) — and keeps those reasons on the employee (`Employee.alwaysAllowed`, with who and when). From then on a held command of that employee whose every reason is always allowed is answered *allow* by the office at once (audited `highrisk.always_allowed`, with the command; an `agent.permission_decided` event). A command with another reason as well is asked about, with all its reasons shown.
+
+- Only a person who is an owner, only with *allow*, only on a held high-risk request: not a colleague, not a Project Manager acting as the boss, not by editing the employee (403/400; `employees.update` does not take the field).
+- Never for the office's own files (the fence) or the release gate, which are held under their own name, and not for requests at the levels below Unrestricted: there the machine sends a fenced command and a high-risk one the same way, so the office cannot tell them apart.
+- Taken back in the employee's window (*Permissions → Always allowed, although high-risk → Ask me again*; `DELETE /api/employees/:id/always-allowed[?pattern=…]`, owners only, audited `highrisk.always_forgotten`).
+- What is matched is the command's text, as the gate itself matches it: "always allow sudo" lets through any command whose only high-risk part is `sudo`, whatever else it does that is not on the list.
+
 ## Testing it
 
 | Test | What it covers |

@@ -4,6 +4,8 @@ _Last updated: 2026-12-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Always allow** (2026-12-05, [HELD-REQUESTS.md](HELD-REQUESTS.md)): an owner's standing yes to one high-risk reason for one employee, from a held request (Inbox, Telegram ♾); and Telegram no longer sends a permission request twice. Checked with unit and e2e tests (Inbox button and the employee-window list by typecheck only, not clicked through).
+
 **Services tell employees things** (2026-12-05, [SYSTEM-NOTIFY.md](SYSTEM-NOTIFY.md)): `POST /system/notify` / `GET /system/whois` with a service token, local only; an inbox folder while the office is down. Asked for by the server's watchdog (it kills agents' processes that choke the server and wants the employee told). Checked with unit and e2e tests; the token for `srv-watchdog` is made on the server.
 
 **Review pushes on Telegram are off** (2026-12-05, the owner's word): "🔎 T-… needs your review" is no longer sent; such work waits in the Inbox. On the boss's word a manager acting as them answers any question waiting for the boss (`manager-approves.test.ts`).

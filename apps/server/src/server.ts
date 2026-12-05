@@ -966,6 +966,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       engine.release.close({ employeeId: param(req, 'id') }, whoOf(req).name || 'The boss');
       return { ok: true };
     });
+    // What an owner "always allowed" of the high-risk list for an employee, taken back (docs/HELD-REQUESTS.md). Owners only.
+    api.delete('/employees/:id/always-allowed', async (req) => engine.comms.forgetAlwaysAllowed(param(req, 'id'), (req.query as Record<string, unknown>)?.pattern == null ? null : String((req.query as Record<string, unknown>).pattern), whoOf(req).id === 'owner' ? 'owner' : `member:${whoOf(req).name}`));
     // An owner lets an employee approve on the board in their place, for a few hours (`TaskManager.standIn`). Owners only.
     api.get('/employees/:id/stand-in', async (req) => ({ until: engine.tasks.standInUntil(param(req, 'id')) }));
     api.post('/employees/:id/stand-in', async (req) => engine.tasks.standIn(param(req, 'id'), Number(body(req).hours) || 4, whoOf(req).name || 'The boss'));

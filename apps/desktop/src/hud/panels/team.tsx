@@ -908,6 +908,32 @@ function DeleteEmployee({ e, onDone, inline }: { e: Employee; onDone?: () => voi
   );
 }
 
+/**
+ * The high-risk reasons an owner said "Always allow" to for this employee (docs/HELD-REQUESTS.md): shown to owners,
+ * each one taken back with a click. Set only from a held request (the Inbox, Telegram), never typed here.
+ */
+function AlwaysAllowed({ e }: { e: Employee }) {
+  const s = useOffice();
+  if (!e.alwaysAllowed?.length || s.me?.kind === 'guest') return null;
+  const forget = (pattern: string | null) => act(() => api('DELETE', `/employees/${e.id}/always-allowed${pattern === null ? '' : `?pattern=${encodeURIComponent(pattern)}`}`));
+  return (
+    <Field label="Always allowed, although high-risk" hint={`You said "Always allow" to these on ${e.name}'s requests: such commands run without asking you. The office's own files and the release gate are still asked about.`}>
+      <div className="col" style={{ gap: 4 }} data-always-allowed>
+        {e.alwaysAllowed.map((a) => (
+          <div key={a.pattern} className="row small">
+            <span className="grow">
+              {a.label} <span className="faint">· {a.by}, {timeAgo(a.at)}</span>
+            </span>
+            <Button small variant="ghost" onClick={() => void forget(a.pattern)}>
+              Ask me again
+            </Button>
+          </div>
+        ))}
+      </div>
+    </Field>
+  );
+}
+
 function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
   const hostsById = useOffice((s) => s.hosts);
   const projectsById = useOffice((s) => s.projects);
@@ -1101,6 +1127,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
           <textarea className="mono" value={d.disallowedTools} onChange={(ev) => set('disallowedTools', ev.target.value)} placeholder="Bash(docker:*)" spellCheck={false} style={{ minHeight: 64 }} />
         </Field>
           </div>}
+      <AlwaysAllowed e={e} />
         </div>
       </details>
       <div>

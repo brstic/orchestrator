@@ -1284,6 +1284,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
         <div>
           <div className="section-title">Why it matters</div>
           <div className="small pre">{q.why}</div>
+          {!!q.risks?.length && <div className="small muted">High-risk: {q.risks.map((r) => r.label).join(', ')}.</div>}
         </div>
       )}
       {!open && (
@@ -1299,6 +1300,12 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
             <Button variant="success" disabled={busy || !!q.tool?.notShown} title={q.tool?.notShown ? 'Not all of it can be shown here, so it cannot be allowed from here' : undefined} onClick={() => send({ decision: 'allow' })}>
               Allow this once
             </Button>
+            {/* A held high-risk command: an owner may allow its reasons for this employee from now on (docs/HELD-REQUESTS.md). */}
+            {!!q.risks?.length && !q.tool?.notShown && s.me?.kind !== 'guest' && (
+              <Button disabled={busy} data-always-allow title={`From now on ${e?.name ?? 'they'} run${e ? 's' : ''} commands that are high-risk only for this without asking you. Take it back in their window (Permissions).`} onClick={() => send({ decision: 'allow', always: true })}>
+                Always allow {q.risks.length === 1 ? q.risks[0]!.label : 'these'} for {e?.name ?? 'them'}
+              </Button>
+            )}
             <Button variant="danger" disabled={busy} onClick={() => send({ decision: 'deny', answer: text || undefined })}>
               Deny
             </Button>

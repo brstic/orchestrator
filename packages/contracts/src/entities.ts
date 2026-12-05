@@ -323,6 +323,12 @@ export interface Employee {
   instructions: string;
   allowedTools: string[];
   disallowedTools: string[];
+  /**
+   * High-risk reasons an owner said are always allowed for this employee ("Always allow" on a held request): a held
+   * command that is high-risk only for these is let through by the office at once, and written down
+   * (docs/HELD-REQUESTS.md, "Always allow"). Never the office's own files, never the release gate.
+   */
+  alwaysAllowed?: Array<{ pattern: string; label: string; by: string; at: ISODate }>;
   autonomy: AutonomyLevel;
   executionMode: ExecutionMode;
   schedule: WorkSchedule;
@@ -986,6 +992,10 @@ export interface Question {
    * so a request with anything not shown cannot be allowed from the office — only denied, or decided at the terminal.
    */
   tool: { name: string; input: unknown; notShown?: number } | null;
+  /** A held high-risk command: why it is high-risk (the patterns it matched). An owner may "Always allow" these for the employee. */
+  risks?: Array<{ pattern: string; label: string }>;
+  /** Allowed with "Always allow": its risks are always allowed for the employee from then on. */
+  always?: boolean;
   /** For multi-part questions (Claude Code's AskUserQuestion): every part needs an answer. */
   parts: Array<{ question: string; header: string | null; options: QuestionOption[]; multiSelect: boolean }>;
   answers: Record<string, string> | null;

@@ -115,6 +115,43 @@ test('a high-risk command is held for the owner before it runs: allowed it runs,
   assert.equal(await h.openQuestion(ids.Una!, 'permission'), undefined, 'and nothing is asked about a prompt that does not exist');
 });
 
+test('"Always allow" on a held command: that reason is not asked about again for this employee; another one is; taken back, it is again', async () => {
+  const cwd = (await h.session(ids.Una!))!.cwd;
+  const origin = path.join(h.tmp, 'origin.git');
+  await say('Una', 'bash git push -q origin HEAD:refs/heads/four; say pushed-four');
+  const q = await waitFor(() => h.openQuestion(ids.Una!, 'permission'), { label: 'the push is held', timeout: 30000 });
+  assert.deepEqual(q.risks?.map((r: any) => r.label), ['git push']);
+  const answered = await h.api<any>('POST', `/questions/${q.id}/answer`, { decision: 'allow', always: true });
+  assert.equal(answered.always, true);
+  await waitFor(async () => /pushed-four/.test(await paneOf('Una')), { label: 'went on after the allow', timeout: 20000 });
+  assert.deepEqual((await h.state()).employees.find((e) => e.id === ids.Una)!.alwaysAllowed?.map((a: any) => a.label), ['git push']);
+  // The next push runs without anybody; it is written down.
+  const asks = async () => (await h.state()).questions.filter((x) => x.employeeId === ids.Una && x.kind === 'permission').length;
+  const before = await asks();
+  await say('Una', 'bash git push -q origin HEAD:refs/heads/five; say pushed-five');
+  await waitFor(async () => /pushed-five/.test(await paneOf('Una')), { label: 'ran without asking', timeout: 20000 });
+  assert.match(h.git(origin, 'branch', '--list', 'five'), /five/);
+  assert.equal(await asks(), before, 'nobody was asked');
+  assert.ok((await h.api<any[]>('GET', '/audit?limit=500')).some((a) => a.action === 'highrisk.always_allowed' && /git push/.test(a.detail?.what ?? '')));
+  // A command that is also high-risk for another reason is asked about.
+  await say('Una', 'bash git push -q origin HEAD:refs/heads/six && sudo -n true; say after-six');
+  const both = await waitFor(() => h.openQuestion(ids.Una!, 'permission'), { label: 'push and sudo held', timeout: 30000 });
+  assert.deepEqual(both.risks?.map((r: any) => r.label), ['git push', 'sudo']);
+  await h.api('POST', `/questions/${both.id}/answer`, { decision: 'deny', answer: 'No sudo.' });
+  await waitFor(async () => /after-six/.test(await paneOf('Una')), { label: 'went on after the no', timeout: 20000 });
+  // Taken back: asked again.
+  await h.api('DELETE', `/employees/${ids.Una}/always-allowed`);
+  assert.deepEqual((await h.state()).employees.find((e) => e.id === ids.Una)!.alwaysAllowed ?? [], []);
+  await say('Una', 'bash git push -q origin HEAD:refs/heads/seven; say after-seven');
+  const again = await waitFor(() => h.openQuestion(ids.Una!, 'permission'), { label: 'held again', timeout: 30000 });
+  // (Only for a held high-risk request, and not "always" with a deny.)
+  assert.equal((await h.apiRaw('POST', `/questions/${again.id}/answer`, { decision: 'deny', always: true })).status, 400);
+  await h.api('POST', `/questions/${again.id}/answer`, { decision: 'deny', answer: 'Not now.' });
+  await waitFor(async () => /after-seven/.test(await paneOf('Una')), { label: 'went on', timeout: 20000 });
+  assert.equal(h.git(origin, 'branch', '--list', 'seven').trim(), '');
+  void cwd;
+});
+
 test('an owner\'s level to give; those on Auto on the office\'s machines are moved once, and one put back on Auto stays', async () => {
   const engine = h.server.engine;
   for (const role of ['colleague', 'visitor'] as const) {

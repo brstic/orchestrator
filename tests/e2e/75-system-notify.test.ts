@@ -25,7 +25,7 @@ const freePort = () =>
     });
   });
 const call = (base: string, method: string, p: string, body?: unknown, auth: string | null = token) =>
-  fetch(`${base}${p}`, { method, headers: { ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+  fetch(`${base}${p}`, { method, headers: { ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => ({ status: r.status, body: (await r.json().catch(() => null)) as any }));
 
 before(async () => {
   h = await createHarness({ timings: { sleepTickMs: 200, sleepIdleMs: 2000 } });

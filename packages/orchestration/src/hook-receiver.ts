@@ -3,6 +3,7 @@ import { containsKnownSecret, redactSecrets, truncate } from '@orchestrator/cont
 import { describeTool, interpretHook } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
 import { asksHighRisk, nudgePrompt } from './prompts.ts';
+import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 
 interface SessionRuntime {
   /** A test run failed and none has passed since. */
@@ -131,11 +132,21 @@ export class HookReceiver {
             this.core.audit('office', 'highrisk.not_held', employee.id, { employee: employee.name, tool, what: truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300) });
             return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Unrestricted: the owner of the office does not want to be asked before high-risk commands.' } });
           }
+          // Why it is high-risk (every pattern it matches). Only for the list itself: the office's own files and the release
+          // gate are never "always" anybody's. An owner who always allowed all of these for this employee is not asked.
+          const risks = payload.orch_held_for === 'pattern' && tool === 'Bash' && employee ? risksOf(String(payload.tool_input?.command ?? ''), riskPatternsFor(this.core.projects.get(employee.projectId))) : [];
+          if (employee && alwaysAllows(employee, risks)) {
+            const what = truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300);
+            this.core.audit('office', 'highrisk.always_allowed', employee.id, { employee: employee.name, tool, what, risks: risks.map((r) => r.label) });
+            this.core.event({ type: 'agent.permission_decided', source: 'server', summary: `Always allowed for ${employee.name} (${risks.map((r) => r.label).join(', ')}): ${what}`, employeeId: employee.id, sessionId: session.id, data: { decision: 'allow', always: true, risks: risks.map((r) => r.label) } });
+            return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: `An owner always allows this for ${employee.name}: ${risks.map((r) => r.label).join(', ')}.` } });
+          }
           const q = this.eng.comms.createQuestion({
             kind: 'permission',
             channel: 'permission_hook',
             employee,
             session,
+            ...(risks.length ? { risks } : {}),
             text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
             context: this.permissionContext(payload),
             why: 'This command matches a high-risk pattern, so it always needs your approval — also for an employee who runs without permission checks.',

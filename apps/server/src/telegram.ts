@@ -278,7 +278,7 @@ export class Telegram {
       if (e.type === 'agent.turn_finished' && e.employeeId) void this.turnEnded(e.employeeId, String(e.data?.lastMessage ?? ''), e.ts);
     });
     core.bus.on('entity', (kind: string, op: string, data: unknown) => {
-      if (kind === 'question' && op === 'upsert') void this.question(data as Question);
+      if (kind === 'question' && op === 'upsert') this.askInTurn((data as Question).id);
       // (Handed over as a turn's Stop-hook feedback a message is "sent", not "confirmed": it reached the session all the same.)
       if (kind === 'message' && op === 'upsert') {
         const m = data as Message;
@@ -314,7 +314,7 @@ export class Telegram {
     this.heldQuestions.clear();
     for (const id of questions) {
       const q = core.questions.get(id);
-      if (q && q.status === 'open') void this.question(q);
+      if (q && q.status === 'open') this.askInTurn(q.id);
     }
     const messages = [...this.heldMessages];
     this.heldMessages.clear();
@@ -814,6 +814,27 @@ export class Telegram {
 
   // ───────────── questions and requests ─────────────
 
+  /** What is being sent for each question: the next look waits for it. */
+  private readonly asking = new Map<string, Promise<void>>();
+
+  /**
+   * A question is written several times in a row as it is made (asked, then held for its hook): each look at it waits
+   * for the one before, so the second sees what the first sent — it went to the phone twice until 2026-12-05.
+   * Looked at as it is by then.
+   */
+  private askInTurn(id: string): void {
+    const next = (this.asking.get(id) ?? Promise.resolve())
+      .then(() => {
+        const q = this.deps.engine.core.questions.get(id);
+        return q ? this.question(q) : undefined;
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (this.asking.get(id) === next) this.asking.delete(id);
+      });
+    this.asking.set(id, next);
+  }
+
   private async question(q: Question): Promise<void> {
     if (!q.employeeId) return;
     const b = this.bots.get(q.employeeId);
@@ -823,7 +844,7 @@ export class Telegram {
       // Answered (here or in the office): the message says so, and its buttons go.
       if (!already) return;
       this.sent.delete(q.id);
-      const how = q.kind === 'permission' ? (q.decision === 'allow' ? '✅ Allowed' : q.decision === 'deny' ? '⛔ Denied' : '— closed') : q.answer ? `✅ Answered: ${q.answer.slice(0, 200)}` : '— closed';
+      const how = q.kind === 'permission' ? (q.decision === 'allow' ? (q.always ? `✅ Always allowed for ${this.nameOf(q.employeeId)}: ${(q.risks ?? []).map((r) => r.label).join(', ')}` : '✅ Allowed') : q.decision === 'deny' ? '⛔ Denied' : '— closed') : q.answer ? `✅ Answered: ${q.answer.slice(0, 200)}` : '— closed';
       // (Formatted as it was sent; as it was written if Telegram cannot read that.)
       for (const s of already) {
         const edit = { chat_id: s.chatId, message_id: s.messageId };
@@ -843,6 +864,7 @@ export class Telegram {
       text = `🔐 ${name} asks to run ${q.tool?.name ?? 'something'}:\n${(q.text || input).slice(0, 1500)}`;
       buttons = [q.tool?.notShown ? [{ text: '⛔ Deny', callback_data: `p:${q.id}:deny` }] : [{ text: '✅ Allow', callback_data: `p:${q.id}:allow` }, { text: '⛔ Deny', callback_data: `p:${q.id}:deny` }]];
       if (q.tool?.notShown) text += '\n\n(Too long to show in full: it can only be denied here, or decided at the terminal.)';
+      else if (q.risks?.length) text += `\n\nHigh-risk: ${q.risks.map((r) => r.label).join(', ')}.`;
     } else if (q.parts.length) {
       text = `❓ ${name} asks:\n${q.parts.map((p) => `• ${p.question}`).join('\n')}\n\n(Several answers are needed: answer in the office.)`;
     } else {
@@ -860,7 +882,10 @@ export class Telegram {
         this.heldQuestions.add(q.id);
         continue;
       }
-      const r = await this.sendRich<{ message_id: number }>(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(buttons.length ? { reply_markup: { inline_keyboard: buttons } } : {}) }).catch(() => null);
+      // An owner may also say "always" to a held high-risk command: for this employee, for these reasons (docs/HELD-REQUESTS.md).
+      const always = q.kind === 'permission' && q.risks?.length && !q.tool?.notShown && this.deps.mayWork(p.as.id, q.employeeId)?.owner ? [[{ text: `♾ Always allow ${q.risks.length === 1 ? q.risks[0]!.label : 'these'} for ${name}`.slice(0, 60), callback_data: `p:${q.id}:always` }]] : [];
+      const keys = [...buttons, ...always];
+      const r = await this.sendRich<{ message_id: number }>(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(keys.length ? { reply_markup: { inline_keyboard: keys } } : {}) }).catch(() => null);
       if (r) {
         this.noteSent(q.employeeId, p.as.id, 'question');
         out.push({ employeeId: q.employeeId, chatId: p.chatId, messageId: r.message_id, text: text.slice(0, 3500) });
@@ -946,6 +971,7 @@ export class Telegram {
     if (q.status !== 'open') return void (await reply('Already answered.'));
     try {
       if (kind === 'p' && (choice === 'allow' || choice === 'deny')) await this.deps.engine.comms.answer(q.id, { decision: choice }, this.actor(as));
+      else if (kind === 'p' && choice === 'always') await this.deps.engine.comms.answer(q.id, { decision: 'allow', always: true }, this.actor(as), null, { owner: as.owner });
       else if (kind === 'q' && q.options[Number(choice)]) await this.deps.engine.comms.answer(q.id, { answer: q.options[Number(choice)]!.label }, this.actor(as), null, { owner: as.owner });
       else return void (await reply('That button does not fit this question.'));
       await reply('Done.');

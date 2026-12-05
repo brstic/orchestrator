@@ -24,3 +24,4 @@ export * from './memory.ts';
 export * from './vault-detect.ts';
 
 export { CentralContext, CONTEXT_LIMITS, CONTEXT_STRAIGHT_IN, type ContextChange } from './context.ts';
+export * from './always-allow.ts';

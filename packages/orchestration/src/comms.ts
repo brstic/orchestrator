@@ -385,6 +385,7 @@ export class Comms {
     /** `release`: the employee's mark on the choice that lets it release (a deployment question, the gate on). */
     options?: Array<QuestionOption & { release?: boolean; stand_in?: boolean }>;
     tool?: Question['tool'];
+    risks?: Question['risks'];
     parts?: Question['parts'];
     taskId?: string | null;
     projectId?: string | null;
@@ -410,6 +411,7 @@ export class Comms {
       // read out of the text, they are there to click at the desk, in the Inbox and on the task.
       options: (q.options?.length ? q.options : q.channel === 'mcp_tool' && q.kind !== 'permission' ? optionsIn(q.text) : []).slice(0, 24),
       tool: q.tool ?? null,
+      ...(q.risks?.length ? { risks: q.risks } : {}),
       parts: q.parts ?? [],
       answers: null,
       status: 'open',
@@ -800,7 +802,17 @@ export class Comms {
     return options.map((o) => (marked.has(o.label) ? { ...o, standsIn: true, consequence: o.consequence ? `${says} ${o.consequence}` : says } : o));
   }
 
-  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean } = { owner: actor === 'owner' }): Promise<Question> {
+  /** An owner takes back what they always allowed for an employee: one reason (its pattern), or all of them. */
+  forgetAlwaysAllowed(employeeId: string, pattern: string | null, actor: string): Employee {
+    const e = this.core.employees.require(employeeId);
+    const gone = (e.alwaysAllowed ?? []).filter((a) => pattern === null || a.pattern === pattern);
+    e.alwaysAllowed = (e.alwaysAllowed ?? []).filter((a) => !gone.includes(a));
+    this.core.put('employee', e);
+    if (gone.length) this.core.audit(actor, 'highrisk.always_forgotten', e.id, { employee: e.name, risks: gone.map((a) => a.label) });
+    return e;
+  }
+
+  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null; always?: boolean }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean } = { owner: actor === 'owner' }): Promise<Question> {
     const q = this.core.questions.require(questionId);
     if (by && !(this.eng.tasks.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) throw new EngineError('Only the owner can decide this.', 403);
     if (q.status !== 'open') throw new EngineError(`this ${q.kind === 'permission' ? 'request' : 'question'} is no longer open (${q.status})`, 409);
@@ -810,6 +822,12 @@ export class Comms {
       // What is allowed is everything the tool was given. A request the office cannot show in full is not allowed
       // from here on the strength of its beginning.
       if (input.decision === 'allow' && q.tool?.notShown) throw new EngineError(`This request is too long to show in full (${q.tool.notShown} characters are not shown), so it cannot be allowed from the office. Deny it, or decide it at the employee's terminal.`);
+      // "Always allow": a person who is an owner, on a held high-risk command, for this employee (not a manager in the
+      // boss's place: a standing exception to the high-risk list is a person's to make).
+      if (input.always) {
+        if (input.decision !== 'allow' || !q.risks?.length) throw new EngineError('Only a held high-risk command can be always allowed.');
+        if (by || !caller.owner) throw new EngineError('Only an owner can always allow a high-risk command.', 403);
+      }
     } else if (q.parts.length) {
       for (const part of q.parts) if (!input.answers?.[part.question]) throw new EngineError(`missing answer for: ${part.question}`);
     } else if (!input.answer?.trim()) throw new EngineError('an answer is required');
@@ -831,6 +849,14 @@ export class Comms {
     // An owner chose to let them approve in their place.
     if (!by && caller.owner && q.employeeId && q.kind !== 'permission' && choiceOf(q.options, q.answer)?.standsIn) {
       q.standInUntil = this.eng.tasks.standIn(q.employeeId, 4, actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '')).until;
+    }
+    if (input.always && employee && q.risks?.length) {
+      const by = actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, '');
+      const kept = (employee.alwaysAllowed ?? []).filter((a) => !q.risks!.some((r) => r.pattern === a.pattern));
+      employee.alwaysAllowed = [...kept, ...q.risks.map((r) => ({ pattern: r.pattern, label: r.label, by, at: nowIso() }))];
+      this.core.put('employee', employee);
+      this.core.audit(actor, 'highrisk.always_allow', employee.id, { employee: employee.name, risks: q.risks.map((r) => r.label) });
+      q.always = true;
     }
     this.core.put('question', q);
     this.core.audit(actor, q.kind === 'permission' ? 'approval.decide' : 'question.answer', q.id, { decision: q.decision, employee: employee?.name, ...(by ? { onBehalfOfOwner: true } : {}) });

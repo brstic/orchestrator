@@ -218,6 +218,9 @@ test('a permission request comes with Allow and Deny; a button decides it, as th
   const ask = await tg.waitSent((s) => s.token === OTHER && textTo(ME.id, /Lio asks to run Bash/)(s), 40_000);
   const allow = ask.body.reply_markup.inline_keyboard[0].find((b: any) => /Allow/.test(b.text));
   assert.ok(allow, JSON.stringify(ask.body.reply_markup));
+  // Once: the request is written twice as it is made (asked, then held), and it was sent for each (2026-12-05).
+  await sleep(800);
+  assert.equal(tg.sent.filter((s) => s.token === OTHER && textTo(ME.id, /Lio asks to run Bash/)(s)).length, 1, 'the request was sent more than once');
   // A stranger's button press decides nothing.
   tg.press(OTHER, STRANGER, allow.callback_data);
   await tg.waitSent((s) => s.method === 'answerCallbackQuery' && /private/.test(s.body.text));
@@ -235,6 +238,27 @@ test('somebody who cannot start says so in Telegram, instead of typing for ever'
   tg.message(THIRD, ME, 'hello?');
   await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /Noa cannot start: /)(s));
   await h.api('DELETE', `/employees/${nowhere.id}/telegram`);
+});
+
+test('a held high-risk command has "Always allow" for an owner: pressed, that reason is not asked about again', async () => {
+  const project = (await h.state()).projects.find((p) => p.name === 'Shop')!;
+  const ula = await h.employee('Ula', 'devops', { autonomy: 'unrestricted', projectId: project.id });
+  const r = await h.api<any>('PUT', `/employees/${ula.id}/telegram`, { token: THIRD });
+  tg.message(THIRD, ME, `/start ${codeOf(r.link)}`);
+  await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /^Connected/)(s));
+  tg.message(THIRD, ME, 'Check it @@fake: bash sudo -n true 2>/dev/null || true; say sudo-checked@@');
+  const ask = await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /Ula asks to run Bash/)(s), 40_000);
+  assert.match(ask.body.text, /High-risk: sudo\./);
+  const always = ask.body.reply_markup.inline_keyboard.flat().find((b: any) => /Always allow sudo for Ula/.test(b.text));
+  assert.ok(always, JSON.stringify(ask.body.reply_markup));
+  tg.press(THIRD, ME, always.callback_data);
+  await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /sudo-checked/)(s), 40_000);
+  await tg.waitSent((s) => s.method === 'editMessageText' && /Always allowed for Ula: sudo/.test(String(s.body.text)));
+  const asked = tg.sent.filter((s) => s.token === THIRD && textTo(ME.id, /Ula asks to run/)(s)).length;
+  tg.message(THIRD, ME, 'Again @@fake: bash sudo -n true 2>/dev/null || true; say sudo-again@@');
+  await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /sudo-again/)(s), 40_000);
+  assert.equal(tg.sent.filter((s) => s.token === THIRD && textTo(ME.id, /Ula asks to run/)(s)).length, asked, 'asked again');
+  await h.api('DELETE', `/employees/${ula.id}/telegram`);
 });
 
 test('in a group: connected with the link, it answers when it is talked to — by name, by mention, a reply, a follow-up — and not otherwise', async () => {
