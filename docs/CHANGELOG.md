@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-05
+- Map fits its window (legend and *Without a desk* without scrolling); every window looked at as an owner and as a visitor; Settings Graphics and Growth get icon heads.
 - Terminals → Operations: icon heads with a short name and a quiet note; its UI step finds the cards by name, not by place.
 - Task board: *Release proposed tasks* is a plain button beside *New task*; Company → Now's line about proposed tasks ends with *Open Tasks →*.
 - A finished meeting shows its decision first; what each participant said is folded under *How they got there*. My room says *sleeping* like the rest of the office.

@@ -119,7 +119,7 @@ function MapPanel({ onClose }: PanelProps) {
           <span className="small muted">{filtered ? `${matching} of ${people.length} match — the others are dimmed here and in the 3D office.` : 'A filter also dims everyone else in the 3D office.'}</span>
         </div>
 
-        <OfficeSvg layout={layout} unlocked={unlocked} label="Office map">
+        <OfficeSvg layout={layout} unlocked={unlocked} label="Office map" style={{ maxHeight: 'calc(100vh - 400px)' }}>
           {layout.desks.map((d) => (
             <rect key={d.id} className="pc-map-desk" x={d.x - DESK_SIZE.w / 2} y={d.z - DESK_SIZE.d / 2} width={DESK_SIZE.w} height={DESK_SIZE.d} rx={0.1} />
           ))}
