@@ -295,6 +295,9 @@ async function scenario() {
     // Step three is the desk: a free one, picked by hand.
     const where = await js(`[...window.__t.scope().querySelectorAll('.hire-place')].map((b) => [b.dataset.place, b.getAttribute('aria-checked')]).join('|')`);
     if (!/shared,true/.test(where) || /mine/.test(where)) throw new Error(`the places to hire in were ${where}`);
+    // The desk is automatic unless one is picked: the tables open under "Automatic: … — or pick one".
+    await click(`[...window.__t.scope().querySelectorAll('details.k-more > summary')].find((x) => /or pick one/.test(x.textContent))`, 'or pick one');
+    await waitFor(`window.__t.scope().querySelectorAll('.desk-seat').length > 0`, 3000);
     const pickedDesk = await js(`(() => { const free = [...window.__t.scope().querySelectorAll('.desk-seat:not(.taken)')]; const b = free[free.length - 1]; b.click(); return b.dataset.desk; })()`);
     await waitFor(`window.__t.scope().querySelector('.desk-seat.on')?.dataset.desk === ${JSON.stringify(pickedDesk)}`, 3000);
     ctx.hireDesk = pickedDesk;

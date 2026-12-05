@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-05
+- **The hire form is shorter**: the desk tables are folded under "Automatic … — or pick one" (open when a desk was chosen in the office), and the form's three parts are numbered from 1.
 - **Settings → Employees in three groups** (Safety, What they work with, Who decides on the work); the switches themselves are unchanged. **Settings → Controls** in three groups too (Moving, In the office, Windows).
 - **The Company and Floor plan windows changed size from tab to tab** (a tab body's `flex: 1` beat its height): now they keep it; a UI step checks it. Company → Record shows three counts and three measures at once, the rest folded.
 - **Interface, second pass continued**: Inbox news with a picture of its kind, the audit log in words and inside its window, Rent's introduction folded, pictures on the machine's actions, the employee window's Terminal, Messages and Look, a task's Attach and an empty Documents ([UI.md](UI.md)).

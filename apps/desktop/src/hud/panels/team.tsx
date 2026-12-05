@@ -291,6 +291,11 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
         void submit();
       }}
     >
+      {!self && (
+        <div className="section-title" style={{ margin: 0 }}>
+          1 · Who they are
+        </div>
+      )}
       <div className="grid2">
         <Field label={self ? 'Name on the desk' : 'Name'}>
           <input value={name} onChange={(ev) => setName(ev.target.value)} placeholder="e.g. Alex" autoFocus={!self} />
@@ -341,7 +346,10 @@ function HireForm({ onDone, place, desk, self }: { onDone: (createdId?: string) 
           <div className="section-title" style={{ margin: 0 }}>
             3 · Their desk {place.mine ? 'in your room' : 'in the office'}
           </div>
-          <DeskPicker place={place} value={deskId} onChange={setDeskId} />
+          {/* Automatic unless one is picked: the tables are there for whoever wants to choose (open when a desk is already chosen). */}
+          <More summary={deskId ? 'A desk you picked' : place.mine ? 'Automatic: a free seat in your room — or pick one' : "Automatic: a free desk near their project's people — or pick one"} startOpen={!!deskId}>
+            <DeskPicker place={place} value={deskId} onChange={setDeskId} />
+          </More>
         </>
       )}
 

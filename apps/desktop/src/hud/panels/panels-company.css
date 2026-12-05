@@ -518,14 +518,15 @@ fieldset.pc-plain {
 }
 .desk-seat:hover:not(:disabled),
 .desk-auto:hover {
-  border-color: #3ddc84;
+  border-color: var(--accent);
 }
+/* The chosen one in the colour every other choice has (it was a bright green of its own). */
 .desk-seat.on,
 .desk-auto.on {
-  background: #3ddc84;
-  border-color: #3ddc84;
-  color: #062414;
-  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 650;
 }
 .desk-seat.taken {
   opacity: 0.55;
