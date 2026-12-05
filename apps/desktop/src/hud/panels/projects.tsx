@@ -494,8 +494,7 @@ function ProjectPlan({ project }: { project: Project }) {
   return (
     <div className="k-stack" data-project-plan>
       <div className="k-text">
-        Say what you want built or changed. The planner gets it as a real task: their Claude Code session reads the requirements, looks through the repository and proposes the tasks, which appear on the board. What you write is also added to the
-        project's goals.{' '}
+        Say what you want built or changed: the planner reads it with the repository and proposes tasks for the board, and it is added to the project's goals.{' '}
         {project.policy.autoAssign ? 'Auto-assign is on for this project, so the proposed tasks are released and start on their own.' : 'Auto-assign is off for this project, so the proposed tasks wait on the board as “proposed” until you release them.'}
       </div>
       <form className="k-form" onSubmit={submit}>

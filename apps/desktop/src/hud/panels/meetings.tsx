@@ -117,7 +117,7 @@ function MeetingCreate({ onCreated }: { onCreated: (id: string) => void }) {
         )}
       </div>
       {/* Both have a sensible answer by themselves, so they stay folded until wanted. */}
-      <details className="pc-more field-wide" open={more} onToggle={(ev) => setMore((ev.currentTarget as HTMLDetailsElement).open)}>
+      <details className="pc-more k-more field-wide" open={more} onToggle={(ev) => setMore((ev.currentTarget as HTMLDetailsElement).open)}>
         <summary>
           More options: project, facilitator
           {!more && (projectId || facilitatorId) && (

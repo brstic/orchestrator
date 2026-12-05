@@ -309,9 +309,6 @@ function VaultPanel({ onClose }: { arg: string | null; onClose: () => void }) {
                 Passwords, tokens and keys kept here are used by employees by their name, inside their commands — the value never appears in their conversation. A password you write to an employee in
                 a message ends up here by itself.
               </div>
-              <Button variant="primary" onClick={() => setMode('add')}>
-                Add a credential
-              </Button>
             </div>
           ) : (
             <div className="k-empty vt-empty">

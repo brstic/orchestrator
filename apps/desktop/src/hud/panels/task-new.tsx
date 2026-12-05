@@ -179,7 +179,7 @@ export function TicketNew({ employeeId, onCreated, onCancel }: { employeeId: str
           <span className="field-hint">{REVIEW_CHOICES.find((c) => c.id === reviewBy)!.hint}</span>
         </div>
         {/* What most tasks leave as it is stays folded away; the line says what it holds. */}
-        <details className="pc-more" open={more} onToggle={(ev) => setMore((ev.currentTarget as HTMLDetailsElement).open)}>
+        <details className="pc-more k-more" open={more} onToggle={(ev) => setMore((ev.currentTarget as HTMLDetailsElement).open)}>
           <summary>
             More options: how to tell it is done, kind, priority, what it waits for
             {!more && changed.length > 0 && <span className="small faint"> — {changed.join(' · ')}</span>}

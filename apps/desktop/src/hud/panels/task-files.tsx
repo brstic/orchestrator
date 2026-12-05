@@ -7,6 +7,7 @@ import { useOffice } from '../../lib/store.ts';
 import { familyOf, isPageFile, playableAs, readableAs } from '../../lib/readable.ts';
 import { act, ask } from '../core.tsx';
 import { PageViewer, TextViewer, VideoViewer } from './file-view.tsx';
+import { Glyph } from '../glyph.tsx';
 
 /**
  * Files on a task: what people attach for the employee (a picture of the bug, a mock-up, a document), and what the
@@ -225,6 +226,7 @@ export function TaskFiles({ task, only }: { task: Task; only?: 'evidence' }) {
           <>
             <input ref={input} type="file" multiple hidden onChange={(ev) => (void send([...(ev.target.files ?? [])]), (ev.target.value = ''))} />
             <Button small disabled={!!sending} onClick={() => input.current?.click()} title="Pictures, documents, logs — up to 100 MB each. You can also drop files here, or click here and paste a screenshot.">
+              <Glyph name="clip" size={14} />
               Attach files…
             </Button>
           </>
@@ -279,6 +281,7 @@ export function PendingFiles({ files, onChange }: { files: File[]; onChange: (fi
         <span className="small grow muted">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} go to the employee with the task` : 'Pictures and documents for the employee: a screenshot of the problem, a mock-up, a specification. Drop them here or paste a screenshot.'}</span>
         <input ref={input} type="file" multiple hidden onChange={(ev) => (add([...(ev.target.files ?? [])]), (ev.target.value = ''))} />
         <Button small onClick={() => input.current?.click()}>
+          <Glyph name="clip" size={14} />
           Attach files…
         </Button>
       </div>
