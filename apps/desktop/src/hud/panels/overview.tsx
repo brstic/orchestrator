@@ -202,7 +202,7 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
           )}
           {proposed > 0 && (
             <button type="button" className="k-link" style={{ alignSelf: 'flex-start' }} onClick={() => useOffice.getState().openPanel('tasks')}>
-              {proposed} proposed task{proposed === 1 ? '' : 's'} in the backlog {proposed === 1 ? 'waits' : 'wait'} for you to release {proposed === 1 ? 'it' : 'them'} — open Tasks
+              {proposed} proposed task{proposed === 1 ? '' : 's'} in the backlog {proposed === 1 ? 'waits' : 'wait'} for you to release {proposed === 1 ? 'it' : 'them'} · <span className="k-link-go">Open Tasks →</span>
             </button>
           )}
         </section>

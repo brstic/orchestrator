@@ -188,7 +188,6 @@ function TasksPanel({ onClose }: PanelProps) {
           <div className="grow" />
           {proposed.length > 0 && !visitor && (
             <Button
-              variant="success"
               title="Released tasks are scheduled as soon as their dependencies are done"
               onClick={() => act(() => api('POST', '/tasks/release', { ids: proposed.map((t) => t.id) }), `${plural(proposed.length, 'task')} released for scheduling`)}
             >

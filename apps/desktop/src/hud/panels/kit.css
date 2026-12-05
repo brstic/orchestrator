@@ -220,6 +220,10 @@ button.k-row:focus-visible {
 .k-link:hover {
   color: var(--text);
 }
+/* The part of a quiet line that says where it leads. */
+.k-link-go {
+  color: var(--accent, #6ea8ff);
+}
 /* In a line of words it is underlined, to be told from them. */
 .k-title .k-link {
   text-decoration: underline;
