@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-05
+- Projects → Policy parts get icon heads like Settings; *Try it* is a real button; an empty Reports has one *Ask for a report*.
 - Map legend names only the states someone is in; Growth → Is it working? has five readable columns (what went wrong in words); folds in new task and meeting look like every other; one *Add a credential* in an empty Vault; Plan explained in a sentence.
 - **The hire form is shorter**: the desk tables are folded under "Automatic … — or pick one" (open when a desk was chosen in the office), and the form's three parts are numbered from 1.
 - **Settings → Employees in three groups** (Safety, What they work with, Who decides on the work); the switches themselves are unchanged. **Settings → Controls** in three groups too (Moving, In the office, Windows).

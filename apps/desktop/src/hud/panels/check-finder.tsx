@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
+import { Glyph } from '../glyph.tsx';
 
 interface Candidate {
   command: string;
@@ -68,8 +69,9 @@ export function CheckFinder({ projectId, value, onPick }: { projectId: string; v
         </div>
       )}
       <div className="check-finder-row">
-        <Button small variant="ghost" type="button" disabled={busy || !value.trim()} onClick={() => void tryIt()} title="Run it once where the project's work is, and see whether it passes" data-check-try>
-          {busy ? 'Trying…' : 'Try'}
+        <Button small type="button" disabled={busy || !value.trim()} onClick={() => void tryIt()} title="Run it once where the project's work is, and see whether it passes" data-check-try>
+          <Glyph name="play" size={12} />
+          {busy ? 'Trying…' : 'Try it'}
         </Button>
         {tried && (
           <span className={`small ${tried.passed ? 'check-ok' : 'check-bad'}`} data-check-result={tried.passed ? 'passed' : 'failed'}>

@@ -108,6 +108,7 @@ function ReportsPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
     >
       <div className="k-split" data-reports>
         <aside className="k-split-side">
+          {all.length === 0 && <div className="small faint" style={{ padding: '16px 20px' }}>No reports yet.</div>}
           {all.length > 0 && (
             <div className="k-split-tools">
               <input className="k-find" type="search" aria-label="Search reports" placeholder="Find by a word in it, or by who wrote it…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -204,11 +205,6 @@ function ReportsPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
                 <div className="k-text">
                   Reports you ask for, plans and reviews handed in with a task, and what meetings decided — kept here to read when you have the time.
                 </div>
-                {!visitor && (
-                  <Button variant="primary" onClick={() => setAsking(true)}>
-                    Ask for a report
-                  </Button>
-                )}
               </div>
             )
           )}

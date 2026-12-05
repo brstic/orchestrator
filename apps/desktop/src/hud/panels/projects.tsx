@@ -396,7 +396,11 @@ function ProjectPolicyTab({ project }: { project: Project }) {
   return (
     <form className="k-stack pf-form" onSubmit={save} data-project-policy>
       <section className="k-section">
-        <div className="k-label">When a task is handed in</div>
+        <div className="set-group-head">
+          <Glyph name="check" size={15} />
+          <span className="set-group-title">When a task is handed in</span>
+          <span className="set-group-note">how finished work is checked</span>
+        </div>
         <div className="pw-form">
           <Field label="Verification command" hint="Run by the office on the machine after an employee says a task is complete. Empty: nothing is run.">
             <input className="mono" value={draft.verifyCommand} placeholder="npm test" spellCheck={false} onChange={(e) => set({ verifyCommand: e.target.value })} />
@@ -430,7 +434,11 @@ function ProjectPolicyTab({ project }: { project: Project }) {
       </section>
 
       <section className="k-section">
-        <div className="k-label">What happens by itself</div>
+        <div className="set-group-head">
+          <Glyph name="bolt" size={15} />
+          <span className="set-group-title">What happens by itself</span>
+          <span className="set-group-note">without waiting for you</span>
+        </div>
         <div className="pw-form">
           {check('autoAssign', 'Auto-assign', 'Ready tasks start on their own when a matching employee is free, and tasks proposed by employees are released without waiting for you.')}
           {check('autoMerge', 'Auto-merge', 'Verified work is merged into the integration branch automatically.')}
@@ -439,7 +447,11 @@ function ProjectPolicyTab({ project }: { project: Project }) {
       </section>
 
       <section className="k-section">
-        <div className="k-label">What employees may run here</div>
+        <div className="set-group-head">
+          <Glyph name="shield" size={15} />
+          <span className="set-group-title">What employees may run here</span>
+          <span className="set-group-note">Claude Code permission rules</span>
+        </div>
         <div className="pw-form">
           {rules('allow', 'Allow rules', 'One Claude Code permission rule per line. Matching tools run without asking you.', 'Bash(npm test:*)')}
           {rules('deny', 'Deny rules', 'One rule per line. Matching tools are refused outright.', 'Bash(git push:*)')}
