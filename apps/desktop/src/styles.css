@@ -2725,6 +2725,23 @@ table.tbl {
   height: 100%;
   align-content: start;
 }
+/* A card's head: its icon, its name, and quietly what it counts. */
+.ops-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ops-head svg {
+  color: var(--accent, #6ea8ff);
+  flex: none;
+}
+.ops-note {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--faint, #6b7280);
+}
 .ops-card {
   display: flex;
   flex-direction: column;

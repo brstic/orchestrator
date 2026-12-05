@@ -2193,8 +2193,10 @@ async function scenario() {
     await waitFor(`!!document.querySelector('.win .ops-grid')`, 5000);
     const titles = await js(`[...document.querySelectorAll('.win .ops-card .section-title')].map((e) => e.textContent.split(' — ')[0].replace(/ \\(\\d+\\)$/, ''))`);
     for (const want of ['Build results', 'Deployment activity', 'Git activity', 'Current projects', 'Resource usage', 'Infrastructure warnings']) if (!titles.includes(want)) throw new Error(`no "${want}" card (have: ${titles.join(', ')})`);
-    const builds = await js(`document.querySelectorAll('.win .ops-card')[0].querySelectorAll('.ops-row').length`);
-    const git = await js(`document.querySelectorAll('.win .ops-card')[2].querySelectorAll('.ops-row').length`);
+    // Each card by its name, not its place: which cards come first depends on what was recorded.
+    const rows = (name) => `[...document.querySelectorAll('.win .ops-card')].find((c) => c.querySelector('.section-title').textContent.startsWith(${JSON.stringify(name)})).querySelectorAll('.ops-row').length`;
+    const builds = await js(rows('Build results'));
+    const git = await js(rows('Git activity'));
     if (!builds || !git) throw new Error(`expected real builds and git activity from the work done so far (builds ${builds}, git ${git})`);
     await shot('ops-dashboard');
     await clickText('Terminals');

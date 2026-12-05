@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-05
+- Terminals → Operations: icon heads with a short name and a quiet note; its UI step finds the cards by name, not by place.
 - Task board: *Release proposed tasks* is a plain button beside *New task*; Company → Now's line about proposed tasks ends with *Open Tasks →*.
 - A finished meeting shows its decision first; what each participant said is folded under *How they got there*. My room says *sleeping* like the rest of the office.
 - An empty desk's three choices have icons; Hi-fi *Play*/*Stop* and the TV's *Turn off* use icons instead of typed symbols.

@@ -3,6 +3,7 @@ import { Badge, timeAgo } from '@orchestrator/ui';
 import { useOffice } from '../../lib/store.ts';
 import { autonomy, checkHealth } from '../../lib/check-health.ts';
 import { fmtBytes, hostDotClass } from './company-shared.tsx';
+import { Glyph } from '../glyph.tsx';
 
 const NONE = <div className="small faint">Nothing recorded yet.</div>;
 
@@ -73,7 +74,7 @@ export function OpsDashboard() {
     <div className="ops-grid">
       {owner && (
         <section className="card ops-card" data-autonomy>
-          <div className="section-title">Decided without you — the last {self.days} days</div>
+          <div className="section-title ops-head"><Glyph name="bolt" size={14} />Decided without you<span className="ops-note"> — the last {self.days} days</span></div>
           {self.reviewsByManagers + self.reviewsByOwners + self.questionsByManagers + self.questionsByOwners === 0 ? (
             NONE
           ) : (
@@ -96,7 +97,7 @@ export function OpsDashboard() {
       )}
       {owner && (
         <section className="card ops-card" data-check-health>
-          <div className="section-title">How work is checked — the last {health.days} days</div>
+          <div className="section-title ops-head"><Glyph name="check" size={14} />How work is checked<span className="ops-note"> — the last {health.days} days</span></div>
           {health.handedIn === 0 && health.waiting.length === 0 ? (
             NONE
           ) : (
@@ -134,7 +135,7 @@ export function OpsDashboard() {
       )}
 
       <section className="card ops-card">
-        <div className="section-title">Build results — verification runs by the office</div>
+        <div className="section-title ops-head"><Glyph name="play" size={14} />Build results<span className="ops-note"> — verification runs by the office</span></div>
         {builds.length === 0
           ? NONE
           : builds.map((t) => {
@@ -155,7 +156,7 @@ export function OpsDashboard() {
       </section>
 
       <section className="card ops-card">
-        <div className="section-title">Deployment activity — commands seen in real terminals</div>
+        <div className="section-title ops-head"><Glyph name="rocket" size={14} />Deployment activity<span className="ops-note"> — commands seen in real terminals</span></div>
         {deployments.length === 0
           ? NONE
           : deployments.map((e) => (
@@ -174,7 +175,7 @@ export function OpsDashboard() {
       </section>
 
       <section className="card ops-card">
-        <div className="section-title">Git activity — commits and merges measured on the machines</div>
+        <div className="section-title ops-head"><Glyph name="branch" size={14} />Git activity<span className="ops-note"> — commits and merges on the machines</span></div>
         {git.length === 0
           ? NONE
           : git.map((g) => (
@@ -187,7 +188,7 @@ export function OpsDashboard() {
       </section>
 
       <section className="card ops-card">
-        <div className="section-title">Current projects</div>
+        <div className="section-title ops-head"><Glyph name="folder" size={14} />Current projects</div>
         {projectRows.length === 0
           ? NONE
           : projectRows.map(({ p, people, active, blocked, done, total }) => (
@@ -204,7 +205,7 @@ export function OpsDashboard() {
       </section>
 
       <section className="card ops-card">
-        <div className="section-title">Resource usage — measured on each machine</div>
+        <div className="section-title ops-head"><Glyph name="machine" size={14} />Resource usage<span className="ops-note"> — measured on each machine</span></div>
         {hosts.length === 0
           ? NONE
           : hosts.map((h) => {
@@ -221,7 +222,7 @@ export function OpsDashboard() {
                     <>
                       <Meter label="CPU" value={r.cpuPercent != null ? r.cpuPercent / 100 : null} />
                       <Meter label="Mem" value={mem} note={r.memTotalBytes ? fmtBytes(r.memTotalBytes) : undefined} />
-                      <span className="small muted">load {r.loadAvg1 != null ? r.loadAvg1.toFixed(2) : 'n/a'}</span>
+                      <span className="small muted" style={{ whiteSpace: 'nowrap' }}>load {r.loadAvg1 != null ? r.loadAvg1.toFixed(2) : 'n/a'}</span>
                     </>
                   ) : (
                     <span className="small faint grow">{h.status === 'online' ? 'no data yet' : `${h.status} · no data`}</span>
@@ -235,7 +236,7 @@ export function OpsDashboard() {
       </section>
 
       <section className="card ops-card">
-        <div className="section-title">Infrastructure warnings{warnings.length ? ` (${warnings.length})` : ''}</div>
+        <div className="section-title ops-head"><Glyph name="warn" size={14} />Infrastructure warnings{warnings.length ? ` (${warnings.length})` : ''}</div>
         {warnings.length === 0 ? (
           <div className="small faint">No open warnings: every machine with employees is online, nothing is out of resources, and no session was lost.</div>
         ) : (
