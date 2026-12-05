@@ -15,6 +15,7 @@ import { useMineOnly } from './mine.tsx';
 import { waitingForLines } from '../lib/views.ts';
 import { arcadeStands } from '../arcade/stands.ts';
 import { TerminalView } from '../terminal/TerminalView.tsx';
+import { More } from './panels/kit.tsx';
 
 /** Run an API call and surface failures as a toast instead of swallowing them. */
 export async function act<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
@@ -1265,7 +1266,8 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
           <WhatWouldRun input={input} notShown={q.tool.notShown ?? 0} />
         </div>
       )}
-      {q.context && (
+      {/* A question's context is part of it; a permission's (the command again, the folder, how it was asked) is detail. */}
+      {q.context && q.kind !== 'permission' && (
         <div>
           <div className="section-title">Context</div>
           <Markdown className="small" text={q.context} />
@@ -1280,12 +1282,21 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
           </Button>
         </div>
       )}
-      {q.why && (
-        <div>
-          <div className="section-title">Why it matters</div>
-          <div className="small pre">{q.why}</div>
-          {!!q.risks?.length && <div className="small muted">High-risk: {q.risks.map((r) => r.label).join(', ')}.</div>}
-        </div>
+      {!!q.risks?.length && <div className="small warn-text">High-risk: {q.risks.map((r) => r.label).join(', ')}.</div>}
+      {q.kind === 'permission' && (q.context || q.why) ? (
+        <More summary="Details: where it runs, and why it asks">
+          <div className="col" style={{ gap: 8, paddingTop: 8 }}>
+            {q.context && <Markdown className="small" text={q.context} />}
+            {q.why && <div className="small pre muted">{q.why}</div>}
+          </div>
+        </More>
+      ) : (
+        q.why && (
+          <div>
+            <div className="section-title">Why it matters</div>
+            <div className="small pre">{q.why}</div>
+          </div>
+        )
       )}
       {!open && (
         <div className="card">

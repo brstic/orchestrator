@@ -13,6 +13,7 @@ import { byAttention, employeeState } from '../../lib/my-work.ts';
 import { byProject, levelLine, teamLine } from '../../lib/team.ts';
 import { byDay, oneLine } from '../../lib/inbox.ts';
 import { More, PickMany, State } from './kit.tsx';
+import { Glyph } from '../glyph.tsx';
 import { accountChoices } from '../../lib/accounts.ts';
 import { TelegramTab } from './telegram.tsx';
 import { RoutinesOf } from './routines.tsx';
@@ -1370,23 +1371,28 @@ function SessionTab({ e }: { e: Employee }) {
           <>
             {paused ? (
               <Button small disabled={busy} onClick={() => run(() => api('POST', `/employees/${e.id}/resume`, {}), `${e.name} resumed`)}>
+                <Glyph name="play" />
                 Resume
               </Button>
             ) : (
               <Button small disabled={busy} onClick={() => run(() => api('POST', `/employees/${e.id}/pause`, {}), `${e.name} paused`)} title="Stops what they are doing right now. They do nothing more until you resume them.">
+                <Glyph name="pause" />
                 Pause
               </Button>
             )}
             <Button small disabled={busy} onClick={() => setConfirmStop(true)}>
+              <Glyph name="stop" />
               {attached ? 'Detach…' : 'Stop session…'}
             </Button>
           </>
         ) : (
           <Button variant="success" small disabled={busy || !e.hostId || e.archived || codexUnavailable} onClick={() => run(() => api('POST', `/employees/${e.id}/start`, {}), `${e.name}'s session is starting`)} title={!e.hostId ? 'Assign a machine first' : codexUnavailable ? 'The machine does not report Codex support' : undefined}>
+            <Glyph name="play" />
             {session?.lastEventAt ? 'Resume session' : 'Start session'}
           </Button>
         )}
         <Button small onClick={() => st.enterWorkstation(e.id)} disabled={!session}>
+          <Glyph name="terminal" />
           {codex ? 'Open transcript' : 'Open terminal'}
         </Button>
         {!live && host && host.status !== 'online' && <span className="k-sub">{host.name} is {host.status}; a session cannot start there right now.</span>}

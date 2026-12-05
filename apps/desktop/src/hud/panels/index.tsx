@@ -117,7 +117,8 @@ export function PanelHost() {
   return (
     <Boundary key={`${panel}:${arg ?? ''}`} fallback={(error) => <Unavailable id="This window could not be shown" why={`Something in it could not be drawn (${errorLine(error)}). The office is running and nobody's work is affected. Close it and open it again; if it keeps happening, reload this window.`} onClose={close} />}>
       <Suspense fallback={null}>
-        <WindowIcon.Provider value={<span style={{ ['--win-hue' as string]: HUE[panel] ?? '#6ea8ff' }} className="win-icon-in"><Icon id={panel} size={20} /></span>}>
+        {/* (Talk carries the face of whoever it is with: no picture of the window beside it.) */}
+        <WindowIcon.Provider value={panel === 'talk' ? null : <span style={{ ['--win-hue' as string]: HUE[panel] ?? '#6ea8ff' }} className="win-icon-in"><Icon id={panel} size={20} /></span>}>
           <Component arg={arg} onClose={close} />
         </WindowIcon.Provider>
       </Suspense>

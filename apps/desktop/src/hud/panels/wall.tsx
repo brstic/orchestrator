@@ -7,6 +7,7 @@ import { registerPanel } from './index.tsx';
 import { OpsDashboard } from './ops-dashboard.tsx';
 import { ActivityBadge, attentionOf, byName, fmtBytes, hostDotClass, type PanelProps } from './company-shared.tsx';
 import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
 
 const LAYOUTS = [
   { id: '2x2', label: '2 × 2', cols: 2, rows: 2 },
@@ -217,14 +218,18 @@ function WallPanel({ onClose }: PanelProps) {
                     {!employee && <span className="faint">unbound</span>}
                     <ActivityBadge activity={activity} needsYou={attention === 'needs'} />
                     <span className="grow truncate small mono faint">{session.activityDetail ?? ''}</span>
-                    <button className={`btn btn-sm pc-tile-btn ${pinned ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={pinned} onClick={() => togglePin(session)} title={pinned ? 'Unpin from the front of the wall' : 'Keep at the front of the wall'}>
-                      {pinned ? 'Pinned' : 'Pin'}
+                    {/* Pictures, their words for whoever does not see them (and in the tooltip). */}
+                    <button className={`icon-btn ${pinned ? 'icon-btn-on' : ''}`} aria-pressed={pinned} onClick={() => togglePin(session)} title={pinned ? 'Pinned — click to unpin from the front of the wall' : 'Pin: keep at the front of the wall'}>
+                      <Glyph name="pin" size={15} />
+                      <span className="sr-only">{pinned ? 'Pinned' : 'Pin'}</span>
                     </button>
-                    <button className="btn btn-ghost btn-sm pc-tile-btn" disabled={!employee} onClick={() => employee && st.enterWorkstation(employee.id)} title={employee ? 'Sit at this workstation: observe, or take control' : 'Bind this session to an employee first (server room)'}>
-                      Open terminal
+                    <button className="icon-btn" disabled={!employee} onClick={() => employee && st.enterWorkstation(employee.id)} title={employee ? 'Open terminal: sit at this workstation, watch or take the keyboard' : 'Bind this session to an employee first (server room)'}>
+                      <Glyph name="terminal" size={15} />
+                      <span className="sr-only">Open terminal</span>
                     </button>
-                    <button className="btn btn-ghost btn-sm pc-tile-btn" aria-pressed={!!big} onClick={() => setEnlarged(big ? null : session.id)} title={big ? 'Back to the wall' : 'Enlarge this terminal'}>
-                      {big ? 'Restore' : 'Enlarge'}
+                    <button className="icon-btn" aria-pressed={!!big} onClick={() => setEnlarged(big ? null : session.id)} title={big ? 'Back to the wall' : 'Enlarge this terminal'}>
+                      <Glyph name={big ? 'shrink' : 'expand'} size={15} />
+                      <span className="sr-only">{big ? 'Restore' : 'Enlarge'}</span>
                     </button>
                   </div>
                   <TerminalView key={session.id} sessionId={session.id} interactive={false} />

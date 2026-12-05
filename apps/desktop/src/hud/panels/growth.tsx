@@ -291,8 +291,9 @@ function WaitingForYou() {
       </div>
       {proposals.length + lessons.length === 0 && (
         <div className="k-empty">
+          <EmptyArt name="check" />
           <div className="k-title">Nothing is waiting for you</div>
-          <div className="k-text">A proposal appears here when the recorded work shows a pattern — never from a single incident: a lesson an employee wants to keep, a rule worth allowing, who should get which kind of task.</div>
+          <div className="k-text">A proposal appears when the recorded work shows a pattern, never from one incident.</div>
         </div>
       )}
       {lessons.map((l) => (
@@ -460,6 +461,7 @@ function DoneByItself() {
       <div className="k-text">Everything the office changed by itself because of what it learned, newest first. Each entry says why, and can be undone.</div>
       {log.length === 0 ? (
         <div className="k-empty">
+          <EmptyArt name="bolt" />
           <div className="k-title">The office has done nothing by itself</div>
           <div className="k-text">{!enabled ? 'Learning is switched off.' : dial === 'off' ? 'It is set to ask you first, so nothing will appear here.' : 'When it applies something it learned, it is listed here with the reason and an Undo.'}</div>
         </div>
@@ -849,6 +851,7 @@ function Results() {
       </div>
       {rows.length === 0 ? (
         <div className="k-empty">
+          <EmptyArt name="list" />
           <div className="k-title">No results yet</div>
           <div className="k-text">A line appears for each employee and kind of task once they have completed one.</div>
         </div>

@@ -8,7 +8,7 @@ import { needsYou } from '../../lib/attention.ts';
 import { ScopeSwitch, useMineOnly } from '../mine.tsx';
 import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
-import { More, State } from './kit.tsx';
+import { More, State, EmptyArt } from './kit.tsx';
 import { fmtDateTime, humanize, openNotificationTarget, type PanelProps } from './company-shared.tsx';
 
 /**
@@ -149,8 +149,9 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
           <div className="k-stack">
             {needCount === 0 && (
               <div className="k-empty">
+                <EmptyArt name="check" />
                 <div className="k-title">{mineOnly ? 'Nothing of yours needs you' : 'Nothing needs you'}</div>
-                <div className="k-text">When an employee asks you something, asks to be allowed something, or is stuck until you act, it stands here — and on the Inbox button at the top of the office.</div>
+                <div className="k-text">Questions, permissions and anyone stuck until you act stand here, and on the Inbox button.</div>
               </div>
             )}
             {approvals.length > 0 && (
@@ -190,8 +191,9 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
           <div className="k-stack">
             {notifications.length === 0 ? (
               <div className="k-empty">
+                <EmptyArt name="bell" />
                 <div className="k-title">No news yet</div>
-                <div className="k-text">What happens in the office and is worth knowing — a task finished, somebody blocked, a machine gone — is listed here, newest first.</div>
+                <div className="k-text">A task finished, somebody blocked, a machine gone — newest first.</div>
               </div>
             ) : (
               <>
@@ -238,6 +240,7 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
           <div className="k-stack">
             {answered.length === 0 ? (
               <div className="k-empty">
+                <EmptyArt name="chat" />
                 <div className="k-title">Nothing answered yet</div>
                 <div className="k-text">What you answered and decided is kept here, each with whether your answer reached the employee.</div>
               </div>

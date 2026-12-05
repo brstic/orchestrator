@@ -2954,7 +2954,7 @@ async function scenario() {
     await waitFor(`/No address of your own\?/.test(window.__t.scope().textContent)`, 8000);
     const why = await js(`(() => { const b = [...window.__t.scope().querySelectorAll('button[type=submit]')].find((x) => x.textContent.trim() === 'Invite'); return b.disabled && /Save the address people come to first/.test(window.__t.scope().textContent); })()`);
     if (!why) throw new Error('without an address, Invite is not held back with a reason in view');
-    await type(`window.__t.field('Address people come to')`, 'https://office.example.test');
+    await type(`window.__t.scope().querySelector('input[aria-label="Address people come to"]')`, 'https://office.example.test');
     await clickText('Save');
     await waitFor(`!/No address of your own\?/.test(window.__t.scope().textContent)`, 8000);
     await type(`window.__t.scope().querySelector('input[aria-label="Their name"]')`, 'Lena');
@@ -2988,11 +2988,15 @@ async function scenario() {
     const there = `Object.values(window.__t.store().projects).some((p) => p.name === 'Made By Mistake')`;
     await waitFor(there, 8000);
     await js(`window.__t.store().openPanel('projects', ${JSON.stringify(made.body.id)})`);
-    await waitFor(`!!window.__t.byText('Delete project…')`, 8000);
+    // (Deleting is behind the "⋯" beside the project's name.)
+    await waitFor(`!!window.__t.scope().querySelector('[data-more="Made By Mistake"]')`, 8000);
+    await click(`window.__t.scope().querySelector('[data-more="Made By Mistake"]')`, '⋯ of the project');
+    const del = `window.__t.byText('Delete project…', 'button', document.querySelector('[data-more-list="Made By Mistake"]') || document.createElement('div'))`;
+    await waitFor(`!!(${del})`, 8000);
     await sleep(250);
     await shot('project-delete');
     await js(`window.__confirms = []; true`);
-    await clickText('Delete project…');
+    await click(del, '"Delete project…"');
     await waitFor(`!(${there})`, 8000);
     const asked = await js(`(window.__confirms || []).slice(-1)[0] || ''`);
     if (!/Delete Made By Mistake\?/.test(asked) || !/It has no tasks\./.test(asked) || !/Nothing on disk is touched/.test(asked) || !/cannot be undone/.test(asked)) throw new Error(`deleting asked: "${asked.replace(/\s+/g, ' ').slice(0, 240)}"`);

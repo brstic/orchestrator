@@ -8,6 +8,7 @@ import { playStation, retune, setRadioMuted, stopHiFi } from '../../lib/radio.ts
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
+import { Glyph } from '../glyph.tsx';
 
 const EMPTY: RadioSettings = { stations: [], volume: 0.6, lastStationId: null };
 
@@ -126,7 +127,7 @@ function RadioPanel({ onClose }: { arg: string | null; onClose: () => void }) {
               {muted ? 'Unmute' : 'Mute'}
             </Button>
           </label>
-          <div className="small faint">Your volume and mute are for this computer only. The hi-fi stands in the break room: the further your character is from it, the quieter you hear it — quietly even at the far end of the office.</div>
+          <div className="small faint">Only on this computer. The farther you stand from the hi-fi in the break room, the quieter it is.</div>
         </div>
 
         {maySwitch ? (
@@ -149,14 +150,15 @@ function RadioPanel({ onClose }: { arg: string | null; onClose: () => void }) {
                     </div>
                   </div>
                   {s.page && (
-                    <a className="small" href={s.page} target="_blank" rel="noopener noreferrer">
-                      site
+                    <a className="icon-btn" href={s.page} target="_blank" rel="noopener noreferrer" title="The station's site" aria-label={`${s.name}'s site`}>
+                      <Glyph name="link" size={15} />
                     </a>
                   )}
                   {can.admin && (
-                    <Button small variant="ghost" onClick={() => remove(s)} title={on ? 'Remove this station from the list; it stops playing for everyone' : 'Remove this station from the list'}>
-                      Remove
-                    </Button>
+                    <button type="button" className="icon-btn icon-btn-danger" onClick={() => remove(s)} title={on ? 'Remove this station from the list; it stops playing for everyone' : 'Remove this station from the list'}>
+                      <Glyph name="trash" size={15} />
+                      <span className="sr-only">Remove</span>
+                    </button>
                   )}
                 </div>
               );

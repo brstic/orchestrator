@@ -13,6 +13,7 @@ import { takeKeys } from '../../lib/keys-taken.ts';
 import { useOffice } from '../../lib/store.ts';
 import { registerPanel } from './index.tsx';
 import './arcade.css';
+import { EmptyArt } from './kit.tsx';
 
 /**
  * The arcade cabinet's window (docs/ARCADE.md): the office's shelf of games, a Mega Drive to play them on, and the
@@ -300,7 +301,7 @@ function Shelf({ list, tables, mayChange, onPlay, onJoin, onChanged, note }: { l
           <Button variant="primary" onClick={() => pick.current?.click()} disabled={busy}>
             {busy ? 'Adding…' : 'Add games…'}
           </Button>
-          <span className="small muted">Mega Drive cartridge files of your own (.md, .gen, .bin, .smd, or a .zip of one) — or drop them here. They are kept with the office: everyone in it can play them, on any computer.</span>
+          <span className="small muted" title=".md, .gen, .bin, .smd, or a .zip of one">Mega Drive cartridges of your own, or drop them here. Everyone in the office can play them.</span>
           <input
             ref={pick}
             type="file"
@@ -319,7 +320,11 @@ function Shelf({ list, tables, mayChange, onPlay, onJoin, onChanged, note }: { l
         <div className="small muted">The games on the office's shelf. Those who work here bring them; you can play any of them.</div>
       )}
       {list.length === 0 ? (
-        <Empty title="No games yet">{mayChange ? 'Add a Mega Drive cartridge file to play it here — alone, or with somebody else in the office.' : 'Nobody has brought a game yet.'}</Empty>
+        <div className="k-empty">
+          <EmptyArt name="play" />
+          <div className="k-title">No games yet</div>
+          <div className="k-text">{mayChange ? 'Play alone, or with somebody else in the office.' : 'Nobody has brought a game yet.'}</div>
+        </div>
       ) : (
         <div className="arc-games">
           {list.map((g) => (

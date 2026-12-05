@@ -6,6 +6,7 @@ import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
 import { onActivate } from './company-shared.tsx';
+import { EmptyArt } from './kit.tsx';
 
 /** A routine taken away, once it was asked. */
 async function removeRoutine(r: Routine): Promise<void> {
@@ -337,8 +338,9 @@ export function RoutinesOf({ employeeId, name, canWork = true }: { employeeId: s
       {mine.length === 0 ? (
         !adding && (
           <div className="k-empty">
+            <EmptyArt name="repeat" />
             <div className="k-title">Nothing repeats yet</div>
-            <div className="k-text">For what should be looked at regularly without your asking each time: a log, a queue, a page, the state of a build.</div>
+            <div className="k-text">For what should be looked at regularly: a log, a queue, a page, a build.</div>
           </div>
         )
       ) : (

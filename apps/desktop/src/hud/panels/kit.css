@@ -524,8 +524,12 @@ button.k-row:focus-visible {
   flex-wrap: wrap;
   gap: 6px;
 }
-.k-actions input {
+.k-actions > input {
   width: 240px;
+}
+/* A field in a row of actions (a time, a number) keeps the width its box gives it. */
+.k-actions .field input {
+  width: 100%;
 }
 .k-quiet {
   color: var(--muted);

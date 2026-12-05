@@ -3,7 +3,7 @@ import type { Employee, MemberRoomFurniture, MemberRoomPrefs } from '@orchestrat
 import { MEMBER_ROOM_FURNITURE, MEMBER_ROOM_LIMITS } from '@orchestrator/contracts';
 import { Avatar, Button, Field, Tabs, Window } from '@orchestrator/ui';
 import { employeeState } from '../../lib/my-work.ts';
-import { State, Toggles } from './kit.tsx';
+import { State, Toggles, EmptyArt } from './kit.tsx';
 import { api } from '../../lib/api.ts';
 import { sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
@@ -192,12 +192,13 @@ function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void
             ) : (
               <>
                 <div className="k-text">
-                  Your employees run on <b>{host?.name ?? 'your computer'}</b>, with your folders and your Claude account. Others see them and how they are; only you and the owners can open their terminals or talk to them. When you leave, the room goes with you and the sessions wait on your computer.
+                  Your employees run on <b>{host?.name ?? 'your computer'}</b>, with your folders and your Claude account. Others see how they are; only you and the owners open their terminals or talk to them.
                 </div>
                 {people.length === 0 ? (
                   <div className="k-empty">
+                    <EmptyArt name="folder" />
                     <div className="k-title">Nobody yet</div>
-                    <div className="k-text">Add a folder from this computer: one employee is hired for it and works there, on your machine.</div>
+                    <div className="k-text">Add a folder from this computer: one employee is hired for it and works there.</div>
                   </div>
                 ) : (
                   <div className="k-group">

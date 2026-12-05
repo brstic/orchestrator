@@ -33,14 +33,19 @@ export function ActionMenu({ items, label = 'More', name }: { items: Action[]; l
   const pop = useRef<HTMLDivElement>(null);
   const shown = items.filter((i) => !i.hidden);
   const ordered = [...shown.filter((i) => !i.danger), ...shown.filter((i) => i.danger)];
-  useLayoutEffect(() => {
-    if (!open) return setPlace(null);
+  /** Under the button (over it where there is no room); a button scrolled out of sight takes its menu with it. */
+  const locate = () => {
     const r = button.current?.getBoundingClientRect();
     if (!r) return;
+    if (r.bottom < 0 || r.top > window.innerHeight) return setOpen(false);
     const width = 230;
     const left = Math.max(12, Math.min(r.right - width, window.innerWidth - width - 12));
     const under = window.innerHeight - r.bottom;
     setPlace(under > 40 + ordered.length * 36 ? { left, top: r.bottom + 4 } : { left, bottom: window.innerHeight - r.top + 4 });
+  };
+  useLayoutEffect(() => {
+    if (!open) return setPlace(null);
+    locate();
   }, [open]);
   useEffect(() => {
     if (!open) return;
@@ -55,14 +60,17 @@ export function ActionMenu({ items, label = 'More', name }: { items: Action[]; l
       setOpen(false);
       button.current?.focus();
     };
-    const gone = () => setOpen(false);
+    // (A scroll moves the menu with its row; it does not close it — a scroll that comes just after the click would.)
+    const moved = () => locate();
     window.addEventListener('mousedown', away, true);
     window.addEventListener('keydown', key, true);
-    window.addEventListener('scroll', gone, true);
+    window.addEventListener('scroll', moved, true);
+    window.addEventListener('resize', moved);
     return () => {
       window.removeEventListener('mousedown', away, true);
       window.removeEventListener('keydown', key, true);
-      window.removeEventListener('scroll', gone, true);
+      window.removeEventListener('scroll', moved, true);
+      window.removeEventListener('resize', moved);
     };
   }, [open]);
   if (!ordered.length) return null;

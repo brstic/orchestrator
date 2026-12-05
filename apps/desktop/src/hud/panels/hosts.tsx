@@ -8,7 +8,7 @@ import { aboutLine, cpuMeter, memoryMeter, missingOn, onlineLine, systemLine } f
 import { sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
-import { Faces, Meter, More } from './kit.tsx';
+import { Faces, Meter, More, EmptyArt } from './kit.tsx';
 import { OutsideTmux, SshForm, freeEmployeeName, linkActs, useSshLinks, type Link } from './ssh-links.tsx';
 import { ConfirmBox, byName, copyText, fmtDateTime, isLive, onActivate, useTick, type PanelProps } from './company-shared.tsx';
 import { Select } from '../select.tsx';
@@ -666,6 +666,7 @@ function HostsPanel({ onClose }: PanelProps) {
         <UnboundSessions />
         {nothing && !adding && (
           <div className="k-empty">
+            <EmptyArt name="machine" />
             <div className="k-title">No machines yet</div>
             <div className="k-text">{can.owner ? 'Add the machine your Claude Code sessions run on, and the office comes to life.' : 'An owner of the office adds the machines employees work on.'}</div>
             {can.owner && (

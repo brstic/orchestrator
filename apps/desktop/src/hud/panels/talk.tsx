@@ -15,6 +15,7 @@ import { goalCommand } from '../../lib/goal.ts';
 import { GivenFile, PendingStrip, SaidFilesOf, usePendingFiles } from './said-files.tsx';
 import { FileLinks, Pictures, isPicture } from './task-files.tsx';
 import { uploadFile } from './task-files.tsx';
+import { Glyph } from '../glyph.tsx';
 
 type Line =
   | { kind: 'boss'; id: string; ts: string; text: string; delivery: string; via: string | null; files: SaidFile[]; telegram?: boolean }
@@ -490,15 +491,18 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
           )}
           <LetRelease employeeId={e.id} name={e.name} />
           <StandIn employeeId={e.id} name={e.name} />
-          <Button small onClick={() => (finding ? closeFind() : (setFinding(true), window.setTimeout(() => findBox.current?.focus(), 0)))} title="Search the whole conversation (Ctrl/⌘ F)" data-talk-search-open>
-            Search
-          </Button>
-          <Button small onClick={() => s.openPanel('employee', e.id)} title={`${e.name}'s profile: what they are, their sessions, routines, skills and memory`}>
-            Profile
-          </Button>
-          <Button small onClick={() => s.enterWorkstation(e.id)} disabled={!session}>
-            Open terminal
-          </Button>
+          <button type="button" className="icon-btn" onClick={() => (finding ? closeFind() : (setFinding(true), window.setTimeout(() => findBox.current?.focus(), 0)))} title="Search the whole conversation (Ctrl/⌘ F)" data-talk-search-open>
+            <Glyph name="search" size={16} />
+            <span className="sr-only">Search</span>
+          </button>
+          <button type="button" className="icon-btn" onClick={() => s.openPanel('employee', e.id)} title={`${e.name}'s profile: what they are, their sessions, routines, skills and memory`}>
+            <Glyph name="user" size={16} />
+            <span className="sr-only">Profile</span>
+          </button>
+          <button type="button" className="icon-btn" onClick={() => s.enterWorkstation(e.id)} disabled={!session} title={session ? 'Open terminal: sit at their workstation' : 'No session is running'}>
+            <Glyph name="terminal" size={16} />
+            <span className="sr-only">Open terminal</span>
+          </button>
         </>
       }
     >

@@ -3685,6 +3685,19 @@ button.ops-row:hover {
   background: rgba(255, 92, 92, 0.12);
   color: var(--bad);
 }
+.icon-btn-on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+/* Words that are there for a screen reader (and a test), not for the eye: a picture says them. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .icon-btn:disabled {
   opacity: 0.35;
   cursor: default;
@@ -4225,4 +4238,9 @@ button.ops-row:hover {
 ::highlight(talk-found) {
   background-color: rgba(255, 209, 102, 0.85);
   color: #1c1503;
+}
+
+/* A line that should be read before deciding: in the colour of "look here", nothing more. */
+.warn-text {
+  color: var(--warn);
 }

@@ -14,7 +14,7 @@ import { api, apiBlob } from '../../lib/api.ts';
 import { Marked, useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { act, ask } from '../core.tsx';
 import { copyText, onActivate } from './company-shared.tsx';
-import { PickMany } from './kit.tsx';
+import { PickMany, EmptyArt } from './kit.tsx';
 import { Select } from '../select.tsx';
 
 interface Agent {
@@ -548,6 +548,7 @@ export function RentTab() {
       {words.length > 0 && active.length === 0 && ended.length === 0 && <div className="k-text">No client fits “{q.trim()}”.</div>}
       {active.length === 0 && !creating && !words.length ? (
         <div className="k-empty">
+          <EmptyArt name="building" />
           <div className="k-title">No clients yet</div>
           <div className="k-text">Make one, give them an employee or two, and send them the link.</div>
         </div>

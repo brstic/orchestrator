@@ -6,7 +6,8 @@ import { useAccess } from '../../lib/access.ts';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { OPEN_ORDER, byAttention, employeeState, taskState } from '../../lib/my-work.ts';
 import { progressOf, projectsLine } from '../../lib/project-view.ts';
-import { PickMany, State } from './kit.tsx';
+import { ActionMenu, PickMany, State, EmptyArt } from './kit.tsx';
+import { Glyph } from '../glyph.tsx';
 import { ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { scoped, whoseLabel, whoseProject } from '../../lib/mine.ts';
@@ -483,6 +484,7 @@ function ProjectPlan({ project }: { project: Project }) {
   if (!planners.length) {
     return (
       <div className="k-empty">
+        <EmptyArt name="users" />
         <div className="k-title">Nobody to plan with</div>
         <div className="k-text">A plan is made by an employee: their session reads the project and proposes the tasks.</div>
         <Button onClick={() => s.openPanel('team', 'hire')}>Hire somebody</Button>
@@ -660,6 +662,7 @@ function ProjectIntegration({ project }: { project: Project }) {
   if (project.workspace === 'in_place')
     return (
       <div className="k-empty">
+        <EmptyArt name="folder" />
         <div className="k-title">Worked on in place</div>
         <div className="k-text">{project.name} is one employee working directly in its folder, on the branch that is checked out there. There is no integration branch: nothing is merged or promoted by the office.</div>
       </div>
@@ -667,6 +670,7 @@ function ProjectIntegration({ project }: { project: Project }) {
   if (error)
     return (
       <div className="k-empty">
+        <EmptyArt name="branch" />
         <div className="k-title">Integration status is not available</div>
         <div className="k-text">{error}</div>
       </div>
@@ -788,18 +792,22 @@ function ProjectDetail({ project }: { project: Project }) {
         </div>
         {project.status === 'active' && (
           <Button small variant="ghost" className="k-quiet" disabled={busy} onClick={pause} title="Everyone working on it stops where they are; their tasks wait, and nothing new starts until you resume">
+            <Glyph name="pause" />
             Pause project
           </Button>
         )}
         {project.status === 'paused' && (
           <Button small disabled={busy} onClick={() => run(() => api('POST', `/projects/${project.id}/resume`, {}), `${project.name} resumed`)}>
+            <Glyph name="play" />
             Resume project
           </Button>
         )}
         {can.deleteProject(project.hostId) && (
-          <Button small variant="ghost" className="k-quiet" disabled={busy} onClick={remove} title="Remove the project and its tasks from the office. Its people stay; nothing on disk is touched">
-            Delete project…
-          </Button>
+          <ActionMenu
+            name={project.name}
+            label={`More for ${project.name}`}
+            items={[{ label: 'Delete project…', icon: 'trash', danger: true, disabled: busy, title: 'Remove the project and its tasks from the office. Its people stay; nothing on disk is touched', onClick: () => void remove() }]}
+          />
         )}
       </div>
       <Tabs<ProjectTab>

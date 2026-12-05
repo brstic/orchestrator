@@ -75,6 +75,13 @@ The owner, of the whole interface: "go through all of it, slowly, and simplify �
 - **A setting** (`k-setting`, Settings' `Toggle`): its name and a **switch** on one line (`input.k-switch`, still a checkbox), what it does under it in two lines at most (`<Hint>`: a longer text is cut there and opens with *More*). Settings' sections have their pictures in the list on the left.
 - **Access → Members**: whether the office is open as one line with a door (green when open); the address folded under one line once it is set; *Invite someone* as one row; members as one list — an initial (lit while they are here), the name (a key when they also have a password), how they are, their role, and **⋯** (New link, Password…, Remember…, Revoke…); *Remembered* folded with its count.
 
+- **Nothing here yet** (`EmptyArt` in `kit.tsx`): every empty window or list has the thing's own picture in a soft tile over one line of what it is and one of what to do; a list that is empty in a column is one quiet line with its picture (`k-empty-line`).
+- **Small picture buttons** (`.icon-btn`): where a row has a few things to do with it that are always the same — a terminal tile (pin, open, enlarge), a station (its site, remove), a table on the floor plan (a seat, take it away), Talk's search, profile and terminal — they are pictures, their words in the tooltip and for a screen reader (`.sr-only`, which a test also finds by).
+- **A row's picture says what kind of thing it is** (`k-row-icon`): Company → Now's "Needs you" — a shield for an approval, a bubble for a question, a warning for someone stuck — in the colour of how much it matters.
+- **A permission asked** shows who, the command once, and the decision; where it runs and why it asks are folded under *Details*; a high-risk reason stays in view.
+- **Floor plan → Who sits where**: a table is its name (written on it in place), how many sit there, and two small buttons; free seats are quiet, their × only on hover.
+- **Texts were cut** where they explained what the window already shows (Help, Hi-fi, My room, My work, Arcade, the empty states).
+
 ## Several of many
 
 The owner, of *Also works on* in an employee's settings: "awfully made and takes too much space — think of something different, and wherever this pattern with many checkboxes repeats, solve it with something that takes little space."

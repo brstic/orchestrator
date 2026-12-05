@@ -5,6 +5,7 @@ import { api } from '../../lib/api.ts';
 import { nativeCall } from '../../lib/native-call.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
+import { EmptyArt } from './kit.tsx';
 
 /** What the desktop app keeps about a server this person brought in: how to reach it, and what it is doing to it right now. */
 interface ServerRecord {
@@ -177,6 +178,7 @@ export function MyServers({ memberId }: { memberId: string }) {
 
       {servers.length === 0 && pending.length === 0 && !adding && (
         <div className="k-empty">
+          <EmptyArt name="machine" />
           <div className="k-title">No server of yours here yet</div>
           <div className="k-text">A server you can ssh into, with Node.js 22.18+, tmux and Claude Code on it.</div>
         </div>

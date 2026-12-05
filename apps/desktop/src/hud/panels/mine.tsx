@@ -11,7 +11,7 @@ import { OPEN_ORDER, aboutEmployee, askLine, byAttention, employeeState, myWorkL
 import { WhoseBadge } from '../mine.tsx';
 import { isLive, isWorking, onActivate } from './company-shared.tsx';
 import { registerPanel } from './index.tsx';
-import { State } from './kit.tsx';
+import { State, EmptyArt } from './kit.tsx';
 
 /** How many open tasks stand in the window; the board has the rest. */
 const TASKS_SHOWN = 12;
@@ -268,8 +268,12 @@ function MinePanel({ onClose }: { arg: string | null; onClose: () => void }) {
             </div>
             {hiringLead && !lead && <LeadForm machines={machines} onClose={() => setHiringLead(false)} />}
             {!lead && employees.length === 0 ? (
-              <div className="k-text">
-                Nobody works for you alone yet. <b>Hire</b> puts someone onto your own computer or server, and they sit in your room. A shared employee you look after can be listed here too: open them from <b>Team</b> and choose <b>List among mine</b>.
+              <div className="k-empty" style={{ padding: '28px 12px' }}>
+                <EmptyArt name="users" />
+                <div className="k-title">Nobody works for you alone yet</div>
+                <div className="k-text">
+                  <b>Hire</b> puts someone on your own computer, in your room. A shared employee joins this list with <b>List among mine</b> in their window.
+                </div>
               </div>
             ) : (
               <div className="k-group">

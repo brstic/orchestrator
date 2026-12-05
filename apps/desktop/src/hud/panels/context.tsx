@@ -14,8 +14,9 @@ import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { onActivate } from './company-shared.tsx';
-import { More } from './kit.tsx';
+import { More, EmptyArt } from './kit.tsx';
 import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
 
 interface Change {
   id: string;
@@ -175,7 +176,7 @@ function Layer({ view, layer, scope, scopes, onScope, reload, onImported }: { vi
       </div>
       {layer === 'office' && (
         <div className="ctx-import">
-          <span className="k-sub">Start from what the office already knows: each employee's standing instructions, each project's description and goals, the lessons the office follows — offered as proposals, to take in what holds.</span>
+          <span className="k-sub">Start from what the office already knows — standing instructions, project goals, lessons — offered as proposals to take in.</span>
           <Button
             small
             onClick={async () => {
@@ -217,9 +218,9 @@ function Layer({ view, layer, scope, scopes, onScope, reload, onImported }: { vi
       )}
       {(layer === 'office' || scope) && (
         <div className="k-section">
-          <span className="k-label">
-            {facts.length} fact{facts.length === 1 ? '' : 's'} · {size.toLocaleString()} characters always held
-            {size > CONTEXT_BUDGET_CHARS * share ? <span className="k-warn"> — a lot: keep it short, or move some on demand</span> : ''}
+          <span className="k-label" title={`${size.toLocaleString()} characters are always held`}>
+            Facts · {facts.length}
+            {size > CONTEXT_BUDGET_CHARS * share ? <span className="k-warn"> — a lot to hold always ({size.toLocaleString()} characters): keep it short, or move some on demand</span> : ''}
           </span>
           {facts.length ? (
             <div className="k-group">
@@ -228,7 +229,10 @@ function Layer({ view, layer, scope, scopes, onScope, reload, onImported }: { vi
               ))}
             </div>
           ) : (
-            <div className="k-text">Nothing here yet.</div>
+            <div className="k-empty-line">
+              <Glyph name="list" size={16} />
+              Nothing here yet
+            </div>
           )}
         </div>
       )}
@@ -256,7 +260,7 @@ function Proposals({ view, reload, names }: { view: View; reload: () => void; na
       </Button>
     </div>
   );
-  if (!proposed.length) return <div className="k-empty"><div className="k-title">Nothing proposed</div><div className="k-text">When an employee proposes a fact for the office, a role or a client, it waits here. Their own notes and their project's state go in at once ({view.straightIn.join(', ')}).</div></div>;
+  if (!proposed.length) return <div className="k-empty"><EmptyArt name="list" /><div className="k-title">Nothing proposed</div><div className="k-text">When an employee proposes a fact for the office, a role or a client, it waits here. Their own notes and their project's state go in at once ({view.straightIn.join(', ')}).</div></div>;
   return (
     <div className="k-stack">
     {all}
