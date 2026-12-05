@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-05
+- A finished meeting shows its decision first; what each participant said is folded under *How they got there*. My room says *sleeping* like the rest of the office.
 - An empty desk's three choices have icons; Hi-fi *Play*/*Stop* and the TV's *Turn off* use icons instead of typed symbols.
 - Command bar: icons beside the field and each example; examples name people who really work here.
 - Projects → Policy parts get icon heads like Settings; *Try it* is a real button; an empty Reports has one *Ask for a report*.

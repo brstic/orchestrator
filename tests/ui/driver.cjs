@@ -2382,7 +2382,7 @@ async function scenario() {
   });
 
   await step('Meetings: a running meeting is cancelled', async () => {
-    await js(`window.__confirms = []; true`);
+    await js(`window.__confirms = []; window.__orchConfirm = (m) => { window.__confirms.push(String(m)); return true; }; true`);
     await open('meetings');
     await click(`[...window.__t.scope().querySelectorAll('button.pw-list-btn')].find((b) => b.textContent.includes(${JSON.stringify(ctx.cancelTopic)}))`, 'the meeting in the list');
     await clickText('Cancel meeting');

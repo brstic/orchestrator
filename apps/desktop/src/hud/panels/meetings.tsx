@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { Employee, Meeting, MeetingContribution, MeetingStatus } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Field, Markdown, Window, timeAgo, type Tone } from '@orchestrator/ui';
-import { PickMany } from './kit.tsx';
+import { More, PickMany } from './kit.tsx';
 import { api } from '../../lib/api.ts';
 import { sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { ask } from '../core.tsx';
@@ -252,7 +252,6 @@ function MeetingDetail({ meeting }: { meeting: Meeting }) {
 
       <div className="col" style={{ gap: 6 }}>
         <div className="row row-wrap">
-          <Badge tone={STATUS_TONE[meeting.status]}>{meeting.status}</Badge>
           <Steps meeting={meeting} />
         </div>
         {current && (
@@ -263,6 +262,90 @@ function MeetingDetail({ meeting }: { meeting: Meeting }) {
         )}
       </div>
 
+      {meeting.decisionDoc ? (
+        <>
+      {meeting.decisionDoc && (
+        <div>
+          <div className="section-title row" style={{ gap: 8 }}>
+            {synthesised ? 'Decision document' : 'Meeting record — no decision was written'}
+            <Badge tone={synthesised ? 'good' : 'warn'}>{synthesised ? `written by ${facilitator?.name ?? 'the facilitator'}` : 'not synthesised'}</Badge>
+          </div>
+          <div className="small muted" style={{ marginBottom: 6 }}>
+            {synthesised
+              ? 'In the facilitator\'s own words; the office added only the header and the disagreements.'
+              : 'The facilitator did not conclude in time, so Orchestrator stored the unedited contributions as the record.'}
+          </div>
+          <div className="pw-doc"><Markdown text={meeting.decisionDoc} /></div>
+        </div>
+      )}
+
+      {meeting.generatedTaskIds.length > 0 && (
+        <div>
+          <div className="section-title">Tasks created from the decision ({meeting.generatedTaskIds.length})</div>
+          <div className="row row-wrap">
+            {meeting.generatedTaskIds.map((id) => (
+              <TaskChip key={id} id={id} />
+            ))}
+          </div>
+        </div>
+      )}
+      <div>
+        <div className="section-title">
+          Participants ({present.length} of {meeting.participantIds.length} took part)
+        </div>
+        <div className="row row-wrap" style={{ gap: 14 }}>
+          {meeting.participantIds.map((id) => {
+            const e = s.employees[id];
+            const absent = meeting.absent.includes(id);
+            return (
+              <span key={id} className={`row ${absent ? 'pw-dim' : ''}`} style={{ gap: 6 }}>
+                {e && <Avatar appearance={e.appearance} size={30} offline={absent} />}
+                <span className="col" style={{ gap: 0 }}>
+                  <span className="strong">{e?.name ?? 'Unknown employee'}</span>
+                  <span className="small muted">{absent ? 'did not take part' : id === meeting.facilitatorId ? 'facilitator' : (e?.title ?? '')}</span>
+                </span>
+              </span>
+            );
+          })}
+        </div>
+        {!meeting.participantIds.includes(meeting.facilitatorId) && <div className="small muted" style={{ marginTop: 6 }}>Facilitator: {facilitator?.name ?? 'unknown'}</div>}
+      </div>
+
+          {/* What led there is on record, folded: the decision is what the meeting was for. */}
+          <More summary="How they got there: the context, and what each of them said">
+            <div className="col" style={{ gap: 14, marginTop: 10 }}>
+      <div className="pw-note">Written by the employees themselves, each in their own session. Anyone who did not answer is marked absent.</div>
+
+      {meeting.context && (
+        <div>
+          <div className="section-title">Context given to the participants</div>
+          <div className="pre">{meeting.context}</div>
+        </div>
+      )}
+
+      {ROUNDS.map((r) => {
+        const items = meeting.contributions.filter((c) => c.round === r.round);
+        if (!items.length) return null;
+        return (
+          <div key={r.round}>
+            <div className="section-title">
+              {r.label} ({items.length})
+            </div>
+            <div className="col">
+              {items.map((c) => (
+                <Contribution key={c.id} c={c} author={s.employees[c.employeeId]} showBody={r.round !== 'synthesis' || !meeting.decisionDoc} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {meeting.contributions.length === 0 && <div className="muted">{active ? 'No contribution has been received yet.' : 'No contribution was received.'}</div>}
+
+            </div>
+          </More>
+        </>
+      ) : (
+        <>
       <div className="pw-note">Written by the employees themselves, each in their own session. Anyone who did not answer is marked absent.</div>
 
       {meeting.context && (
@@ -312,30 +395,7 @@ function MeetingDetail({ meeting }: { meeting: Meeting }) {
       })}
       {meeting.contributions.length === 0 && <div className="muted">{active ? 'No contribution has been received yet.' : 'No contribution was received.'}</div>}
 
-      {meeting.decisionDoc && (
-        <div>
-          <div className="section-title row" style={{ gap: 8 }}>
-            {synthesised ? 'Decision document' : 'Meeting record — no decision was written'}
-            <Badge tone={synthesised ? 'good' : 'warn'}>{synthesised ? `written by ${facilitator?.name ?? 'the facilitator'}` : 'not synthesised'}</Badge>
-          </div>
-          <div className="small muted" style={{ marginBottom: 6 }}>
-            {synthesised
-              ? 'The decision is the facilitator session\'s own text. Orchestrator added only the header (date, participants) and the list of recorded disagreements.'
-              : 'The facilitator did not conclude in time, so Orchestrator stored the unedited contributions as the record.'}
-          </div>
-          <div className="pw-doc"><Markdown text={meeting.decisionDoc} /></div>
-        </div>
-      )}
-
-      {meeting.generatedTaskIds.length > 0 && (
-        <div>
-          <div className="section-title">Tasks created from the decision ({meeting.generatedTaskIds.length})</div>
-          <div className="row row-wrap">
-            {meeting.generatedTaskIds.map((id) => (
-              <TaskChip key={id} id={id} />
-            ))}
-          </div>
-        </div>
+        </>
       )}
     </div>
   );
