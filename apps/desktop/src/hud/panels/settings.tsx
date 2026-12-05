@@ -274,6 +274,13 @@ const KEY_ACTIONS: Array<{ id: string; label: string; hint: string }> = [
   { id: 'exit', label: 'Close / leave', hint: 'Close a panel, stand up from a workstation, deselect' },
 ];
 
+/** The keys in three groups, as Settings → Controls shows them (a key in none of them stands in the last). */
+const KEY_GROUPS: Array<{ label: string; icon: GlyphName; ids: string[] }> = [
+  { label: 'Moving', icon: 'user', ids: ['forward', 'back', 'left', 'right', 'strafeLeft', 'strafeRight', 'camera'] },
+  { label: 'In the office', icon: 'chat', ids: ['interact', 'talk', 'voice', 'emotes', 'whip'] },
+  { label: 'Windows', icon: 'list', ids: ['overview', 'map', 'tasks', 'projects', 'notifications', 'command', 'exit'] },
+];
+
 const MODIFIER_CODES = new Set(['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'CapsLock']);
 
 /** How this person hears the others talk: theirs to set, on this computer. */
@@ -477,30 +484,38 @@ function ControlsSection({ capturing, setCapturing }: { capturing: string | null
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="small muted">Click a binding, then press the key you want. Bindings follow the physical key position, so they work the same on every keyboard layout.</div>
-      <div className="pc-keys">
-        {KEY_ACTIONS.map((a) => {
-          const code = keys[a.id];
-          const dup = !!code && (users.get(code)?.length ?? 0) > 1;
-          const on = capturing === a.id;
-          return (
-            <div key={a.id} className="pc-keyrow">
-              <div className="grow">
-                <div className="truncate">{a.label}</div>
-                <div className="small faint truncate">{a.hint}</div>
-              </div>
-              <button
-                className={`pc-key ${on ? 'pc-key-on' : ''} ${dup ? 'pc-key-dup' : ''}`}
-                aria-label={`${a.label}: ${on ? 'press a key' : keyLabel(code)}. Click to change.`}
-                title={code ? `Key code: ${code}` : 'Not bound'}
-                onClick={() => setCapturing(on ? null : a.id)}
-                onBlur={() => on && setCapturing(null)}
-              >
-                {on ? 'press a key…' : keyLabel(code)}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      {KEY_GROUPS.map((g, gi) => (
+        <section key={g.label} className="col" style={{ gap: 6 }}>
+          <div className="set-group-head">
+            <Glyph name={g.icon} size={15} />
+            <span className="set-group-title">{g.label}</span>
+          </div>
+          <div className="pc-keys">
+            {KEY_ACTIONS.filter((a) => g.ids.includes(a.id) || (gi === KEY_GROUPS.length - 1 && !KEY_GROUPS.some((x) => x.ids.includes(a.id)))).map((a) => {
+              const code = keys[a.id];
+              const dup = !!code && (users.get(code)?.length ?? 0) > 1;
+              const on = capturing === a.id;
+              return (
+                <div key={a.id} className="pc-keyrow">
+                  <div className="grow">
+                    <div className="truncate">{a.label}</div>
+                    <div className="small faint truncate">{a.hint}</div>
+                  </div>
+                  <button
+                    className={`pc-key ${on ? 'pc-key-on' : ''} ${dup ? 'pc-key-dup' : ''}`}
+                    aria-label={`${a.label}: ${on ? 'press a key' : keyLabel(code)}. Click to change.`}
+                    title={code ? `Key code: ${code}` : 'Not bound'}
+                    onClick={() => setCapturing(on ? null : a.id)}
+                    onBlur={() => on && setCapturing(null)}
+                  >
+                    {on ? 'press a key…' : keyLabel(code)}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
       {capturing && <div className="pc-info">Waiting for a key for “{KEY_ACTIONS.find((a) => a.id === capturing)?.label}”. Click the binding again to cancel.</div>}
       {duplicates.length > 0 && (
         <div className="pc-note">
