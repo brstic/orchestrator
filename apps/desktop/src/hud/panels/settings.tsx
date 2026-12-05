@@ -200,8 +200,9 @@ function GraphicsSection() {
       </div>
       <div className="small faint">Only the 3D office is affected. Terminals and panels always render at full resolution.</div>
       <PowerChoice />
-      <div className="section-title" style={{ marginTop: 10 }}>
-        Office extras
+      <div className="set-group-head">
+        <Glyph name="palette" size={15} />
+        <span className="set-group-title">Office extras</span>
       </div>
       <label className="check">
         <input type="checkbox" checked={settings.projectZones === true} onChange={(ev) => savePrefs({ projectZones: ev.target.checked }, ev.target.checked ? 'Project areas are marked on the floor' : 'Project areas are no longer marked')} />
@@ -232,8 +233,9 @@ function PowerChoice() {
   const why = saving === 'battery' ? 'the computer runs on its battery' : saving === 'warm' ? 'the computer runs warm' : saving === 'chosen' ? 'you chose it' : null;
   return (
     <div className="col" style={{ gap: 8 }} role="radiogroup" aria-label="Power" data-settings-power={power}>
-      <div className="section-title" style={{ marginTop: 10 }}>
-        Power
+      <div className="set-group-head">
+        <Glyph name="bolt" size={15} />
+        <span className="set-group-title">Power</span>
       </div>
       <Choice name="power" value="auto" current={power} onPick={pick} title="Save on battery and when warm">
         The office is drawn half as often (30 frames a second while you work in it, 15 while you do not) when the computer runs on its battery or gets warm — a laptop without a fan stays cool. Otherwise up to about 72 and 30.
@@ -567,7 +569,10 @@ function ImproveSection({ settings }: { settings: OwnerSettings }) {
       <LongMemory settings={settings} />
       {!off && (
         <div>
-          <div className="section-title">What the office does with what it learns</div>
+          <div className="set-group-head">
+            <Glyph name="sprout" size={15} />
+            <span className="set-group-title">What the office does with what it learns</span>
+          </div>
           <AutopilotDial inSettings />
           <div className="small faint" style={{ marginTop: 6 }}>
             Whatever it does by itself is listed in Growth → Done by itself, with the reason and an Undo. The same choice is at the top of the Growth window.
@@ -575,7 +580,10 @@ function ImproveSection({ settings }: { settings: OwnerSettings }) {
         </div>
       )}
       <div>
-        <div className="section-title">Retrospectives</div>
+        <div className="set-group-head">
+          <Glyph name="refresh" size={15} />
+          <span className="set-group-title">Retrospectives</span>
+        </div>
         <div className="col" style={{ gap: 6 }} role="radiogroup" aria-label="Retrospectives">
           <Choice name="retro" value="off" current={si.retrospectives} onPick={(retrospectives) => set({ retrospectives })} title="Off" disabled={off}>
             Employees are never asked to reflect.
