@@ -3,6 +3,7 @@ import { Badge, Button, Empty, Markdown, Window, timeAgo } from '@orchestrator/u
 import { api } from '../../lib/api.ts';
 import { loadDocs, useOffice, type DocFile, type DocListing } from '../../lib/store.ts';
 import { registerPanel } from './index.tsx';
+import { EmptyArt } from './kit.tsx';
 
 interface Doc {
   path: string;
@@ -145,7 +146,11 @@ function DocsPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
         </div>
       ) : files.length === 0 ? (
         <div className="doc-pad">
-          <Empty title="No documents here">There are no Markdown files in {employee.name}'s folder or its subfolders.</Empty>
+          <div className="k-empty">
+            <EmptyArt name="doc" />
+            <div className="k-title">No documents here</div>
+            <div className="k-text">There are no Markdown files in {employee.name}'s folder or its subfolders.</div>
+          </div>
         </div>
       ) : (
         <div className="doc-cols">

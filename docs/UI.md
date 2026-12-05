@@ -84,6 +84,8 @@ The owner, of the whole interface: "go through all of it, slowly, and simplify �
 - **Settings → Audit log**: the detail is written as words (*employee Noor · reason asleep*), not as JSON, with the target under it; the last column takes the width the others leave and cuts its lines there, so the table no longer scrolls sideways (the whole row is on its tooltip).
 - **Access → Rent**: one line says what renting is; what a rented employee may do is folded under *While an employee is rented*.
 - **Machines**: *Bring in what is running there…* and *Rename* have pictures. The menu line of the floor plan is *Who sits where, the rooms and desks* (it is also what a colleague opens).
+- **The employee window**: *Terminal* has a picture; *Messages* says one line above its list and, when nothing was said, shows a picture instead of the explanation; *Look* writes what is earned with levels as one sentence (it was laid out as chips, which put a space before every comma).
+- **A task**: *Attach…* has a paper clip. **Documents**: the empty folder has a picture.
 - **Texts were cut** where they explained what the window already shows (Help, Hi-fi, My room, My work, Arcade, the empty states).
 
 ## Several of many

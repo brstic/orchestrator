@@ -12,6 +12,7 @@ import { REVIEW_CHOICES, STATUS_META, TASK_STATUSES, activeEmployees, needOf, op
 import { Delivery, GitChanges, TaskEvidence, TaskHistory } from './task-work.tsx';
 import { AssigneeLabel, AssigneePicker, patchOf, useAssignablePeople, valueOfTask } from './assignee-picker.tsx';
 import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
 
 export type TicketTab = 'talk' | 'work' | 'changes' | 'history';
 
@@ -331,6 +332,7 @@ function Composer({ task }: { task: Task }) {
           <>
             <input ref={picker} type="file" multiple hidden onChange={(ev) => (void addFiles([...(ev.target.files ?? [])]), (ev.target.value = ''))} />
             <Button variant="ghost" disabled={busy || !!sending} onClick={() => picker.current?.click()} title="A picture, a document — up to 100 MB each. You can also paste a screenshot into the box, or drop files on it." data-attach>
+              <Glyph name="clip" size={14} />
               Attach…
             </Button>
           </>

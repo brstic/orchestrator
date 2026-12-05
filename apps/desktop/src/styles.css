@@ -2941,9 +2941,9 @@ button.ops-row:hover {
 
 /* ───────────── appearance editor: options unlocked by level ───────────── */
 .look-locks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  /* A sentence ("…cap at level 3, headphones at level 5."), not a row of chips: no gaps between its parts. */
+  display: block;
+  line-height: 1.5;
 }
 
 /* ───────────── hiring for several folders ───────────── */

@@ -12,7 +12,7 @@ import { mayKeep, scoped, whoseEmployee, whoseLabel } from '../../lib/mine.ts';
 import { byAttention, employeeState } from '../../lib/my-work.ts';
 import { byProject, levelLine, teamLine } from '../../lib/team.ts';
 import { byDay, oneLine } from '../../lib/inbox.ts';
-import { More, PickMany, State } from './kit.tsx';
+import { EmptyArt, More, PickMany, State } from './kit.tsx';
 import { Glyph } from '../glyph.tsx';
 import { accountChoices } from '../../lib/accounts.ts';
 import { TelegramTab } from './telegram.tsx';
@@ -1615,9 +1615,10 @@ function MessageTab({ e }: { e: Employee }) {
   );
   return (
     <div className="k-stack" data-profile-messages>
-      <div className="k-text">Everything said to and by {e.name}, newest first: by you, by other people and by other employees. To say something yourself, use Talk, above. A click on a line shows all of it.</div>
+      {list.length > 0 && <div className="k-text">Everything said to and by {e.name}, newest first. A click on a line shows all of it.</div>}
       {list.length === 0 && (
         <div className="k-empty">
+          <EmptyArt name="chat" />
           <div className="k-title">Nothing said yet</div>
           <div className="k-text">What you tell {e.name} in Talk, and what other employees tell them, is kept here.</div>
         </div>
@@ -2144,6 +2145,7 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
       actions={
         <>
           <Button variant="ghost" className="k-quiet" onClick={() => st.enterWorkstation(e.id)} disabled={!session} title={session ? 'Sit at their real terminal' : 'No session yet'}>
+            <Glyph name="terminal" size={14} />
             Terminal
           </Button>
           {/* One main button: answering them when they ask, talking to them otherwise. */}
