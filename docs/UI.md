@@ -93,6 +93,7 @@ The owner, of the whole interface: "go through all of it, slowly, and simplify �
 - **The assignee field** (a task, the board's *Whose tasks*): the same box and chevron as every other choice of one; *Everyone* on the board is written as a choice, not greyed as if nothing were chosen.
 - **Folded options look the same everywhere**: *More options* in a new task and a new meeting use the chevron every other fold has (`k-more`), not a bold "▸" of their own. *Attach files…* has the paper clip. The empty Vault has one *Add a credential* (in its head), not two. *Projects → Plan* says in one sentence what the planner does.
 - **Map**: its legend names only the states someone is in now (where the states come from is on its tooltip), in one line instead of two.
+- **Growth → Is it working?**: the results table has five columns instead of eight — *Right the first time* ("1 of 1"), *What went wrong* in words (only what happened: "2 failed checks · 1 sent back", or "Nothing"), and *Routing* only while learned routing is on.
 - **A window with tabs keeps its size** (Company, Floor plan): their tab body had `flex: 1`, which in a column of no set height made it as tall as each tab's content — the window grew and shrank from tab to tab. Now `flex: none` with its own height (`kit.css`, `.win-kit .pc-tabbody`); the UI suite checks every window with tabs (*A window with tabs keeps its size from tab to tab*).
 - **Texts were cut** where they explained what the window already shows (Help, Hi-fi, My room, My work, Arcade, the empty states).
 

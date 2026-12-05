@@ -1278,6 +1278,7 @@ async function scenario() {
 
   await step('Growth is a library: shelves on the left with how many lessons stand on each, one shelf to read on the right; "How it learns" says what the office does with what it learns, and its three choices change it', async () => {
     await open('growth');
+    await waitFor(`window.__t.scope().querySelectorAll('.lib-shelf').length >= 6`, 8000);
     // The shelves: what waits, the library (everything, the company's, each project's, each person's), and the office's own.
     const shelves = await js(`[...window.__t.scope().querySelectorAll('.lib-shelf')].map((b) => ({ name: b.querySelector('.lib-shelf-name').textContent, n: (b.querySelector('.lib-shelf-n') || { textContent: '' }).textContent, on: b.classList.contains('lib-shelf-on') }))`);
     const names = shelves.map((x) => x.name);

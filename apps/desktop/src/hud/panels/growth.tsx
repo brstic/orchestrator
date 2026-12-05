@@ -845,7 +845,7 @@ function Results() {
       <Outcomes />
       <div className="k-label">Who delivers what</div>
       <div className="small muted">
-        Counted from the task records. “First time” means no failed verification and no review that sent it back.{' '}
+        Counted from the task records. “Right the first time” means no failed check and no review that sent it back.{' '}
         {routing ? 'Among equally suitable people, the better first-time record gets the task, once they have completed two of that kind.' : 'Learned routing is switched off in Settings, so these counts do not decide who gets a task.'}
         {routing && preferences.length > 0 && ` Preferences you accepted: ${preferences.join('; ')}.`}
       </div>
@@ -861,17 +861,20 @@ function Results() {
             <tr>
               <th>Employee</th>
               <th>Kind of task</th>
-              <th>Completed</th>
-              <th>First time</th>
-              <th>Failed verifications</th>
-              <th>Sent back by review</th>
-              <th>Merge conflicts</th>
-              <th />
+              <th>Right the first time</th>
+              <th>What went wrong</th>
+              {routing && <th>Routing</th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
               const e = s.employees[r.employeeId];
+              // The three ways a task goes wrong, in words, only those that happened.
+              const wrong = [
+                r.failedVerifications ? `${r.failedVerifications} failed check${r.failedVerifications === 1 ? '' : 's'}` : '',
+                r.reviewRejections ? `${r.reviewRejections} sent back` : '',
+                r.mergeConflicts ? `${r.mergeConflicts} merge conflict${r.mergeConflicts === 1 ? '' : 's'}` : '',
+              ].filter(Boolean);
               return (
                 <tr key={`${r.employeeId}:${r.kind}`}>
                   <td>
@@ -883,14 +886,11 @@ function Results() {
                   <td>
                     <Badge tone="muted">{r.kind}</Badge>
                   </td>
-                  <td className="mono">{r.completed}</td>
-                  <td className="mono">
-                    {r.firstPass}/{r.completed}
+                  <td>
+                    <span className="mono">{r.firstPass}</span> <span className="faint">of {r.completed}</span>
                   </td>
-                  <td className="mono">{r.failedVerifications}</td>
-                  <td className="mono">{r.reviewRejections}</td>
-                  <td className="mono">{r.mergeConflicts}</td>
-                  <td>{r.completed >= 2 ? routing && <Badge tone="info">counts for routing</Badge> : <span className="small faint">too few to count</span>}</td>
+                  <td className={wrong.length ? 'small' : 'small faint'}>{wrong.length ? wrong.join(' · ') : 'Nothing'}</td>
+                  {routing && <td>{r.completed >= 2 ? <Badge tone="info">counts</Badge> : <span className="small faint">too few yet</span>}</td>}
                 </tr>
               );
             })}
