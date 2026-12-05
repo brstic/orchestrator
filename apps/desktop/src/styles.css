@@ -1171,6 +1171,23 @@ table.tbl {
   width: min(720px, calc(100vw - 40px));
   overflow: hidden;
 }
+.cmd-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 18px;
+  color: var(--accent, #6ea8ff);
+}
+.cmd-field input {
+  flex: 1;
+  padding-left: 0 !important;
+}
+.cmd-example {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted, #8b93a3);
+}
 .cmd input {
   border: 0;
   background: transparent;

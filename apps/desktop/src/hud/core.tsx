@@ -16,6 +16,7 @@ import { waitingForLines } from '../lib/views.ts';
 import { arcadeStands } from '../arcade/stands.ts';
 import { TerminalView } from '../terminal/TerminalView.tsx';
 import { More } from './panels/kit.tsx';
+import { Glyph, type GlyphName } from './glyph.tsx';
 
 /** Run an API call and surface failures as a toast instead of swallowing them. */
 export async function act<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
@@ -1024,7 +1025,17 @@ export function ContextMenu({ menu, onClose }: { menu: ContextMenuState; onClose
   );
 }
 
-const EXAMPLES = ['Assign Alex to fix the authentication bug', 'Get Mike to test everything Alex changed', 'Ask the whole team to review the architecture', 'Find an available backend engineer', 'Show me everyone who needs my attention', 'Summarize what happened while I was away'];
+/** What the command bar can do, one line each, with the names of people who really work here. */
+function examples(a: string, b: string): { icon: GlyphName; text: string }[] {
+  return [
+    { icon: 'check', text: `Assign ${a} to fix the authentication bug` },
+    { icon: 'refresh', text: `Get ${b} to test everything ${a} changed` },
+    { icon: 'users', text: 'Ask the whole team to review the architecture' },
+    { icon: 'search', text: 'Find an available backend engineer' },
+    { icon: 'bell', text: 'Show me everyone who needs my attention' },
+    { icon: 'doc', text: 'Summarize what happened while I was away' },
+  ];
+}
 
 /**
  * The global command bar. An instruction is first turned into an explicit plan
@@ -1032,6 +1043,15 @@ const EXAMPLES = ['Assign Alex to fix the authentication bug', 'Get Mike to test
  */
 export function CommandBar() {
   const open = useOffice((s) => s.commandOpen);
+  const employees = useOffice((s) => s.employees);
+  const shown = useMemo(() => {
+    const names = Object.values(employees)
+      .filter((e) => !e.archived)
+      .sort((x, y) => x.name.localeCompare(y.name))
+      .map((e) => e.name.split(/\s+/)[0]!)
+      .filter(Boolean);
+    return examples(names[0] ?? 'Alex', names[1] ?? names[0] ?? 'Mike');
+  }, [employees]);
   const [input, setInput] = useState('');
   const [plan, setPlan] = useState<CommandPlan | null>(null);
   const [result, setResult] = useState<CommandResult | null>(null);
@@ -1073,10 +1093,12 @@ export function CommandBar() {
   return (
     <div className="cmd-backdrop" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="glass cmd">
+        <div className="cmd-field">
+        <Glyph name="bolt" size={18} />
         <input
           ref={ref}
           value={input}
-          placeholder="Tell Orchestrator what to do…  e.g. “Have Sarah improve mobile responsiveness”"
+          placeholder="Tell Orchestrator what to do…"
           onChange={(e) => {
             setInput(e.target.value);
             setPlan(null);
@@ -1087,13 +1109,15 @@ export function CommandBar() {
             if (e.key === 'Enter') void (plan && !plan.problems.length && !result && !isQuery ? execute() : interpret());
           }}
         />
+        </div>
         <div className="cmd-body">
           {!plan && !busy && (
             <div className="col">
               <div className="section-title">Examples</div>
-              {EXAMPLES.map((x) => (
-                <button key={x} className="feed-item" onClick={() => setInput(x)}>
-                  <span className="feed-text muted">{x}</span>
+              {shown.map((x) => (
+                <button key={x.text} className="feed-item cmd-example" onClick={() => setInput(x.text)}>
+                  <Glyph name={x.icon} size={14} />
+                  <span className="feed-text muted">{x.text}</span>
                 </button>
               ))}
               <div className="small faint">Press Enter to see exactly what will happen before anything runs.</div>
