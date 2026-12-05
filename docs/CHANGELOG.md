@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-05
+- **A service on the office's machine can tell an employee something** (a watchdog that killed a process choking the server): a lasting token of its own (`office-admin system-token <name>`), `POST /system/notify` from this machine only (wakes a sleeping employee, once per `dedupe_key`, 20 an hour), `GET /system/whois` (whose tmux session it is), and an inbox folder for when the office is down ([SYSTEM-NOTIFY.md](SYSTEM-NOTIFY.md); `system-inbox.test.ts`, `75-system-notify.test.ts`).
 - **Work waiting for the boss's verdict is no longer put on their phone** ("🔎 T-… needs your review"; the owner: "it annoys me, stop"). It waits in the office's Inbox (`59-telegram.test.ts`, failed before).
 - **Fixed: the boss's yes to a manager did not count for a question asked straight to the boss** — a server admin asked with no ticket ("Release Bundle B: T-663 + T-676"), the manager acting as the boss could not answer it and told the boss to click in the Inbox. A ticketless question that names a ticket now goes to that ticket's manager, and on the boss's word (`approve_for_boss`) such a manager may answer any question waiting for the boss, never its own (`manager-approves.test.ts`, failed before).
 

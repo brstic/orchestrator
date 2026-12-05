@@ -4,6 +4,8 @@ _Last updated: 2026-12-02. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Services tell employees things** (2026-12-05, [SYSTEM-NOTIFY.md](SYSTEM-NOTIFY.md)): `POST /system/notify` / `GET /system/whois` with a service token, local only; an inbox folder while the office is down. Asked for by the server's watchdog (it kills agents' processes that choke the server and wants the employee told). Checked with unit and e2e tests; the token for `srv-watchdog` is made on the server.
+
 **Review pushes on Telegram are off** (2026-12-05, the owner's word): "🔎 T-… needs your review" is no longer sent; such work waits in the Inbox. On the boss's word a manager acting as them answers any question waiting for the boss (`manager-approves.test.ts`).
 
 **A Project Manager can act as the boss** (2026-12-04, `OwnerSettings.managersAsBoss`, [TASKS.md](TASKS.md)): deployment questions and permission requests on its team's work are its to decide, its yes opens the release gate, any release is its verdict, and the boss's plain yes lets it release its own work. Switched on in the live office at the owner's word. Checked with `manager-approves.test.ts`, `release-gate.test.ts`, e2e `67-release-gate`; not yet seen deciding a real permission request in a terminal.

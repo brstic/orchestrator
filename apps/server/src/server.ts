@@ -1,6 +1,7 @@
 import { PageViews } from './page-view.ts';
 import { Characters } from './characters.ts';
 import { Memorials } from './memorials.ts';
+import { SystemInbox } from './system-inbox.ts';
 import { Door, inviteCode } from './door.ts';
 import { Guests, whoIs, type Who } from './guests.ts';
 import { Invites, inviteLink, invitePage } from './invites.ts';
@@ -480,6 +481,33 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     void reply.header('cache-control', 'no-store');
     if (wantsPage) return reply.code(403).type('text/html; charset=utf-8').send(phonePage(engine.core.settings.companyName));
     return reply.code(403).send({ error: PHONE_MESSAGE, phone: true });
+  });
+
+  // ───────────── services on this machine tell an employee something (docs/SYSTEM-NOTIFY.md) ─────────────
+  // From this machine only, never through the door, with a service's lasting token (`<data dir>/system-tokens/`).
+  const systemInbox = new SystemInbox({ dataDir: opts.dataDir, engine, log });
+  systemInbox.start();
+  const service = (req: FastifyRequest, reply: FastifyReply): string | null => {
+    if (viaDoor(req) || !isLoopbackAddress(req.socket.remoteAddress)) {
+      void reply.code(404).send({ error: 'not found' });
+      return null;
+    }
+    const name = systemInbox.serviceOf(tokenOf(req));
+    if (!name) void reply.code(401).send({ error: 'a service token is needed (Authorization: Bearer orch_system_…)' });
+    return name;
+  };
+  app.post('/system/notify', { bodyLimit: 16_384 }, async (req, reply) => {
+    const name = service(req, reply);
+    if (!name) return reply;
+    const r = systemInbox.notify(name, (req.body ?? {}) as Record<string, unknown>);
+    if (!r.ok) return reply.code(r.status).send({ error: r.error });
+    return r;
+  });
+  app.get('/system/whois', async (req, reply) => {
+    if (!service(req, reply)) return reply;
+    const who = systemInbox.whois((req.query ?? {}) as Record<string, unknown>);
+    if (!who) return reply.code(404).send({ error: 'no session by that tmux name or id' });
+    return who;
   });
 
   // ───────────── WebSockets ─────────────
@@ -1344,6 +1372,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return token;
     },
     close: async () => {
+      systemInbox.stop();
       telegram.close();
       sshLinks?.stop();
       knocks.close();

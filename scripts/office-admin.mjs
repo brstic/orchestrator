@@ -11,12 +11,15 @@
  *   role <name> <role>                   change what a member may do
  *   revoke <name>                        take a member's access away
  *   service [--door 4610] [--address <url>]   print a systemd unit that keeps the office running (Linux)
+ *   system-token <service>               a lasting token for a service on this machine that tells employees things
+ *                                        (POST /system/notify, docs/SYSTEM-NOTIFY.md); prints where it is kept
  *
  * It speaks to the office on this machine with the office's own owner token, which never leaves
  * this machine. That is how the first owner gets in: `pnpm office invite Ana --role owner`.
  *
  *   --port-local <n>   the office's local port (default 4600, or ORCH_PORT)
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -165,6 +168,19 @@ WantedBy=default.target
 #   systemctl --user daemon-reload && systemctl --user enable --now orchestrator
 #   loginctl enable-linger $USER      # keep it running when you log out
 #   journalctl --user -u orchestrator -f`);
+    break;
+  }
+  case 'system-token': {
+    // (As `SystemInbox.makeToken` in apps/server/src/system-inbox.ts: a file the office reads at each call.)
+    const name = positional[0] ?? '';
+    if (!/^[a-z0-9][a-z0-9._-]{0,39}$/i.test(name)) die('Which service? pnpm office system-token <name> (letters, digits, . _ -)');
+    const dir = path.join(serverHome, 'system-tokens');
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = path.join(dir, `${name}.token`);
+    if (!fs.existsSync(file)) fs.writeFileSync(file, `orch_system_${crypto.randomBytes(24).toString('base64url')}\n`, { mode: 0o600 });
+    console.log(`The token for ${name} is in ${file} (only this user and root can read it).`);
+    console.log(`Give it to the service; take the file away to revoke it. Example:`);
+    console.log(`  curl -s -X POST http://127.0.0.1:${opts['port-local'] ?? process.env.ORCH_PORT ?? 4600}/system/notify -H "Authorization: Bearer $(cat ${file})" -H 'content-type: application/json' -d '{"to":"<employee>","text":"…","dedupe_key":"…"}'`);
     break;
   }
   default:
