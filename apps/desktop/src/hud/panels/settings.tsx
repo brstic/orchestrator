@@ -11,7 +11,7 @@ import { GATE_MAX, GATE_MIN } from '../../lib/voice-gate.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
-import { LoadState, fmtDateTime, keyLabel, useLoad, type PanelProps } from './company-shared.tsx';
+import { LoadState, fmtDateTime, humanize, keyLabel, useLoad, type PanelProps } from './company-shared.tsx';
 import { AutopilotDial } from './growth.tsx';
 import { REVIEW_CHOICES } from './task-shared.tsx';
 import { Select } from '../select.tsx';
@@ -709,6 +709,13 @@ function AuditSection() {
           <tbody>
             {rows.map((r) => {
               const detail = r.detail && Object.keys(r.detail).length ? JSON.stringify(r.detail) : '';
+              // The detail as words ("employee Noor · reason asleep"), the whole of it on the row's tooltip.
+              const readable = r.detail
+                ? Object.entries(r.detail)
+                    .filter(([, v]) => v !== null && v !== undefined && v !== '' && typeof v !== 'object')
+                    .map(([k, v]) => `${humanize(k)} ${String(v)}`)
+                    .join(' · ')
+                : '';
               return (
                 <tr key={r.id} title={detail || undefined}>
                   <td className="small mono muted pc-nowrap" title={r.ts}>
@@ -717,16 +724,17 @@ function AuditSection() {
                   <td>
                     <Badge tone={r.actor.startsWith('owner') ? 'info' : 'muted'}>{r.actor}</Badge>
                   </td>
-                  <td className="mono">{r.action}</td>
-                  <td>
-                    <div className="mono small" style={{ wordBreak: 'break-all' }}>
-                      {r.target}
+                  <td className="mono pc-nowrap">{r.action}</td>
+                  {/* Takes what the other columns leave, and cuts its lines there (the whole row is on its tooltip). */}
+                  <td style={{ width: '100%', maxWidth: 0 }}>
+                    <div>
+                      {readable ? <div className="small truncate">{readable}</div> : null}
+                      {r.target && (
+                        <div className="mono small faint truncate" title={r.target}>
+                          {r.target}
+                        </div>
+                      )}
                     </div>
-                    {detail && (
-                      <div className="mono small faint truncate" style={{ maxWidth: 360 }}>
-                        {detail}
-                      </div>
-                    )}
                   </td>
                 </tr>
               );

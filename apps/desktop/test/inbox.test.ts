@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { approvalLine, byDay, dayOf, deliveryWord, needLine, oneLine } from '../src/lib/inbox.ts';
+import { newsPicture } from '../src/lib/inbox.ts';
 
 /** The words and the order of the Inbox (docs/UI.md). */
 
@@ -42,4 +43,11 @@ test('how an answer fared, and the window’s line', () => {
   assert.equal(needLine(0), 'Nothing needs you');
   assert.equal(needLine(1), '1 needs you');
   assert.equal(needLine(4), '4 need you');
+});
+
+test('a piece of news has a picture of its kind, and an unknown kind a plain bell', () => {
+  assert.equal(newsPicture('blocked'), 'warn');
+  assert.equal(newsPicture('task_completed'), 'check');
+  assert.equal(newsPicture('permission'), 'shield');
+  assert.equal(newsPicture('something new'), 'bell');
 });

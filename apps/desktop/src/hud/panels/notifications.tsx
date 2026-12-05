@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Notification, Question, QuestionStatus } from '@orchestrator/contracts';
 import { Avatar, Button, Tabs, Window, timeAgo } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
-import { approvalLine, byDay, deliveryWord, needLine, oneLine } from '../../lib/inbox.ts';
+import { approvalLine, byDay, deliveryWord, needLine, newsPicture, oneLine } from '../../lib/inbox.ts';
+import { Glyph } from '../glyph.tsx';
 import { useOffice } from '../../lib/store.ts';
 import { needsYou } from '../../lib/attention.ts';
 import { ScopeSwitch, useMineOnly } from '../mine.tsx';
@@ -31,13 +32,15 @@ const STATUS_TIP: Record<QuestionStatus, string> = {
 /** How many lines of news stand in the window before "show more". */
 const NEWS_STEP = 40;
 
-/** A piece of news: one line. A dot only when it is a warning; bold while it is new; a click goes to what it is about. */
+/** A piece of news: one line. A small picture says what kind it is (coloured only when it is a warning); bold while it is new; a click goes to what it is about. */
 function News({ n, onClose }: { n: Notification; onClose: () => void }) {
-  const tone = n.severity === 'critical' ? 'bad' : n.severity === 'warning' ? 'busy' : null;
+  const tone = n.severity === 'critical' ? 'bad' : n.severity === 'warning' ? 'warn' : n.severity === 'success' ? 'good' : null;
   const body = oneLine(n.body, 120);
   return (
     <div className={`k-row k-row-sm k-row-click ${n.resolvedAt ? 'k-dim' : ''}`} role="button" tabIndex={0} onClick={() => openNotificationTarget(n) && onClose()} onKeyDown={(ev) => ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ') && openNotificationTarget(n) && onClose()} data-news={n.id} title={n.body || undefined}>
-      <span className={`k-dot ${tone ? `k-dot-${tone}` : 'k-dot-off'}`} title={n.severity} aria-hidden />
+      <span className={`k-row-icon k-row-icon-sm ${tone ? `k-row-icon-${tone}` : ''}`} title={humanize(n.kind)} aria-hidden>
+        <Glyph name={newsPicture(n.kind)} size={13} />
+      </span>
       <span className="k-main">
         <span className="k-title k-title-sm" style={n.readAt ? undefined : { fontWeight: 650 }}>
           {n.title}

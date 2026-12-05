@@ -80,6 +80,10 @@ The owner, of the whole interface: "go through all of it, slowly, and simplify �
 - **A row's picture says what kind of thing it is** (`k-row-icon`): Company → Now's "Needs you" — a shield for an approval, a bubble for a question, a warning for someone stuck — in the colour of how much it matters.
 - **A permission asked** shows who, the command once, and the decision; where it runs and why it asks are folded under *Details*; a high-risk reason stays in view.
 - **Floor plan → Who sits where**: a table is its name (written on it in place), how many sit there, and two small buttons; free seats are quiet, their × only on hover. Changing the plan is an owner's (`/layout/...` needs one): a colleague sees who sits where and no controls, and no *Rooms and furniture* tab (`floorPlanView`, `lib/visitor-panels.ts`).
+- **Inbox → News**: each line starts with a small picture of its kind (`newsPicture`, `lib/inbox.ts`: a speech bubble for a question or a message, a shield for a permission, a warning for someone stuck, a tick for a finished task, a flag for a milestone, a machine for a machine); coloured only for a warning, red when critical, green for good news. The kind is still written at the end.
+- **Settings → Audit log**: the detail is written as words (*employee Noor · reason asleep*), not as JSON, with the target under it; the last column takes the width the others leave and cuts its lines there, so the table no longer scrolls sideways (the whole row is on its tooltip).
+- **Access → Rent**: one line says what renting is; what a rented employee may do is folded under *While an employee is rented*.
+- **Machines**: *Bring in what is running there…* and *Rename* have pictures. The menu line of the floor plan is *Who sits where, the rooms and desks* (it is also what a colleague opens).
 - **Texts were cut** where they explained what the window already shows (Help, Hi-fi, My room, My work, Arcade, the empty states).
 
 ## Several of many

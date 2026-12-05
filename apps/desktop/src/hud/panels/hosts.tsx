@@ -12,6 +12,7 @@ import { Faces, Meter, More, EmptyArt } from './kit.tsx';
 import { OutsideTmux, SshForm, freeEmployeeName, linkActs, useSshLinks, type Link } from './ssh-links.tsx';
 import { ConfirmBox, byName, copyText, fmtDateTime, isLive, onActivate, useTick, type PanelProps } from './company-shared.tsx';
 import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
 
 /**
  * Machines (docs/UI.md is the look, docs/OPERATIONS.md what a machine is): one line per machine says what it is
@@ -393,6 +394,7 @@ function Machine({ host, link, reload, startOpen }: { host: Host; link: Link | n
               <div className="k-actions">
                 {online && can.work(host.id) && (
                   <Button small onClick={() => setDiscover((n) => (n ?? 0) + 1)} title={`Lists the tmux sessions and the Claude Code processes on ${host.name}. Nothing is changed until you attach one.`}>
+                    <Glyph name="download" size={14} />
                     Bring in what is running there…
                   </Button>
                 )}
@@ -407,6 +409,7 @@ function Machine({ host, link, reload, startOpen }: { host: Host; link: Link | n
                       setRenaming(true);
                     }}
                   >
+                    <Glyph name="edit" size={14} />
                     Rename
                   </Button>
                 )}

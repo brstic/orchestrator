@@ -2447,6 +2447,11 @@ input[type='checkbox'].k-switch:focus-visible {
   background: rgba(255, 255, 255, 0.06);
   color: var(--muted);
 }
+.k-row-icon-sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
 .k-row-icon-warn {
   background: color-mix(in srgb, var(--warn) 14%, transparent);
   color: var(--warn);

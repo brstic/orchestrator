@@ -46,7 +46,7 @@ export const ABOUT: Partial<Record<PanelId, string>> = {
   team: 'Hire, talk to and look after your employees',
   people: 'Who may come into the office, and as what',
   map: 'The floor from above — find anybody',
-  office: 'Move walls, rooms and desks',
+  office: 'Who sits where, the rooms and desks',
   hosts: 'The computers your employees run on',
   wall: "Every employee's live screen, side by side",
   vault: 'Passwords and keys employees may use',

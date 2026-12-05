@@ -14,7 +14,7 @@ import { api, apiBlob } from '../../lib/api.ts';
 import { Marked, useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { act, ask } from '../core.tsx';
 import { copyText, onActivate } from './company-shared.tsx';
-import { PickMany, EmptyArt } from './kit.tsx';
+import { PickMany, EmptyArt, More } from './kit.tsx';
 import { Select } from '../select.tsx';
 
 interface Agent {
@@ -477,8 +477,11 @@ export function RentTab() {
   return (
     <div className="k-stack" data-rent-tab>
       <div className="rent-top">
-        <div className="k-text">
-          Rent employees out. A client gets a link, sets a password, and talks to the employees you give them — in a chat at the office's address, never in the office. While rented, an employee works only for that client: in their own folder, with that client's other employees, and only as far as you allow. Your own conversation with them stays yours.
+        <div className="col" style={{ gap: 6 }}>
+          <div className="k-text">A client gets a link and talks to the employees you give them, in a chat at the office's address — never in the office.</div>
+          <More summary="While an employee is rented">
+            <div className="k-text">They work only for that client: in their own folder, with that client's other employees, and only as far as you allow. Your own conversation with them stays yours.</div>
+          </More>
         </div>
         {!creating && (
           <Button variant="primary" onClick={() => (setCreating(true), setLink(null))} data-rent-open-new>

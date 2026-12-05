@@ -70,3 +70,38 @@ export function deliveryWord(status: string): { word: string; tone: 'calm' | 'wa
 export function needLine(n: number): string {
   return n === 0 ? 'Nothing needs you' : `${n} need${n === 1 ? 's' : ''} you`;
 }
+
+/** The small picture at the front of a piece of news: what kind of thing it is, before its words are read. */
+export function newsPicture(kind: string): 'chat' | 'shield' | 'warn' | 'check' | 'flag' | 'machine' | 'branch' | 'eye' | 'user' | 'sprout' | 'bell' | 'x' {
+  switch (kind) {
+    case 'question':
+    case 'mention':
+    case 'message':
+      return 'chat';
+    case 'permission':
+    case 'security':
+      return 'shield';
+    case 'blocked':
+    case 'session_lost':
+      return 'warn';
+    case 'test_failure':
+      return 'x';
+    case 'task_completed':
+      return 'check';
+    case 'milestone':
+      return 'flag';
+    case 'host_disconnected':
+    case 'host_resources':
+      return 'machine';
+    case 'merge_conflict':
+      return 'branch';
+    case 'review':
+      return 'eye';
+    case 'task_assigned':
+      return 'user';
+    case 'improvement':
+      return 'sprout';
+    default:
+      return 'bell';
+  }
+}
