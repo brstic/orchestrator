@@ -3834,6 +3834,16 @@ button.ops-row:hover {
   opacity: 0.5;
   cursor: default;
 }
+/* With an icon: the icon to the left of the title and its line. */
+.choice-icon {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  align-items: start;
+}
+.choice-icon > .k-row-icon {
+  grid-row: span 2;
+}
 .choice-title {
   font-weight: 650;
   font-size: 14px;

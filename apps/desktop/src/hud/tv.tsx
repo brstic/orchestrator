@@ -6,6 +6,7 @@ import { useOffice } from '../lib/store.ts';
 import { clearTvFrame, toAddress, tvBridge, youtubeEmbed, type TvPage } from '../lib/tv.ts';
 import { act, ask } from './core.tsx';
 import { registerPanel } from './panels/index.tsx';
+import { Glyph } from './glyph.tsx';
 
 const FALLBACK: TvSettings = { home: 'https://www.youtube.com/', bookmarks: [] };
 
@@ -162,6 +163,7 @@ function TvSet({ visible }: { visible: boolean }) {
             </>
           )}
           <Button small variant="danger" onClick={off} title="Switch the TV off: the page is closed and the sound stops">
+            <Glyph name="stop" size={12} />
             Turn off
           </Button>
           <Button small variant="ghost" onClick={close} title="Put the TV away. It keeps playing; come back to it at the TV or from the top bar." aria-label="Close and keep playing">

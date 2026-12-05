@@ -6,6 +6,7 @@ import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
+import { Glyph } from '../glyph.tsx';
 
 /** The pod a desk belongs to: desks are named `<pod>-a` … `<pod>-d`. */
 const podOf = (deskId: string): string => deskId.replace(/-[a-z]$/, '');
@@ -106,18 +107,21 @@ function SeatPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
         </div>
       ) : (
         <div className="choices">
-          <button type="button" className="choice" data-choice="hire" onClick={() => open('team', `hire@${arg}`)}>
+          <button type="button" className="choice choice-icon" data-choice="hire" onClick={() => open('team', `hire@${arg}`)}>
+            <span className="k-row-icon"><Glyph name="plus" size={16} /></span>
             <span className="choice-title">Hire someone new for this desk</span>
             <span className="choice-text">A new employee: a Claude Code session that works in a folder {seat ? 'on that computer' : 'on the server'} and takes the work you give it.</span>
           </button>
-          <button type="button" className="choice" data-choice="me" onClick={() => open('team', `me@${arg}`)}>
+          <button type="button" className="choice choice-icon" data-choice="me" onClick={() => open('team', `me@${arg}`)}>
+            <span className="k-row-icon"><Glyph name="user" size={16} /></span>
             <span className="choice-title">Sit here myself</span>
             <span className="choice-text">
               Your own Claude Code at this desk, in a folder {seat ? 'on your computer' : 'on the server'}. You type into it; the office gives it no work.
               {!seat && ' For a folder on your own computer, use a desk in your room: what runs on your computer sits there.'}
             </span>
           </button>
-          <button type="button" className="choice" data-choice="move" onClick={() => setMoving(true)} disabled={people.length === 0}>
+          <button type="button" className="choice choice-icon" data-choice="move" onClick={() => setMoving(true)} disabled={people.length === 0}>
+            <span className="k-row-icon"><Glyph name="users" size={16} /></span>
             <span className="choice-title">Seat someone who already works here</span>
             <span className="choice-text">{people.length === 0 ? 'Nobody else works here yet.' : 'Move a person to this desk. Nothing about their work changes.'}</span>
           </button>
