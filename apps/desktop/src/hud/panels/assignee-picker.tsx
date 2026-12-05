@@ -152,9 +152,11 @@ export function AssigneePicker({
     <div className="ap" ref={box} data-assignee-picker>
       <button type="button" className="ap-button" aria-label={label} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)}>
         {current.appearance ? <Avatar appearance={current.appearance} size={18} /> : current.group === 'person' ? <PersonMark name={current.label} size={18} /> : null}
-        <span className={`truncate ${current.group === 'none' ? 'muted' : ''}`}>{current.label}</span>
+        <span className={`truncate ${current.group === 'none' && !filter ? 'muted' : ''}`}>{current.label}</span>
         <span className="ap-caret" aria-hidden>
-          ▾
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7 10l5 5 5-5" />
+          </svg>
         </span>
       </button>
       {open && (
