@@ -18,8 +18,18 @@ function onAPhone(): boolean {
 
 /** The Rent portal (docs/RENT.md): a client's chat at the office's address — no office around it, and fine on a phone. */
 const portal = /^\/(rent\/?$|r\/[A-Za-z0-9.-]+$)/.test(window.location.pathname);
+/** A website's chat (docs/EMBED.md): in a frame on that website, or at its own address. Nothing of the office around it. */
+const embed = /^\/embed\/[A-Za-z0-9_-]{8,80}\/?$/.test(window.location.pathname);
 
-if (portal) {
+if (embed) {
+  void import('./embed/EmbedChat.tsx').then(({ EmbedChat }) =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <EmbedChat />
+      </StrictMode>,
+    ),
+  );
+} else if (portal) {
   void import('./rent/RentPortal.tsx').then(({ RentPortal }) =>
     createRoot(document.getElementById('root')!).render(
       <StrictMode>

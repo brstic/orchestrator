@@ -564,6 +564,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
           // While answering a client on the Rent portal, the file is for that client's conversation (rent.ts).
           const clientId = eng.rent.clientOfTurn(employee.id);
           const client = eng.rent.active(clientId);
+          // (A website's visitor gets no files: the chat there is words only — docs/EMBED.md.)
+          if (client?.site) return err(`You are answering a visitor of the website ${client.name}: the chat there takes no files. Say it in words, or give a link.`);
           if (client) {
             core.event({ type: 'agent.file_given', source: 'mcp', summary: `${employee.name} gave ${client.name} a file: ${given.name}`, employeeId: employee.id, projectId: employee.projectId, data: { file: given, caption, rentClientId: client.id, quiet: true } });
             return `${given.name} (${size(given.size)}) is in your conversation with ${client.name} on the portal${caption ? `: ${caption}` : ''}. Say in your reply what it is.`;

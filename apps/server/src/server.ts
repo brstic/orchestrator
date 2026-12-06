@@ -13,6 +13,7 @@ import { talkPage, talkSearch, type TalkDeps } from './talk-history.ts';
 import { Telegram } from './telegram.ts';
 import { transcribe, voiceConfig } from './speech.ts';
 import { RentDoor, pageAt } from './rent-door.ts';
+import { EmbedDoor } from './embed-door.ts';
 import { renderContext } from '@orchestrator/contracts';
 import { HiFi, nowPlaying } from './radio.ts';
 import { ArcadeShelf } from './arcade.ts';
@@ -326,6 +327,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const addressOf = (req: FastifyRequest): string => (viaDoor(req) ? String(req.headers['x-forwarded-for'] ?? req.ip) : req.ip);
   const rentDoor = new RentDoor({ engine, guests, address: () => store.kvGet<{ address: string | null }>('sharing', { address: null }).address, addressOf, page: pageAt(opts.uiDir ?? null), log });
   rentDoor.register(app);
+  // ── External Rent: an employee in a chat on a website, by the site's public key (docs/EMBED.md) ──
+  const embedDoor = new EmbedDoor({ engine, addressOf, page: pageAt(opts.uiDir ?? null) });
+  embedDoor.register(app);
 
   app.setErrorHandler((err: any, _req, reply) => {
     if (err instanceof EngineError) return reply.code(err.status).send({ error: err.message });
@@ -341,6 +345,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     reply.header('referrer-policy', 'no-referrer');
     // Nothing of the office is shown in a frame, with one exception: the arcade's console, a page the office's own
     // page frames (docs/ARCADE.md, "The frame"). No other site may frame that one either.
+    // A website's chat is framed by that website (docs/EMBED.md): its page says which sites may, with frame-ancestors.
+    if (reply.getHeader('x-orch-embed')) return void reply.removeHeader('x-orch-embed');
     reply.header('x-frame-options', req.url.split('?')[0] === '/assets/arcade.html' ? 'SAMEORIGIN' : 'DENY');
   });
 
@@ -477,6 +483,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (route === '/healthz' || route === '/mcp' || route === '/ws/agent') return;
     // The Rent portal is made for a phone as much as for a computer: its page, its files and its API.
     if (route === '/rent' || route.startsWith('/rent/') || route.startsWith('/r/') || route.startsWith('/assets/') || route.startsWith('/favicon')) return;
+    // So is a website's chat (docs/EMBED.md): its visitors come on phones too.
+    if (route === '/embed.js' || route.startsWith('/embed/')) return;
     const wantsPage = req.method === 'GET' && !route.startsWith('/api/') && !route.startsWith('/ws/') && !/\.[a-z0-9]{2,5}$/i.test(route);
     void reply.header('cache-control', 'no-store');
     if (wantsPage) return reply.code(403).type('text/html; charset=utf-8').send(phonePage(engine.core.settings.companyName));
@@ -1069,6 +1077,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return { ok: true };
     });
     rentDoor.ownerRoutes(api, actorOf, (req) => whoOf(req).id);
+    embedDoor.ownerRoutes(api, actorOf, (req) => whoOf(req).id, (c) => rentDoor.view(c));
     /** The person behind a request, as the task conversation names them. */
     const personOf = (req: FastifyRequest): { kind: 'owner' | 'member'; id: string | null; name: string } => (whoOf(req).id === 'owner' ? { kind: 'owner', id: null, name: 'The boss' } : { kind: 'member', id: whoOf(req).id, name: whoOf(req).name });
     api.get('/routines', async (req) => engine.routines.list().filter((r) => mayReadRoutine(engine, whoOf(req), r)));

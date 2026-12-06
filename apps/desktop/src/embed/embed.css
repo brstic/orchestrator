@@ -1,0 +1,421 @@
+/* External Rent's chat (docs/EMBED.md): on a website, in a frame — and as the owner's preview in Access → Rent.
+   Everything is under .oe, so nothing here reaches the office's own windows. The site's colour is --oe-accent, the
+   colour that reads on it --oe-ink. */
+
+.oe {
+  --oe-bg: #ffffff;
+  --oe-surface: #f3f4f8;
+  --oe-surface-2: #e9ebf2;
+  --oe-text: #141821;
+  --oe-muted: #687083;
+  --oe-line: rgba(20, 24, 33, 0.09);
+  --oe-shadow: 0 1px 2px rgba(20, 24, 33, 0.06);
+  --oe-radius: 18px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--oe-bg);
+  color: var(--oe-text);
+  font: 14.5px/1.45 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+  overflow: hidden;
+  text-align: left;
+}
+.oe-dark {
+  --oe-bg: #12151d;
+  --oe-surface: #1c2130;
+  --oe-surface-2: #252b3c;
+  --oe-text: #e9ecf3;
+  --oe-muted: #8d96aa;
+  --oe-line: rgba(255, 255, 255, 0.08);
+  --oe-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  color-scheme: dark;
+}
+.oe *,
+.oe *::before,
+.oe *::after {
+  box-sizing: border-box;
+}
+
+/* ── the heading: the site's colour, the employee's face ── */
+.oe-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+  background: linear-gradient(135deg, var(--oe-accent), color-mix(in srgb, var(--oe-accent) 72%, #000));
+  color: var(--oe-ink);
+}
+.oe-face {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--oe-ink) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--oe-ink) 28%, transparent);
+}
+.oe-face-blank {
+  font-weight: 700;
+  opacity: 0.7;
+}
+.oe-dot {
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #2fd27a;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--oe-accent) 80%, #000);
+}
+.oe-dot-rest {
+  background: #f5b83d;
+}
+.oe-dot-off {
+  background: #9aa1b1;
+}
+.oe-head-main {
+  flex: 1;
+  min-width: 0;
+}
+.oe-title {
+  font-weight: 700;
+  font-size: 15.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oe-sub {
+  font-size: 12.5px;
+  opacity: 0.86;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oe-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.oe-x:hover,
+.oe-x:focus-visible {
+  background: color-mix(in srgb, var(--oe-ink) 14%, transparent);
+  opacity: 1;
+  outline: none;
+}
+
+/* ── the conversation ── */
+.oe-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+.oe-ai-note {
+  align-self: center;
+  max-width: 92%;
+  margin: 2px 0 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--oe-surface);
+  color: var(--oe-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+.oe-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  max-width: 100%;
+}
+.oe-row-visitor {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.oe-mini {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--oe-surface);
+}
+.oe-bubble {
+  min-width: 0;
+  max-width: 82%;
+  padding: 9px 13px;
+  border-radius: var(--oe-radius);
+  box-shadow: var(--oe-shadow);
+  overflow-wrap: anywhere;
+}
+.oe-bubble-agent {
+  background: var(--oe-surface);
+  border-bottom-left-radius: 6px;
+}
+.oe-bubble-visitor {
+  background: var(--oe-accent);
+  color: var(--oe-ink);
+  border-bottom-right-radius: 6px;
+}
+.oe-text {
+  white-space: pre-wrap;
+}
+.oe-tick {
+  font-size: 11px;
+  color: var(--oe-muted);
+  padding-right: 4px;
+}
+.oe-tick-bad {
+  color: #e5484d;
+}
+.oe-note {
+  align-self: center;
+  max-width: 90%;
+  color: var(--oe-muted);
+  font-size: 12.5px;
+  text-align: center;
+  padding: 2px 8px;
+}
+.oe-error {
+  align-self: center;
+  max-width: 92%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #e5484d 12%, var(--oe-bg));
+  color: color-mix(in srgb, #e5484d 80%, var(--oe-text));
+  font-size: 12.5px;
+  text-align: center;
+}
+.oe-typing {
+  display: inline-flex;
+  gap: 4px;
+  padding: 13px 14px;
+}
+.oe-typing i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--oe-muted);
+  animation: oe-blink 1.2s infinite ease-in-out;
+}
+.oe-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.oe-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes oe-blink {
+  0%,
+  70%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oe-typing i {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* Markdown in an answer: the office's rules, in this chat's colours. */
+.oe .oe-md {
+  color: inherit;
+}
+.oe .oe-md code {
+  background: var(--oe-surface-2);
+}
+.oe .oe-md pre.md-code {
+  background: var(--oe-surface-2);
+  border-color: var(--oe-line);
+}
+.oe .oe-md a {
+  color: color-mix(in srgb, var(--oe-accent) 75%, var(--oe-text));
+}
+.oe .oe-md blockquote,
+.oe .oe-md h4,
+.oe .oe-md h5,
+.oe .oe-md h6 {
+  color: var(--oe-muted);
+  border-color: var(--oe-line);
+}
+.oe .oe-md th,
+.oe .oe-md td,
+.oe .oe-md hr {
+  border-color: var(--oe-line);
+}
+.oe .oe-md th {
+  background: var(--oe-surface-2);
+}
+.oe .oe-md .md-ref {
+  color: inherit;
+}
+
+/* ── writing ── */
+.oe-compose {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 6px 12px 0;
+  padding: 6px 6px 6px 14px;
+  border-radius: 22px;
+  background: var(--oe-surface);
+  border: 1px solid var(--oe-line);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.oe-compose:focus-within {
+  border-color: color-mix(in srgb, var(--oe-accent) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--oe-accent) 18%, transparent);
+}
+.oe-compose textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--oe-text);
+  font: inherit;
+  /* 16px: a phone does not zoom into it. */
+  font-size: 16px;
+  line-height: 1.35;
+  padding: 7px 0;
+  height: 36px;
+  min-height: 0;
+  max-height: 120px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.oe-compose textarea:focus-visible {
+  outline: none;
+}
+.oe-compose textarea::placeholder {
+  color: var(--oe-muted);
+}
+.oe-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--oe-accent);
+  color: var(--oe-ink);
+  cursor: pointer;
+  transition: transform 0.1s, opacity 0.15s;
+}
+.oe-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.oe-send:not(:disabled):active {
+  transform: scale(0.94);
+}
+.oe-send:focus-visible {
+  outline: 2px solid var(--oe-accent);
+  outline-offset: 2px;
+}
+.oe-foot {
+  flex: none;
+  padding: 6px 12px 9px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--oe-muted);
+}
+
+/* ── the chat at its own address (a link, not a frame): a card on a quiet ground ── */
+html.oe-page,
+html.oe-page body,
+html.oe-page #root {
+  background: transparent;
+  overflow: hidden;
+}
+html.oe-page.oe-page-alone,
+html.oe-page.oe-page-alone body,
+html.oe-page.oe-page-alone #root {
+  background: #eef0f6;
+}
+@media (prefers-color-scheme: dark) {
+  html.oe-page.oe-page-alone,
+  html.oe-page.oe-page-alone body,
+  html.oe-page.oe-page-alone #root {
+    background: #0b0d13;
+  }
+}
+.oe-alone-wrap {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px max(16px, env(safe-area-inset-left, 0px));
+}
+.oe-standalone {
+  width: min(440px, 100%);
+  height: min(720px, 100%);
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(10, 14, 24, 0.22), 0 2px 8px rgba(10, 14, 24, 0.08);
+}
+@media (max-width: 520px) {
+  .oe-alone-wrap {
+    padding: 0;
+  }
+  .oe-standalone {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+}
+
+/* The owner's preview: drawn, not used. */
+.oe-preview {
+  pointer-events: none;
+  user-select: none;
+}
+.oe-preview .oe-x {
+  pointer-events: none;
+}
+
+.oe-missing {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #8a93a6;
+  font: 14px/1.45 system-ui, sans-serif;
+  text-align: center;
+}
+.oe-wait {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--oe-surface);
+}

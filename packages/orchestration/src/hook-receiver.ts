@@ -397,8 +397,10 @@ export class HookReceiver {
     // (What they send off — a command in the background, a helper — may come back in a turn of its own: noted as this turn's.)
     if (employee && payload.hook_event_name === 'PreToolUse') this.eng.rent.toolStarted(employee.id, payload.tool_use_id);
     const rentClientId = employee ? this.eng.rent.clientOfTurn(employee.id) : null;
+    // (A website's visitor too: their answer goes to their own conversation — docs/EMBED.md.)
+    const rentVisitorId = rentClientId && employee ? this.eng.rent.visitorOfTurn(employee.id) : null;
     interp.events.forEach((ev, i) => {
-      const forClient = rentClientId && (ev.type === 'agent.turn_finished' || ev.type === 'agent.prompt_submitted') ? { rentClientId } : {};
+      const forClient = rentClientId && (ev.type === 'agent.turn_finished' || ev.type === 'agent.prompt_submitted') ? { rentClientId, ...(rentVisitorId ? { rentVisitorId } : {}) } : {};
       this.core.event({
         id: `${raw.id}:${i}`,
         ts: raw.ts,

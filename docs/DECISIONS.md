@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-06 — External Rent: an employee on a website is a client of a kind of its own, locked down, for strangers ([EMBED.md](EMBED.md))
+
+The owner asked for a way to put an employee "anywhere on the internet with JavaScript" — a chatbot, or a feature of a new site. Decided while building it (the owner set the goal, not these details):
+- **A website is a Rent client (`RentClient.site`), not a new system.** The fence, the office's tools, whose turn it is, waking and the answer back are already right for Rent; a second path would drift from it.
+- **One employee per website, rented by nobody else, working only there.** The employee is one session and remembers every conversation in it; strangers should not share a session with a client's words or with other work of the office. Another employee is another website.
+- **Locked down at the start** (`RENT_SITE_PERMS`: reads its folder and answers). The owner may switch commands, files, web, vault, memory on — the switches say that strangers ask for it — but **teamwork, files to and fro, office work and approving are never on a website**: nothing a stranger writes reaches other employees or the office's work.
+- **A visitor approves nothing.** Rent clients approve their employee's steps since this morning; a visitor is anonymous, so a request in a visitor's turn goes to the owner and a project manager as ever.
+- **A visitor is a signed token, not an account**: stateless (HMAC over site, visitor and the site's key), so a new key ends every visitor at once and nothing per visitor has to be stored to check one. Kept by the site's own page, since browsers increasingly keep nothing for a frame of another site.
+- **Which websites may show it is enforced by the browser** (`frame-ancestors` on the chat's page, CORS on the API), not by a secret: the key is public by nature (it stands in a page's source). The limits (per visitor per hour, per site per day, new visitors per address) are what hold against abuse.
+- **One turn answers one party.** Found on the way: the Stop hook handed over every waiting message at once, and the turn's answer went to one conversation. Each turn now takes one party's messages (a visitor, a client, or the office); the rest wait.
+
 ## 2026-12-06 — Project managers and clients approve (the owner: "at the top are the OWNER, the PROJECT MANAGER, and the CLIENT who rents an agent")
 
 **Decided by the owner**, in four messages the same evening: "when something has to be approved for an agent, do not

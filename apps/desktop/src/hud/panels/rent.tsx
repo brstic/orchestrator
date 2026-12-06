@@ -16,6 +16,8 @@ import { act, ask } from '../core.tsx';
 import { copyText, onActivate } from './company-shared.tsx';
 import { PickMany, EmptyArt, More } from './kit.tsx';
 import { Select } from '../select.tsx';
+import { SitesView, type SiteRow } from './rent-sites.tsx';
+import { useOffice } from '../../lib/store.ts';
 
 interface Agent {
   employeeId: string;
@@ -45,6 +47,9 @@ interface Client {
   lastLineAt: string | null;
   lines: number;
   agents: Agent[];
+  /** A website, not a person (docs/EMBED.md): shown under Websites. */
+  site?: SiteRow['site'];
+  visitors?: number;
 }
 interface Rentable {
   id: string;
@@ -59,6 +64,8 @@ interface Rentable {
   online?: boolean;
   /** Why this owner cannot rent them out (another member's, or a computer whose app is too old). */
   cannot?: string | null;
+  /** Why they cannot be put on a website (somebody rents them). */
+  cannotSite?: string | null;
 }
 interface RentView {
   address: string | null;
@@ -89,11 +96,11 @@ const PERMS: Array<{ key: keyof RentPerms; label: string; about: string }> = [
 const WIDE = new Set<keyof RentPerms>(['vault', 'memory', 'anywhere', 'autonomous', 'office']);
 const day = (iso: string) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
-/** The permissions of one rented employee as a row of switches. */
-function Perms({ value, onChange, disabled, name }: { value: RentPerms; onChange: (p: RentPerms) => void; disabled?: boolean; name: string }) {
+/** The permissions of one rented employee as a row of switches (`only`: just these — an employee on a website, docs/EMBED.md). */
+export function Perms({ value, onChange, disabled, name, only, about }: { value: RentPerms; onChange: (p: RentPerms) => void; disabled?: boolean; name: string; only?: Array<keyof RentPerms>; about?: Partial<Record<keyof RentPerms, string>> }) {
   return (
     <div className="k-many rent-perms" role="group" aria-label={`What ${name} may do`} data-rent-perms={name}>
-      {PERMS.map((p) => {
+      {PERMS.filter((p) => !only || only.includes(p.key)).map((p) => ({ ...p, about: about?.[p.key] ?? p.about })).map((p) => {
         const on = value[p.key];
         return (
           <button key={p.key} type="button" disabled={disabled} className={`k-toggle ${on ? 'k-toggle-on' : ''} ${WIDE.has(p.key) && on ? 'rent-perm-wide' : ''}`} aria-pressed={on} title={`${p.about}${p.key === 'vault' || p.key === 'memory' ? ' — the whole office’s, not only this client’s' : ''}`} onClick={() => onChange({ ...value, [p.key]: !on })} data-perm={p.key}>
@@ -435,8 +442,37 @@ function EndedRow({ c, focus }: { c: Client; focus: Focus | null }) {
   );
 }
 
+/** Access → Rent: clients who sign in to the portal, and websites the office put an employee on (docs/EMBED.md). */
 export function RentTab() {
+  const [part, setPart] = useState<'clients' | 'sites'>('clients');
   const [view, setView] = useState<RentView | null>(null);
+  const office = useOffice((s) => s.settings?.companyName) || 'Orchestrator';
+  const load = () => api<RentView>('GET', '/rent').then(setView, () => undefined);
+  useEffect(() => {
+    void load();
+    const t = window.setInterval(load, 5000);
+    return () => window.clearInterval(t);
+  }, []);
+  if (!view) return <div className="k-text">Loading…</div>;
+  const sites = view.clients.filter((c) => !!c.site) as unknown as SiteRow[];
+  const people = { ...view, clients: view.clients.filter((c) => !c.site) };
+  return (
+    <div className="k-stack" data-rent-root>
+      <div className="k-filters rent-parts" role="tablist" aria-label="Clients or websites">
+        <button type="button" role="tab" aria-selected={part === 'clients'} className={part === 'clients' ? 'k-filter-on' : ''} onClick={() => setPart('clients')} data-rent-part="clients">
+          Clients <span>{people.clients.filter((c) => !c.revokedAt).length}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={part === 'sites'} className={part === 'sites' ? 'k-filter-on' : ''} onClick={() => setPart('sites')} data-rent-part="sites">
+          Websites <span>{sites.filter((c) => !c.revokedAt).length}</span>
+        </button>
+      </div>
+      {part === 'clients' ? <ClientsView view={people} reload={() => void load()} /> : <SitesView sites={sites} employees={view.employees} address={view.address} office={office} reload={() => void load()} />}
+    </div>
+  );
+}
+
+/** The clients: people who sign in to the Rent portal. */
+function ClientsView({ view, reload }: { view: RentView; reload: () => void }) {
   const [creating, setCreating] = useState(false);
   const [link, setLink] = useState<{ name: string; link: string; expiresAt: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -457,13 +493,7 @@ export function RentTab() {
       gone = true;
     };
   }, [settled]);
-  const load = () => api<RentView>('GET', '/rent').then(setView, () => undefined);
-  useEffect(() => {
-    void load();
-    const t = window.setInterval(load, 5000);
-    return () => window.clearInterval(t);
-  }, []);
-  if (!view) return <div className="k-text">Loading…</div>;
+  const load = async () => reload();
   const words = searchWords(q);
   // (A client whose conversation has the words is shown too: a hit opens it there.)
   const withHits = new Set([...(found?.hits.map((h) => h.clientId) ?? []), ...(focus ? [focus.clientId] : [])]);

@@ -302,6 +302,18 @@ test('the Rent portal is the owners\': what a client writes, what is said back, 
   assert.deepEqual([vera, jovan, mila].map((who) => call(who, 'GET', '/rent')), [true, false, false]);
   assert.equal(call(jovan, 'POST', '/rent/clients', { name: 'x' }), false);
   assert.equal(call(jovan, 'GET', '/rent/clients/c-1/chats/e-shared'), false);
+  // Websites (External Rent, docs/EMBED.md): the owners' too — making one, changing it, its key, who came and what they said.
+  for (const who of [jovan, ana, mila]) {
+    assert.equal(call(who, 'POST', '/rent/sites', { name: 'x' }), false, who.name);
+    assert.equal(call(who, 'PATCH', '/rent/sites/s-1', { paused: true }), false, who.name);
+    assert.equal(call(who, 'POST', '/rent/sites/s-1/key', {}), false, who.name);
+    assert.equal(call(who, 'GET', '/rent/sites/s-1/visitors'), false, who.name);
+    assert.equal(call(who, 'GET', '/rent/sites/s-1/visitors/v-1'), false, who.name);
+  }
+  assert.equal(call(vera, 'GET', '/rent/sites/s-1/visitors'), true);
+  // What a website's visitor writes, and its answer, are the owners' as a client's are.
+  const visitorTurn = ev('agent.turn_finished', { lastMessage: 'for a visitor', rentClientId: 's-1', rentVisitorId: 'v-1' });
+  assert.deepEqual([vera, jovan, mila].map((who) => !!eventFor(engine, who, visitorTurn)), [true, false, false]);
 });
 
 test('a colleague remembered in the office: everybody sees it; only an owner puts it up, changes it or takes it down (docs/MEMORIAL.md)', () => {

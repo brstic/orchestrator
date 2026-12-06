@@ -1070,14 +1070,16 @@ export class Comms {
   // ─────────────────────────── messages ────────────────────────────
 
   /** `returned`: it is handed to the recipient as the result of a tool call of theirs that is waiting for it, so nothing is typed into their terminal. */
-  sendMessage(input: { from: Message['from']; fromOwner?: boolean; toEmployeeId: string; body: string; kind?: MessageKind; wake?: boolean; taskId?: string | null; threadId?: string | null; routineId?: string | null; returned?: boolean; files?: Message['files']; said?: string; channel?: Message['channel']; chat?: string; clientId?: string }): Message {
+  sendMessage(input: { from: Message['from']; fromOwner?: boolean; toEmployeeId: string; body: string; kind?: MessageKind; wake?: boolean; taskId?: string | null; threadId?: string | null; routineId?: string | null; returned?: boolean; files?: Message['files']; said?: string; channel?: Message['channel']; chat?: string; clientId?: string; visitorId?: string }): Message {
     const to = this.core.employees.require(input.toEmployeeId);
-    // A credential somebody wrote into a message goes to the vault; the message goes on with its name there.
-    const body = input.from.kind === 'system' || input.kind === 'system' ? input.body : this.eng.vault.capture(input.body, input.from.kind === 'employee' ? { kind: 'employee', id: input.from.id, name: input.from.name.replace(/ \(.*\)$/, '') } : { kind: 'owner', id: null, name: input.from.name.replace(/ \(.*\)$/, '') }, [to.name]).text;
+    // A credential somebody wrote into a message goes to the vault; the message goes on with its name there. (Not a
+    // stranger's on a website, docs/EMBED.md: what they paste is not the office's to keep.)
+    const stranger = !!input.visitorId;
+    const body = stranger || input.from.kind === 'system' || input.kind === 'system' ? input.body : this.eng.vault.capture(input.body, input.from.kind === 'employee' ? { kind: 'employee', id: input.from.id, name: input.from.name.replace(/ \(.*\)$/, '') } : { kind: 'owner', id: null, name: input.from.name.replace(/ \(.*\)$/, '') }, [to.name]).text;
     // What the person said, as a window shows it, is the same words: a credential in it goes the same way (a value
     // already taken from the body is replaced by the name it got there). Kept as written, it stood in the stored
     // message and in every window's state while the body beside it had only the name.
-    const said = input.said === undefined || input.from.kind === 'system' || input.kind === 'system' ? input.said : this.eng.vault.capture(input.said, input.from.kind === 'employee' ? { kind: 'employee', id: input.from.id, name: input.from.name.replace(/ \(.*\)$/, '') } : { kind: 'owner', id: null, name: input.from.name.replace(/ \(.*\)$/, '') }, [to.name]).text;
+    const said = input.said === undefined || stranger || input.from.kind === 'system' || input.kind === 'system' ? input.said : this.eng.vault.capture(input.said, input.from.kind === 'employee' ? { kind: 'employee', id: input.from.id, name: input.from.name.replace(/ \(.*\)$/, '') } : { kind: 'owner', id: null, name: input.from.name.replace(/ \(.*\)$/, '') }, [to.name]).text;
     input = { ...input, body, ...(said === undefined ? {} : { said }) };
     const msg: Message = {
       id: newId(),
@@ -1097,18 +1099,19 @@ export class Comms {
       ...(input.fromOwner ? { fromOwner: true } : {}),
       ...(input.chat ? { chat: input.chat } : {}),
       ...(input.clientId ? { clientId: input.clientId } : {}),
+      ...(input.clientId && input.visitorId ? { visitorId: input.visitorId } : {}),
     };
     this.core.put('message', msg);
     this.core.event({
       type: 'agent.message',
       source: input.from.kind === 'owner' ? 'owner' : input.from.kind === 'employee' ? 'mcp' : 'server',
       // (A client of the Rent portal: their words stay in their conversation, not in the office's feed — rent.ts.)
-      summary: msg.channel === 'rent' ? `${input.from.name.replace(/ \(.*\)$/, '')} wrote to ${to.name} on the Rent portal` : `${input.from.name} → ${to.name}: ${truncate(input.body, 120)}`,
+      summary: msg.channel === 'rent' ? (msg.visitorId ? `${input.from.name} wrote to ${to.name}` : `${input.from.name.replace(/ \(.*\)$/, '')} wrote to ${to.name} on the Rent portal`) : `${input.from.name} → ${to.name}: ${truncate(input.body, 120)}`,
       employeeId: input.from.kind === 'employee' ? input.from.id : to.id,
       taskId: msg.taskId,
       projectId: to.projectId,
       correlationId: msg.threadId ?? msg.id,
-      data: { messageId: msg.id, toEmployeeId: to.id, fromEmployeeId: input.from.kind === 'employee' ? input.from.id : null, kind: msg.kind, ...(msg.routineId ? { routineId: msg.routineId } : {}), ...(msg.channel === 'rent' ? { rentClientId: msg.clientId, quiet: true } : {}) },
+      data: { messageId: msg.id, toEmployeeId: to.id, fromEmployeeId: input.from.kind === 'employee' ? input.from.id : null, kind: msg.kind, ...(msg.routineId ? { routineId: msg.routineId } : {}), ...(msg.channel === 'rent' ? { rentClientId: msg.clientId, ...(msg.visitorId ? { rentVisitorId: msg.visitorId } : {}), quiet: true } : {}) },
     });
     if (!input.returned) this.enqueueMessage(msg, true, !!input.wake);
     // A message that reads as a standing rule ("don't…", "from now on…") is kept as a lesson candidate.
@@ -1406,6 +1409,7 @@ export class Comms {
     if (d.ref.kind === 'message') {
       const m = this.core.messages.get(d.ref.id);
       if (m?.kind === 'collab_request' && this.core.collabs.get(m.threadId)?.waited) return `a request from ${m.from.name}, who is waiting for the answer`;
+      if (m?.channel === 'rent' && m.visitorId) return `a visitor's message on the website ${this.eng.rent.get(m.clientId ?? '')?.name ?? ''}`.trimEnd();
       if (m?.channel === 'rent') return `a message from ${this.eng.rent.get(m.clientId ?? '')?.name ?? 'a client'} on the Rent portal`;
       return m?.routineId ? 'a routine that was due' : `a message from ${m?.from.kind === 'owner' ? 'the boss' : (m?.from.name ?? 'a teammate')}`;
     }
@@ -1648,7 +1652,11 @@ export class Comms {
     const session = this.core.runningSessionOf(employeeId);
     if (!list?.length || !session) return null;
     if (this.core.gateway.isHumanControlled(session.id) || this.core.gateway.isPaused(session.id)) return null;
-    const batch = list.splice(0, list.length);
+    // One turn answers one party (rent.ts, "whose turn"): a client's or a website visitor's message is not handed over
+    // in the same turn as somebody else's — the answer would go to only one of them. The rest waits for the next turn.
+    const first = this.partyOf(list[0]!);
+    const batch = list.filter((d) => this.partyOf(d) === first);
+    for (const d of batch) list.splice(list.indexOf(d), 1);
     for (const d of batch) {
       d.attempts++;
       d.sentAt = Date.now();
@@ -1658,6 +1666,13 @@ export class Comms {
     }
     this.stopBatches.set(requestId, batch);
     return batch.map((d) => d.text).join('\n\n---\n\n');
+  }
+
+  /** Whose answer a delivery asks for: a client of the Rent portal, a website's visitor (`client:visitor`), or null (the office). */
+  private partyOf(d: Delivery): string | null {
+    if (d.ref.kind !== 'message') return null;
+    const m = this.core.messages.get(d.ref.id);
+    return m?.channel === 'rent' && m.clientId ? (m.visitorId ? `${m.clientId}:${m.visitorId}` : m.clientId) : null;
   }
 
   private requeue(d: Delivery): void {

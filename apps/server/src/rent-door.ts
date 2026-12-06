@@ -93,6 +93,8 @@ export class RentDoor {
       hasPassword: this.logins.has(c.id),
       inviteExpiresAt: c.revokedAt ? null : this.invites.expiresAtOf(c.id),
       ...e.rent.summary(c),
+      // (A website: how many came, and the snippet's key — docs/EMBED.md.)
+      ...(c.site ? { visitors: e.rent.visitors(c.id).length } : {}),
       agents: c.rentals.map((r) => {
         const emp = e.core.employees.get(r.employeeId);
         // (Also rented to others: they work under the widest switches of their clients — RENT.md.)
@@ -304,6 +306,8 @@ export class RentDoor {
             mine: !!engine.hosts.memberOfHost(e.hostId),
             online: !!e.hostId && engine.core.agents.isOnline(e.hostId),
             cannot: engine.rent.rentable(e, me),
+            // (Put on a website, docs/EMBED.md: only somebody nobody rents.)
+            cannotSite: engine.rent.rentable(e, me, null, true),
           })),
       };
     };
@@ -333,7 +337,8 @@ export class RentDoor {
     // (A POST, as the client's: what is looked for is not put in an address.)
     api.post('/rent/search', { bodyLimit: 4096 }, async (req) => {
       const q = (req.body ?? {}) as Record<string, string>;
-      const clients = q.client ? [engine.rent.get(String(q.client))].filter((c): c is RentClient => !!c) : engine.rent.list();
+      // (Websites' visitors only when a website is asked for: the clients' search is about clients — docs/EMBED.md.)
+      const clients = q.client ? [engine.rent.get(String(q.client))].filter((c): c is RentClient => !!c) : engine.rent.list().filter((c) => !c.site);
       if (q.client && !clients.length) throw new EngineError('unknown client', 404);
       const limit = Math.max(1, Math.min(200, Number(q.limit) || 60));
       let words: string[] = [];

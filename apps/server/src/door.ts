@@ -34,7 +34,7 @@ export interface DoorStatus {
 
 /** What may pass. Everything else is answered 404 at the door. */
 // `/mcp` is how a worker on a member's own computer talks to the office; it answers only to a session's own token.
-const ALLOWED = [/^\/$/, /^\/index\.html$/, /^\/assets\/[A-Za-z0-9._-]+$/, /^\/favicon\.[a-z]+$/, /^\/healthz$/, /^\/api\/[^?#]*$/, /^\/mcp$/, /^\/knock(\/[A-Za-z0-9-]{1,64})?$/, /^\/join(\/[A-Za-z0-9.-]{1,80})?$/, /^\/login$/, /^\/rent(\/[^?#]*)?$/, /^\/r\/[A-Za-z0-9.-]{1,80}$/, /^\/view\/[A-Za-z0-9_-]{20,64}\/[^/?#]{1,300}$/];
+const ALLOWED = [/^\/$/, /^\/index\.html$/, /^\/assets\/[A-Za-z0-9._-]+$/, /^\/favicon\.[a-z]+$/, /^\/healthz$/, /^\/api\/[^?#]*$/, /^\/mcp$/, /^\/knock(\/[A-Za-z0-9-]{1,64})?$/, /^\/join(\/[A-Za-z0-9.-]{1,80})?$/, /^\/login$/, /^\/rent(\/[^?#]*)?$/, /^\/embed\.js$/, /^\/embed\/[A-Za-z0-9_-]{8,80}$/, /^\/embed\/v1\/[A-Za-z0-9_-]{8,80}\/(config|visitors|chat|visitor)$/, /^\/r\/[A-Za-z0-9.-]{1,80}$/, /^\/view\/[A-Za-z0-9_-]{20,64}\/[^/?#]{1,300}$/];
 /** May this path be asked for through the door? */
 export function doorAllows(pathname: string): boolean {
   return ALLOWED.some((re) => re.test(pathname)) && !pathname.includes('..');

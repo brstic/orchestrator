@@ -1098,6 +1098,8 @@ export interface Message {
   channel?: 'telegram' | 'rent';
   /** The client who wrote it on the Rent portal. */
   clientId?: ID;
+  /** A visitor of a website the client is (External Rent, `docs/EMBED.md`): which visitor wrote it. */
+  visitorId?: ID;
   /** The Telegram group it came from (its title); none for a private chat. */
   chat?: string;
 }
@@ -1145,6 +1147,11 @@ export interface RentPerms {
 
 export const RENT_PERMS_DEFAULT: RentPerms = { commands: true, edit: true, web: true, teamwork: true, files: true, vault: false, memory: false, anywhere: false, autonomous: false, office: false, approve: true };
 export const RENT_PERM_KEYS = Object.keys(RENT_PERMS_DEFAULT) as Array<keyof RentPerms>;
+/**
+ * An employee on a website talks to strangers (`docs/EMBED.md`): it starts with nothing but reading its own folder and
+ * answering. The owner may switch more on; a visitor never approves anything.
+ */
+export const RENT_SITE_PERMS: RentPerms = { commands: false, edit: false, web: false, teamwork: false, files: false, vault: false, memory: false, anywhere: false, autonomous: false, office: false, approve: false };
 
 export interface Rental {
   employeeId: ID;
@@ -1165,6 +1172,55 @@ export interface RentClient {
   revokedAt: ISODate | null;
   lastSeenAt: ISODate | null;
   rentals: Rental[];
+  /**
+   * A website, not a person (External Rent, `docs/EMBED.md`): the office put the employee it rents into a chat on that
+   * site, and anybody who visits it talks to them — each visitor in a conversation of their own. Nobody signs in.
+   */
+  site?: RentSite | null;
+}
+
+/** A website the office put an employee on (`docs/EMBED.md`): how the chat looks there, where it may be shown, and its limits. */
+export interface RentSite {
+  /** The public key the snippet carries (`orch_pk_…`). A new one cuts every page and visitor off the old one. */
+  key: string;
+  /** The websites that may show it, as origins (`https://shop.example.com`); `*`: any. The browser enforces it (frame-ancestors). */
+  origins: string[];
+  /** What the employee is there for, in the owner's words: told to them with every visitor's message. */
+  brief: string;
+  /** The chat's heading on the site ("Ask Kira"). */
+  title: string;
+  /** The first words a visitor sees, from the employee. */
+  greeting: string;
+  /** The chat's colour (`#rrggbb`). */
+  color: string;
+  /** Where the round button sits. */
+  position: 'right' | 'left';
+  /** Dark, light, or as the visitor's device is. */
+  theme: 'dark' | 'light' | 'auto';
+  /** Words beside the round button ('' — only the button). */
+  launcher: string;
+  /** How many messages one visitor may send in an hour. */
+  perVisitorHour: number;
+  /** How many messages every visitor together may send in a day. */
+  perDay: number;
+  /** Paused: the chat says it is closed for now; nothing reaches the employee. */
+  paused: boolean;
+}
+
+/** Somebody who came to a website's chat (`docs/EMBED.md`). Anonymous: an id their browser keeps, and what they said. */
+export interface RentVisitor {
+  id: ID;
+  clientId: ID;
+  createdAt: ISODate;
+  lastSeenAt: ISODate;
+  /** The website they came from (its origin), and the page. */
+  origin: string | null;
+  page: string | null;
+  /** A name, if they gave one. */
+  name: string | null;
+  /** How many lines their conversation has, and when the last one was. */
+  lines: number;
+  lastLineAt: ISODate | null;
 }
 
 /** One line of a conversation on the Rent portal. */
@@ -1179,6 +1235,8 @@ export interface RentLine {
   /** The office's message that carried a client's line to the employee (for its delivery state). */
   messageId?: ID;
   files?: SaidFile[];
+  /** On a website (`docs/EMBED.md`): the visitor whose conversation it is. */
+  visitorId?: ID;
 }
 
 /** The limits of what a rented employee reaches on its machine (`LaunchSpec.fence`). */

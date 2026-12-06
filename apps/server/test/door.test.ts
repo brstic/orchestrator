@@ -10,3 +10,12 @@ test("a page employees made opens through the door too (the owner's app comes in
   assert.equal(doorAllows('/api/state'), true);
   assert.equal(doorAllows('/server-status'), false);
 });
+
+test("a website's chat passes the door (docs/EMBED.md): the loader, the chat's page, its API — nothing else under /embed", () => {
+  assert.equal(doorAllows('/embed.js'), true);
+  assert.equal(doorAllows('/embed/orch_pk_j7HwDe8iuYIfkXxxSREIUASe'), true);
+  for (const p of ['config', 'visitors', 'chat', 'visitor']) assert.equal(doorAllows(`/embed/v1/orch_pk_j7HwDe8iuYIfkXxxSREIUASe/${p}`), true, p);
+  assert.equal(doorAllows('/embed/v1/orch_pk_j7HwDe8iuYIfkXxxSREIUASe/other'), false);
+  assert.equal(doorAllows('/embed/v1/orch_pk_x/../../api/state'), false);
+  assert.equal(doorAllows('/embed/a/b'), false);
+});
