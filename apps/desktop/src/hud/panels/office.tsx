@@ -349,7 +349,7 @@ function OfficePanel({ arg, onClose }: { arg: string | null; onClose: () => void
             {view.arrange && (
             <div className="row">
               <Button disabled={!capacity.data?.freePodSlots} onClick={() => act(() => api('POST', '/layout/pods', {}), 'Four more desks were added').then(refresh)}>
-                Add a table of four desks
+                <Glyph name="plus" size={14} /> Add a table of four desks
               </Button>
               <span className="small muted">{capacity.data?.freePodSlots ? `Room for ${capacity.data.freePodSlots} more on the engineering floor.` : 'The engineering floor is full.'} In the office you can also right-click someone → Move to another desk.</span>
             </div>

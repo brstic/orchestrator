@@ -180,36 +180,37 @@ export function TopBar() {
       </div>
       <CameraMenu />
       <div className="grow" />
-      {s.radio.stationId && (
-        <div className="glass pillbar radio-mini">
-          <button className="pill" onClick={() => s.openPanel('radio')} title={s.radio.nowPlaying ? `${s.radio.name} — ${s.radio.nowPlaying}` : (s.radio.name ?? 'Radio')}>
-            <span className={`radio-eq ${s.radio.status === 'playing' ? 'radio-eq-on' : ''}`} aria-hidden>
-              <i />
-              <i />
-              <i />
+      {/* What plays in the office — the hi-fi and the TV — in one bar: each its name, then its own buttons. */}
+      {(s.radio.stationId || (s.tv.on && s.panel !== 'tv')) && (
+        <div className="glass pillbar playing-bar">
+          {s.radio.stationId && (
+            <span className="radio-mini">
+              <button className="pill" onClick={() => s.openPanel('radio')} title={s.radio.nowPlaying ? `${s.radio.name} — ${s.radio.nowPlaying}` : (s.radio.name ?? 'Radio')}>
+                <span className={`radio-eq ${s.radio.status === 'playing' ? 'radio-eq-on' : ''}`} aria-hidden>
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span className="truncate" style={{ maxWidth: 190 }}>
+                  {s.radio.status === 'loading' ? 'Tuning in…' : s.radio.status === 'error' ? 'Radio: cannot play' : (s.radio.nowPlaying ?? s.radio.name)}
+                </span>
+              </button>
+              <RadioPillButtons />
             </span>
-            <span className="truncate" style={{ maxWidth: 190 }}>
-              {s.radio.status === 'loading' ? 'Tuning in…' : s.radio.status === 'error' ? 'Radio: cannot play' : (s.radio.nowPlaying ?? s.radio.name)}
+          )}
+          {s.tv.on && s.panel !== 'tv' && (
+            <span className="tv-mini">
+              <button className="pill" onClick={() => s.openPanel('tv')} title={s.tv.page ? `${s.tv.page.title} — ${s.tv.page.url}` : 'The TV is on'}>
+                <Glyph name="monitor" className={s.tv.page?.audible ? '' : 'faint'} />
+                <span className="truncate" style={{ maxWidth: 190 }}>
+                  TV · {s.tv.page?.title || 'on'}
+                </span>
+              </button>
+              <button className="pill" onClick={() => s.tvOff()} title="Turn the TV off" aria-label="Turn the TV off">
+                <Glyph name="stop" size={12} />
+              </button>
             </span>
-          </button>
-          <RadioPillButtons />
-        </div>
-      )}
-      {s.tv.on && s.panel !== 'tv' && (
-        <div className="glass pillbar radio-mini">
-          <button className="pill" onClick={() => s.openPanel('tv')} title={s.tv.page ? `${s.tv.page.title} — ${s.tv.page.url}` : 'The TV is on'}>
-            <span className={`radio-eq ${s.tv.page?.audible ? 'radio-eq-on' : ''}`} aria-hidden>
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="truncate" style={{ maxWidth: 190 }}>
-              TV · {s.tv.page?.title || 'on'}
-            </span>
-          </button>
-          <button className="pill" onClick={() => s.tvOff()} title="Turn the TV off" aria-label="Turn the TV off">
-            ■
-          </button>
+          )}
         </div>
       )}
       {/* Who is here, who works, what needs you, and telling the office what to do: one bar, a picture before each. */}

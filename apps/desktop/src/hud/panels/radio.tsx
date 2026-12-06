@@ -199,7 +199,9 @@ function RadioPanel({ onClose }: { arg: string | null; onClose: () => void }) {
             </form>
           ) : (
             <div className="row">
-              <Button onClick={() => setAdding(true)}>Add a station</Button>
+              <Button onClick={() => setAdding(true)}>
+                <Glyph name="plus" size={14} /> Add a station
+              </Button>
             </div>
           ))}
         {maySwitch && !can.admin && <div className="small faint">Only an owner of the office adds or removes stations.</div>}

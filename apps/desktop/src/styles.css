@@ -4387,3 +4387,16 @@ button.ops-row:hover {
 .warn-text {
   color: var(--warn);
 }
+
+/* The top bar's bar of what plays (hi-fi, TV): each part keeps its buttons together, a thin line between the two. */
+.playing-bar .radio-mini,
+.playing-bar .tv-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+.playing-bar .radio-mini + .tv-mini {
+  border-left: 1px solid var(--line);
+  padding-left: 4px;
+  margin-left: 2px;
+}

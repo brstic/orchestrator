@@ -2,6 +2,7 @@ import { may } from '../lib/access.ts';
 import { usePrefs } from '../lib/prefs.ts';
 import { retune, setRadioMuted, stopHiFi } from '../lib/radio.ts';
 import { useOffice } from '../lib/store.ts';
+import { Glyph } from './glyph.tsx';
 
 /**
  * The buttons of the hi-fi pill in the top bar. Everyone can switch their own copy off and on; only those who
@@ -24,7 +25,7 @@ export function RadioPillButtons() {
       </button>
       {may(me, 'work', null) && (
         <button className="pill" onClick={() => void stopHiFi().catch((e) => useOffice.getState().toast((e as Error).message, 'error'))} title="Stop the hi-fi for everyone in the office" aria-label="Stop the hi-fi for everyone">
-          ■
+          <Glyph name="stop" size={12} />
         </button>
       )}
     </>
