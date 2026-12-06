@@ -36,6 +36,16 @@
   grid-template-columns: 330px minmax(0, 1fr);
   height: min(700px, calc(100vh - 190px));
 }
+/* Nothing kept yet: only the empty page (or the form for the first one), as tall as it is. */
+.vt.k-split.k-split-alone {
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+  min-height: 340px;
+  max-height: calc(100vh - 190px);
+}
+.vt.k-split-alone .vt-empty {
+  padding: 36px 32px;
+}
 .vt-side {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0));
 }

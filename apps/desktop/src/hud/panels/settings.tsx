@@ -79,29 +79,50 @@ function Choice<T extends string>({ name, value, current, onPick, title, childre
   );
 }
 
-function CompanySection({ settings }: { settings: OwnerSettings }) {
+function CompanySection({ settings, readOnly = false }: { settings: OwnerSettings; /** a colleague: shown as they are, nothing to save */ readOnly?: boolean }) {
   const [companyName, setCompanyName] = useState(settings.companyName);
   const [ownerName, setOwnerName] = useState(settings.ownerName);
-  const dirty = companyName.trim() !== settings.companyName || ownerName.trim() !== settings.ownerName;
+  const changed = [companyName.trim() !== settings.companyName && 'company name', ownerName.trim() !== settings.ownerName && 'your name'].filter(Boolean) as string[];
+  const dirty = changed.length > 0;
   return (
     <form
       className="col"
-      style={{ gap: 12, maxWidth: 640 }}
+      style={{ gap: 12, maxWidth: 720 }}
       onSubmit={(ev) => {
         ev.preventDefault();
         if (dirty) void save({ companyName: companyName.trim(), ownerName: ownerName.trim() });
       }}
     >
-      <Field label="Company name" hint="Shown in the top bar and in the CEO office.">
-        <input value={companyName} onChange={(ev) => setCompanyName(ev.target.value)} />
-      </Field>
-      <Field label="Your name">
-        <input value={ownerName} onChange={(ev) => setOwnerName(ev.target.value)} />
-      </Field>
-      <div className="row">
+      {/* The two names side by side, and under them the same bar that saves an employee's settings. */}
+      <div className="k-label">Names</div>
+      <div className="grid2">
+        <Field label="Company name" hint="Shown in the top bar and in the CEO office.">
+          <input value={companyName} onChange={(ev) => setCompanyName(ev.target.value)} />
+        </Field>
+        <Field label={readOnly ? "The owner's name" : 'Your name'} hint={readOnly ? undefined : 'How employees and colleagues see you.'}>
+          <input value={ownerName} onChange={(ev) => setOwnerName(ev.target.value)} />
+        </Field>
+      </div>
+      {!readOnly && <div className="k-savebar" data-company-save>
+        <div className="pf-save-note">{dirty ? `Unsaved: ${changed.join(', ')}.` : 'Nothing is changed.'}</div>
+        <Button
+          variant="ghost"
+          className="k-quiet"
+          type="button"
+          disabled={!dirty}
+          onClick={() => {
+            setCompanyName(settings.companyName);
+            setOwnerName(settings.ownerName);
+          }}
+        >
+          Discard
+        </Button>
         <Button variant="primary" type="submit" disabled={!dirty || !companyName.trim()}>
           Save
         </Button>
+      </div>}
+      <div className="k-label" style={{ marginTop: 8 }}>
+        For the whole office
       </div>
       <Toggle checked={settings.gamification} onChange={(gamification) => void save({ gamification })} title="XP, levels and milestones">
         Employees earn XP and levels, and the company reaches milestones that unlock things for the office — only for work that was checked. A level is a record of delivered work; it changes nothing about how work is handed out.
@@ -902,7 +923,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
           {current.group === 'office' && (
             // A disabled fieldset switches off every control inside it at once.
             <fieldset className="pc-plain" disabled={readOnly}>
-              {section === 'company' && <CompanySection settings={settings} />}
+              {section === 'company' && <CompanySection settings={settings} readOnly={readOnly} />}
               {section === 'surroundings' && <SurroundingsSection settings={settings} />}
               {section === 'improve' && <ImproveSection settings={settings} />}
               {section === 'workers' && (

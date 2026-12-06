@@ -97,7 +97,7 @@ function ReportsPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
       title="Reports"
       subtitle={`What employees wrote for you${scopeLabel ? ` · only ${scopeLabel}` : ''}`}
       onClose={onClose}
-      width={1160}
+      width={all.length ? 1160 : 720}
       flush
       actions={
         visitor || asking ? undefined : (
@@ -107,9 +107,9 @@ function ReportsPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
         )
       }
     >
-      <div className="k-split" data-reports>
-        <aside className="k-split-side">
-          {all.length === 0 && <div className="small faint" style={{ padding: '16px 20px' }}>No reports yet.</div>}
+      {/* Nothing written yet: no list at the side to say so a second time — the window is only its empty page. */}
+      <div className={`k-split ${all.length ? '' : 'k-split-alone'}`} data-reports>
+        {all.length > 0 && <aside className="k-split-side">
           {all.length > 0 && (
             <div className="k-split-tools">
               <input className="k-find" type="search" aria-label="Search reports" placeholder="Find by a word in it, or by who wrote it…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -158,7 +158,7 @@ function ReportsPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
               </div>
             ))}
           </div>
-        </aside>
+        </aside>}
         <div className="k-split-main">
           {asking && (
             <div style={{ padding: '20px 24px 0' }}>

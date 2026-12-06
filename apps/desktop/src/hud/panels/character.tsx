@@ -6,6 +6,7 @@
  */
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import * as THREE from 'three';
 import { FACIAL_HAIR, HAIR_STYLES, OUTFITS, cleanAppearance, DEFAULT_LOOK, type Appearance, type FacialHair, type HairStyle, type Outfit } from '@orchestrator/contracts';
 import { Character, IRIS, Model, defaultLook, filledLook, taskChair, type Motion, type PoseName } from '@orchestrator/office-3d/parts';
@@ -15,6 +16,7 @@ import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import './character.css';
+import { Glyph } from '../glyph.tsx';
 
 type Tab = 'body' | 'face' | 'hair' | 'clothes' | 'extras';
 type Preview = 'stand' | 'walk' | 'wave' | 'sit';
@@ -214,12 +216,12 @@ function CharacterPanel({ onClose }: { arg: string | null; onClose: () => void }
     }
   };
 
-  const tabs: Array<{ id: Tab; label: string }> = [
-    { id: 'body', label: 'Body' },
-    { id: 'face', label: 'Face' },
-    { id: 'hair', label: 'Hair' },
-    { id: 'clothes', label: 'Clothes' },
-    { id: 'extras', label: 'Extras' },
+  const tabs: Array<{ id: Tab; label: string; icon: ReactNode }> = [
+    { id: 'body', label: 'Body', icon: <Glyph name="user" size={14} /> },
+    { id: 'face', label: 'Face', icon: <Glyph name="face" size={14} /> },
+    { id: 'hair', label: 'Hair', icon: <Glyph name="hair" size={14} /> },
+    { id: 'clothes', label: 'Clothes', icon: <Glyph name="shirt" size={14} /> },
+    { id: 'extras', label: 'Extras', icon: <Glyph name="sparkle" size={14} /> },
   ];
 
   return (

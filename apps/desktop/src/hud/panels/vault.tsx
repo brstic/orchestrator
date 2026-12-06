@@ -133,6 +133,8 @@ function VaultPanel({ onClose }: { arg: string | null; onClose: () => void }) {
   }
 
   const all = entries ?? [];
+  // Nothing kept yet (once it has opened): the window is only its empty page, with no list at the side.
+  const empty = entries !== null && all.length === 0;
   const run = async <T,>(fn: () => Promise<T>, ok?: string) => {
     setBusy(true);
     const res = await act(fn, ok);
@@ -171,7 +173,7 @@ function VaultPanel({ onClose }: { arg: string | null; onClose: () => void }) {
       subtitle={all.length ? `${all.length} credential${all.length === 1 ? '' : 's'} under lock · taken out ${used} time${used === 1 ? '' : 's'}` : "The office's passwords, tokens and keys"}
       lead={<VaultDoor />}
       onClose={onClose}
-      width={1100}
+      width={empty ? 720 : 1100}
       actions={
         mode === 'add' ? undefined : (
           <Button variant="primary" onClick={() => (putAway(), setMode('add'))}>
@@ -180,8 +182,9 @@ function VaultPanel({ onClose }: { arg: string | null; onClose: () => void }) {
         )
       }
     >
-      <div className="k-split vt" data-vault-window>
-        <aside className="k-split-side vt-side">
+      {/* Nothing kept yet: no list at the side to say so a second time — the window is only its empty page. */}
+      <div className={`k-split vt ${empty ? 'k-split-alone' : ''}`} data-vault-window>
+        {!empty && <aside className="k-split-side vt-side">
           <div className="k-split-tools">
             <input
               className="k-find"
@@ -243,7 +246,7 @@ function VaultPanel({ onClose }: { arg: string | null; onClose: () => void }) {
               ))
             )}
           </div>
-        </aside>
+        </aside>}
 
         <section className="k-split-main vt-main">
           {mode === 'add' ? (

@@ -198,6 +198,9 @@ async function scenario() {
       const box = await js(`(() => { const w = document.querySelector('.win'); const b = w.getBoundingClientRect(); return { kit: w.classList.contains('win-kit'), top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), h: innerHeight, w: innerWidth }; })()`);
       if (!box.kit) throw new Error(`the ${panel} window is not in the frame the others wear`);
       if (box.top < 0 || box.left < 0 || box.bottom > box.h || box.right > box.w) throw new Error(`the ${panel} window leaves the screen: ${JSON.stringify(box)}`);
+      // An empty window says so once: no side list next to its empty page (Reports with nothing written, Meetings with none).
+      const twice = await js(`(() => { const w = document.querySelector('.win'); const empty = /Nothing has been written yet/.test(w.textContent) || (${JSON.stringify(panel)} === 'meetings' && !Object.keys(window.__t.store().meetings).length); return empty && !!w.querySelector('.k-split-side, .split-side'); })()`);
+      if (twice) throw new Error(`the ${panel} window is empty and still has a list at its side`);
       await clickText('✕');
       await waitFor(`!document.querySelector('.win')`, 5000);
       return title;
@@ -1333,7 +1336,8 @@ async function scenario() {
 
   await step('Meetings: a meeting started from the form runs to a recorded decision', async () => {
     await open('meetings');
-    await clickText('New meeting');
+    // (With no meeting yet the window is only the form for the first one; otherwise New meeting opens it.)
+    if (await js(`!!window.__t.byText('New meeting')`)) await clickText('New meeting');
     await type(`window.__t.field('Topic')`, ctx.meetingTopic);
     // Participants are picked from a list that opens on "Add someone" and stand as tags on one line: no row per employee.
     const picker = `window.__t.scope().querySelector('[data-pick-many="participants"]')`;
@@ -2608,6 +2612,9 @@ async function scenario() {
     await js(`window.__confirms = []; window.__orchConfirm = (m) => { window.__confirms.push(String(m)); return true; }; true`);
     await open('office');
     await waitFor(`!!window.__t.scope().querySelector('.seat-table')`, 10000);
+    // A table nobody sits at is one short line in "Empty tables", not a card of free seats.
+    const tables = await js(`(() => { const s = window.__t.store(); const taken = new Set(Object.values(s.employees).filter((e) => !e.archived && e.deskId).map((e) => e.deskId)); const pods = new Map(); for (const d of s.layout.desks) { const p = d.id.replace(/-[a-z]$/, ''); pods.set(p, (pods.get(p) || false) || taken.has(d.id)); } const w = window.__t.scope(); return { empty: [...pods.values()].filter((x) => !x).length, lines: w.querySelectorAll('[data-empty-tables] .seat-empty-line').length, cards: [...w.querySelectorAll('.seat-table[data-pod]')].filter((c) => !c.querySelector('.seat-chip')).length }; })()`);
+    if (tables.lines !== tables.empty || tables.cards) throw new Error(`${tables.empty} empty table(s): ${tables.lines} line(s) in Empty tables, ${tables.cards} card(s) with nobody at them`);
     const chip = `window.__t.scope().querySelector('.seat-chip[data-employee="Noor"]')`;
     const from = await js(`(${chip}).closest('.seat').dataset.desk`);
     const empty = `[...window.__t.scope().querySelectorAll('.seat.seat-empty')].find((x) => x.dataset.desk)`;

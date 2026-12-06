@@ -324,54 +324,67 @@ function Machine({ host, link, reload, startOpen }: { host: Host; link: Link | n
             </div>
           )}
 
-          <dl className="k-spec">
-            {/* A machine that has never connected has reported nothing about itself: there is nothing to list. */}
-            {system && <Fact name="System">{system}</Fact>}
-            {info?.hostname && (
-              <Fact name="Address">
-                <span className="k-mono">
-                  {info.user ? `${info.user}@` : ''}
-                  {info.hostname}
-                </span>
-              </Fact>
-            )}
-            {system && (
-              <>
-                <Fact name="Claude Code">{info!.claudeVersion ? <span className="k-mono">{info!.claudeVersion}</span> : <span className="k-warn">not found</span>}</Fact>
-                <Fact name="tmux">{info!.tmuxVersion ? <span className="k-mono">{info!.tmuxVersion}</span> : <span className="k-warn">not found</span>}</Fact>
-                <Fact name="Agent">
-                  <span className="k-mono">{info!.agentVersion}</span>
-                  {hostLacks(info).length > 0 && (
-                    <span className="k-warn" data-older-app title={`Its app is from before ${hostLacks(info).join(', ')}: update it on that machine`}>
-                      {' '}
-                      · older app — without {hostLacks(info).join(', ')}
+          {/* Two groups: the machine itself, and what it can run for employees. */}
+          <div className="hs-facts">
+            <div className="hs-facts-group">
+              <div className="k-label">
+                <Glyph name="machine" size={13} /> The machine
+              </div>
+              <dl className="k-spec">
+                {/* A machine that has never connected has reported nothing about itself: there is nothing to list. */}
+                {system && <Fact name="System">{system}</Fact>}
+                {info?.hostname && (
+                  <Fact name="Address">
+                    <span className="k-mono">
+                      {info.user ? `${info.user}@` : ''}
+                      {info.hostname}
                     </span>
+                  </Fact>
+                )}
+                {(online || running > 0 || unobservable > 0) && (
+                  <Fact name="Sessions">{online ? <><span className="k-num">{running}</span> running</> : `${unobservable + running} out of sight while it is offline`}</Fact>
+                )}
+                {!online && host.lastSeenAt && <Fact name="Last seen">{fmtDateTime(host.lastSeenAt)}</Fact>}
+                <Fact name="Added">
+                  {fmtDateTime(host.enrolledAt)}
+                  {host.revokedAt ? ` · revoked ${fmtDateTime(host.revokedAt)}` : ''}
+                </Fact>
+              </dl>
+            </div>
+            {system && (
+              <div className="hs-facts-group">
+                <div className="k-label">
+                  <Glyph name="terminal" size={13} /> What runs there
+                </div>
+                <dl className="k-spec">
+                  <Fact name="Claude Code">{info!.claudeVersion ? <span className="k-mono">{info!.claudeVersion}</span> : <span className="k-warn">not found</span>}</Fact>
+                  <Fact name="tmux">{info!.tmuxVersion ? <span className="k-mono">{info!.tmuxVersion}</span> : <span className="k-warn">not found</span>}</Fact>
+                  <Fact name="Agent">
+                    <span className="k-mono">{info!.agentVersion}</span>
+                    {hostLacks(info).length > 0 && (
+                      <span className="k-warn" data-older-app title={`Its app is from before ${hostLacks(info).join(', ')}: update it on that machine`}>
+                        {' '}
+                        · older app — without {hostLacks(info).join(', ')}
+                      </span>
+                    )}
+                  </Fact>
+                  {info!.runtimes && (
+                    <Fact name="SDK-managed workers" title={info!.runtimes.includes('managed_sdk') ? 'The Claude Agent SDK is installed on this machine: employees can be driven through it' : 'Install it on that machine with: orchestrator-agent sdk install (then restart the agent)'}>
+                      {info!.runtimes.includes('managed_sdk') ? 'available' : <span className="muted">not installed</span>}
+                    </Fact>
                   )}
-                </Fact>
-                {info!.runtimes && (
-                  <Fact name="SDK-managed workers" title={info!.runtimes.includes('managed_sdk') ? 'The Claude Agent SDK is installed on this machine: employees can be driven through it' : 'Install it on that machine with: orchestrator-agent sdk install (then restart the agent)'}>
-                    {info!.runtimes.includes('managed_sdk') ? 'available' : <span className="muted">not installed</span>}
+                  {info!.runtimes && (
+                    <Fact name="Codex-managed workers" title="The machine reports this runtime when its host agent can find the Codex CLI.">
+                      {info!.runtimes.includes('codex_managed') ? 'available' : <span className="muted">unavailable</span>}
+                    </Fact>
+                  )}
+                  <Fact name="Browser for employees" title="A browser of their own to look at what they build (Settings → Employees)">
+                    {info!.browser ? info!.browser.engine : <span className="muted">not installed</span>}
                   </Fact>
-                )}
-                {info!.runtimes && (
-                  <Fact name="Codex-managed workers" title="The machine reports this runtime when its host agent can find the Codex CLI.">
-                    {info!.runtimes.includes('codex_managed') ? 'available' : <span className="muted">unavailable</span>}
-                  </Fact>
-                )}
-                <Fact name="Browser for employees" title="A browser of their own to look at what they build (Settings → Employees)">
-                  {info!.browser ? info!.browser.engine : <span className="muted">not installed</span>}
-                </Fact>
-              </>
+                </dl>
+              </div>
             )}
-            {(online || running > 0 || unobservable > 0) && (
-              <Fact name="Sessions">{online ? <><span className="k-num">{running}</span> running</> : `${unobservable + running} out of sight while it is offline`}</Fact>
-            )}
-            {!online && host.lastSeenAt && <Fact name="Last seen">{fmtDateTime(host.lastSeenAt)}</Fact>}
-            <Fact name="Added">
-              {fmtDateTime(host.enrolledAt)}
-              {host.revokedAt ? ` · revoked ${fmtDateTime(host.revokedAt)}` : ''}
-            </Fact>
-          </dl>
+          </div>
 
           {renaming ? (
             <form

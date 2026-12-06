@@ -1180,6 +1180,16 @@ button.k-row:focus-visible {
   border-top: 1px solid var(--line);
   background: #131822;
 }
+/* The same bar inside a page that does not scroll as one (Settings → Company): under its fields, not stuck to the bottom. */
+.k-savebar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
 .pf-save-note {
   flex: 1;
   min-width: 0;
@@ -1317,6 +1327,16 @@ button.k-row:focus-visible {
 /* A side list of a few short lines (Context): narrower. */
 .k-split-narrow {
   grid-template-columns: 210px minmax(0, 1fr);
+}
+/* Nothing in the list yet (Reports, Vault): no side column, only the empty page. */
+.k-split-alone {
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+  min-height: 360px;
+}
+.k-split-alone .k-split-main > .k-empty {
+  margin: auto;
+  padding: 40px 32px;
 }
 .k-split-side {
   display: flex;
@@ -2704,4 +2724,39 @@ input[type='checkbox'].k-switch:focus-visible {
 .tk-needs-me.tk-toggle-on {
   border-color: rgba(255, 176, 32, 0.55);
   background: rgba(255, 176, 32, 0.12);
+}
+
+/* Meetings with none yet: the form alone, as tall as it is. */
+.win-kit .pw-frame.pw-frame-fit {
+  height: auto;
+  max-height: calc(100vh - 215px);
+}
+.split.split-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Machines: what a machine is, in two groups side by side (one under the other on a narrow screen). */
+.hs-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 18px 28px;
+}
+.hs-facts-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.hs-facts-group .k-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hs-facts-group .k-spec {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+@media (max-width: 760px) {
+  .hs-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

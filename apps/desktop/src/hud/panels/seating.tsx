@@ -89,49 +89,56 @@ export function Seating({ layout, arrange = true }: { layout: OfficeLayout; arra
     </span>
   );
 
+  // A table's head: what is written on it (an owner writes it here), how many sit there, a seat more, take it away.
+  const head = (pod: string, desks: Array<{ id: string }>, seated: number) => {
+    const saved = layout.podLabels?.[pod] ?? '';
+    const text = labels[pod] ?? saved;
+    return (
+      <div className="seat-head">
+        {!arrange ? (
+          <span className="seat-head-title grow truncate">{saved || `Table ${pod}`}</span>
+        ) : (
+        <input
+          className="seat-label"
+          value={text}
+          maxLength={40}
+          placeholder={`Table ${pod}`}
+          title="Write something on the table: it stands on it in the office"
+          aria-label={`Label of table ${pod}`}
+          onChange={(ev) => setLabels({ ...labels, [pod]: ev.target.value })}
+          onBlur={() => text.trim() !== saved && void act(() => api('PUT', `/layout/pods/${pod}/label`, { label: text }), text.trim() ? 'Written on the table' : 'Label removed')}
+          onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()}
+        />
+        )}
+        <span className="seat-count" title="Seated / seats">
+          {seated}/{desks.length}
+        </span>
+        {arrange && (
+        <button type="button" className="icon-btn" data-add-seat disabled={desks.length >= 6} title={desks.length >= 6 ? 'A table has at most six seats' : 'Add a seat to this table'} aria-label={`Add a seat to table ${pod}`} onClick={() => void act(() => api('POST', `/layout/pods/${pod}/desks`, {}), 'A seat was added')}>
+          <Glyph name="plus" size={14} />
+        </button>
+        )}
+        {arrange && seated === 0 && (
+          <button type="button" className="icon-btn icon-btn-danger" data-remove-table title="Take this empty table off the floor (Rooms and furniture → Add a table puts one back)" aria-label={`Remove table ${pod}`} onClick={() => void act(() => api('POST', '/layout/desks/remove', { ids: desks.map((d) => d.id) }), 'Table removed')}>
+            <Glyph name="trash" size={14} />
+          </button>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div>
       <div className="small faint" style={{ marginBottom: 10 }}>
         Drag a person to another seat; onto someone, the two swap.
       </div>
       <div className="seat-tables">
-        {[...pods.entries()].map(([pod, desks]) => {
-          const saved = layout.podLabels?.[pod] ?? '';
-          const text = labels[pod] ?? saved;
+        {[...pods.entries()].filter(([, desks]) => desks.some((d) => at.has(d.id))).map(([pod, desks]) => {
           const seated = desks.filter((d) => at.has(d.id)).length;
           const stand = seatsAsTheyStand(desks);
           return (
             <div key={pod} className="seat-table" data-pod={pod}>
-              <div className="seat-head">
-                {!arrange ? (
-                  <span className="seat-head-title grow truncate">{saved || `Table ${pod}`}</span>
-                ) : (
-                <input
-                  className="seat-label"
-                  value={text}
-                  maxLength={40}
-                  placeholder={`Table ${pod}`}
-                  title="Write something on the table: it stands on it in the office"
-                  aria-label={`Label of table ${pod}`}
-                  onChange={(ev) => setLabels({ ...labels, [pod]: ev.target.value })}
-                  onBlur={() => text.trim() !== saved && void act(() => api('PUT', `/layout/pods/${pod}/label`, { label: text }), text.trim() ? 'Written on the table' : 'Label removed')}
-                  onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()}
-                />
-                )}
-                <span className="seat-count" title="Seated / seats">
-                  {seated}/{desks.length}
-                </span>
-                {arrange && (
-                <button type="button" className="icon-btn" data-add-seat disabled={desks.length >= 6} title={desks.length >= 6 ? 'A table has at most six seats' : 'Add a seat to this table'} aria-label={`Add a seat to table ${pod}`} onClick={() => void act(() => api('POST', `/layout/pods/${pod}/desks`, {}), 'A seat was added')}>
-                  <Glyph name="plus" size={14} />
-                </button>
-                )}
-                {arrange && seated === 0 && (
-                  <button type="button" className="icon-btn icon-btn-danger" data-remove-table title="Take this empty table off the floor (Rooms and furniture → Add a table puts one back)" aria-label={`Remove table ${pod}`} onClick={() => void act(() => api('POST', '/layout/desks/remove', { ids: desks.map((d) => d.id) }), 'Table removed')}>
-                    <Glyph name="trash" size={14} />
-                  </button>
-                )}
-              </div>
+              {head(pod, desks, seated)}
               <div className="seat-grid" style={{ gridTemplateColumns: `repeat(${stand.columns}, minmax(0, 1fr))` }}>
                 {stand.cells.map((d, i) => {
                   if (!d) return <div key={`gap-${i}`} className="seat seat-gap" aria-hidden="true" />;
@@ -155,6 +162,20 @@ export function Seating({ layout, arrange = true }: { layout: OfficeLayout; arra
             </div>
           );
         })}
+        {/* Tables nobody sits at: one box of short lines, not a card of "free" seats each. Dropping someone on a
+            line seats them at that table. */}
+        {[...pods.values()].some((desks) => !desks.some((d) => at.has(d.id))) && (
+          <div className="seat-table seat-empties" data-empty-tables>
+            <div className="seat-head-title">
+              Empty tables <span className="seat-count">{[...pods.values()].filter((desks) => !desks.some((d) => at.has(d.id))).length}</span>
+            </div>
+            {[...pods.entries()].filter(([, desks]) => !desks.some((d) => at.has(d.id))).map(([pod, desks]) => (
+              <div key={pod} className={`seat-empty-line ${over === desks[0]!.id ? 'seat-over' : ''}`} data-pod={pod} data-desk={desks[0]!.id} {...dropOn(desks[0]!.id)}>
+                {head(pod, desks, 0)}
+              </div>
+            ))}
+          </div>
+        )}
         <div className={`seat-table seat-none ${over === 'none' ? 'seat-over' : ''}`} {...dropOn('none')}>
           <div className="seat-head-title">No desk</div>
           <div className="small faint">Drop someone here to stand them up.</div>

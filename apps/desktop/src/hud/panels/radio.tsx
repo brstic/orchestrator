@@ -13,6 +13,15 @@ import { Glyph } from '../glyph.tsx';
 const EMPTY: RadioSettings = { stations: [], volume: 0.6, lastStationId: null };
 
 /** The list of stations is the office's (its settings): only an owner changes it. */
+/** The site a stream comes from (radio.example.com), for a line under the station's name. */
+function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
 function saveStations(stations: RadioStation[], ok?: string) {
   const current = useOffice.getState().settings?.radio ?? EMPTY;
   return act(() => api('PATCH', '/settings', { radio: { ...current, stations } }), ok);
@@ -146,8 +155,9 @@ function RadioPanel({ onClose }: { arg: string | null; onClose: () => void }) {
                     <div className="strong truncate">
                       {s.name} {on && <Badge tone="good">on air</Badge>}
                     </div>
-                    <div className="small faint mono truncate" title={s.url}>
-                      {s.url}
+                    {/* Where it comes from, by the name of its site; the whole address on a hover. */}
+                    <div className="small faint truncate" title={s.url} data-station-from>
+                      {siteOf(s.url)}
                     </div>
                   </div>
                   {s.page && (

@@ -410,10 +410,11 @@ function MeetingsPanel({ arg, onClose }: PanelProps) {
   const [selected, setSelected] = useState(() => (arg && s.meetings[arg] ? arg : (meetings[0]?.id ?? NEW)));
   const meeting = s.meetings[selected];
   return (
-    <Window kit title="Meetings" subtitle="Put a question to several employees and get one decision" onClose={onClose} width={1120} flush>
-      <div className="pw-frame">
-        <div className="split">
-          <div className="split-side col">
+    <Window kit title="Meetings" subtitle="Put a question to several employees and get one decision" onClose={onClose} width={meetings.length ? 1120 : 760} flush>
+      {/* No meeting yet: no list at the side to say so — the window is only the form for the first one. */}
+      <div className={`pw-frame ${meetings.length ? '' : 'pw-frame-fit'}`}>
+        <div className={`split ${meetings.length ? '' : 'split-alone'}`}>
+          {meetings.length > 0 && <div className="split-side col">
             <Button variant={selected === NEW ? 'primary' : 'default'} onClick={() => setSelected(NEW)}>
               <Glyph name="plus" />
               New meeting
@@ -430,14 +431,8 @@ function MeetingsPanel({ arg, onClose }: PanelProps) {
                   <Badge tone={STATUS_TONE[m.status]}>{m.status}</Badge>
                 </button>
               ))}
-              {meetings.length === 0 && (
-                <div className="k-empty-line">
-                  <Glyph name="meeting" size={16} />
-                  No meetings yet
-                </div>
-              )}
             </div>
-          </div>
+          </div>}
           <div className="split-main">{meeting ? <MeetingDetail key={meeting.id} meeting={meeting} /> : selected === NEW ? <MeetingCreate onCreated={setSelected} /> : <Empty title="This meeting is no longer available" />}</div>
         </div>
       </div>

@@ -269,6 +269,7 @@ export function Feed() {
     const latest = shown[0];
     return (
       <button className="glass feed-pill" onClick={() => setOpen(true)} title="Show the live office feed">
+        <Glyph name="list" size={14} className="faint" />
         <span className="feed-pill-label">Feed</span>
         {latest ? <span className={`feed-text truncate ${eventTone(latest)}`}>{latest.summary}</span> : <span className="muted">Nothing has happened yet.</span>}
       </button>
@@ -501,7 +502,16 @@ const CHAT_FRESH_MS = 20_000;
  * while, then it fades so the office stays in view — pointing at it brings it back to scroll.
  * `quiet` (at a workstation): only fresh lines, nothing to click.
  */
-export function ChatBox({ open, onOpen, onClose, quiet }: { open: boolean; onOpen: () => void; onClose: () => void; quiet?: boolean }) {
+/** The button that opens the chat line, beside the feed in the bottom-left bar (App.tsx): one row, not two. */
+export function ChatTab({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" className="glass chat-pill chatbox-tab" onClick={onOpen} title="Say something to the people in the office">
+      <Glyph name="chat" size={14} className="faint" /> Chat <span className="kbd">Enter</span>
+    </button>
+  );
+}
+
+export function ChatBox({ open, onOpen, onClose, quiet, tab = true }: { open: boolean; onOpen: () => void; onClose: () => void; quiet?: boolean; /** false: the button to open it stands elsewhere (ChatTab). */ tab?: boolean }) {
   const chat = useOffice((s) => s.chat);
   const [text, setText] = useState('');
   const [hover, setHover] = useState(false);
@@ -573,9 +583,11 @@ export function ChatBox({ open, onOpen, onClose, quiet }: { open: boolean; onOpe
             />
           </form>
         ) : (
-          <button type="button" className="chatbox-tab" onClick={onOpen} title="Say something to the people in the office">
-            Chat <span className="kbd">Enter</span>
-          </button>
+          tab && (
+            <button type="button" className="chatbox-tab" onClick={onOpen} title="Say something to the people in the office">
+              Chat <span className="kbd">Enter</span>
+            </button>
+          )
         ))}
     </div>
   );

@@ -10,7 +10,7 @@ import { useCoveredOffice, usePowerSaving } from './lib/power.ts';
 import { startHere } from './lib/here.ts';
 import { awardView } from './lib/award.ts';
 import { boardView, ceoView, leadViews, memberClocks, hostViews, officeWithRooms, personViews, walkRequests, wallView, whiteboardView, zoneViews } from './lib/views.ts';
-import { ChatBox, CommandBar, ConfirmDialog, DoorBell, Replies, CommandCenter, ContextMenu, EmployeeCard, Feed, Prompt, Toasts, TopBar, Welcome, Workstation, interact, seatAt, talk, type ContextMenuState } from './hud/core.tsx';
+import { ChatBox, ChatTab, CommandBar, ConfirmDialog, DoorBell, Replies, CommandCenter, ContextMenu, EmployeeCard, Feed, Prompt, Toasts, TopBar, Welcome, Workstation, interact, seatAt, talk, type ContextMenuState } from './hud/core.tsx';
 import { onTvFrame } from './lib/tv.ts';
 import { startRadio } from './lib/radio.ts';
 import { RadioNotice } from './hud/radio-bits.tsx';
@@ -496,8 +496,12 @@ export function App() {
           </div>
         ) : (
           <div className="left-dock">
-            <ChatBox open={saying} onOpen={() => setSaying(true)} onClose={() => setSaying(false)} />
-            <Feed />
+            <ChatBox open={saying} onOpen={() => setSaying(true)} onClose={() => setSaying(false)} tab={false} />
+            {/* Talking to the people here and what happens in the office: one row at the bottom left. */}
+            <div className="left-dock-bar">
+              {!saying && <ChatTab onOpen={() => setSaying(true)} />}
+              <Feed />
+            </div>
           </div>
         )}
         {inWorkstation ? (
