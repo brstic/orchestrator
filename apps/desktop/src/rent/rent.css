@@ -691,6 +691,36 @@
   font-size: 13px;
   text-align: center;
 }
+/* Where the employee is, said in the conversation: waiting for the office's approval, or waking up for the client's message. */
+.rp-wait {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  align-self: stretch;
+  margin: 10px 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 209, 102, 0.28);
+  background: rgba(255, 209, 102, 0.08);
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.rp-wait b {
+  color: var(--gold);
+  font-weight: 600;
+}
+.rp-wait-wake {
+  border-color: rgba(34, 211, 197, 0.28);
+  background: rgba(34, 211, 197, 0.07);
+}
+.rp-wait-wake b {
+  color: var(--teal);
+}
+.rp-wait-icon {
+  font-size: 18px;
+  line-height: 1.2;
+}
 .rp-typing {
   display: inline-flex;
   gap: 5px;

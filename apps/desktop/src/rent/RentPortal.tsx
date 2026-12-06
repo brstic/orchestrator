@@ -10,7 +10,7 @@
  * Everything it asks of the office is under `/rent/api`, with the client's own session (kept in this browser as
  * `orch.rent-token`). The office answers nothing else to it.
  */
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { matchesWords, searchWords, snippetOf, type Appearance, type RentLine, type SaidFile } from '@orchestrator/contracts';
 import { Avatar, Markdown } from '@orchestrator/ui';
 import { serverBase } from '../lib/api.ts';
@@ -81,9 +81,11 @@ interface Agent {
   /** Their machine is not connected (a computer that is off): away until it is back. */
   offline?: boolean;
   doing?: Doing | null;
+  /** Asleep (the office stopped their session to free memory; writing wakes them), or waking up now. */
+  rest?: 'asleep' | 'waking' | null;
   last: RentLine | null;
 }
-const DOING_WORD: Record<Doing, string> = { thinking: 'thinking', reading: 'reading', writing: 'writing', running: 'running something', researching: 'looking things up', waiting: 'waiting on the office' };
+const DOING_WORD: Record<Doing, string> = { thinking: 'thinking', reading: 'reading', writing: 'writing', running: 'running something', researching: 'looking things up', waiting: 'waiting for approval' };
 const moodOf = (a: Agent, reading: boolean): StageMood =>
   a.state === 'away' ? 'away' : a.state === 'paused' ? 'paused' : a.busy ? (a.doing === 'reading' || a.doing === 'researching' ? 'reading' : a.doing === 'thinking' || a.doing === 'waiting' ? 'thinking' : 'working') : reading ? 'reading' : 'available';
 interface Me {
@@ -95,6 +97,8 @@ interface Me {
 type Line = RentLine & { delivery?: string };
 
 const STATE_WORD: Record<Agent['state'], string> = { working: 'Working', available: 'Available', away: 'Away', paused: 'Paused' };
+/** The word for where they are. Never throws on a state this page does not know (a server newer than the page). */
+const restWord = (a: Agent): string => (a.offline ? 'Away' : a.rest === 'waking' ? 'Waking up' : a.rest === 'asleep' ? 'Resting' : (STATE_WORD[a.state] ?? 'Away'));
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const dayOf = (iso: string) => {
   const d = new Date(iso);
@@ -127,7 +131,68 @@ export function RentPortal() {
   }, []);
   if (joining && code) return <Join code={code} onIn={signedIn} onSignIn={() => (setJoining(false), window.history.replaceState({}, '', '/rent'))} />;
   if (!token) return <SignIn onIn={signedIn} />;
-  return <Portal token={token} onOut={signOut} onToken={signedIn} />;
+  return (
+    <Mend>
+      <Portal token={token} onOut={signOut} onToken={signedIn} />
+    </Mend>
+  );
+}
+
+/**
+ * A part of the page that failed to draw (the desk in 3D: no WebGL left, its file gone after an update of the office)
+ * shows its stand-in instead of taking the whole page down; it tries again a little later.
+ */
+class Quiet extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  private timer = 0;
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.warn('[rent] a part of the page failed to draw:', e);
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.setState({ failed: false }), 30_000);
+  }
+  componentWillUnmount() {
+    window.clearTimeout(this.timer);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/**
+ * The portal failed to draw: it draws itself again by itself — the client should never need to reload the page to see
+ * their conversation (the owner, 2026-12-06: "it has to be hard-refreshed") — and says so, with a button, if it fails again.
+ */
+class Mend extends Component<{ children: ReactNode }, { failed: number; key: number }> {
+  state = { failed: 0, key: 0 };
+  private timer = 0;
+  static getDerivedStateFromError() {
+    return null;
+  }
+  componentDidCatch(e: unknown) {
+    console.warn('[rent] the portal failed to draw:', e);
+    this.setState((st) => ({ failed: st.failed + 1 }));
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => this.setState((st) => ({ key: st.key + 1, failed: st.failed > 3 ? st.failed : 0 })), 1500);
+  }
+  componentWillUnmount() {
+    window.clearTimeout(this.timer);
+  }
+  render() {
+    if (this.state.failed > 3)
+      return (
+        <Door>
+          <h1 className="rp-h1">Something went wrong on this page</h1>
+          <p className="rp-lead">Your conversations are safe. Load the page again to go on.</p>
+          <button type="button" className="rp-btn" onClick={() => window.location.reload()}>
+            Load again
+          </button>
+        </Door>
+      );
+    return this.state.failed ? null : <div key={this.state.key} style={{ display: 'contents' }}>{this.props.children}</div>;
+  }
 }
 
 // ───────────── coming in ─────────────
@@ -785,9 +850,14 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
     return out;
   }, [lines]);
   const lastLine = lines[lines.length - 1];
-  const thinking = live.busy || (!!lastLine && lastLine.from === 'client' && lastLine.delivery !== 'failed' && live.state !== 'away' && Date.now() - Date.parse(lastLine.ts) < 10 * 60_000);
+  const fresh = !!lastLine && lastLine.from === 'client' && lastLine.delivery !== 'failed' && Date.now() - Date.parse(lastLine.ts) < 10 * 60_000;
+  // Waiting for the office to approve a step: said in the conversation, not only in a small word at the top.
+  const approving = !live.offline && live.busy && live.doing === 'waiting';
+  // They were resting when the client wrote: they are being woken for it (takes a few seconds), and that is said.
+  const waking = !live.offline && !live.busy && fresh && (live.rest === 'waking' || live.rest === 'asleep' || (live.state === 'away' && lastLine?.delivery === 'queued'));
+  const thinking = !approving && !waking && (live.busy || (fresh && live.state !== 'away'));
   const doingWord = live.busy && live.doing ? DOING_WORD[live.doing] : null;
-  const stateWord = live.offline ? 'away — their computer is off' : doingWord ? `${doingWord}…` : live.busy ? 'working…' : STATE_WORD[live.state].toLowerCase();
+  const stateWord = live.offline ? 'away — their computer is off' : doingWord ? `${doingWord}…` : live.busy ? 'working…' : live.rest === 'asleep' ? 'resting — your message wakes them' : restWord(live).toLowerCase();
   const mood = moodOf(live, Date.now() < readingUntil);
   const first = me.split(' ')[0];
   const show3d = canDraw3d();
@@ -894,12 +964,14 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
       <div className={`rp-chat-body ${show3d && stageOn ? 'rp-with-stage' : ''} ${typing ? 'rp-typing' : ''}`}>
       {show3d && stageOn && (
         <aside className="rp-stage" data-rent-stage={mood}>
-          <Suspense fallback={<div className="rp-stage-canvas rp-stage-wait"><Avatar appearance={live.appearance} size={64} /></div>}>
-            <AgentStage look={live.appearance} mood={mood} reaction={reaction} label={`${live.name} at their desk, ${stateWord}`} onPoke={() => say(live.state === 'away' ? 'Zzz…' : `Hi ${first}! 👋`, live.state === 'away' ? 'bow' : 'wave')} />
-          </Suspense>
+          <Quiet fallback={<div className="rp-stage-canvas rp-stage-wait"><Avatar appearance={live.appearance} size={64} /></div>}>
+            <Suspense fallback={<div className="rp-stage-canvas rp-stage-wait"><Avatar appearance={live.appearance} size={64} /></div>}>
+              <AgentStage look={live.appearance} mood={mood} reaction={reaction} label={`${live.name} at their desk, ${stateWord}`} onPoke={() => say(live.state === 'away' ? 'Zzz…' : `Hi ${first}! 👋`, live.state === 'away' ? 'bow' : 'wave')} />
+            </Suspense>
+          </Quiet>
           <div className="rp-stage-tag" aria-hidden>
             <b>{live.name}</b>
-            <span className={`rp-stage-word rp-stage-word-${mood}`}>{live.offline ? 'AWAY' : doingWord ? doingWord.toUpperCase() : live.busy ? 'WORKING' : STATE_WORD[live.state].toUpperCase()}</span>
+            <span className={`rp-stage-word rp-stage-word-${mood}`}>{live.offline ? 'AWAY' : doingWord ? doingWord.toUpperCase() : live.busy ? 'WORKING' : restWord(live).toUpperCase()}</span>
           </div>
           {bubble && (
             <div className="rp-stage-bubble" key={bubble + (reaction?.at ?? 0)}>
@@ -954,6 +1026,24 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
             ) : (
               <Bubble key={r.key} line={r.line} first={r.first} agent={live} ask={ask} fresh={!!seenIds.current && !seenIds.current.has(r.line.id)} found={finding && focus === r.line.id} />
             ),
+          )}
+          {(approving || waking) && (
+            <div className={`rp-wait ${approving ? 'rp-wait-approve' : 'rp-wait-wake'}`} role="status" data-rent-wait={approving ? 'approval' : 'waking'}>
+              <span className="rp-wait-icon" aria-hidden>
+                {approving ? '⏳' : '☕'}
+              </span>
+              <span>
+                {approving ? (
+                  <>
+                    <b>{live.name} is waiting for the office to approve a step.</b> They go on as soon as it is approved — nothing for you to do.
+                  </>
+                ) : (
+                  <>
+                    <b>{live.name} was resting and is waking up for your message.</b> They read it in a moment.
+                  </>
+                )}
+              </span>
+            </div>
           )}
           {thinking && (
             <div className="rp-row rp-row-agent">
@@ -1046,7 +1136,7 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
             </svg>
           </button>
         </div>
-        <small className="rp-compose-hint">{live.state === 'away' ? `${live.name} is away; they start as soon as you write.` : 'Enter to send · Shift+Enter for a new line'}</small>
+        <small className="rp-compose-hint">{live.offline ? `${live.name} is away; they get what you write when they are back.` : live.state === 'away' ? `${live.name} is resting; what you write wakes them.` : 'Enter to send · Shift+Enter for a new line'}</small>
       </form>
       </div>
       </div>

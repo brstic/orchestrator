@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host } from '@orchestrator/contracts';
+import type { AgentSession, Host } from '@orchestrator/contracts';
 import { RENT_PERMS_DEFAULT } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { handleMcpPost } from '@orchestrator/integrations';
@@ -135,6 +135,78 @@ test('a turn is a client\'s when the message that began it was theirs; anything 
   eng.rent.turnStarted(kira.id, m.id);
   eng.rent.turnStarted(kira.id, null);
   assert.equal(eng.rent.clientOfTurn(kira.id), null, 'a task, or a person at the keyboard');
+});
+
+test('a turn Claude Code begins by itself — a command or a helper sent off in the background is done — stays with whoever sent it off; and a restart of the office forgets none of it', () => {
+  // Found on the server office (2026-12-03 and -05): a rented employee sent a command or a helper agent off in the
+  // background while answering a client; when it came back, Claude Code began a turn with a <task-notification> and
+  // the office took it for its own — the employee's "done" and the screenshot went to the owner, and the client asked
+  // "is it done?" half an hour later. And an office restarted mid-turn forgot whose the turn was.
+  const store = new Store(':memory:');
+  const make = () => new Engine({ store, agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
+  const eng = make();
+  eng.rent.start();
+  eng.core.put('host', shared);
+  const kira = eng.employees.create({ name: 'Kira', roleKey: 'backend', hostId: shared.id, workingDir: '/work/kira' });
+  const ana = eng.rent.create({ name: 'Ana', employeeIds: [kira.id] }, 'owner', never);
+  const at = new Date().toISOString();
+  const session = eng.core.put('session', {
+    id: 'sess-kira', employeeId: kira.id, hostId: shared.id, origin: 'managed', mode: 'interactive_cli', tmuxSession: 'orch-kira', tmuxPane: '%1', cwd: '/work/kira', repoRoot: null, branch: null, claudeSessionId: 'c',
+    status: 'running', activity: 'idle', activityDetail: null, activitySince: at, inTurn: false, control: 'AGENT_CONTROLLED', controllerId: null,
+    capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false },
+    permissionMode: null, model: null, cols: 120, rows: 34, pid: 4242, usage: null, startedAt: at, endedAt: null, lastEventAt: at, exitReason: null,
+  } as AgentSession);
+  let n = 0;
+  const hook = (e: Engine, payload: Record<string, unknown>) => e.hooks.onHook(shared.id, { id: `h-${++n}`, ts: new Date().toISOString(), hostSeq: n, sessionId: session.id, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/work/kira', ...payload } as any });
+  const notice = (toolUseId: string) => `<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>${toolUseId}</tool-use-id>\n<status>completed</status>\n<summary>Background command "deploy" completed</summary>\n</task-notification>`;
+  const conversation = (e: Engine) => e.rent.lines(ana.id, kira.id).filter((l) => l.from === 'agent').map((l) => l.text);
+
+  const m = eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'Ana (a client who rents you)' }, toEmployeeId: kira.id, body: 'put the site up', channel: 'rent', clientId: ana.id });
+  hook(eng, { hook_event_name: 'UserPromptSubmit', prompt: `[ORCH:MSG:${m.id}] put the site up` });
+  assert.equal(eng.rent.clientOfTurn(kira.id), ana.id);
+  hook(eng, { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'toolu_deploy', tool_input: { command: 'make deploy', run_in_background: true } });
+  hook(eng, { hook_event_name: 'Stop', last_assistant_message: 'Deploying now; I will tell you when it is up.' });
+  assert.deepEqual(conversation(eng), ['Deploying now; I will tell you when it is up.']);
+
+  // The owner says something in between: that turn is the office's.
+  const o = eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'the boss' }, toEmployeeId: kira.id, body: 'how is it going?' });
+  hook(eng, { hook_event_name: 'UserPromptSubmit', prompt: `[ORCH:MSG:${o.id}] how is it going?` });
+  hook(eng, { hook_event_name: 'Stop', last_assistant_message: 'Busy with a client.' });
+  assert.equal(eng.rent.clientOfTurn(kira.id), null);
+
+  // The office restarts; the command sent off for Ana comes back, and the turn it begins is hers.
+  const again = make();
+  again.rent.start();
+  hook(again, { hook_event_name: 'UserPromptSubmit', prompt: notice('toolu_deploy') });
+  assert.equal(again.rent.clientOfTurn(kira.id), ana.id, 'the background command was sent off in her turn');
+  hook(again, { hook_event_name: 'Stop', last_assistant_message: 'Done: the site is up.' });
+  assert.deepEqual(conversation(again), ['Deploying now; I will tell you when it is up.', 'Done: the site is up.']);
+
+  // A notice of something the office does not know (sent off before this was kept): the turn goes on with whoever had the last one.
+  const m2 = again.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'Ana (a client who rents you)' }, toEmployeeId: kira.id, body: 'and the shop?', channel: 'rent', clientId: ana.id });
+  hook(again, { hook_event_name: 'UserPromptSubmit', prompt: `[ORCH:MSG:${m2.id}] and the shop?` });
+  hook(again, { hook_event_name: 'Stop', last_assistant_message: 'On it.' });
+  hook(again, { hook_event_name: 'UserPromptSubmit', prompt: notice('toolu_unknown') });
+  assert.equal(again.rent.clientOfTurn(kira.id), ana.id);
+  // A restart in the middle of her turn: the end of the turn still goes to her.
+  const third = make();
+  third.rent.start();
+  hook(third, { hook_event_name: 'Stop', last_assistant_message: 'The shop is up too.' });
+  assert.equal(conversation(third).at(-1), 'The shop is up too.');
+  // What a person types at the keyboard, or a task, is still the office's.
+  hook(third, { hook_event_name: 'UserPromptSubmit', prompt: 'look at the logs' });
+  assert.equal(third.rent.clientOfTurn(kira.id), null);
+  hook(third, { hook_event_name: 'UserPromptSubmit', prompt: notice('toolu_deploy') });
+  assert.equal(third.rent.clientOfTurn(kira.id), ana.id, 'a notice of work sent off for her is hers whoever had the turn before');
+  // A turn of hers that ends without a word written back: she is told it is over, rather than left looking at dots.
+  hook(third, { hook_event_name: 'Stop', last_assistant_message: '' });
+  assert.match(third.rent.lines(ana.id, kira.id).at(-1)!.text, /Kira finished without writing anything back/);
+  assert.equal(third.rent.lines(ana.id, kira.id).at(-1)!.from, 'note');
+  // Asleep (the office stopped the session to free memory): the portal is told so — `state` stays what older pages know.
+  const rental = third.rent.get(ana.id)!.rentals[0]!;
+  assert.equal(third.rent.agentView(kira, rental).rest, null);
+  third.core.put('session', { ...third.core.sessions.require(session.id), status: 'exited', asleepSince: new Date().toISOString() });
+  assert.deepEqual([third.rent.agentView(kira, rental).state, third.rent.agentView(kira, rental).rest], ['away', 'asleep']);
 });
 
 test("an owner rents the employees on their own computer too — not somebody else's — when its app can fence them; while it is off, a client's words wait", async () => {

@@ -26,6 +26,8 @@ import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 
 const KV = 'rent.clients';
+/** Whose each employee's turn is, and what they sent off in whose turn: kept across a restart of the office. */
+const TURNS_KV = 'rent.turns';
 const chatKey = (clientId: string, employeeId: string) => `rent.chat.${clientId}.${employeeId}`;
 /** A client's name cannot hold what would make it something else in a prompt or a page. */
 const clean = (s: unknown, max: number): string =>
@@ -94,8 +96,14 @@ export function permsFrom(input: unknown, base: RentPerms = RENT_PERMS_DEFAULT):
 export class Rent {
   private eng: Engine;
   private clients = new Map<string, RentClient>();
-  /** What each employee's turn in hand answers: the client whose message began it, or null (the office). */
+  /**
+   * What each employee's turn in hand answers: the client whose message began it, or null (the office). Kept in the
+   * store with `sentOff`: an office restarted in the middle of a client's turn must still send its end to that client
+   * (found on the server office, 2026-12-05: a deploy mid-turn, and the employee's "the first step is done" went to the owner).
+   */
   private turns = new Map<string, string | null>();
+  /** What a rented employee sent off in each turn (a command in the background, a helper agent): tool_use_id → whose turn it was, the newest last. */
+  private sentOff = new Map<string, Array<[string, string | null]>>();
   /** Told when a line is added to a conversation (the portal asks again; this is for whoever listens live). */
   onLine: (line: RentLine) => void = () => undefined;
 
@@ -116,6 +124,9 @@ export class Rent {
       }
       this.clients.set(c.id, c);
     }
+    const kept = eng.core.store.kvGet<{ turns?: Record<string, string | null>; sentOff?: Record<string, Array<[string, string | null]>> }>(TURNS_KV, {});
+    for (const [e, c] of Object.entries(kept.turns ?? {})) this.turns.set(e, c);
+    for (const [e, list] of Object.entries(kept.sentOff ?? {})) if (Array.isArray(list)) this.sentOff.set(e, list);
   }
 
   private get core() {
@@ -581,10 +592,37 @@ export class Rent {
 
   // ───────────── which turn is whose ─────────────
 
-  /** A turn began with this message of the office's (null: a prompt that is not a message — a task, a person at the keyboard). */
-  turnStarted(employeeId: string, messageId: string | null): void {
+  /**
+   * A turn began with this message of the office's (null: a prompt that is not a message — a task, a person at the
+   * keyboard). `prompt`: what began it. A turn Claude Code begins by itself when something sent off in the background is
+   * done (a `<task-notification>`) is whoever's turn sent that off — else whoever had the last turn: the employee goes
+   * on with what they were doing (2026-12-03 and -05 on the server office: such a turn was taken for the office's, and
+   * the client never heard that the work was done).
+   */
+  turnStarted(employeeId: string, messageId: string | null, prompt = ''): void {
     const m = messageId ? this.core.messages.get(messageId) : undefined;
-    this.turns.set(employeeId, m?.channel === 'rent' && m.clientId ? m.clientId : null);
+    let who: string | null = m?.channel === 'rent' && m.clientId ? m.clientId : null;
+    if (!m && /^\s*<task-notification>/.test(prompt)) {
+      const id = /<tool-use-id>\s*([^<\s]+)\s*<\/tool-use-id>/.exec(prompt)?.[1];
+      const known = id ? this.sentOff.get(employeeId)?.find(([t]) => t === id) : undefined;
+      who = known ? known[1] : (this.turns.get(employeeId) ?? null);
+    }
+    if (this.turns.get(employeeId) === who && this.turns.has(employeeId)) return;
+    this.turns.set(employeeId, who);
+    this.keepTurns();
+  }
+
+  /** A rented employee began a tool call: noted with whose turn it is, so what comes back of it later is that turn's too. */
+  toolStarted(employeeId: string, toolUseId: string | undefined): void {
+    if (!toolUseId || !this.rentalOf(employeeId)) return;
+    const list = (this.sentOff.get(employeeId) ?? []).filter(([t]) => t !== toolUseId);
+    list.push([toolUseId, this.turns.get(employeeId) ?? null]);
+    this.sentOff.set(employeeId, list.slice(-200));
+    this.keepTurns();
+  }
+
+  private keepTurns(): void {
+    this.core.store.kvSet(TURNS_KV, { turns: Object.fromEntries(this.turns), sentOff: Object.fromEntries(this.sentOff) });
   }
 
   /** The client whose message the employee's turn in hand answers, if it is one. */
@@ -600,6 +638,8 @@ export class Rent {
     if (e.type === 'agent.turn_finished') {
       const text = String(e.data.lastMessage ?? '').trim();
       if (text) this.add({ clientId, employeeId: e.employeeId, from: 'agent', text, ts: e.ts });
+      // Nothing written back: the client is still told that the employee is done, rather than waiting on dots.
+      else this.add({ clientId, employeeId: e.employeeId, from: 'note', text: `${this.core.employees.get(e.employeeId)?.name ?? 'They'} finished without writing anything back. Ask again if you need an answer.`, ts: e.ts });
     } else if (e.type === 'agent.file_given' && e.data.file && !e.data.taskId) {
       const file = e.data.file as SaidFile;
       this.add({ clientId, employeeId: e.employeeId, from: 'agent', text: typeof e.data.caption === 'string' ? e.data.caption : '', files: [file], ts: e.ts });
@@ -616,13 +656,16 @@ export class Rent {
   }
 
   /** What the client is told about an employee they rent: who they are and what they are doing — nothing of the office. */
-  agentView(e: Employee, rental: Rental): { id: string; name: string; title: string; appearance: Employee['appearance']; state: string; busy: boolean; files: boolean; since: string; offline: boolean; doing: RentDoing | null } {
+  agentView(e: Employee, rental: Rental): { id: string; name: string; title: string; appearance: Employee['appearance']; state: string; busy: boolean; files: boolean; since: string; offline: boolean; doing: RentDoing | null; rest: 'asleep' | 'waking' | null } {
     const s = this.core.runningSessionOf(e.id);
     // (Their machine not connected: a member's own computer that is off. They are away until it is back.)
     const offline = !!e.hostId && !this.core.agents.isOnline(e.hostId);
     const busy = !!s && (s.inTurn === true || ['thinking', 'reading', 'coding', 'testing', 'debugging', 'running_command', 'researching', 'planning', 'reviewing', 'delegating'].includes(s.activity));
     const state = !s ? 'away' : s.activity === 'paused' ? 'paused' : busy ? 'working' : 'available';
-    return { id: e.id, name: e.name, title: e.title, appearance: e.appearance, state: offline ? 'away' : state, busy: !offline && busy, files: rental.perms.files, since: rental.since, offline, doing: !offline && s ? (DOING[s.activity] ?? (busy ? 'thinking' : null)) : null };
+    // (`rest`: asleep — the office stopped their session to free memory, and what the client writes wakes them — or waking
+    // up now. A field of its own, so that a portal page opened before it existed still reads `state` as it knows it.)
+    const rest: 'asleep' | 'waking' | null = offline ? null : !s ? (this.eng.comms.waking(e.id) ? 'waking' : this.eng.sessions.asleep(e.id) ? 'asleep' : null) : s.status === 'starting' ? 'waking' : null;
+    return { id: e.id, name: e.name, title: e.title, appearance: e.appearance, state: offline ? 'away' : state, busy: !offline && busy, files: rental.perms.files, since: rental.since, offline, doing: !offline && s ? (DOING[s.activity] ?? (busy ? 'thinking' : null)) : null, rest };
   }
 
   /**

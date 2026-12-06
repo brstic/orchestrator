@@ -1396,9 +1396,15 @@ export class Comms {
     if (d.ref.kind === 'message') {
       const m = this.core.messages.get(d.ref.id);
       if (m?.kind === 'collab_request' && this.core.collabs.get(m.threadId)?.waited) return `a request from ${m.from.name}, who is waiting for the answer`;
+      if (m?.channel === 'rent') return `a message from ${this.eng.rent.get(m.clientId ?? '')?.name ?? 'a client'} on the Rent portal`;
       return m?.routineId ? 'a routine that was due' : `a message from ${m?.from.kind === 'owner' ? 'the boss' : (m?.from.name ?? 'a teammate')}`;
     }
     return { task: 'a task', question: 'the answer to their question', meeting: 'a meeting', report: 'a report the boss asked for', retro: 'a look back at their last task', round: 'a round' }[d.ref.kind];
+  }
+
+  /** The office is starting this employee's session now, for what is waiting for them. */
+  waking(employeeId: string): boolean {
+    return !!this.wakes.get(employeeId)?.running;
   }
 
   /** Why the office could not start this employee's session for what is waiting for them; null when nothing went wrong. */

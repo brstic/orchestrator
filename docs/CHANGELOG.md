@@ -2,6 +2,10 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-06
+- Rent: a rented employee's answer reaches the client even when the office restarted mid-turn, and when Claude Code goes on by itself after a background command or helper agent is done (both had sent the "done" to the owner instead); a turn with nothing written back says so in the conversation.
+- Rent portal: a strip says when the employee waits for the office's approval, and when they were resting and are being woken for the client's message; a resting employee reads *Resting — your message wakes them*; the page draws itself again if a part of it fails instead of needing a reload. The office's record says a client's message woke them, not "the boss".
+
 ## 2026-12-05
 - Map fits its window (legend and *Without a desk* without scrolling); every window looked at as an owner and as a visitor; Settings Graphics and Growth get icon heads.
 - Terminals → Operations: icon heads with a short name and a quiet note; its UI step finds the cards by name, not by place.
