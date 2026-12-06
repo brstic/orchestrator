@@ -137,7 +137,7 @@ async function step(name, fn) {
 /** Right-click the employee (just below their name tag in the top-down view) until their menu is open. */
 async function openEmployeeMenu(name) {
   const tag = `[...document.querySelectorAll('.tag')].find((t) => t.querySelector('.tag-name') && t.querySelector('.tag-name').textContent.trim().startsWith(${JSON.stringify(name)}))`;
-  const menuOpen = `[...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Their project')`;
+  const menuOpen = `!!document.querySelector('.ctx[data-ctx]')`;
   if ((await js(`window.__t.store().cameraMode`)) !== 'command') {
     await camera('Command center');
     await sleep(3500);

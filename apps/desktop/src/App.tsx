@@ -212,6 +212,8 @@ export function App() {
     select: (id: string | null) => useOffice.getState().selectEmployee(id),
     context: (employeeId: string, x: number, y: number) => setMenu({ employeeId, x, y }),
   });
+  // (For the UI suite and screenshots, as `window.__office` is: opens an employee's right-click menu at a point.)
+  (window as any).__officeContext = on.context;
   const [tick, setTick] = useState(0);
 
   useEffect(() => {

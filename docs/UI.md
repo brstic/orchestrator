@@ -234,6 +234,13 @@ The same names and lines are in **Help**, under *What each window is for* (each 
 
 **Checked:** unit `apps/desktop/test/menu.test.ts` (every window has a colour); the UI suite's step "the menu opens from the top-left button…" (every window has a picture and a line, *Knowledge* and *People* share a row, at least four family colours, pointing at Vault says what it is for at the bottom, all of it on the screen without scrolling, found by "passwords keys", Enter opens, a click opens, nothing found says so); looked at in the development office as an owner (all of it, pointing, finding). **Not looked at:** as a visitor (the short menu) and as a member with *Mine*; on a phone.
 
+## The top bar and an employee's right-click menu (2026-12-06)
+
+- **The top bar** (`TopBar` in `hud/core.tsx`): at the left the menu and the camera (a camera picture and the view's name — *CEO ▾*); at the right **one bar** for who is here (*3 here*, or *Visitor · 3 here* for a guest), who works (*8/11 working*), the Inbox (a bell, the count in amber when something needs you) and Command (a sparkle) — before, who was here stood in a bar of its own. What plays on the Hi-fi or the TV keeps its own small bar beside it. `data-top` names each button.
+- **Right-click on an employee** (`ContextMenu`): their face, name, title and state at the top (*Working*, *Paused*, *Session stopped*, *No session*); an open question or approval first, in amber; then a picture before every line — Talk, Open/Watch terminal, Assign task · Profile, Documents, Their project, Move to another desk, Desk and working hours · Pause/Resume, Ask for a report, or Start session · Crack the whip (*for show* / *gets them up* said quietly at the end). A line that leads nowhere (no documents, no project; Pause and the report without a session) is left out instead of greyed; one the person may not use stays greyed, with the reason under the name (a visitor: "you can look, not change anything"). `window.__officeContext(id, x, y)` opens it for the UI suite and screenshots.
+
+**Checked:** looked at in the development office as an owner and as a visitor (the bar, and the menu for an employee with a question). **Not looked at:** a member's own employee's menu as that member.
+
 ## Inbox
 
 `hud/panels/notifications.tsx`, `lib/inbox.ts`. Three tabs in a window that **keeps one size**: *Needs you*, *News* (was "Notifications"), *Answered*.

@@ -61,7 +61,7 @@ function CameraMenu() {
     <div ref={ref} className="menu-anchor">
       <div className="glass pillbar">
         <button className={`pill cam-btn ${open ? 'pill-on' : ''}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" title={`Camera (${cameraKey} switches to the next one)`}>
-          <span className="faint">View</span> {current?.label ?? 'At a terminal'} <span className="faint">{open ? '▴' : '▾'}</span>
+          <Glyph name="camera" className="faint" /> {current?.label ?? 'At a terminal'} <span className="faint">{open ? '▴' : '▾'}</span>
         </button>
       </div>
       {open && (
@@ -238,13 +238,6 @@ export function TopBar() {
           <RadioPillButtons />
         </div>
       )}
-      {(s.me?.kind === 'guest' || s.people.length > 1) && (
-        <div className="glass pillbar">
-          <button className="pill" onClick={() => s.openPanel('people')} title={s.me?.kind === 'guest' ? `You are here as a ${s.me.role}. Click to see what that lets you do, and who else is here.` : 'Other people are in your office. Click to see who.'}>
-            {s.me?.kind === 'guest' ? `Here as a ${s.me.role}` : 'People'} · {Math.max(1, s.people.length)} here
-          </button>
-        </div>
-      )}
       {s.tv.on && s.panel !== 'tv' && (
         <div className="glass pillbar radio-mini">
           <button className="pill" onClick={() => s.openPanel('tv')} title={s.tv.page ? `${s.tv.page.title} — ${s.tv.page.url}` : 'The TV is on'}>
@@ -262,19 +255,29 @@ export function TopBar() {
           </button>
         </div>
       )}
-      <div className="glass pillbar">
+      {/* Who is here, who works, what needs you, and telling the office what to do: one bar, a picture before each. */}
+      <div className="glass pillbar topbar-status">
+        {(s.me?.kind === 'guest' || s.people.length > 1) && (
+          <button className="pill" data-top="here" onClick={() => s.openPanel('people')} title={s.me?.kind === 'guest' ? `You are here as a ${s.me.role}. Click to see what that lets you do, and who else is here.` : 'Other people are in your office. Click to see who.'}>
+            <Glyph name="users" className="faint" />
+            {s.me?.kind === 'guest' ? `${s.me.role[0]!.toUpperCase()}${s.me.role.slice(1)} · ` : ''}
+            {Math.max(1, s.people.length)} here
+          </button>
+        )}
         {employees.length > 0 && (
-          <button className="pill" title={visitor ? 'Employees doing something right now — open the team' : 'Employees doing something right now — open the company overview'} onClick={() => s.openPanel(visitor ? 'team' : 'overview')}>
+          <button className="pill" data-top="working" title={visitor ? 'Employees doing something right now — open the team' : 'Employees doing something right now — open the company overview'} onClick={() => s.openPanel(visitor ? 'team' : 'overview')}>
             <span className="dot dot-info" /> {working}/{employees.length} working
           </button>
         )}
         {!visitor && (
           <>
-            <button className={`pill ${need ? 'pill-alert' : ''}`} onClick={() => s.openPanel('notifications')} title={need ? `${need} need${need === 1 ? 's' : ''} you (${key('notifications')})` : `Nothing needs you (${key('notifications')})`}>
+            <button className={`pill ${need ? 'pill-alert' : ''}`} data-top="inbox" onClick={() => s.openPanel('notifications')} title={need ? `${need} need${need === 1 ? 's' : ''} you (${key('notifications')})` : `Nothing needs you (${key('notifications')})`}>
+              <Glyph name="bell" className={need ? "" : "faint"} />
               Inbox
               {need > 0 && <span className="pill-count">{need}</span>}
             </button>
-            <button className="pill" onClick={() => s.setCommandOpen(true)} title={`Tell Orchestrator what to do (${key('command')})`}>
+            <button className="pill" data-top="command" onClick={() => s.setCommandOpen(true)} title={`Tell Orchestrator what to do (${key('command')})`}>
+              <Glyph name="sparkle" className="faint" />
               Command
             </button>
           </>
@@ -973,7 +976,9 @@ export function ContextMenu({ menu, onClose }: { menu: ContextMenuState; onClose
   const work = may(s.me, 'work', member);
   const read = may(s.me, 'read', member);
   const admin = may(s.me, 'admin', null);
-  const item = (label: string, fn: () => void, disabled = false) => (
+  // A line: a picture, the words. One that leads nowhere (no documents, no project) is not shown; one this person may
+  // not use is shown greyed, and the line under the name says why.
+  const item = (icon: GlyphName, label: string, fn: () => void, disabled = false, note?: string) => (
     <button
       disabled={disabled}
       onPointerDown={(ev) => ev.stopPropagation()}
@@ -982,52 +987,66 @@ export function ContextMenu({ menu, onClose }: { menu: ContextMenuState; onClose
         fn();
       }}
     >
-      {label}
+      <Glyph name={icon} />
+      <span>{label}</span>
+      {note && <span className="ctx-note">{note}</span>}
     </button>
   );
+  const state = live ? (paused ? 'Paused' : 'Working') : session ? 'Session stopped' : 'No session';
   return (
     <div
       className="glass ctx"
+      data-ctx={e.id}
       // Keep the whole menu on screen whatever its length: measured once it is laid out.
       ref={(el) => {
         if (!el) return;
         const h = el.offsetHeight;
         el.style.top = `${Math.max(8, Math.min(menu.y, window.innerHeight - h - 8))}px`;
       }}
-      style={{ left: Math.min(menu.x, window.innerWidth - 230), top: Math.min(menu.y, window.innerHeight - 440), maxHeight: 'calc(100vh - 16px)', overflowY: 'auto' }}
+      style={{ left: Math.min(menu.x, window.innerWidth - 250), top: Math.min(menu.y, window.innerHeight - 440), maxHeight: 'calc(100vh - 16px)', overflowY: 'auto' }}
     >
-      <div className="ctx-title">
-        {e.name} · {e.title}
+      <div className="ctx-head">
+        <Avatar appearance={e.appearance} size={30} offline={!live} />
+        <div className="ctx-who">
+          <b className="truncate">{e.name}</b>
+          <span className="truncate">
+            {e.title} · {state}
+          </span>
+        </div>
       </div>
-      {!work && <div className="small faint" style={{ padding: '2px 10px 6px' }}>{whyNot(s.me, 'work', member)}</div>}
-      {q && work && item(q.kind === 'permission' ? 'Review approval request' : 'Answer their question', () => s.openPanel('question', q.id))}
-      {item('Talk', () => s.openPanel('talk', e.id), !work)}
-      {item(work ? 'Open terminal' : 'Watch terminal', () => s.enterWorkstation(e.id), !session || !read)}
-      {item('Assign task…', () => s.openPanel('task', `new:${e.id}`), !work)}
+      {!work && <div className="small faint ctx-why">{whyNot(s.me, 'work', member)}</div>}
+      {q && work && (
+        <button className="ctx-ask" onPointerDown={(ev) => ev.stopPropagation()} onClick={() => (onClose(), s.openPanel('question', q.id))}>
+          <Glyph name="bell" />
+          <span>{q.kind === 'permission' ? 'Review approval request' : 'Answer their question'}</span>
+        </button>
+      )}
+      {item('chat', 'Talk', () => s.openPanel('talk', e.id), !work)}
+      {item('terminal', work ? 'Open terminal' : 'Watch terminal', () => s.enterWorkstation(e.id), !session || !read)}
+      {item('plus', 'Assign task…', () => s.openPanel('task', `new:${e.id}`), !work)}
       <hr />
-      {item('Profile', () => s.openPanel('employee', e.id))}
-      {item(`Documents${docCount ? ` (${docCount})` : ''}`, () => s.openPanel('docs', e.id), !docCount || !read)}
-      {item('Their project', () => s.openPanel('projects', e.projectId), !e.projectId)}
+      {item('user', 'Profile', () => s.openPanel('employee', e.id))}
+      {docCount > 0 && read && item('doc', `Documents (${docCount})`, () => s.openPanel('docs', e.id))}
+      {e.projectId && item('folder', 'Their project', () => s.openPanel('projects', e.projectId))}
       {admin && !member && (
         <>
-          <hr />
-          {item('Move to another desk…', () => {
+          {item('pin', 'Move to another desk…', () => {
             s.setMoving(e.id);
             if (s.cameraMode !== 'ceo' && s.cameraMode !== 'first') s.toast(`Click a green ring to seat ${e.name} there — or switch to CEO view and walk to a desk`, 'info');
           })}
-          {item('Desk and working hours…', () => s.openPanel('employee', `${e.id}:desk`))}
+          {item('clock', 'Desk and working hours…', () => s.openPanel('employee', `${e.id}:desk`))}
         </>
       )}
       {work && (
         <>
           <hr />
-          {paused ? item('Resume', () => void act(() => api('POST', `/employees/${e.id}/resume`, {}), `${e.name} resumed`)) : item('Pause', () => void act(() => api('POST', `/employees/${e.id}/pause`, {}), `${e.name} paused`), !live)}
-          {item('Ask for a report', () => void act(() => api('POST', `/employees/${e.id}/report`, {}), `${e.name} was asked for a report`), !live)}
-          {!live && item('Start session', () => void act(() => api('POST', `/employees/${e.id}/start`, {}), 'Session starting'), !e.hostId)}
+          {live && (paused ? item('play', 'Resume', () => void act(() => api('POST', `/employees/${e.id}/resume`, {}), `${e.name} resumed`)) : item('pause', 'Pause', () => void act(() => api('POST', `/employees/${e.id}/pause`, {}), `${e.name} paused`)))}
+          {live && item('list', 'Ask for a report', () => void act(() => api('POST', `/employees/${e.id}/report`, {}), `${e.name} was asked for a report`))}
+          {!live && item('play', 'Start session', () => void act(() => api('POST', `/employees/${e.id}/start`, {}), 'Session starting'), !e.hostId)}
         </>
       )}
       <hr />
-      {item(live ? 'Crack the whip (just for show)' : work ? 'Crack the whip (gets them up)' : 'Crack the whip (just for show)', () => s.whip(e.id))}
+      {item('bolt', 'Crack the whip', () => s.whip(e.id), false, !live && work ? 'gets them up' : 'for show')}
     </div>
   );
 }
