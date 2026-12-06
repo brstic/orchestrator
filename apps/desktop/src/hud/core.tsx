@@ -30,12 +30,12 @@ export async function act<T>(fn: () => Promise<T>, ok?: string): Promise<T | und
   }
 }
 
-const MODES: Array<{ id: CameraMode; label: string; hint: string }> = [
-  { id: 'ceo', label: 'CEO', hint: 'You walk the floor, seen from behind' },
-  { id: 'first', label: 'First person', hint: 'The same, through your own eyes' },
-  { id: 'management', label: 'Management', hint: 'From above, moved with the walking keys' },
-  { id: 'free', label: 'Free cam', hint: 'Fly anywhere' },
-  { id: 'command', label: 'Command center', hint: 'The whole office from above, with a list of everyone' },
+const MODES: Array<{ id: CameraMode; label: string; hint: string; icon: GlyphName }> = [
+  { id: 'ceo', label: 'CEO', hint: 'You walk the floor, seen from behind', icon: 'user' },
+  { id: 'first', label: 'First person', hint: 'The same, through your own eyes', icon: 'eye' },
+  { id: 'management', label: 'Management', hint: 'From above, moved with the walking keys', icon: 'pin' },
+  { id: 'free', label: 'Free cam', hint: 'Fly anywhere', icon: 'camera' },
+  { id: 'command', label: 'Command center', hint: 'The whole office from above, with a list of everyone', icon: 'monitor' },
 ];
 
 /** The camera: one button that says which view is on, opening to the five of them. */
@@ -77,10 +77,18 @@ function CameraMenu() {
                 useOffice.getState().setCameraMode(m.id);
               }}
             >
-              <span className="cam-label">{m.label}</span>
-              <span className="cam-hint">{m.hint}</span>
+              <span className="cam-icon">
+                <Glyph name={m.icon} size={16} />
+              </span>
+              <span className="cam-words">
+                <span className="cam-label">{m.label}</span>
+                <span className="cam-hint">{m.hint}</span>
+              </span>
             </button>
           ))}
+          <div className="cam-foot">
+            <kbd className="kbd">{cameraKey}</kbd> switches to the next view
+          </div>
         </div>
       )}
     </div>
