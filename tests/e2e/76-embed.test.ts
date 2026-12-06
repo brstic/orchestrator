@@ -125,6 +125,11 @@ test('strangers are counted: so many messages an hour per visitor; the owner rai
 test('taken down: the key is nothing, the employee is the office\'s again, and what was said stays for the owner', async () => {
   await h.api('DELETE', `/rent/clients/${site.id}`);
   assert.equal((await call('GET', `/embed/v1/${key()}/config`, { origin: SHOP })).status, 404);
+  // A page that still has the code shows "not available" in the frame, not a browser's refusal.
+  const gone = await fetch(`${h.url}/embed/${key()}`);
+  assert.equal(gone.status, 404);
+  assert.match(await gone.text(), /not available/);
+  assert.equal(gone.headers.get('x-frame-options'), null);
   const view = await h.api<any>('GET', '/rent');
   assert.equal(view.employees.find((e: any) => e.id === kira.id).cannot ?? null, null);
   assert.ok((await h.api<any>('GET', `/rent/sites/${site.id}/visitors`)).visitors.length >= 3);

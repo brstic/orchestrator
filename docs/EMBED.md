@@ -64,7 +64,7 @@ Public, by the website's key; JSON. From a browser, only the website's own pages
 | `GET /embed/v1/:key/chat?after=<line id>` (`Authorization: Bearer <token>`) | their lines after that one (or the last 200): `{ agent, paused, visitor, lines: [{ id, from: 'visitor'|'agent'|'note', text, ts, delivery? }], pending, whole }` |
 | `POST /embed/v1/:key/chat` `{ text }` (Bearer) | their line → the line; 429 with the words to show past a limit, 503 when paused |
 | `PATCH /embed/v1/:key/visitor` `{ name }` (Bearer) | the name they give |
-| `GET /embed/:key` | the chat's page (what the loader frames; also *Link*) |
+| `GET /embed/:key` | the chat's page (what the loader frames; also *Link*); for a key that is no more, "This chat is not available." (404), which any site may frame so a page that still has the code shows that instead of a browser's refusal |
 | `GET /embed.js` | the loader (`apps/desktop/public/embed.js`, a file of the built UI) |
 
 An answer is asked for again (every 1.5 s while the chat is open, 6 s while shut, 15 s in a hidden tab); there is no push.

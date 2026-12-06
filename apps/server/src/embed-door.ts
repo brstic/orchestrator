@@ -109,7 +109,7 @@ export class EmbedDoor {
       const client = this.siteOf(req);
       const html = this.deps.page();
       void reply.header('cache-control', 'no-store');
-      if (!client) return reply.code(404).header('content-security-policy', "frame-ancestors 'self' https: http:").type('text/html; charset=utf-8').send('<!doctype html><meta charset="utf-8"><title>Chat</title><body style="font:14px system-ui;color:#8a93a6;display:grid;place-items:center;height:100vh;margin:0">This chat is not available.</body>');
+      if (!client) return reply.code(404).header('content-security-policy', "frame-ancestors 'self' https: http:").header('x-orch-embed', '1').type('text/html; charset=utf-8').send('<!doctype html><meta charset="utf-8"><title>Chat</title><body style="font:14px system-ui;color:#8a93a6;display:grid;place-items:center;height:100vh;margin:0">This chat is not available.</body>');
       void reply.header('content-security-policy', frameAncestors(client.site!)).header('x-orch-embed', '1');
       if (!html) return reply.type('text/plain').send('The chat is not built on this server.');
       return reply.type('text/html; charset=utf-8').send(html);
