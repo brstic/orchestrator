@@ -392,6 +392,8 @@ export class Comms {
     quietEvent?: boolean;
     /** Asked in a task's conversation: the comment is written by whoever asks, not mirrored from here. */
     onTask?: boolean;
+    /** A permission request the client whose turn it is may decide on the Rent portal (rent.ts `approverOf`). */
+    rentClientId?: string | null;
   }): Question {
     const task = q.employee ? this.eng.tasks.currentTask(q.employee.id) : undefined;
     const question: Question = {
@@ -412,6 +414,7 @@ export class Comms {
       options: (q.options?.length ? q.options : q.channel === 'mcp_tool' && q.kind !== 'permission' ? optionsIn(q.text) : []).slice(0, 24),
       tool: q.tool ?? null,
       ...(q.risks?.length ? { risks: q.risks } : {}),
+      ...(q.rentClientId ? { rentClientId: q.rentClientId } : {}),
       parts: q.parts ?? [],
       answers: null,
       status: 'open',
@@ -752,11 +755,14 @@ export class Comms {
   /** A project manager answers a question about work it put on the board, in the boss's place. */
   async answerAsManager(manager: Employee, questionId: string, input: { answer?: string | null; answers?: Record<string, string> | null; decision?: 'allow' | 'deny' | null }): Promise<Question> {
     const q = this.core.questions.get(questionId);
-    // On the boss's word (approve_for_boss), a manager acting as the boss decides any question waiting for the boss —
-    // never its own (2026-12-05: "the gate does not take your yes through me").
-    const onWord = !!q && q.status === 'open' && q.employeeId !== manager.id && !q.managerId && manager.roleKey === 'pm' && this.eng.tasks.managersAsBoss() && BOSS_ANSWERS.has(q.kind) && !!this.eng.tasks.standInUntil(manager.id);
-    if (!q || (q.managerId !== manager.id && !onWord)) throw new EngineError(q && q.employeeId !== manager.id && this.eng.tasks.managersAsBoss() && manager.roleKey === 'pm' ? "That question waits for the boss. When the boss has said yes to you in your conversation, call approve_for_boss: then you may answer it here, in their place." : 'That question is not waiting for your answer.');
-    if (onWord) q.managerId = manager.id;
+    // A Project Manager decides any question that waits for the boss and is the boss's to decide (a permission request,
+    // a deployment, a question about work) — anybody's, its own requests too (the owner, 2026-12-06: "the project manager
+    // is almost the owner … its own too"). Not its own questions to the boss: those it asks to consult them.
+    const mine = !!q && q.employeeId === manager.id;
+    // (What a manager handed to the boss stays the boss's: it asked them.)
+    const asBoss = !!q && q.status === 'open' && !q.escalated && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
+    if (!q || (q.managerId !== manager.id && !asBoss)) throw new EngineError(mine ? 'That is your own question to the boss: they answer it.' : 'That question is not waiting for your answer.');
+    if (asBoss) q.managerId = manager.id;
     return this.answer(q.id, q.kind === 'permission' ? { decision: input.decision ?? null } : input, `employee:${manager.name}`, { kind: 'manager', id: manager.id, name: manager.name });
   }
 
@@ -812,8 +818,10 @@ export class Comms {
     return e;
   }
 
-  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null; always?: boolean }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean } = { owner: actor === 'owner' }): Promise<Question> {
+  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null; always?: boolean }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean } = { owner: actor === 'owner' }, client: { id: string; name: string } | null = null): Promise<Question> {
     const q = this.core.questions.require(questionId);
+    // A client of the office deciding on the Rent portal: only a permission request asked in their own turn (rent.ts).
+    if (client && (q.kind !== 'permission' || q.rentClientId !== client.id || input.always)) throw new EngineError('That is not yours to decide.', 403);
     if (by && !(this.eng.tasks.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) throw new EngineError('Only the owner can decide this.', 403);
     if (q.status !== 'open') throw new EngineError(`this ${q.kind === 'permission' ? 'request' : 'question'} is no longer open (${q.status})`, 409);
     const employee = this.core.employees.get(q.employeeId);
@@ -840,6 +848,7 @@ export class Comms {
     q.answeredAt = nowIso();
     q.status = 'answered';
     if (by) q.answeredBy = by;
+    if (client) q.answeredBy = { kind: 'client', id: client.id, name: client.name };
     // An owner chose the release: it goes through, for an hour (set before the answer reaches them).
     // (Or a manager the boss lets act as them.)
     const asBoss = (!by && caller.owner) || (!!by && this.eng.tasks.managersAsBoss());
@@ -871,23 +880,24 @@ export class Comms {
         }
       }
       // A denial with a note says what should have been known: kept as a lesson candidate.
-      if (q.decision === 'deny') this.eng.improver.capture.onDenied(q);
+      // (A client's decision is not the owner's: it teaches the office nothing about what the owner pre-approves.)
+      if (q.decision === 'deny' && !client) this.eng.improver.capture.onDenied(q);
       // Each decision is evidence about what the owner is comfortable pre-approving.
-      this.eng.improver.scheduleAnalyze();
+      if (!client) this.eng.improver.scheduleAnalyze();
     } else if (!by) this.eng.improver.captureOwnerAnswer(q); // only the owner's own answers become "decided by the boss" knowledge
     this.core.event({
       type: q.kind === 'permission' ? 'agent.permission_decided' : 'agent.question_answered',
       source: by ? 'mcp' : 'owner',
       summary:
         q.kind === 'permission'
-          ? `Boss ${q.decision === 'allow' ? 'approved' : 'denied'} ${employee?.name ?? 'employee'}'s request`
+          ? `${client ? `${client.name} (a client, on the Rent portal)` : 'Boss'} ${q.decision === 'allow' ? 'approved' : 'denied'} ${employee?.name ?? 'employee'}'s request`
           : `${by ? by.name : 'Boss'} answered ${employee?.name ?? 'employee'}: ${truncate(q.answer ?? '', 100)}`,
       employeeId: q.employeeId,
       sessionId: q.sessionId,
       taskId: q.taskId,
       projectId: q.projectId,
       correlationId: q.id,
-      data: { questionId: q.id, decision: q.decision, ...(by ? { answeredBy: by } : {}) },
+      data: { questionId: q.id, decision: q.decision, ...(by ? { answeredBy: by } : client ? { answeredBy: q.answeredBy } : {}) },
     });
 
     switch (q.channel) {

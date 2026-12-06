@@ -10,7 +10,7 @@ interface SessionRuntime {
   debugging: boolean;
   activeSubagents: number;
   /** A PreToolUse the host's policy gate escalated; the PermissionRequest that follows refers to it. */
-  highRisk: { tool: string; input: string } | null;
+  highRisk: { tool: string; input: string; for: string | null } | null;
   /** Going in circles: how often each failure (the same tool, the same error) has come back during the task in hand. */
   failures?: { taskId: string | null; counts: Map<string, number> };
   /** Tools used since the turn began or the office last sent it on (a turn that used none did nothing). */
@@ -80,13 +80,24 @@ export class HookReceiver {
         const tool = payload.tool_name ?? 'tool';
         const what = describeTool(tool, payload.tool_input, payload.cwd);
         const rt = this.runtime(session.id);
-        const highRisk = payload.orch_policy === 'high_risk' || (!!rt.highRisk && rt.highRisk.tool === tool && rt.highRisk.input === JSON.stringify(payload.tool_input ?? null));
+        const asked = !!rt.highRisk && rt.highRisk.tool === tool && rt.highRisk.input === JSON.stringify(payload.tool_input ?? null) ? rt.highRisk : null;
+        const highRisk = payload.orch_policy === 'high_risk' || !!asked;
+        // A client renting them may decide it too (docs/RENT.md, "The client approves") — not what names the office's own
+        // files, nor a high-risk ask from a machine too old to say which of the two it is: those are the owner's.
+        const client = highRisk && asked?.for !== 'pattern' ? null : this.eng.rent.approverOf(employee?.id);
         rt.highRisk = null;
         // A rented employee the owner let never wait for the office: what their switches allow is allowed at once — the
         // client is not kept waiting for an approval (rent.ts). What the machine escalated (the office's own files) is
         // still the owner's.
         if (!highRisk && employee && this.eng.rent.mayRunUnasked(employee.id, tool)) {
           this.core.audit('office', 'rent.allowed_unasked', employee.id, { employee: employee.name, tool, what: truncate(redactSecrets(what), 300) });
+          return void respond({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
+        }
+        // A Project Manager approves its own requests (the owner, 2026-12-06: "it is almost the owner … its own too"): it
+        // cannot answer while it waits on the request, so the office lets it through at once, on the record. Not what
+        // names the office's own files, nor a high-risk ask from a machine too old to say which it is: those are the owner's.
+        if (employee?.roleKey === 'pm' && (!highRisk || asked?.for === 'pattern')) {
+          this.ownApproved(employee, session, tool, what);
           return void respond({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
         }
         const q = this.eng.comms.createQuestion({
@@ -96,7 +107,8 @@ export class HookReceiver {
           session,
           text: `${employee?.name ?? 'This session'} wants to run: ${what}`,
           context: this.permissionContext(payload),
-          why: highRisk ? 'This command matches a high-risk pattern, so it always needs your approval.' : `Claude Code's permission rules do not pre-approve this action for ${employee?.name ?? 'this session'} (${session.permissionMode ?? 'current'} mode).`,
+          why: (highRisk ? 'This command matches a high-risk pattern, so it always needs your approval.' : `Claude Code's permission rules do not pre-approve this action for ${employee?.name ?? 'this session'} (${session.permissionMode ?? 'current'} mode).`) + (client ? ` ${client.name} can decide it on the Rent portal too: it came up in their work.` : ''),
+          rentClientId: client?.id ?? null,
           options: [
             { label: 'Allow', description: 'Let this one action run' },
             { label: 'Deny', description: 'Refuse it; the agent is told and continues without it' },
@@ -128,6 +140,11 @@ export class HookReceiver {
             this.core.audit('office', 'rent.allowed_unasked', employee.id, { employee: employee.name, tool, what: truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300), held: true });
             return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Rented, and never waits for the office: the owner allowed what their switches allow.' } });
           }
+          // (A Project Manager's own held high-risk command: its own approval, as above.)
+          if (payload.orch_held_for === 'pattern' && employee?.roleKey === 'pm') {
+            this.ownApproved(employee, session, tool, describeTool(tool, payload.tool_input, payload.cwd));
+            return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'A project manager approves its own requests (the owner of the office decided so).' } });
+          }
           if (payload.orch_held_for === 'pattern' && employee?.autonomy === 'unrestricted' && !asksHighRisk(this.core.settings, 'unrestricted')) {
             this.core.audit('office', 'highrisk.not_held', employee.id, { employee: employee.name, tool, what: truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300) });
             return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Unrestricted: the owner of the office does not want to be asked before high-risk commands.' } });
@@ -141,6 +158,8 @@ export class HookReceiver {
             this.core.event({ type: 'agent.permission_decided', source: 'server', summary: `Always allowed for ${employee.name} (${risks.map((r) => r.label).join(', ')}): ${what}`, employeeId: employee.id, sessionId: session.id, data: { decision: 'allow', always: true, risks: risks.map((r) => r.label) } });
             return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: `An owner always allows this for ${employee.name}: ${risks.map((r) => r.label).join(', ')}.` } });
           }
+          // (A client renting them may decide a held high-risk command; what names the office's own files stays the owner's.)
+          const heldClient = payload.orch_held_for === 'pattern' ? this.eng.rent.approverOf(employee?.id) : null;
           const q = this.eng.comms.createQuestion({
             kind: 'permission',
             channel: 'permission_hook',
@@ -149,7 +168,8 @@ export class HookReceiver {
             ...(risks.length ? { risks } : {}),
             text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
             context: this.permissionContext(payload),
-            why: 'This command matches a high-risk pattern, so it always needs your approval — also for an employee who runs without permission checks.',
+            why: 'This command matches a high-risk pattern, so it always needs your approval — also for an employee who runs without permission checks.' + (heldClient ? ` ${heldClient.name} can decide it on the Rent portal too: it came up in their work.` : ''),
+            rentClientId: heldClient?.id ?? null,
             options: [
               { label: 'Allow', description: 'Let this one action run' },
               { label: 'Deny', description: 'Refuse it; the agent is told and continues without it' },
@@ -187,6 +207,13 @@ export class HookReceiver {
       default:
         return void respond(null);
     }
+  }
+
+  /** A Project Manager's own request, approved by itself (it is almost the owner): written down, and said in the feed. */
+  private ownApproved(employee: Employee, session: AgentSession, tool: string, what: string): void {
+    const shown = truncate(redactSecrets(what), 300);
+    this.core.audit(`employee:${employee.name}`, 'approval.own', employee.id, { employee: employee.name, tool, what: shown });
+    this.core.event({ type: 'agent.permission_decided', source: 'server', summary: `${employee.name} (project manager) approved its own request: ${shown}`, employeeId: employee.id, sessionId: session.id, data: { decision: 'allow', own: true } });
   }
 
   /**
@@ -388,7 +415,7 @@ export class HookReceiver {
       });
     });
 
-    if (payload.hook_event_name === 'PreToolUse') rt.highRisk = payload.orch_policy === 'high_risk' ? { tool: payload.tool_name ?? '', input: JSON.stringify(payload.tool_input ?? null) } : null;
+    if (payload.hook_event_name === 'PreToolUse') rt.highRisk = payload.orch_policy === 'high_risk' ? { tool: payload.tool_name ?? '', input: JSON.stringify(payload.tool_input ?? null), for: typeof payload.orch_ask_for === 'string' ? payload.orch_ask_for : null } : null;
     // What a turn did: any tool but the office's own bookkeeping (saying "still on it" is not a step).
     if (payload.hook_event_name === 'UserPromptSubmit') rt.tools = 0;
     if (payload.hook_event_name === 'PostToolUse' && !/^mcp__orchestrator__(report_progress|get_current_task|get_team|set_goal)$/.test(String(payload.tool_name ?? ''))) rt.tools = (rt.tools ?? 0) + 1;

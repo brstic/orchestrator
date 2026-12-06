@@ -1673,7 +1673,7 @@ export class HostAgent {
     const command = String(payload.tool_input?.command ?? '');
     if (reach.mentioned(command)) {
       if (t.spec?.permissionMode === 'bypassPermissions') return { orchHold: true, fence: true, pattern: "the office's own files on this machine" };
-      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: "Orchestrator policy: this command names the office's own files on this machine (another session's folder, the agent's records, or the office's data) and needs the owner's approval." } };
+      return { orchFor: 'office_files', hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: "Orchestrator policy: this command names the office's own files on this machine (another session's folder, the agent's records, or the office's data) and needs the owner's approval." } };
     }
     // The release gate: what would reach a protected branch or a production server is held for the office, which lets
     // it through only for work an owner approved (docs/RELEASE-GATE.md).
@@ -2274,7 +2274,11 @@ export class HostAgent {
     if (local) {
       const granted = local.orchGranted === true;
       delete local.orchGranted;
-      event.payload = { ...payload, orch_policy: granted ? 'granted_once' : 'high_risk' };
+      // (What an "ask" is for: the office's own files are the owner's alone to decide; the high-risk list is anybody's
+      // who may decide for this employee — a client renting them, too.)
+      const askFor = local.orchFor === 'office_files' ? 'office_files' : 'pattern';
+      delete local.orchFor;
+      event.payload = { ...payload, orch_policy: granted ? 'granted_once' : 'high_risk', ...(granted ? {} : { orch_ask_for: askFor }) };
       this.enqueue(event);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(local));

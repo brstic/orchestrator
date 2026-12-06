@@ -136,7 +136,7 @@ Now a `deployment` question from an employee the gate holds carries the yes as a
 - **an owner** choosing it (in the office, on a task, on Telegram) calls `Release.grant` for an hour, before the answer
   reaches the employee, and the answer says until when (`Question.releaseOpened`, `releaseNote` in `prompts.ts`).
   A colleague's choice opens nothing, nor does a project manager's — unless the owner lets managers act as them
-  (`managersAsBoss`, `docs/TASKS.md`): then the manager's choice opens it, in the boss's place. A typed answer opens nothing — the choice is the yes.
+  (always since 2026-12-06, `docs/TASKS.md`): then the manager's choice opens it, in the boss's place; and a project manager's own release passes the gate. A typed answer opens nothing — the choice is the yes.
 - The refusal tells an employee with no ticket in review how to ask this way.
 
 `packages/orchestration/test/release-gate.test.ts` ("the boss says yes…", failed before).

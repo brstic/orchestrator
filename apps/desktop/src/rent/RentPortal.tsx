@@ -84,6 +84,18 @@ interface Agent {
   /** Asleep (the office stopped their session to free memory; writing wakes them), or waking up now. */
   rest?: 'asleep' | 'waking' | null;
   last: RentLine | null;
+  /** How many steps wait for the client's approval. */
+  asks?: number;
+}
+/** A step the employee asks the client to approve (docs/RENT.md, "The client approves"). */
+interface Ask {
+  id: string;
+  what: string;
+  tool: string;
+  detail: string | null;
+  risks: string[];
+  at: string;
+  tooLong: boolean;
 }
 const DOING_WORD: Record<Doing, string> = { thinking: 'thinking', reading: 'reading', writing: 'writing', running: 'running something', researching: 'looking things up', waiting: 'waiting for approval' };
 const moodOf = (a: Agent, reading: boolean): StageMood =>
@@ -508,7 +520,7 @@ function Portal({ token, onOut, onToken }: { token: string; onOut: () => void; o
                     <b>{a.name}</b>
                     {a.last && <small>{time(a.last.ts)}</small>}
                   </span>
-                  <span className="rp-agent-sub">{a.busy ? <em>working on it…</em> : a.last ? `${a.last.from === 'client' ? 'You: ' : ''}${a.last.text || (a.last.files?.length ? `📎 ${a.last.files[0]!.name}` : '')}` : a.title}</span>
+                  <span className="rp-agent-sub">{a.asks ? <em className="rp-agent-asks">needs your approval</em> : a.busy ? <em>working on it…</em> : a.last ? `${a.last.from === 'client' ? 'You: ' : ''}${a.last.text || (a.last.files?.length ? `📎 ${a.last.files[0]!.name}` : '')}` : a.title}</span>
                 </span>
                 {unread && <i className="rp-unread" aria-label="new" />}
               </button>
@@ -630,6 +642,21 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
   const [lines, setLines] = useState<Line[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [live, setLive] = useState(agent);
+  const [asks, setAsks] = useState<Ask[]>([]);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [askError, setAskError] = useState('');
+  const decide = async (id: string, decision: 'allow' | 'deny') => {
+    setDeciding(id);
+    setAskError('');
+    try {
+      const r = await ask<{ asks: Ask[] }>('POST', `/chats/${agent.id}/asks/${id}`, { decision });
+      setAsks(r.asks);
+    } catch (e) {
+      setAskError((e as Error).message);
+    } finally {
+      setDeciding(null);
+    }
+  };
   const [text, setText] = useState('');
   const [files, setFiles] = useState<Pending[]>([]);
   const [sending, setSending] = useState(false);
@@ -655,8 +682,9 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
   }, []);
 
   const pull = useCallback(async () => {
-    const r = await ask<{ agent: Agent; lines: Line[]; pending: Line[]; whole: boolean }>('GET', `/chats/${agent.id}${last.current ? `?after=${last.current}` : ''}`);
+    const r = await ask<{ agent: Agent; lines: Line[]; pending: Line[]; whole: boolean; asks?: Ask[] }>('GET', `/chats/${agent.id}${last.current ? `?after=${last.current}` : ''}`);
     setLive((a) => ({ ...a, ...r.agent }));
+    setAsks(r.asks ?? []);
     setLines((prev) => {
       const base = r.whole ? [] : prev;
       const byId = new Map(base.map((l) => [l.id, l]));
@@ -852,10 +880,10 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
   const lastLine = lines[lines.length - 1];
   const fresh = !!lastLine && lastLine.from === 'client' && lastLine.delivery !== 'failed' && Date.now() - Date.parse(lastLine.ts) < 10 * 60_000;
   // Waiting for the office to approve a step: said in the conversation, not only in a small word at the top.
-  const approving = !live.offline && live.busy && live.doing === 'waiting';
+  const approving = !live.offline && live.busy && live.doing === 'waiting' && asks.length === 0;
   // They were resting when the client wrote: they are being woken for it (takes a few seconds), and that is said.
   const waking = !live.offline && !live.busy && fresh && (live.rest === 'waking' || live.rest === 'asleep' || (live.state === 'away' && lastLine?.delivery === 'queued'));
-  const thinking = !approving && !waking && (live.busy || (fresh && live.state !== 'away'));
+  const thinking = !approving && !waking && asks.length === 0 && (live.busy || (fresh && live.state !== 'away'));
   const doingWord = live.busy && live.doing ? DOING_WORD[live.doing] : null;
   const stateWord = live.offline ? 'away — their computer is off' : doingWord ? `${doingWord}…` : live.busy ? 'working…' : live.rest === 'asleep' ? 'resting — your message wakes them' : restWord(live).toLowerCase();
   const mood = moodOf(live, Date.now() < readingUntil);
@@ -1027,6 +1055,30 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
               <Bubble key={r.key} line={r.line} first={r.first} agent={live} ask={ask} fresh={!!seenIds.current && !seenIds.current.has(r.line.id)} found={finding && focus === r.line.id} />
             ),
           )}
+          {asks.map((a) => (
+            <div key={a.id} className="rp-ask" role="group" aria-label={`${live.name} asks for your approval`} data-rent-ask={a.id}>
+              <div className="rp-ask-head">
+                <span className="rp-wait-icon" aria-hidden>
+                  ✋
+                </span>
+                <b>{live.name} asks for your approval</b>
+                <small>{time(a.at)}</small>
+              </div>
+              <p className="rp-ask-what">{a.detail && a.detail !== a.what ? `${a.tool}: ` : ''}{a.what}</p>
+              {a.detail && a.detail !== a.what && <pre className="rp-ask-detail">{a.detail}</pre>}
+              {a.risks.length > 0 && <p className="rp-ask-risk">Marked as risky: {a.risks.join(', ')}. Allow it only if you expect it.</p>}
+              {a.tooLong && <p className="rp-ask-risk">This step is too long to show in full, so it cannot be allowed from here — refuse it, or ask the office.</p>}
+              <div className="rp-ask-actions">
+                <button type="button" className="rp-btn" disabled={!!deciding || a.tooLong} onClick={() => void decide(a.id, 'allow')} data-rent-allow>
+                  Allow once
+                </button>
+                <button type="button" className="rp-btn rp-btn-ghost" disabled={!!deciding} onClick={() => void decide(a.id, 'deny')} data-rent-deny>
+                  Don't allow
+                </button>
+              </div>
+              {askError && <p className="rp-ask-risk">{askError}</p>}
+            </div>
+          ))}
           {(approving || waking) && (
             <div className={`rp-wait ${approving ? 'rp-wait-approve' : 'rp-wait-wake'}`} role="status" data-rent-wait={approving ? 'approval' : 'waking'}>
               <span className="rp-wait-icon" aria-hidden>

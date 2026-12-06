@@ -1006,7 +1006,9 @@ export interface Question {
    * Who answered, when it was not the owner's own reply: a project manager answering on the owner's behalf.
    * 'foreman' is only in records from before the foreman was removed (2026-11-27).
    */
-  answeredBy?: { kind: 'owner' | 'foreman' | 'manager'; id: ID | null; name: string } | null;
+  answeredBy?: { kind: 'owner' | 'foreman' | 'manager' | 'client'; id: ID | null; name: string } | null;
+  /** A permission request a client of the office may decide on the Rent portal: asked in that client's turn (docs/RENT.md, "The client approves"). */
+  rentClientId?: ID | null;
   /**
    * Asked about work a Project Manager put on the board: it waits for that manager's answer first, not the boss's (the
    * owner, 2026-11-23: "autonomy — and it asks me when it is not sure"). Null once the manager hands it to the boss.
@@ -1132,9 +1134,16 @@ export interface RentPerms {
    * colleague reaches them), office work handed to them. Off: walled in with the client's other employees.
    */
   office: boolean;
+  /**
+   * The client approves: what the employee asks permission for in the client's own turn — a step Claude Code asks
+   * about, a held high-risk command — the client decides on the portal, as an owner would (the owner, 2026-12-06: "it
+   * should not wait for the owner; the one who rents it can approve too"). The owner still can, from the Inbox; the
+   * office's own files and "always allow" stay the owner's.
+   */
+  approve: boolean;
 }
 
-export const RENT_PERMS_DEFAULT: RentPerms = { commands: true, edit: true, web: true, teamwork: true, files: true, vault: false, memory: false, anywhere: false, autonomous: false, office: false };
+export const RENT_PERMS_DEFAULT: RentPerms = { commands: true, edit: true, web: true, teamwork: true, files: true, vault: false, memory: false, anywhere: false, autonomous: false, office: false, approve: true };
 export const RENT_PERM_KEYS = Object.keys(RENT_PERMS_DEFAULT) as Array<keyof RentPerms>;
 
 export interface Rental {

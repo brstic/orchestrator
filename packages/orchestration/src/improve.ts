@@ -463,7 +463,8 @@ export class Improver {
    * verdicts (2026-11-27: on the live office nearly every release came to the boss).
    */
   private managerReleaseTrust(): Improvement[] {
-    if (this.core.settings.managersApprove === false || !this.eng.release.on()) return [];
+    // (Managers act as the boss on every release now: there is nothing left to suggest they let out.)
+    if (this.eng.tasks.managersAsBoss() || !this.eng.release.on()) return [];
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const theirs = new Set(this.core.settings.managerReleases ?? []);
     const pm = (createdBy: string | undefined) => /^employee:/.test(createdBy ?? '') && this.core.employees.find((e) => e.name === createdBy!.slice(9) && e.roleKey === 'pm');

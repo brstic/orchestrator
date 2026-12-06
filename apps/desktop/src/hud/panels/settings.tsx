@@ -979,31 +979,12 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     On: any employee can release a waiting task, unblock one (saying how), give a task to a colleague, review a colleague's finished work, and start a colleague who is needed — so work goes on without you. Off: those are yours.
                     Either way no employee approves a permission request, marks work done without verification, or deletes anything.
                   </Toggle>
-                  <Toggle checked={settings.managersApprove !== false} onChange={(managersApprove) => void save({ managersApprove })} title="Project managers approve their team's work for me">
-                    Work a <b>Project Manager</b> put on the board waits for its verdict instead of yours: it approves it or sends it back, and hands it to you when it is not sure. With the release gate on it lets out low-risk releases too; a release that touches the database, payments, security, server configuration or public publishing stays yours. Off: you decide all of it.
-                  </Toggle>
-                  {settings.managersApprove !== false && (
-                    <Toggle checked={settings.managersAsBoss === true} onChange={(managersAsBoss) => void save({ managersAsBoss })} title="Project managers act as me">
-                      A <b>Project Manager</b> decides in your place on the work it put on the board: its team's <b>deployment questions</b> (its yes opens the release gate for an hour) and <b>permission requests</b>, and the verdict on <b>any release</b>, whatever it touches. On your spoken yes in its conversation (Talk or Telegram: "može", "odobri umesto mene") it may also release its own work, for 4 hours. Questions waiting for you that are now its go to it. You can still answer anything yourself.
-                    </Toggle>
-                  )}
-                  {settings.managersApprove !== false && settings.managersAsBoss !== true && (
-                    <div className="field" data-manager-releases>
-                      <span className="field-label">Managers may also let out releases that touch</span>
-                      <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
-                        {RELEASE_RISK_NAMES.map((risk) => {
-                          const on = (settings.managerReleases ?? []).includes(risk);
-                          return (
-                            <label key={risk} className="small" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                              <input type="checkbox" checked={on} onChange={() => void save({ managerReleases: on ? (settings.managerReleases ?? []).filter((r) => r !== risk) : [...(settings.managerReleases ?? []), risk] })} />
-                              {risk}
-                            </label>
-                          );
-                        })}
-                      </div>
-                      <span className="small muted">Unticked: such a release waits for you. Growth suggests one when you have approved many of a kind and sent none back.</span>
-                    </div>
-                  )}
+                  <div className="field" data-managers-as-boss>
+                    <span className="field-label">Project managers act for you</span>
+                    <span className="field-hint">
+                      A <b>Project Manager</b> is next to you: it approves or sends back reviews, decides every employee&apos;s <b>permission requests</b> and <b>deployment questions</b> (its yes opens the release gate), and its own requests and releases go through — each on the record. It still answers to you and asks you about money, direction and what cannot be undone. You can decide anything yourself first. A client renting an employee may approve that employee&apos;s steps in their own work (Access → Rent).
+                    </span>
+                  </div>
                   <ReleaseGateSetting settings={settings} />
                 </div>
               )}

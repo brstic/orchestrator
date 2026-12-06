@@ -142,12 +142,33 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   waits for that manager's answer (`Question.managerId`): the manager is told it with its id in its session, and the
   boss's Inbox and Telegram do not get it. The manager answers it (`answeredBy: { kind: 'manager' }`), or passes it to
   the boss with why — direction, money, what cannot be undone, or not sure — and then it is in the boss's Inbox ("Mia
-  passes it to you: …"). A deployment question is always the boss's. The same switch as the verdicts
-  (`managersApprove`).
+  passes it to you: …"). Since 2026-12-06 deployment questions and permission requests are the manager's too (below).
+  The switch `managersApprove` is no longer read.
 - **And its news**: a ticket of a manager's that is done puts no "completed" line in the boss's Inbox — the manager
   hears it and reports the whole when it is delivered (34 such lines a week on the live office, beside the managers'
   own reports).
-- **A Project Manager can act as the boss** (the owner, 2026-12-04: "the PM should have the same powers as me … it gets
+- **A Project Manager acts as the boss — always** (the owner, 2026-12-06: "the project manager should always be able to
+  approve the other agents' requests and approve reviews — not a setting … its own too, it is almost the owner"; "at the
+  top are the OWNER, the PROJECT MANAGER, and the CLIENT who rents an agent"). There is no switch any more
+  (`TaskManager.managersAsBoss()` is always true; `managersAsBoss` and `managersApprove` in the settings are not read;
+  Settings → Employees says what a manager may do instead of the two switches). What changed from what follows:
+  - **any question waiting for the boss** of the kinds the boss decides (`BOSS_ANSWERS`: permission, deployment,
+    question, decision, priority) a manager may answer with `answer_team_question`, anybody's, without the boss's word
+    (`Comms.answerAsManager`) — its own permission and deployment requests too, but **not its own questions to the
+    boss** (it asks those to consult them) and **not what it handed to the boss itself** (`escalate_question`);
+  - a **permission request with no manager's ticket** goes to the manager of the asker's project
+    (`TaskManager.projectManagerOf`: the project's owner when that is a manager, else a manager working in it);
+  - its **verdict on any review** counts as the boss's, without the boss's word (`submitReview`: a manager is always a
+    stand-in) — never on work it did or helped with, and not on what it handed to the boss (`escalate_review`);
+  - its **own permission requests** are let through by the office at once — it cannot answer while it waits on one —
+    on the record (audit `approval.own`, feed "Mia (project manager) approved its own request: …"), the held high-risk
+    list included; **what names the office's own files stays the owner's**, and so does a high-risk ask from a machine
+    too old to say which kind it is (`orch_ask_for`);
+  - its **own releases** pass the release gate (`ReleaseGate.decide`, audited `release.allowed` with `manager: true`);
+  - "Always allow" stays an owner's. The manager is told all this in its standing instructions
+    (`TaskManager.asBossInstructions`) and still consults the boss on money, direction and what cannot be undone.
+  `manager-approves.test.ts`, `manager-own.test.ts`.
+- **Before 2026-12-06: a Project Manager could act as the boss** (the owner, 2026-12-04: "the PM should have the same powers as me … it gets
   my permission by word when it asks me"; a server admin waited all evening on Telegram for the boss's clicks on
   read-only production checks, and the manager kept asking for a fresh "odobri umesto mene" every four hours).
   Settings → Employees → *Project managers act as me* (`OwnerSettings.managersAsBoss`, off unless switched on; needs

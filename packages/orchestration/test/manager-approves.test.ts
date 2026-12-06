@@ -59,7 +59,7 @@ test('not sure: the manager hands it to the boss, with why', async () => {
   await assert.rejects(o.eng.tasks.submitReview(o.mia, task().key, 'approve', 'ok', undefined, { checked: 'read it all through' }), /waits for the boss/);
 });
 
-test("a release: the manager's when it is low-risk — and its approval lets the author release; the boss's when it touches what is risky, and with the switch off", async () => {
+test("a release: the manager's verdict whatever it touches — and its approval lets the author release (the owner, 2026-12-06: always, not a setting)", async () => {
   const o = await office();
   o.eng.core.updateSettings({ releaseGate: { on: true, hosts: [] } } as never);
   // (18 of 19 reviews in four days went to the boss: nearly every ticket has a release plan. The owner, 2026-11-27:
@@ -79,13 +79,12 @@ test("a release: the manager's when it is low-risk — and its approval lets the
     ['New vhost', 'Reload nginx on the app server with the new vhost.', /server/],
   ] as const) {
     const t = o.handedIn(title, { release: { plan } } as Partial<Task>);
-    assert.equal(t().approverId, null, title);
-    assert.match(o.ownerAsked(t().id).at(-1)!.body, why, title);
+    assert.equal(t().approverId, o.mia.id, title);
+    assert.equal(o.ownerAsked(t().id).length, 0, `${title} (${why})`);
   }
+  // The old switch is no longer read: the manager still gives the verdict.
   o.eng.core.updateSettings({ releaseGate: { on: false }, managersApprove: false } as never);
-  const off = o.handedIn('Tidy the footer');
-  assert.equal(off().approverId, null);
-  assert.equal(o.ownerAsked(off().id).length, 1);
+  assert.equal(o.handedIn('Tidy the footer')().approverId, o.mia.id);
 });
 
 test('the manager hears when work it put on the board is done, and what is still open', async () => {
@@ -128,9 +127,10 @@ test("a colleague's question about the manager's work goes to the manager first;
   assert.equal(o.eng.core.questions.get(q2.id)!.managerId, null);
   assert.match(o.eng.core.notifications.find((n) => n.questionId === q2.id)!.body, /Mia passes it to you: Dropping a table cannot be undone/);
 
+  // A deployment too: the manager acts as the boss (the owner, 2026-12-06: always, not a setting).
   const q3 = ask('Pull it on production now?', 'deployment');
-  assert.equal(q3.managerId ?? null, null, 'a deployment is the boss\'s');
-  assert.equal(ownerTold(q3.id), 1);
+  assert.equal(q3.managerId, o.mia.id);
+  assert.equal(ownerTold(q3.id), 0);
 });
 
 test("@boss on work the manager runs is the manager's to read first (102 of 117 tags of the boss in a week were on a manager's tickets); the manager's own tag reaches the boss", async () => {
@@ -175,28 +175,16 @@ test("work a manager runs is reported by the manager: no \"completed\" line for 
   assert.ok(o.toldMia().some((b) => /Cart icon[\s\S]*is done/.test(b)), 'the manager hears it, and reports to the boss');
 });
 
-test("a kind of risk the boss lets managers release is the manager's; and the boss's own approvals suggest which", async () => {
+test("managers act as the boss on every release: no kind of risk is kept back, and nothing is suggested about it any more", async () => {
   const o = await office();
-  o.eng.core.updateSettings({ releaseGate: { on: true, hosts: [] } } as never);
-  const secure = () => o.handedIn('Login rate limit', { release: { plan: 'Push master; the login form limits tries.' } } as Partial<Task>);
-  assert.equal(secure()().approverId, null, 'security: the boss\'s');
-  o.eng.core.updateSettings({ managerReleases: ['security', 'nonsense'] } as never);
-  assert.deepEqual(o.eng.core.settings.managerReleases, ['security'], 'only kinds there are');
-  assert.equal(secure()().approverId, o.mia.id, "now the manager's");
-  assert.equal(o.handedIn('Charge in EUR', { release: { plan: 'Push master; Stripe prices in EUR.' } } as Partial<Task>)().approverId, null, 'payments: still the boss\'s');
-  // Learned: ten approvals of one kind of risk on managers' work, none sent back → suggested.
-  o.eng.core.updateSettings({ managerReleases: [] } as never);
+  o.eng.core.updateSettings({ releaseGate: { on: true, hosts: [] }, managerReleases: [] } as never);
+  assert.equal(o.handedIn('Login rate limit', { release: { plan: 'Push master; the login form limits tries.' } } as Partial<Task>)().approverId, o.mia.id, 'security too');
   for (let i = 0; i < 10; i++) {
     const t = o.eng.tasks.createTask({ projectId: o.shop, title: `Webhook ${i}`, description: 'x', released: false }, 'employee:Mia');
     o.eng.core.put('task', { ...o.eng.core.tasks.require(t.id), status: 'DONE', completedAt: new Date().toISOString(), release: { plan: 'Push master; Stripe webhook.' }, evidence: { ...o.eng.core.tasks.require(t.id).evidence, review: { by: 'owner', verdict: 'approved', comments: '', reviewerId: null, ts: new Date().toISOString() } } } as Task);
   }
   o.eng.improver.analyze();
-  const s = o.eng.core.improvements.find((i) => i.dedupeKey === 'manager-release:payments');
-  assert.ok(s, 'suggested');
-  assert.match(s!.rationale, /approved 10 releases/);
-  assert.equal(s!.status, 'proposed', 'a person decides');
-  o.eng.improver.apply(s!.id, 'owner');
-  assert.deepEqual(o.eng.core.settings.managerReleases, ['payments'], 'applying it ticks it');
+  assert.equal(o.eng.core.improvements.find((i) => i.dedupeKey === 'manager-release:payments'), undefined);
 });
 
 test("the boss lets an employee approve in their place: asked with a stand-in choice and clicked, it may give the boss's verdicts for a while — not on its own work (the owner, 2026-11-30: \"approve for me whatever is needed on the board\" was refused)", async () => {
@@ -246,14 +234,9 @@ test("the boss lets managers act as them (the owner, 2026-12-04: \"the PM should
   o.eng.core.updateSettings({ releaseGate: { on: true, hosts: ['prod.example'] } } as never);
   const t = o.eng.tasks.createTask({ projectId: o.shop, title: 'Stuck builds', description: 'x', assigneeId: o.alex.id, released: false }, 'employee:Mia');
   const deploy = () => o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: 'May I run the read-only check once on production?', taskId: t.id, options: [{ label: 'Run it once', release: true }, { label: "Don't run" }] } as never);
-  // Off (as before): the boss's.
-  const before = deploy();
-  assert.equal(before.managerId ?? null, null);
-  // On: open questions that are now the manager's are handed to it.
-  o.eng.core.updateSettings({ managersAsBoss: true } as never);
-  assert.equal(o.eng.core.questions.get(before.id)!.managerId, o.mia.id, 'what waited for the boss goes to the manager');
-  assert.match(o.toldMia().at(-1)!, /May I run the read-only check/);
+  // Always (the owner, 2026-12-06: not a setting): the manager's.
   const q = deploy();
+  assert.match(o.toldMia().at(-1)!, /May I run the read-only check/);
   assert.equal(q.managerId, o.mia.id);
   assert.equal(o.eng.release.decide(o.alex, "ssh prod.example 'bash -s' < check.sh", 'x').allow, false);
   // (Its choice, then why — as a manager writes it: "Run it once. I read the script: …".)
@@ -271,9 +254,14 @@ test("the boss lets managers act as them (the owner, 2026-12-04: \"the PM should
   // A release that touches what is risky is the manager's verdict too.
   const risky = o.handedIn('Add the orders column', { release: { plan: 'Run the migration (ALTER TABLE orders ADD paid_at), then push master.' } } as Partial<Task>);
   assert.equal(risky().approverId, o.mia.id);
-  // Never its own request.
-  const own = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.mia, session: null, text: 'May I pull on production?', taskId: t.id } as never);
+  // Its own request is not sent to itself — it may decide it itself (it is almost the owner); and its own releases pass.
+  const own = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.mia, session: null, text: 'May I pull on production?', taskId: t.id, options: [{ label: 'Pull it', release: true }, { label: 'No' }] } as never);
   assert.equal(own.managerId ?? null, null);
+  assert.equal((await o.eng.comms.answerAsManager(o.mia, own.id, { answer: 'Pull it' })).status === 'open', false);
+  assert.equal(o.eng.release.decide(o.mia, 'git push origin master', 'x').allow, true, "a manager's own release goes through");
+  // Not its own question to the boss: that it asks to consult them.
+  const consult = o.eng.comms.createQuestion({ kind: 'decision', channel: 'mcp_tool', employee: o.mia, session: null, text: 'Thirty days or fourteen for refunds?', taskId: null } as never);
+  await assert.rejects(o.eng.comms.answerAsManager(o.mia, consult.id, { answer: 'thirty' }), /your own question to the boss/);
 });
 
 test("a manager acting as the boss may do anything on the boss's spoken yes: its own releases too", async () => {
@@ -310,12 +298,28 @@ test("a question with no ticket that names one goes to that ticket's manager; an
 
   const loose = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: 'Release the hotfix to production?', taskId: null, options: [{ label: 'Yes, release it', release: true }, { label: 'No' }] } as never);
   assert.equal(loose.managerId ?? null, null);
-  await assert.rejects(o.eng.comms.answerAsManager(o.mia, loose.id, { answer: 'Yes, release it' }), /approve_for_boss/);
-  o.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'x' }, toEmployeeId: o.mia.id, body: 'da, pusti', fromOwner: true, channel: 'telegram' } as any);
-  o.eng.tasks.standInOnWord(o.mia);
-  const a = await o.eng.comms.answerAsManager(o.mia, loose.id, { answer: 'Yes, release it — the boss said yes' });
-  assert.ok(a.releaseOpened, "on the boss's word its yes opens the release");
-  // Never its own question.
-  const own = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.mia, session: null, text: 'Pull it on production?', taskId: null } as never);
-  await assert.rejects(o.eng.comms.answerAsManager(o.mia, own.id, { answer: 'yes' }), /not waiting for your answer|own/);
+  // A manager decides any question waiting for the boss — no word of the boss needed any more.
+  const a = await o.eng.comms.answerAsManager(o.mia, loose.id, { answer: 'Yes, release it' });
+  assert.ok(a.releaseOpened, 'its yes opens the release');
+  // An employee who is not a manager does not.
+  const other = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: 'Release the other hotfix?', taskId: null } as never);
+  await assert.rejects(o.eng.comms.answerAsManager(o.zed, other.id, { answer: 'yes' }), /not waiting for your answer/);
+  // What it handed to the boss stays the boss's.
+  const handed = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: `Release ${t.key} tonight?`, taskId: t.id } as never);
+  o.eng.comms.escalateQuestion(o.mia, handed.id, 'It goes out at night with nobody watching; the boss decides.');
+  await assert.rejects(o.eng.comms.answerAsManager(o.mia, handed.id, { answer: 'yes' }), /not waiting for your answer/);
+});
+
+test("a permission request with no ticket of a manager's goes to the manager of the asker's project; and a manager reviews any work it did not do itself, without the boss's word", async () => {
+  const o = await office();
+  const p = o.eng.comms.createQuestion({ kind: 'permission', channel: 'permission_hook', employee: o.alex, session: null, text: 'Alex wants to run: npm publish', taskId: null, tool: { name: 'Bash', input: { command: 'npm publish' } } } as never);
+  assert.equal(p.managerId, o.mia.id);
+  assert.equal((await o.eng.comms.answerAsManager(o.mia, p.id, { decision: 'deny' })).decision, 'deny');
+  // A task the boss put on the board (not the manager's) that waits for the boss's verdict: the manager may give it.
+  const t = o.eng.tasks.createTask({ projectId: o.shop, title: 'Owner task', description: 'x', released: false, reviewBy: 'boss' }, 'owner');
+  o.eng.core.put('task', { ...o.eng.core.tasks.require(t.id), assigneeId: o.alex.id, authorId: o.alex.id, status: 'REVIEW', requiresReview: true, reviewBy: 'boss' } as Task);
+  o.eng.tasks.requestReview(o.eng.core.tasks.require(t.id), null);
+  await assert.rejects(o.eng.tasks.submitReview(o.zed, t.key, 'approve', 'ok', undefined, { checked: 'looked' }), /waits for the boss/);
+  await o.eng.tasks.submitReview(o.mia, t.key, 'approve', 'Checked it.', undefined, { checked: 'Ran it: works.' });
+  assert.equal(o.eng.core.tasks.require(t.id).status, 'DONE');
 });

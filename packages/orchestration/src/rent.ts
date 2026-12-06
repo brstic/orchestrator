@@ -116,6 +116,8 @@ export class Rent {
       // So too "office work" (the same day: a project manager rented out could no longer give its team work — "it will not
       // do things it could before"): taken on where every other switch was on.
       for (const r of c.rentals) {
+        // Rentals made before "approve" existed take it on: the owner's word of 2026-12-06 was for every client.
+        if (r.perms.approve === undefined) r.perms = { ...r.perms, approve: true };
         if (r.perms.anywhere !== undefined && r.perms.autonomous !== undefined && r.perms.office !== undefined) continue;
         const all = (['commands', 'edit', 'web', 'teamwork', 'files', 'vault', 'memory'] as const).every((k) => r.perms[k]);
         const anywhere = r.perms.anywhere ?? all;
@@ -430,6 +432,39 @@ export class Rent {
     if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) return p.edit;
     if (tool === 'WebFetch' || tool === 'WebSearch') return p.web;
     return true;
+  }
+
+  /**
+   * Who besides the owner may decide a permission request this employee makes now: the client whose turn it is, when
+   * their rental lets the client approve (`approve`). Null for a turn of the office's (the owner's work stays apart),
+   * and for what the caller says is the owner's alone (the office's own files).
+   */
+  approverOf(employeeId: string | null | undefined): RentClient | null {
+    const clientId = this.clientOfTurn(employeeId);
+    const client = clientId ? this.active(clientId) : undefined;
+    if (!client || !employeeId) return null;
+    return this.rentalBy(client.id, employeeId)?.perms.approve ? client : null;
+  }
+
+  /** The permission requests a client may decide now, for one employee they rent: what is asked, in words they can read. */
+  asksFor(clientId: string, employeeId: string): Array<{ id: string; what: string; tool: string; detail: string | null; risks: string[]; at: string; tooLong: boolean }> {
+    return this.core.questions
+      .filter((q) => q.status === 'open' && q.kind === 'permission' && q.rentClientId === clientId && q.employeeId === employeeId)
+      .map((q) => {
+        const input = (q.tool?.input ?? null) as Record<string, unknown> | null;
+        const detail = input && typeof input === 'object' ? String(input.command ?? input.file_path ?? input.url ?? input.query ?? input.path ?? '') || null : null;
+        return { id: q.id, what: q.text.replace(/^.*? wants to run: /, ''), tool: q.tool?.name ?? 'a tool', detail: detail ? truncate(detail, 4000) : null, risks: (q.risks ?? []).map((r) => r.label), at: q.createdAt, tooLong: !!q.tool?.notShown };
+      });
+  }
+
+  /** A client decides one of those on the portal: allowed once, or refused. Never "always": that stays an owner's. */
+  async decide(clientId: string, employeeId: string, questionId: string, decision: unknown): Promise<void> {
+    const client = this.active(clientId);
+    if (!client) throw new EngineError('this client is no longer a client of the office', 403);
+    if (decision !== 'allow' && decision !== 'deny') throw new EngineError('decide "allow" or "deny"');
+    const q = this.core.questions.get(questionId);
+    if (!q || q.employeeId !== employeeId || q.rentClientId !== client.id) throw new EngineError('no such request', 404);
+    await this.eng.comms.answer(q.id, { decision }, `client:${client.name}`, null, { owner: false }, { id: client.id, name: client.name });
   }
 
   /** The co-rented colleagues' folders, so that Claude Code lets them work there. */

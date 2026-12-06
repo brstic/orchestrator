@@ -2087,10 +2087,13 @@ export class TaskManager {
   /** The Project Manager who answers this question first, in the boss's place: the one who put its task on the board. */
   managerForQuestion(q: { taskId: string | null; employeeId: string | null; kind: string; text?: string }): Employee | null {
     // (A deployment is a release and a permission is the boss's — unless the boss lets managers act as them.)
-    if (this.core.settings.managersApprove === false || !(this.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) return null;
+    if (!(this.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) return null;
     // Asked with no ticket, about one it names ("Release Bundle B: T-663 + T-676"): that ticket's — with managers acting as the boss.
     const named = !q.taskId && this.managersAsBoss() ? [...(q.text ?? '').matchAll(/\bT-\d+\b/g)].map((m) => this.core.tasks.find((t) => t.key === m[0])).find(Boolean) : undefined;
     const task = q.taskId ? this.core.tasks.get(q.taskId) : named;
+    // No ticket a manager put on the board: a permission request goes to the manager of the asker's project, who
+    // decides as the boss would (the owner, 2026-12-06: "the project manager approves the other agents' requests, always").
+    if ((!task || !/^employee:/.test(task.createdBy ?? '')) && q.kind === 'permission') return this.projectManagerOf(q.employeeId);
     if (!task || !/^employee:/.test(task.createdBy ?? '')) return null;
     const name = task.createdBy!.slice('employee:'.length);
     const project = this.core.projects.get(task.projectId);
@@ -2098,9 +2101,23 @@ export class TaskManager {
     return candidates.find((e): e is Employee => !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && e.id !== q.employeeId && this.canSee(e, task)) ?? null;
   }
 
-  /** The boss lets Project Managers act as them (`OwnerSettings.managersAsBoss`, docs/TASKS.md). */
+  /**
+   * Project Managers act as the boss — always, not a setting any more (the owner, 2026-12-06: "the project manager is
+   * almost the owner: it approves the other agents' requests and reviews, always — not a setting"; docs/TASKS.md). The
+   * old switches `managersApprove` and `managersAsBoss` are no longer read.
+   */
   managersAsBoss(): boolean {
-    return this.core.settings.managersAsBoss === true && this.core.settings.managersApprove !== false;
+    return true;
+  }
+
+  /** The Project Manager of an employee's project: its owner when that is a manager, else a manager working in it. Never the employee. */
+  projectManagerOf(employeeId: string | null): Employee | null {
+    const asker = employeeId ? this.core.employees.get(employeeId) : undefined;
+    if (!asker?.projectId) return null;
+    const ok = (e: Employee | undefined): e is Employee => !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && e.id !== asker.id;
+    const project = this.core.projects.get(asker.projectId);
+    const owner = project?.ownerEmployeeId ? this.core.employees.get(project.ownerEmployeeId) : undefined;
+    return ok(owner) ? owner : (this.core.employees.find((e) => e.projectId === asker.projectId && ok(e)) ?? null);
   }
 
   /**
@@ -2110,11 +2127,11 @@ export class TaskManager {
   asBossInstructions(employee: Employee): string | null {
     if (!this.managersAsBoss() || employee.roleKey !== 'pm') return null;
     return [
-      "The boss lets you act as them on the work you put on the board: decide in their place, do not wait for them.",
-      "- Your team's questions about that work — deployments and permission requests included — come to you with a question_id: answer_team_question (a permission: decision \"allow\" or \"deny\"; a deployment: the choice that opens the release gate lets them release for an hour). Never ask the boss to click something you may decide yourself.",
-      '- You give the verdict on that work, whatever its release touches (database, payments, security, servers): look at it as the boss would and decide.',
-      '- When the boss says yes to you ("može", "rešavaj", "odobri umesto mene", "ok"), call approve_for_boss: on that word you may approve anything, answer any question that waits for the boss (answer_team_question with its id — its release choice opens the gate) and release your own work too, for 4 hours. Never tell the boss to click in the Inbox what you may answer. Ask them again when it runs out, in one line.',
-      '- Hand to the boss (escalate_question / escalate_review) only what truly needs them: money, the direction of the work, or what cannot be undone and nobody asked for. Otherwise: decide, and say what you decided.',
+      'You are a Project Manager: you act as the boss — nearly with their powers — so decide in their place, do not wait for them.',
+      '- Questions that wait for the boss come to you with a question_id — deployments and permission requests of every employee included: answer_team_question (a permission: decision "allow" or "deny"; a deployment: the choice that opens the release gate lets them release for an hour). You may answer any such question that waits for the boss, not only on your own work. Never ask the boss to click something you may decide yourself.',
+      '- You give the verdict on reviews, whatever the release touches (database, payments, security, servers): look at it as the boss would and decide (submit_review with "checked"). Never on work you did or helped with.',
+      '- Your own permission requests and releases go through: the office lets them pass on your authority, and writes each one down. Use that as the boss would: carefully.',
+      '- You still answer to the boss and consult them: money, the direction of the work, and what cannot be undone and nobody asked for go to them (ask_boss, escalate_question / escalate_review). Otherwise: decide, and say what you decided.',
     ].join('\n');
   }
 
@@ -2126,7 +2143,6 @@ export class TaskManager {
   }
 
   managerFor(task: Task): Employee | null {
-    if (this.core.settings.managersApprove === false) return null;
     if (this.releaseRisksOf(task).length || task.evidence.contested || task.escalated) return null;
     const project = this.core.projects.get(task.projectId);
     const maker = /^employee:/.test(task.createdBy ?? '') ? this.core.employees.find((e) => e.name === task.createdBy!.slice('employee:'.length) && !e.archived) : undefined;
@@ -2240,8 +2256,10 @@ export class TaskManager {
     const task = this.taskByKey(taskRef, by === 'owner' ? null : by.projectId);
     if (!task) throw new EngineError(`no task "${taskRef}"`);
     if (task.status !== 'REVIEW') throw new EngineError(`${task.key} is not waiting for review (status ${task.status})`);
-    // Let by an owner approve in their place (`standIn`): the boss's own steps are open to it.
-    const standIn = by !== 'owner' && !!this.standInUntil(by.id);
+    // Let by an owner approve in their place (`standIn`): the boss's own steps are open to it. A Project Manager always
+    // is (the owner, 2026-12-06: "it approves reviews, always") — never on work it did itself (below).
+    // (What a manager handed to the boss itself stays the boss's: it asked them.)
+    const standIn = by !== 'owner' && ((by.roleKey === 'pm' && !task.escalated) || !!this.standInUntil(by.id));
     const ask = ' If the boss told you in your conversation to approve in their place, call approve_for_boss; otherwise ask_boss with an option marked stand_in: true — when they pick it you may, for a few hours.';
     if (by !== 'owner') {
       if (by.id === task.assigneeId || by.id === task.authorId) throw new EngineError('you cannot review your own task');

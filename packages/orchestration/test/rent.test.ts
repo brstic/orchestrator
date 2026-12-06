@@ -209,6 +209,59 @@ test('a turn Claude Code begins by itself — a command or a helper sent off in 
   assert.deepEqual([third.rent.agentView(kira, rental).state, third.rent.agentView(kira, rental).rest], ['away', 'asleep']);
 });
 
+test('the client approves: what the employee asks permission for in the client\'s turn, the client decides on the portal — not the office\'s own files, not "always", not in the office\'s turn', async () => {
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
+  eng.rent.start();
+  eng.core.put('host', shared);
+  const kira = eng.employees.create({ name: 'Kira', roleKey: 'backend', hostId: shared.id, workingDir: '/work/kira' });
+  const ana = eng.rent.create({ name: 'Ana', employeeIds: [kira.id] }, 'owner', never);
+  const ivo = eng.rent.create({ name: 'Ivo', employeeIds: [kira.id] }, 'owner', never);
+  const at = new Date().toISOString();
+  eng.core.put('session', {
+    id: 'sess-k', employeeId: kira.id, hostId: shared.id, origin: 'managed', mode: 'interactive_cli', tmuxSession: 'orch-kira', tmuxPane: '%1', cwd: '/work/kira', repoRoot: null, branch: null, claudeSessionId: 'c',
+    status: 'running', activity: 'idle', activityDetail: null, activitySince: at, inTurn: false, control: 'AGENT_CONTROLLED', controllerId: null,
+    capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false },
+    permissionMode: 'default', model: null, cols: 120, rows: 34, pid: 1, usage: null, startedAt: at, endedAt: null, lastEventAt: at, exitReason: null,
+  } as AgentSession);
+  let n = 0;
+  const raw = (payload: Record<string, unknown>) => ({ id: `r-${++n}`, ts: new Date().toISOString(), hostSeq: n, sessionId: 'sess-k', tmuxPane: '%1', payload: { session_id: 'c', cwd: '/work/kira', ...payload } as any });
+  const hook = (payload: Record<string, unknown>) => eng.hooks.onHook(shared.id, raw(payload));
+  const ask = (command: string, extra: Record<string, unknown> = {}) => {
+    hook({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: `t-${n}`, tool_input: { command }, ...extra });
+    eng.hooks.onHookRequest(shared.id, `req-${n}`, raw({ hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command } }));
+    return eng.core.questions.filter((q) => q.kind === 'permission' && q.status === 'open').at(-1)!;
+  };
+  const turnOf = (clientId: string | null) => {
+    const m = eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: clientId ? 'a client' : 'the boss' }, toEmployeeId: kira.id, body: 'go', ...(clientId ? { channel: 'rent' as const, clientId } : {}) });
+    hook({ hook_event_name: 'UserPromptSubmit', prompt: `[ORCH:MSG:${m.id}] go` });
+  };
+
+  turnOf(ana.id);
+  const q = ask('npm run deploy:staging');
+  assert.equal(q.rentClientId, ana.id);
+  assert.match(q.why, /Ana can decide it on the Rent portal too/);
+  assert.deepEqual(eng.rent.asksFor(ana.id, kira.id).map((a) => [a.id, a.detail]), [[q.id, 'npm run deploy:staging']]);
+  assert.deepEqual(eng.rent.asksFor(ivo.id, kira.id), [], 'another client of the same employee does not see it');
+  await assert.rejects(eng.rent.decide(ivo.id, kira.id, q.id, 'allow'), /no such request/);
+  await assert.rejects(eng.comms.answer(q.id, { decision: 'allow', always: true }, 'client:Ana', null, { owner: false }, { id: ana.id, name: 'Ana' }), /not yours/);
+  await eng.rent.decide(ana.id, kira.id, q.id, 'allow');
+  const done = eng.core.questions.require(q.id);
+  assert.deepEqual([done.status === 'open', done.decision, done.answeredBy?.kind, done.answeredBy?.name], [false, 'allow', 'client', 'Ana']);
+  assert.deepEqual(eng.rent.asksFor(ana.id, kira.id), []);
+
+  // What names the office's own files is the owner's; so is a high-risk ask from a machine that does not say which it is.
+  assert.equal(ask('cat ~/.orchestrator/agent/token', { orch_policy: 'high_risk', orch_ask_for: 'office_files' }).rentClientId, undefined);
+  assert.equal(ask('rm -rf build', { orch_policy: 'high_risk' }).rentClientId, undefined);
+  assert.equal(ask('rm -rf dist', { orch_policy: 'high_risk', orch_ask_for: 'pattern' }).rentClientId, ana.id, 'the high-risk list: the client decides it too');
+  // A turn of the office's: the owner's work stays apart.
+  turnOf(null);
+  assert.equal(ask('git push').rentClientId, undefined);
+  // The owner switched it off for Ana: theirs again.
+  eng.rent.setPerms(ana.id, kira.id, { approve: false }, 'owner');
+  turnOf(ana.id);
+  assert.equal(ask('npm test').rentClientId, undefined);
+});
+
 test("an owner rents the employees on their own computer too — not somebody else's — when its app can fence them; while it is off, a client's words wait", async () => {
   const { eng, own, bob } = office();
   // Mila (the member whose computer it is) may; anybody else may not.

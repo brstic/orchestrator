@@ -717,6 +717,59 @@
 .rp-wait-wake b {
   color: var(--teal);
 }
+/* A step the employee asks the client to approve: what it is, and two buttons. */
+.rp-ask {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 209, 102, 0.4);
+  background: rgba(255, 209, 102, 0.09);
+  color: var(--dim);
+  font-size: 14px;
+}
+.rp-ask-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rp-ask-head b {
+  color: var(--gold);
+  font-weight: 600;
+  flex: 1;
+}
+.rp-ask-what {
+  margin: 0;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.rp-ask-detail {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rp-ask-risk {
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+}
+.rp-ask-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rp-agent-asks {
+  color: var(--gold);
+}
 .rp-wait-icon {
   font-size: 18px;
   line-height: 1.2;

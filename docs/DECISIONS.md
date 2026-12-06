@@ -2,6 +2,33 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-06 — Project managers and clients approve (the owner: "at the top are the OWNER, the PROJECT MANAGER, and the CLIENT who rents an agent")
+
+**Decided by the owner**, in four messages the same evening: "when something has to be approved for an agent, do not
+wait for the owner of the office: the one who rents it can approve too"; "the project manager, besides the owner and
+the one who rents an agent, should always be able to approve everything of all the other agents, and its own too —
+project managers have almost absolute power like the owner, and the person we rent an agent to should be seen as an
+owner"; "it still answers to me and consults me, but is quite autonomous — above all it can approve other agents'
+requests and approve reviews, always … not a setting"; "its own too, I just told you: it is almost the owner".
+
+**What it means:**
+- A **Project Manager** acts as the boss always (`TaskManager.managersAsBoss()` is true; the switches
+  `managersAsBoss` / `managersApprove` are no longer read): any question waiting for the boss, any review, its own
+  permission requests (let through by the office, which it could not answer while it waits on them) and its own
+  releases. Not its own questions to the boss, and not what it handed to the boss itself (`docs/TASKS.md`).
+- A **Rent client** decides on the portal the permission requests of an employee they rent that come up in their own
+  turn — the held high-risk list too — a switch per rental, on by default and on for the rentals made before
+  (`docs/RENT.md`, "The client approves"). Never in a turn of the office's: the owner's work stays apart.
+- **Still the owner's**: what names the office's own files (other sessions' tokens, the agent's records, the office's
+  data and vault key) — a fence for the whole office, not a step of anybody's work — and "Always allow" (a standing
+  exception to the high-risk list is a person's, an owner's, to make). A high-risk ask from a machine too old to say
+  which kind it is counts as the owner's.
+
+**Why so:** clients waited, and managers waited, for the owner's clicks on steps the owner would have allowed. The
+cost, said in `docs/SECURITY.md`: an agent or an outsider misled by what it reads can now let through what the owner
+would have stopped; every such decision is on the record (`approval.decide` by `client:<name>` or the manager,
+`approval.own`, `release.allowed`).
+
 ## 2026-11-27 — The foreman is removed (the owner, 2026-11-27: useless)
 
 The owner: "foremana treba da izbacimo skroz, beskoristan je" — the foreman is to go completely, it is useless. Decided:

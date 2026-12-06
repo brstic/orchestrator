@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-06
+- Who approves: a Project Manager acts as the boss always (no setting): it decides every employee's permission requests and deployment questions and any review, and its own requests and releases go through, on the record. A Rent client approves the steps of an employee they rent in their own work, from a card in the portal (switch *Client approves*, on by default). The office's own files and *Always allow* stay the owner's.
 - Rent: a rented employee's answer reaches the client even when the office restarted mid-turn, and when Claude Code goes on by itself after a background command or helper agent is done (both had sent the "done" to the owner instead); a turn with nothing written back says so in the conversation.
 - Rent portal: a strip says when the employee waits for the office's approval, and when they were resting and are being woken for the client's message; a resting employee reads *Resting — your message wakes them*; the page draws itself again if a part of it fails instead of needing a reload. The office's record says a client's message woke them, not "the boss".
 

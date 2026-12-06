@@ -68,6 +68,11 @@ export class Release {
    */
   decide(employee: Employee | null, what: string, why: string): { allow: boolean; reason: string } {
     if (!employee) return { allow: false, reason: `Orchestrator release gate: ${why}. Only an employee whose work an owner approved releases.` };
+    // A Project Manager releases as the boss would — its own work too (the owner, 2026-12-06: "almost the owner").
+    if (employee.roleKey === 'pm' && !employee.archived) {
+      this.core.audit('office', 'release.allowed', employee.id, { employee: employee.name, why, what: truncate(redactSecrets(what), 4000), manager: true });
+      return { allow: true, reason: `Release gate: ${employee.name} is a project manager and releases as the boss would.` };
+    }
     const until = this.openUntil(employee.id);
     if (until) {
       const pass = this.passes().find((p) => p.employeeId === employee.id && p.until === until)!;

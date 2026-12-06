@@ -27,6 +27,7 @@ The address people come to must be saved first (Access → Members): the link st
 | **Memory** (off by default) | reads and writes the office's long memory | — |
 | **Anywhere** (off by default) | past their folders: the whole machine and the servers the work needs (ssh, deploys); only the switches above hold — and the office's own files stay fenced | fenced to their folder (and co-rented colleagues', with Teamwork) |
 | **Office work** (off by default) | goes on working with the whole office as before: the task board and handing work out, every colleague (who can reach them too), office work handed to them by the scheduler — for a project manager, or anyone the client reaches the team through | walled in with this client's other employees, no board, no office work |
+| **Client approves** (on by default) | what they ask permission for while working for this client, the client decides on the portal (below, "The client approves") | only the owner (and a project manager) decide it |
 | **Never waits** (off by default) | the client never waits for the owner: what the switches allow runs without an approval — the high-risk hold too — and they ask the owner nothing (`ask_boss` is not theirs); what is the client's to decide they ask the client | approvals and the high-risk hold as for any employee |
 
 _Anywhere and Never waits were added on 2026-11-16 after the owner's first client waited: "I rented IsoStudio and Tracks3D; IsoStudio keeps asking me questions — that must not happen, the client must not wait: if I gave it permissions, it may do all of it — the server and everything else." IsoStudio had been asked to set up a staging site on a server; every command it ran to reach the server named paths outside its folder (the key in `~/.ssh`, paths on the server) and the fence refused it, so it asked the owner — four times — while the client waited. _Office work was added the same day after a rented project manager could no longer do its job: the board refused it (`propose_tasks`) and its colleague the server admin was "no teammate" (the wall). Rentals that had every other switch on take it._ Rentals made before the two switches existed take both **on where every other switch was on** (the owner had given everything) and stay off otherwise (`Rent` constructor)._
@@ -132,6 +133,16 @@ Who sees what in the office: messages with `channel: 'rent'`, events with `rentC
 - **What they may do is the session's: the widest of their clients' switches** (a switch is on if any rental has it on) — the fence, the tools, Never waits, Office work. Files of a conversation follow that client's own switch. Access → Rent says so under such an employee ("also works for …").
 - **Teamwork is per client**: they reach (and reach the folders of) the colleagues each of their clients rents with them; two colleagues of different clients do not reach each other through them.
 - When one client leaves, the others keep the employee, under their own switches.
+
+## The client approves
+
+_The owner, 2026-12-06: "when something has to be approved for an agent, do not wait for the owner of the office: the one who rents it can approve too … the person we rent an agent to should be seen as an owner"._ (`docs/DECISIONS.md`, "Project managers and clients approve".)
+
+- **What**: a permission request of a rented employee — a step Claude Code asks about, or a held high-risk command — that comes up **in a client's turn** is that client's to decide too (`Question.rentClientId`, set in `hook-receiver.ts` from `Rent.approverOf`). Their rental must let them (**Client approves**, `RentPerms.approve`: on by default, and on for rentals made before it existed).
+- **On the portal**: a card in the conversation, "✋ Kira asks for your approval" — what is asked (the command, the file, the address), the risks when it is a high-risk command — with **Allow once** and **Don't allow**; the team list says *needs your approval*. (`GET /rent/api/chats/:eid` gives `asks`; `POST /rent/api/chats/:eid/asks/:qid` `{decision}` decides; `Rent.asksFor`, `Rent.decide`.) Without such a card — the request is the owner's — the strip says the employee waits for the office's approval.
+- **The owner still can**, from the Inbox, whichever comes first; the Inbox line says "Ana can decide it on the Rent portal too". The record: `approval.decide` by `client:<name>`, the feed "Ana (a client, on the Rent portal) approved Kira's request", `answeredBy: { kind: 'client' }`. A client's decisions teach the office nothing about what the owner pre-approves.
+- **Never the client's**: a request in a turn of the office's (the owner's work stays apart), another client's, what names the **office's own files** (the machine marks such an ask, `orch_ask_for: 'office_files'`), a high-risk ask from a machine too old to say which kind it is, a request too long to show in full, and **Always allow**.
+- Tests: `rent.test.ts` ("the client approves: …").
 
 ## Never waits, in the office
 
