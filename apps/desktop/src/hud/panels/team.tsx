@@ -2175,18 +2175,19 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
       <Tabs<TabId>
         value={tab}
         onChange={setTab}
+        // Two groups: what they do and what was said (left), how they are set up (right) — docs/UI.md.
         tabs={[
-          { id: 'overview', label: 'Overview' },
-          { id: 'profile', label: 'Settings' },
-          { id: 'appearance', label: 'Look' },
-          { id: 'session', label: 'Session' },
+          { id: 'overview', label: 'Overview', icon: <Glyph name="eye" size={14} /> },
+          { id: 'message', label: 'Messages', icon: <Glyph name="chat" size={14} /> },
+          { id: 'history', label: 'History', icon: <Glyph name="clock" size={14} /> },
+          { id: 'session', label: 'Session', icon: <Glyph name="terminal" size={14} /> },
           // What they repeat by themselves: seen, added to and managed here.
-          { id: 'routines', label: 'Routines', count: routineCount || undefined },
+          { id: 'routines', label: 'Routines', count: routineCount || undefined, icon: <Glyph name="repeat" size={14} /> },
+          { id: 'profile', label: 'Settings', icon: <Glyph name="edit" size={14} />, apart: true },
+          { id: 'appearance', label: 'Look', icon: <Glyph name="palette" size={14} /> },
+          { id: 'desk' as const, label: 'Desk and hours', icon: <Glyph name="calendar" size={14} /> },
           // Their own Telegram bot: for those who may work with them (not in the public demo).
-          ...(can.work(e.hostId) && !st.showcase ? [{ id: 'telegram' as const, label: 'Telegram' }] : []),
-          { id: 'message', label: 'Messages' },
-          { id: 'history', label: 'History' },
-          { id: 'desk' as const, label: 'Desk and hours' },
+          ...(can.work(e.hostId) && !st.showcase ? [{ id: 'telegram' as const, label: 'Telegram', icon: <Glyph name="link" size={14} /> }] : []),
         ]}
       />
       <div className="k-body pf-body" key={e.id} ref={body} data-profile-tab={tab}>

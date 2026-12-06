@@ -595,6 +595,19 @@ input[type='checkbox'] {
   color: var(--text);
   border-bottom-color: var(--accent);
 }
+/* A picture before a tab's words; a second group of tabs at the right end of the row. */
+.tab-icon {
+  display: inline-flex;
+  color: var(--faint);
+}
+.tab:hover .tab-icon,
+.tab-on .tab-icon {
+  color: inherit;
+}
+.tab-apart {
+  margin-left: auto;
+  position: relative;
+}
 .tab-count {
   background: var(--accent-strong);
   color: #fff;

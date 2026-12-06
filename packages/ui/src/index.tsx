@@ -74,11 +74,16 @@ export function Field({ label, hint, children, wide }: { label: ReactNode; hint?
   );
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: Array<{ id: T; label: ReactNode; count?: number }>; value: T; onChange: (id: T) => void }) {
+/**
+ * A row of tabs. A tab may have a picture before its words; `apart` starts a second group at the right end of the row
+ * (an employee's window: what they do at the left, how they are set up at the right).
+ */
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: Array<{ id: T; label: ReactNode; count?: number; icon?: ReactNode; apart?: boolean }>; value: T; onChange: (id: T) => void }) {
   return (
     <div className="tabs" role="tablist">
       {tabs.map((t) => (
-        <button key={t.id} role="tab" aria-selected={value === t.id} className={`tab ${value === t.id ? 'tab-on' : ''}`} onClick={() => onChange(t.id)}>
+        <button key={t.id} role="tab" aria-selected={value === t.id} className={`tab ${value === t.id ? 'tab-on' : ''} ${t.apart ? 'tab-apart' : ''}`} onClick={() => onChange(t.id)}>
+          {t.icon && <span className="tab-icon">{t.icon}</span>}
           {t.label}
           {t.count != null && t.count > 0 && <span className="tab-count">{t.count}</span>}
         </button>
