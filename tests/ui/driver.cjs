@@ -1359,6 +1359,9 @@ async function scenario() {
   });
 
   await step('Team and an employee\'s window: people as cards under their projects; a card opens the profile — who they are and how they are in its head, what they are doing first, the settings behind a tab with its save bar always there', async () => {
+    // "Also works on" (below) is offered only when there is another project on the office's machines: made here when this step runs alone.
+    await js(`(async () => { const s = window.__t.store(); const sarah = window.__t.emp('Sarah'); const others = () => Object.values(s.projects).filter((p) => p.status !== 'archived' && p.id !== sarah.projectId && !s.hosts[p.hostId || '']?.memberId); if (others().length) return 0; return (await fetch('/api/projects', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ((window.orchestrator && window.orchestrator.token) || localStorage.getItem('orch.token') || '') }, body: JSON.stringify({ name: 'Side project' }) })).status; })()`);
+    await waitFor(`(() => { const s = window.__t.store(); const sarah = window.__t.emp('Sarah'); return Object.values(s.projects).some((p) => p.status !== 'archived' && p.id !== sarah.projectId && !s.hosts[p.hostId || '']?.memberId); })()`, 8000);
     await open('team');
     await waitFor(`window.__t.scope().querySelectorAll('[data-team-employee]').length > 5`, 8000);
     const team = await js(`(() => {
@@ -1424,7 +1427,8 @@ async function scenario() {
     if (!listed.on || !listed.names.length || listed.names.includes(listed.own)) throw new Error(`the list of other projects: on the screen ${listed.on}; ${listed.names.join(', ')} (their own is ${listed.own})`);
     await click(`document.querySelector('[data-pick-list="also-projects"] [data-pick-option]')`, listed.names[0]);
     await waitFor(`[...${also}.querySelectorAll('[data-picked]')].some((t) => t.textContent.includes(${JSON.stringify(listed.names[0])})) && /^Unsaved: /.test(window.__t.scope().querySelector('.pf-save-note').textContent)`, 4000);
-    await key('Escape');
+    // (The list puts itself away when nothing is left to add — with one other project, after that one is picked.)
+    if (await js(`!!document.querySelector('[data-pick-list]')`)) await key('Escape');
     await waitFor(`!document.querySelector('[data-pick-list]') && !!window.__t.scope().querySelector('[data-profile-settings]')`, 3000);
     await shot('profile-also-works-on');
     // The ✕ of a tag takes it off again.
@@ -1912,7 +1916,10 @@ async function scenario() {
     // A pod with nobody in it is nobody's zone. (Of the office's own floor: a member's room — `m:<host>:…` — has no desks in the layout to look its people up by.)
     const empty = await js(`(() => { const s = window.__t.store(); const taken = new Set(Object.values(s.employees).filter((e) => !e.archived && e.deskId).map((e) => e.deskId)); return ${JSON.stringify(zones.map((x) => x.id).filter((id) => !id.startsWith('m:')))}.filter((id) => !s.layout.desks.some((d) => d.id.startsWith(id.replace(/-[a-z]$/, '-')) && taken.has(d.id))); })()`);
     if (empty.length) throw new Error(`empty pods are marked as zones: ${empty.join(', ')}`);
-    // Click the sign, from the overview camera, where a person would.
+    // Click the sign, from the overview camera, where a person would — near the pod (when this step runs alone the
+    // CEO still stands at reception, and the signs are off the screen): go to somebody who sits in it first.
+    await js(`(() => { const s = window.__t.store(); const e = Object.values(s.employees).find((x) => !x.archived && x.projectId === ${JSON.stringify(z.projectId)} && x.deskId && !x.hostId?.startsWith('m:')); if (e) s.focusEmployee(e.id); return !!e; })()`);
+    await sleep(2500);
     await camera('Management');
     await sleep(2500);
     let opened = null;
