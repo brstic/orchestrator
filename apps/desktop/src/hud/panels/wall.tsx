@@ -87,6 +87,16 @@ function WallPanel({ onClose }: PanelProps) {
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(!!b.attention) - Number(!!a.attention) || a.name.localeCompare(b.name) || a.session.id.localeCompare(b.session.id));
   }, [sessions, employees, questions, tasks, pins, hostId, onlyAttention]);
 
+  // How many running sessions need somebody, whether or not the switch shows only those.
+  const needing = useMemo(
+    () =>
+      Object.values(sessions).filter((s) => {
+        if (s.status !== 'running' || (hostId && s.hostId !== hostId)) return false;
+        const activity = activityOf(s);
+        return s.employeeId && employees[s.employeeId] ? !!attentionOf(s.employeeId, activity, questions, tasks) : activity === 'waiting_answer' || activity === 'needs_approval' || activity === 'blocked';
+      }).length,
+    [sessions, employees, questions, tasks, hostId],
+  );
   const pages = Math.max(1, Math.ceil(ordered.length / capacity));
   const current = Math.min(page, pages - 1);
   const big = enlarged ? ordered.find((t) => t.session.id === enlarged) : undefined;
@@ -114,10 +124,10 @@ function WallPanel({ onClose }: PanelProps) {
         <div className="pc-wall-bar">
           <div className="seg" role="tablist" aria-label="What the wall shows">
             <button role="tab" aria-selected={view === 'terminals'} className={view === 'terminals' ? 'seg-on' : ''} onClick={() => setView('terminals')}>
-              Terminals
+              <Glyph name="terminal" size={14} /> Terminals
             </button>
             <button role="tab" aria-selected={view === 'operations'} className={view === 'operations' ? 'seg-on' : ''} onClick={() => setView('operations')}>
-              Operations
+              <Glyph name="bolt" size={14} /> Operations
             </button>
           </div>
           {view === 'operations' && <span className="small muted grow">Builds, deployments, git, projects, resources and warnings — all from recorded facts.</span>}
@@ -155,18 +165,20 @@ function WallPanel({ onClose }: PanelProps) {
               ))}
             </Select>
           </label>
-          <label className="check small" style={{ alignItems: 'center' }}>
-            <input
-              type="checkbox"
-              checked={onlyAttention}
-              onChange={(ev) => {
-                setOnlyAttention(ev.target.checked);
-                setPage(0);
-              }}
-              style={{ marginTop: 0 }}
-            />
-            Only needing attention
-          </label>
+          {/* The same switch as the task board's "Needs me": a picture, the words, how many. */}
+          <button
+            type="button"
+            className={`tk-toggle ${onlyAttention ? 'tk-toggle-on' : ''} ${needing ? 'tk-needs-me' : ''}`}
+            aria-pressed={onlyAttention}
+            title="Only the sessions waiting on a decision or blocked"
+            data-wall-toggle="attention"
+            onClick={() => {
+              setOnlyAttention(!onlyAttention);
+              setPage(0);
+            }}
+          >
+            <Glyph name="bell" size={14} /> Needs me <span className="tk-toggle-n">{needing}</span>
+          </button>
           <span className="grow" />
           {big ? (
             <Button small onClick={() => setEnlarged(null)}>

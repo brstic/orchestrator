@@ -2272,7 +2272,15 @@ async function scenario() {
     await waitFor(`!!window.__t.byText('Pinned')`, 5000);
     await clickText('Pinned');
     await waitFor(`!window.__t.byText('Pinned')`, 5000);
+    // "Needs me" — the task board's switch — counts the sessions waiting on somebody and shows only those.
+    const sw = `window.__t.scope().querySelector('[data-wall-toggle="attention"]')`;
+    const n = await js(`Number(${sw}.querySelector('.tk-toggle-n').textContent)`);
+    await click(sw, 'Needs me');
+    await waitFor(`${sw}.getAttribute('aria-pressed') === 'true' && (${n} ? window.__t.scope().querySelectorAll('.wall-tile').length === Math.min(${n}, window.__t.scope().querySelectorAll('.wall-tile').length) && [...window.__t.scope().querySelectorAll('.wall-tile')].every((t) => t.classList.contains('pc-tile-attn')) : /Nobody needs you/.test(window.__t.scope().textContent))`, 5000);
+    await click(sw, 'Needs me');
+    await waitFor(`${sw}.getAttribute('aria-pressed') === 'false'`, 3000);
     await close();
+    return `${n} session(s) need somebody`;
   });
 
   await step('Projects: a deny rule added on the Policy tab is saved', async () => {
