@@ -499,7 +499,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
           <LetRelease employeeId={e.id} name={e.name} />
           <StandIn employeeId={e.id} name={e.name} />
           {/* Searching what was said and sitting at their terminal: one small group. (Their profile is their name.) */}
-          <span className="talk-tools">
+          <span className="talk-head-tools">
             <button type="button" className="icon-btn" onClick={() => (finding ? closeFind() : (setFinding(true), window.setTimeout(() => findBox.current?.focus(), 0)))} title="Search the whole conversation (Ctrl/⌘ F)" data-talk-search-open aria-pressed={finding}>
               <Glyph name="search" size={16} />
               <span className="sr-only">Search</span>

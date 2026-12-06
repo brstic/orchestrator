@@ -4428,7 +4428,7 @@ button.ops-row:hover {
 .talk-sub {
   min-width: 0;
 }
-.talk-tools {
+.talk-head-tools {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -4436,7 +4436,7 @@ button.ops-row:hover {
   border: 1px solid var(--line);
   border-radius: 9px;
 }
-.talk-tools .icon-btn[aria-pressed='true'] {
+.talk-head-tools .icon-btn[aria-pressed='true'] {
   background: rgba(110, 168, 255, 0.16);
   color: var(--text);
 }
