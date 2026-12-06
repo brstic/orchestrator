@@ -872,10 +872,10 @@ export function TicketView({ task, tab, onTab }: { task: Task; tab: TicketTab; o
       <div className="tk-pane">
         <Tabs<TicketTab>
           tabs={[
-            { id: 'talk', label: 'Conversation', count: task.comments?.length || undefined },
-            { id: 'work', label: 'Work' },
-            { id: 'changes', label: 'Changes' },
-            { id: 'history', label: 'History' },
+            { id: 'talk', label: 'Conversation', icon: <Glyph name="chat" size={14} />, count: task.comments?.length || undefined },
+            { id: 'work', label: 'Work', icon: <Glyph name="check" size={14} /> },
+            { id: 'changes', label: 'Changes', icon: <Glyph name="code" size={14} /> },
+            { id: 'history', label: 'History', icon: <Glyph name="clock" size={14} /> },
           ]}
           value={tab}
           onChange={onTab}

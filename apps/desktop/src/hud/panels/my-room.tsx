@@ -11,6 +11,7 @@ import { registerPanel } from './index.tsx';
 import { BulkHire } from './bulk-hire.tsx';
 import { OutsideTmux } from './ssh-links.tsx';
 import { MyServers } from './my-servers.tsx';
+import { Glyph } from '../glyph.tsx';
 
 const COLORS = ['#e0a23a', '#4fb6a8', '#d0698c', '#7c8fe0', '#8cbf5a', '#d9774a', '#b8a078', '#5a6b8c', '#8a5fbf', '#3f8f5a'];
 const FURNITURE: Record<MemberRoomFurniture, string> = { plant: 'Plant', bookshelf: 'Bookshelf', sofa: 'Sofa', floor_lamp: 'Floor lamp' };
@@ -164,9 +165,9 @@ function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void
           setAdding(false);
         }}
         tabs={[
-          { id: 'people', label: 'Who is in it', count: people.length },
-          { id: 'room', label: 'The room' },
-          ...(member ? [{ id: 'servers' as const, label: 'My servers', count: servers }] : []),
+          { id: 'people', label: 'Who is in it', icon: <Glyph name="users" size={14} />, count: people.length },
+          { id: 'room', label: 'The room', icon: <Glyph name="building" size={14} /> },
+          ...(member ? [{ id: 'servers' as const, label: 'My servers', icon: <Glyph name="machine" size={14} />, count: servers }] : []),
         ]}
       />
       <div className="k-body" data-my-room={tab}>

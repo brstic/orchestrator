@@ -141,9 +141,9 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'needs', label: 'Needs you', count: needCount },
-          { id: 'all', label: 'News', count: unread },
-          { id: 'answered', label: 'Answered' },
+          { id: 'needs', label: 'Needs you', icon: <Glyph name="bell" size={14} />, count: needCount },
+          { id: 'all', label: 'News', icon: <Glyph name="inbox" size={14} />, count: unread },
+          { id: 'answered', label: 'Answered', icon: <Glyph name="check" size={14} /> },
         ]}
       />
       <div className="k-body" data-inbox={tab} data-inbox-scope={scopeKey}>

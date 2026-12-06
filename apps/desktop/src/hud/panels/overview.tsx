@@ -167,11 +167,11 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: 'now', label: 'Now', count: attention.length || undefined },
-          { id: 'projects', label: 'Projects' },
-          { id: 'usage', label: 'Claude' },
-          { id: 'history', label: 'History' },
-          ...(settings?.gamification !== false ? [{ id: 'record' as const, label: 'Record' }] : []),
+          { id: 'now', label: 'Now', icon: <Glyph name="eye" size={14} />, count: attention.length || undefined },
+          { id: 'projects', label: 'Projects', icon: <Glyph name="folder" size={14} /> },
+          { id: 'usage', label: 'Claude', icon: <Glyph name="sparkle" size={14} /> },
+          { id: 'history', label: 'History', icon: <Glyph name="clock" size={14} /> },
+          ...(settings?.gamification !== false ? [{ id: 'record' as const, label: 'Record', icon: <Glyph name="flag" size={14} /> }] : []),
         ]}
       />
       <div className="pc-tabbody">

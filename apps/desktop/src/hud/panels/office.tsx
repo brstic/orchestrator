@@ -11,6 +11,7 @@ import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { Select } from '../select.tsx';
 import { floorPlanView } from '../../lib/visitor-panels.ts';
+import { Glyph } from '../glyph.tsx';
 
 type Selection = { kind: 'pod'; id: string } | { kind: 'decoration'; id: string } | { kind: 'room'; id: string } | null;
 type Edge = 'n' | 's' | 'e' | 'w';
@@ -338,7 +339,7 @@ function OfficePanel({ arg, onClose }: { arg: string | null; onClose: () => void
       <Tabs<'seats' | 'plan' | 'earned'>
         value={tab}
         onChange={setTab}
-        tabs={view.tabs.map((id) => (id === 'seats' ? { id, label: 'Who sits where' } : id === 'plan' ? { id, label: 'Rooms and furniture' } : { id, label: 'Earned', count: earned.filter((m) => m.unlockedAt).length || undefined }))}
+        tabs={view.tabs.map((id) => (id === 'seats' ? { id, label: 'Who sits where', icon: <Glyph name="user" size={14} /> } : id === 'plan' ? { id, label: 'Rooms and furniture', icon: <Glyph name="building" size={14} /> } : { id, label: 'Earned', count: earned.filter((m) => m.unlockedAt).length || undefined, icon: <Glyph name="flag" size={14} /> }))}
       />
       <div className="pc-tabbody">
         {tab === 'seats' && (

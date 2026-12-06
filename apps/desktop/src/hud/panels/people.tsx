@@ -70,8 +70,8 @@ function AccessPanel({ arg, onClose }: { arg: string | null; onClose: () => void
           value={tab}
           onChange={setTab}
           tabs={[
-            { id: 'members', label: 'Members' },
-            { id: 'rent', label: 'Rent' },
+            { id: 'members', label: 'Members', icon: <Glyph name="users" size={14} /> },
+            { id: 'rent', label: 'Rent', icon: <Glyph name="key" size={14} /> },
           ]}
         />
         <div className="k-body access-body" data-access-tab={tab}>

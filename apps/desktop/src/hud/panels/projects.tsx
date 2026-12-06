@@ -823,11 +823,11 @@ function ProjectDetail({ project }: { project: Project }) {
       </div>
       <Tabs<ProjectTab>
         tabs={[
-          { id: 'overview', label: 'Overview' },
-          { id: 'about', label: 'About' },
-          { id: 'plan', label: 'Plan' },
-          { id: 'integration', label: 'Integration' },
-          { id: 'policy', label: 'Policy' },
+          { id: 'overview', label: 'Overview', icon: <Glyph name="eye" size={14} /> },
+          { id: 'about', label: 'About', icon: <Glyph name="info" size={14} /> },
+          { id: 'plan', label: 'Plan', icon: <Glyph name="list" size={14} /> },
+          { id: 'integration', label: 'Integration', icon: <Glyph name="branch" size={14} /> },
+          { id: 'policy', label: 'Policy', icon: <Glyph name="shield" size={14} /> },
         ]}
         value={tab}
         onChange={setTab}
