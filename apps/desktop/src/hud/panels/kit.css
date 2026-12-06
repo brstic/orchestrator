@@ -1314,6 +1314,10 @@ button.k-row:focus-visible {
   height: min(680px, calc(100vh - 200px));
   min-height: 0;
 }
+/* A side list of a few short lines (Context): narrower. */
+.k-split-narrow {
+  grid-template-columns: 210px minmax(0, 1fr);
+}
 .k-split-side {
   display: flex;
   flex-direction: column;

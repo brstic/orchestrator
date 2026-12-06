@@ -3378,7 +3378,7 @@ async function scenario() {
     }
     await js(`delete window.__orchConfirm; true`);
     // Who holds it: a working employee's pack has it.
-    await click(`[...window.__t.scope().querySelectorAll('.tab')].find((b) => /Who holds it/.test(b.textContent))`, 'Who holds it');
+    await click(`window.__t.scope().querySelector('[data-context-nav="holders"]')`, 'Who holds it');
     await waitFor(`!!window.__t.scope().querySelector('[data-context-show]')`, 8000);
     await click(`window.__t.scope().querySelector('[data-context-show]')`, 'What they know');
     await waitFor(`/How we deploy/.test(window.__t.scope().querySelector('[data-context-pack]')?.textContent || '')`, 8000);

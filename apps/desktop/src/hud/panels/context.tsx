@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { CONTEXT_BUDGET_CHARS, ROLE_CATALOGUE, type ContextFact, type ContextLayer } from '@orchestrator/contracts';
-import { Button, Tabs, Window, timeAgo } from '@orchestrator/ui';
+import { Button, Window, timeAgo } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
@@ -16,7 +16,7 @@ import { registerPanel } from './index.tsx';
 import { onActivate } from './company-shared.tsx';
 import { More, EmptyArt } from './kit.tsx';
 import { Select } from '../select.tsx';
-import { Glyph } from '../glyph.tsx';
+import { Glyph, type GlyphName } from '../glyph.tsx';
 
 interface Change {
   id: string;
@@ -361,18 +361,29 @@ function ContextPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
     return layer === 'office' ? 'the office' : layer === 'self' ? `${label}'s own notes` : `${layer} ${label}`.trim();
   };
   const proposals = view?.facts.filter((f) => f.status === 'proposed').length ?? 0;
-  const tabs: Array<{ id: Tab; label: string; count?: number }> = [
-    { id: 'office', label: 'Office' },
-    { id: 'project', label: 'Projects' },
-    { id: 'role', label: 'Roles' },
-    ...(owner ? [{ id: 'client' as Tab, label: 'Clients' }] : []),
-    { id: 'self', label: 'Employees' },
-    { id: 'proposals', label: 'Proposals', count: proposals },
-    { id: 'holders', label: 'Who holds it' },
-  ];
+  // A list at the side, in two groups: whom a fact is for, and looking over what is known (docs/CONTEXT.md).
+  const nav = (id: Tab, label: string, icon: GlyphName, n?: number) => (
+    <button key={id} type="button" className={`lib-shelf ${tab === id ? 'lib-shelf-on' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)} data-context-nav={id}>
+      <Glyph name={icon} className="lib-glyph" />
+      <span className="lib-shelf-name">{label}</span>
+      {!!n && <span className="lib-shelf-n lib-shelf-n-alert">{n}</span>}
+    </button>
+  );
   return (
-    <Window kit flush title="Context" subtitle="What every employee always knows — whoever they talk to" onClose={onClose} width={780}>
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={tabs} />
+    <Window kit flush title="Context" subtitle="What every employee always knows — whoever they talk to" onClose={onClose} width={900}>
+      <div className="k-split k-split-narrow">
+        <aside className="k-split-side lib-side">
+          <div className="k-label lib-label">Who knows it</div>
+          {nav('office', 'Everyone', 'building')}
+          {nav('project', 'A project', 'folder')}
+          {nav('role', 'A role', 'flag')}
+          {owner && nav('client', 'A client', 'globe')}
+          {nav('self', 'One employee', 'user')}
+          <div className="k-label lib-label">Looking it over</div>
+          {nav('proposals', 'Proposals', 'bell', proposals)}
+          {nav('holders', 'Who holds it', 'users')}
+        </aside>
+        <div className="k-split-main">
       <div className="k-body ctx-body" data-context-tab={tab}>
         {!view ? (
           <div className="k-text">Loading…</div>
@@ -394,6 +405,8 @@ function ContextPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
             </More>
           </>
         )}
+      </div>
+        </div>
       </div>
     </Window>
   );

@@ -242,6 +242,7 @@ The same names and lines are in **Help**, under *What each window is for* (each 
 
 - **One list of groups** (`GROUPS` in `lib/menu.ts`): the menu's rows and Help's *What each window is for* are both made from it, so they cannot drift apart. Help shows each group with its title, every window with its picture in the family's colour, its name and its line (*Yours* for My character and Settings).
 - **Tasks**: *Needs me* and *Review tasks* are switches with a picture and the number they show (amber when something waits for you), not checkboxes; *Release … proposed tasks* has a rocket and *New task* a plus.
+- **Context**: its seven tabs became a side list in two groups — *Who knows it* (Everyone, A project, A role, A client, One employee) and *Looking it over* (Proposals, Who holds it) — each with a picture, as Growth's (`data-context-nav`).
 - **Growth**: its own lines in the side list have pictures (Waiting for you, All lessons, For everyone, Done by itself, Is it working?, How it learns) — projects keep their colour and people their face.
 - **A plus before every "add" or "new"** at the top of a window: New project, Hire, Add a machine, Add a credential, Add a fact, Add a routine, Add a lesson, New client; *Ask for a report* a page.
 
