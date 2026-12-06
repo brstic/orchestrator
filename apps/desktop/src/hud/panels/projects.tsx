@@ -876,7 +876,7 @@ function ProjectsPanel({ arg, onClose }: PanelProps) {
       actions={
         // (Not blue: what is done most in this window is inside a project — saving, asking for a plan, promoting.)
         <Button disabled={selected === NEW} onClick={() => setSelected(NEW)}>
-          New project
+          <Glyph name="plus" size={14} /> New project
         </Button>
       }
     >

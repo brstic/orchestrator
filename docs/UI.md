@@ -240,7 +240,12 @@ The same names and lines are in **Help**, under *What each window is for* (each 
 - **The camera's views** (`CameraMenu`): each of the five with a picture in the place's teal (CEO a person, First person an eye, Management a pin, Free cam a camera, Command center a screen), its name and its line; the key that switches to the next view at the bottom.
 - **Right-click on an employee** (`ContextMenu`): their face, name, title and state at the top (*Working*, *Paused*, *Session stopped*, *No session*); an open question or approval first, in amber; then a picture before every line — Talk, Open/Watch terminal, Assign task · Profile, Documents, Their project, Move to another desk, Desk and working hours · Pause/Resume, Ask for a report, or Start session · Crack the whip (*for show* / *gets them up* said quietly at the end). A line that leads nowhere (no documents, no project; Pause and the report without a session) is left out instead of greyed; one the person may not use stays greyed, with the reason under the name (a visitor: "you can look, not change anything"). `window.__officeContext(id, x, y)` opens it for the UI suite and screenshots.
 
-**Checked:** looked at in the development office as an owner and as a visitor (the bar, and the menu for an employee with a question). **Not looked at:** a member's own employee's menu as that member.
+- **One list of groups** (`GROUPS` in `lib/menu.ts`): the menu's rows and Help's *What each window is for* are both made from it, so they cannot drift apart. Help shows each group with its title, every window with its picture in the family's colour, its name and its line (*Yours* for My character and Settings).
+- **Tasks**: *Needs me* and *Review tasks* are switches with a picture and the number they show (amber when something waits for you), not checkboxes; *Release … proposed tasks* has a rocket and *New task* a plus.
+- **Growth**: its own lines in the side list have pictures (Waiting for you, All lessons, For everyone, Done by itself, Is it working?, How it learns) — projects keep their colour and people their face.
+- **A plus before every "add" or "new"** at the top of a window: New project, Hire, Add a machine, Add a credential, Add a fact, Add a routine, Add a lesson, New client; *Ask for a report* a page.
+
+**Checked:** looked at in the development office as an owner and as a visitor (the bar, and the menu for an employee with a question); Help, Tasks (with *Needs me* on), Growth, Team and Machines as an owner. **Not looked at:** a member's own employee's menu as that member.
 
 ## Inbox
 

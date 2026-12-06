@@ -6,7 +6,7 @@ import { Avatar, Badge, Button, Markdown, Progress, clock, timeAgo } from '@orch
 import { api, connection } from '../lib/api.ts';
 import { usePrefs } from '../lib/prefs.ts';
 import { Menu, type MenuItem } from './menu.tsx';
-import { LABEL } from '../lib/menu.ts';
+import { GROUPS, LABEL } from '../lib/menu.ts';
 import { RadioPillButtons } from './radio-bits.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId } from '../lib/store.ts';
 import { may, memberOfEmployee, whyNot } from '../lib/access.ts';
@@ -119,74 +119,23 @@ export function TopBar() {
   };
   // What of mine waits for me: my employees' open questions and approvals.
   const mineWaiting = hasRoom ? Object.values(s.questions).filter((q) => q.status === 'open' && isMineEmployee(q.employeeId)).length : 0;
-  // The menu, in the order people look for things: their own, the work, what the office knows, the people, the place,
-  // and what is only for pleasure — a row each (docs/UI.md, "The menu").
-  const groups: Array<{ title: string; items: Item[] }> = [
-    // A member's own part of the shared office comes first: what is theirs, then their room.
-    ...(hasRoom
-      ? [
-          {
-            title: 'Mine',
-            items: [
-              { id: 'mine' as PanelId, label: 'My work', count: mineWaiting || undefined, bad: true },
-              { id: 'myroom' as PanelId, label: 'My room', count: mineCount || undefined },
-            ],
-          },
-        ]
-      : []),
-    {
-      title: 'Work',
-      items: [
-        { id: 'overview', label: 'Company', k: key('overview') },
-        { id: 'tasks', label: 'Tasks', k: key('tasks'), count: blocked, bad: true },
-        { id: 'projects', label: 'Projects', k: key('projects') },
-        { id: 'meetings', label: 'Meetings' },
-        { id: 'reports', label: 'Reports', count: Object.keys(s.artifacts).length || undefined },
-      ],
-    },
-    // What the office knows: what every employee is always told, and what it learned from its own work.
-    {
-      title: 'Knowledge',
-      items: [
-        { id: 'context', label: 'Context' },
-        { id: 'growth', label: 'Growth', count: suggestions },
-      ],
-    },
-    {
-      title: 'People',
-      items: [
-        { id: 'team', label: 'Team' },
-        { id: 'people', label: 'Access', count: Math.max(0, s.people.length - 1) || undefined },
-      ],
-    },
-    {
-      title: 'Office',
-      items: [
-        { id: 'map', label: 'Map', k: key('map') },
-        { id: 'office', label: 'Floor plan' },
-        { id: 'hosts', label: 'Machines' },
-        { id: 'wall', label: 'Terminals' },
-        { id: 'vault', label: 'Vault' },
-      ],
-    },
-    {
-      title: 'Break room',
-      items: [
-        { id: 'radio', label: 'Hi-fi' },
-        { id: 'tv', label: 'TV' },
-        // The cabinet is earned (ten delivered tasks) and can be taken off the floor: no cabinet, no line here.
-        ...(arcadeStands(s.layout, s.milestones) ? [{ id: 'arcade' as PanelId, label: 'Arcade' }] : []),
-      ],
-    },
-    {
-      title: '',
-      items: [
-        { id: 'character', label: 'My character' },
-        { id: 'settings', label: 'Settings' },
-        { id: 'help', label: 'Help', k: '?' },
-      ],
-    },
-  ];
+  // The menu's rows are the groups of `lib/menu.ts` (docs/UI.md, "The menu"), with what each window counts and its key.
+  const extra: Partial<Record<PanelId, Partial<Item>>> = {
+    mine: { count: mineWaiting || undefined, bad: true },
+    myroom: { count: mineCount || undefined },
+    overview: { k: key('overview') },
+    tasks: { k: key('tasks'), count: blocked, bad: true },
+    projects: { k: key('projects') },
+    reports: { count: Object.keys(s.artifacts).length || undefined },
+    growth: { count: suggestions },
+    people: { count: Math.max(0, s.people.length - 1) || undefined },
+    map: { k: key('map') },
+    help: { k: '?' },
+  };
+  // A member's own part of the office is theirs only; the arcade cabinet is earned (ten delivered tasks) and can be
+  // taken off the floor: no cabinet, no tile.
+  const there = (id: PanelId) => (id === 'mine' || id === 'myroom' ? hasRoom : id === 'arcade' ? arcadeStands(s.layout, s.milestones) : true);
+  const groups: Array<{ title: string; items: Item[] }> = GROUPS.map((g) => ({ title: g.title, items: g.ids.filter(there).map((id) => ({ id, label: LABEL[id] ?? id, ...extra[id] })) }));
   // Only what this person can open: a visitor's menu is the short one.
   const visitor = s.me?.role === 'visitor';
   // (What a window is called is said in one place: `lib/menu.ts`.)

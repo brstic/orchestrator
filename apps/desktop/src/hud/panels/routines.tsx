@@ -7,6 +7,7 @@ import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
 import { onActivate } from './company-shared.tsx';
 import { EmptyArt } from './kit.tsx';
+import { Glyph } from '../glyph.tsx';
 
 /** A routine taken away, once it was asked. */
 async function removeRoutine(r: Routine): Promise<void> {
@@ -330,7 +331,7 @@ export function RoutinesOf({ employeeId, name, canWork = true }: { employeeId: s
         </div>
         {canWork && !adding && (
           <Button variant="primary" disabled={full} title={full ? `${name} already has ${ROUTINE_LIMITS.perEmployee} routines; remove one first` : undefined} onClick={() => setAdding(true)} data-add-routine-open>
-            Add a routine
+            <Glyph name="plus" size={14} /> Add a routine
           </Button>
         )}
       </div>

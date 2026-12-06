@@ -15,6 +15,7 @@ import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { copyText } from './company-shared.tsx';
 import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
 
 /** How long a value an owner asked to see stays in sight. */
 const SHOWN_MS = 30_000;
@@ -174,7 +175,7 @@ function VaultPanel({ onClose }: { arg: string | null; onClose: () => void }) {
       actions={
         mode === 'add' ? undefined : (
           <Button variant="primary" onClick={() => (putAway(), setMode('add'))}>
-            Add a credential
+            <Glyph name="plus" size={14} /> Add a credential
           </Button>
         )
       }

@@ -45,6 +45,21 @@ export const HUE: Partial<Record<PanelId, string>> = {
   settings: '#94a0b4', help: '#94a0b4',
 };
 
+/**
+ * The windows in groups, in the order people look for things — the menu's rows and Help's list are both made from this:
+ * their own, the work, what the office knows, the people, the place, what is only for pleasure; the group without a
+ * title stands apart (the menu's bottom right).
+ */
+export const GROUPS: Array<{ title: string; ids: PanelId[] }> = [
+  { title: 'Mine', ids: ['mine', 'myroom'] },
+  { title: 'Work', ids: ['overview', 'tasks', 'projects', 'meetings', 'reports'] },
+  { title: 'Knowledge', ids: ['context', 'growth'] },
+  { title: 'People', ids: ['team', 'people'] },
+  { title: 'Office', ids: ['map', 'office', 'hosts', 'wall', 'vault'] },
+  { title: 'Break room', ids: ['radio', 'tv', 'arcade'] },
+  { title: '', ids: ['character', 'settings', 'help'] },
+];
+
 /** What each window is for, in a line. A window without a line here is listed by its name alone. */
 export const ABOUT: Partial<Record<PanelId, string>> = {
   mine: 'Your people, your tasks, what waits',

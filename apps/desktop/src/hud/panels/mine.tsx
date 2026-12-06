@@ -12,6 +12,7 @@ import { WhoseBadge } from '../mine.tsx';
 import { isLive, isWorking, onActivate } from './company-shared.tsx';
 import { registerPanel } from './index.tsx';
 import { State, EmptyArt } from './kit.tsx';
+import { Glyph } from '../glyph.tsx';
 
 /** How many open tasks stand in the window; the board has the rest. */
 const TASKS_SHOWN = 12;
@@ -221,7 +222,7 @@ function MinePanel({ onClose }: { arg: string | null; onClose: () => void }) {
             My room
           </Button>
           <Button variant="primary" onClick={() => open('team', 'hire')}>
-            Hire
+            <Glyph name="plus" size={14} /> Hire
           </Button>
         </>
       }

@@ -15,6 +15,7 @@ import { ScopeSwitch, useScope } from '../mine.tsx';
 import './panels-work.css';
 import { AssigneeLabel, AssigneePicker } from './assignee-picker.tsx';
 import { Select } from '../select.tsx';
+import { Glyph } from '../glyph.tsx';
 
 // (Other panels take these from here, as they always did.)
 export { Person, STATUS_META, TASK_STATUSES, TaskChip, activeEmployees, plural, stamp, useAction } from './task-shared.tsx';
@@ -179,24 +180,25 @@ function TasksPanel({ onClose }: PanelProps) {
           <div style={{ width: 200 }}>
             <AssigneePicker value={assignee} onChange={setAssignee} employees={activeEmployees(s.employees)} none="Everyone" filter label="Whose tasks" />
           </div>
-          <label className={`check small ${mine.size ? 'tk-needs-me' : ''}`} title="Only the tasks that wait for you: to review, to answer, to unblock, to release">
-            <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Needs me ({mine.size})
-          </label>
-          <label className="check small" title="Review tasks are created by Orchestrator for a task under review">
-            <input type="checkbox" checked={showReviews} onChange={(e) => setShowReviews(e.target.checked)} /> Show review tasks ({reviewCount})
-          </label>
+          {/* Two ways to narrow the board, as switches that say how many each one shows. */}
+          <button type="button" className={`tk-toggle ${onlyMine ? 'tk-toggle-on' : ''} ${mine.size ? 'tk-needs-me' : ''}`} aria-pressed={onlyMine} onClick={() => setOnlyMine(!onlyMine)} title="Only the tasks that wait for you: to review, to answer, to unblock, to release" data-tasks-toggle="mine">
+            <Glyph name="bell" size={14} /> Needs me <span className="tk-toggle-n">{mine.size}</span>
+          </button>
+          <button type="button" className={`tk-toggle ${showReviews ? 'tk-toggle-on' : ''}`} aria-pressed={showReviews} onClick={() => setShowReviews(!showReviews)} title="Review tasks are created by Orchestrator for a task under review" data-tasks-toggle="reviews">
+            <Glyph name="eye" size={14} /> Review tasks <span className="tk-toggle-n">{reviewCount}</span>
+          </button>
           <div className="grow" />
           {proposed.length > 0 && !visitor && (
             <Button
               title="Released tasks are scheduled as soon as their dependencies are done"
               onClick={() => act(() => api('POST', '/tasks/release', { ids: proposed.map((t) => t.id) }), `${plural(proposed.length, 'task')} released for scheduling`)}
             >
-              Release {plural(proposed.length, 'proposed task')}
+              <Glyph name="rocket" size={14} /> Release {plural(proposed.length, 'proposed task')}
             </Button>
           )}
           {!visitor && (
             <Button variant="primary" onClick={() => s.openPanel('task', 'new')} disabled={!projects.length} title={projects.length ? undefined : 'Create a project first'}>
-              New task
+              <Glyph name="plus" size={14} /> New task
             </Button>
           )}
         </div>

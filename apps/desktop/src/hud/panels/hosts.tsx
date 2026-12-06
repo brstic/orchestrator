@@ -651,7 +651,7 @@ function HostsPanel({ onClose }: PanelProps) {
       actions={
         can.owner && !adding && !nothing ? (
           <Button variant="primary" onClick={() => setAdding(true)}>
-            Add a machine
+            <Glyph name="plus" size={14} /> Add a machine
           </Button>
         ) : undefined
       }
@@ -674,7 +674,7 @@ function HostsPanel({ onClose }: PanelProps) {
             <div className="k-text">{can.owner ? 'Add the machine your Claude Code sessions run on, and the office comes to life.' : 'An owner of the office adds the machines employees work on.'}</div>
             {can.owner && (
               <Button variant="primary" onClick={() => setAdding(true)}>
-                Add a machine
+                <Glyph name="plus" size={14} /> Add a machine
               </Button>
             )}
           </div>

@@ -1404,6 +1404,16 @@ button.k-row:focus-visible {
 .lib-label {
   padding: 14px 12px 6px;
 }
+/* The pictures before Growth's own lines (projects have their colour, people their face). */
+.lib-glyph {
+  flex: none;
+  width: 16px;
+  color: var(--faint);
+}
+.lib-shelf-on .lib-glyph,
+.lib-shelf:hover .lib-glyph {
+  color: var(--text);
+}
 .lib-shelf {
   flex: none;
   display: flex;
@@ -1522,10 +1532,66 @@ button.k-row:focus-visible {
 }
 
 /* ───────────── Help: what each window is for (the menu's own lines) ───────────── */
-.hp-windows {
+/* Help's "What each window is for": the menu's groups and colours, each window with its line. */
+.hp-groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 2px 12px;
+  gap: 14px 18px;
+  align-items: start;
+}
+.hp-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.hp-group-title {
+  padding: 0 8px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.hp-win {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.hp-win:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.hp-win-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--hue) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 22%, transparent);
+  color: var(--hue);
+}
+.hp-win-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+.hp-win-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.hp-win-about {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
 }
 
 /* ───────────── an employee's look: the face beside what is chosen for it ───────────── */

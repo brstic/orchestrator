@@ -18,6 +18,7 @@ import { PickMany, EmptyArt, More } from './kit.tsx';
 import { Select } from '../select.tsx';
 import { SitesView, type SiteRow } from './rent-sites.tsx';
 import { useOffice } from '../../lib/store.ts';
+import { Glyph } from '../glyph.tsx';
 
 interface Agent {
   employeeId: string;
@@ -516,7 +517,7 @@ function ClientsView({ view, reload }: { view: RentView; reload: () => void }) {
         </div>
         {!creating && (
           <Button variant="primary" onClick={() => (setCreating(true), setLink(null))} data-rent-open-new>
-            New client
+            <Glyph name="plus" size={14} /> New client
           </Button>
         )}
       </div>

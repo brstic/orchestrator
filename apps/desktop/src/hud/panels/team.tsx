@@ -586,7 +586,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
       actions={
         visitor ? undefined : (
           <Button variant="primary" onClick={() => setHiring('one')} title="One employee, or one for each of several project folders">
-            Hire
+            <Glyph name="plus" size={14} /> Hire
           </Button>
         )
       }
@@ -624,7 +624,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
             <div className="k-text">Hire an employee and give them a project.</div>
             {!visitor && (
               <Button variant="primary" onClick={() => setHiring('one')}>
-                Hire
+                <Glyph name="plus" size={14} /> Hire
               </Button>
             )}
           </div>

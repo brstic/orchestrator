@@ -10,6 +10,7 @@ import { byName } from './company-shared.tsx';
 import { registerPanel } from './index.tsx';
 import { Select } from '../select.tsx';
 import { EmptyArt } from './kit.tsx';
+import { Glyph } from '../glyph.tsx';
 
 const KIND_LABEL: Record<Artifact['kind'], string> = { decision_doc: 'decision', report: 'report', plan: 'plan', review: 'review', test_output: 'test output', summary: 'summary' };
 const KIND_MANY: Record<Artifact['kind'], string> = { decision_doc: 'Decisions', report: 'Reports', plan: 'Plans', review: 'Reviews', test_output: 'Test output', summary: 'Summaries' };
@@ -101,7 +102,7 @@ function ReportsPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
       actions={
         visitor || asking ? undefined : (
           <Button variant="primary" onClick={() => setAsking(true)}>
-            Ask for a report
+            <Glyph name="doc" size={14} /> Ask for a report
           </Button>
         )
       }

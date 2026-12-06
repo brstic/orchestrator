@@ -10,6 +10,7 @@ import './panels-work.css';
 import { CheckFinder } from './check-finder.tsx';
 import { Select } from '../select.tsx';
 import { EmptyArt } from './kit.tsx';
+import { Glyph } from '../glyph.tsx';
 
 type PanelProps = { arg: string | null; onClose: () => void };
 type Dial = SelfImprovementSettings['autopilot'];
@@ -962,24 +963,24 @@ function GrowthPanel({ arg, onClose }: PanelProps) {
           }}
           title="Tell your team something once; it is used in their task prompts from then on"
         >
-          Add a lesson
+          <Glyph name="plus" size={14} /> Add a lesson
         </Button>
       }
     >
       <div className="k-split" data-growth={tab}>
         <aside className="k-split-side lib-side">
-          {nav(tab === 'waiting', () => go('waiting'), 'Waiting for you', waiting, undefined, true)}
+          {nav(tab === 'waiting', () => go('waiting'), 'Waiting for you', waiting, <Glyph key="g" name="bell" className="lib-glyph" />, true)}
           <div className="k-label lib-label">The library</div>
-          {nav(isShelf({ kind: 'all' }), () => pick({ kind: 'all' }), 'All lessons', count({ kind: 'all' }))}
-          {nav(isShelf({ kind: 'company' }), () => pick({ kind: 'company' }), 'For everyone', count({ kind: 'company' }))}
+          {nav(isShelf({ kind: 'all' }), () => pick({ kind: 'all' }), 'All lessons', count({ kind: 'all' }), <Glyph key="g" name="list" className="lib-glyph" />)}
+          {nav(isShelf({ kind: 'company' }), () => pick({ kind: 'company' }), 'For everyone', count({ kind: 'company' }), <Glyph key="g" name="users" className="lib-glyph" />)}
           {projects.length > 0 && <div className="k-label lib-label">Projects</div>}
           {projects.map((id) => nav(isShelf({ kind: 'project', id }), () => pick({ kind: 'project', id }), s.projects[id]?.name ?? 'A project that is gone', count({ kind: 'project', id }), <span key="d" className="k-dot" style={{ background: s.projects[id]?.color ?? 'var(--faint)', boxShadow: 'none' }} aria-hidden />))}
           {people.length > 0 && <div className="k-label lib-label">People</div>}
           {people.map((id) => nav(isShelf({ kind: 'employee', id }), () => pick({ kind: 'employee', id }), s.employees[id]?.name ?? 'Somebody who left', count({ kind: 'employee', id }), s.employees[id] ? <Avatar key="a" appearance={s.employees[id]!.appearance} size={20} /> : undefined))}
           <div className="k-label lib-label">The office</div>
-          {nav(tab === 'done', () => go('done'), 'Done by itself')}
-          {nav(tab === 'results', () => go('results'), 'Is it working?')}
-          {nav(tab === 'how', () => go('how'), 'How it learns', mode)}
+          {nav(tab === 'done', () => go('done'), 'Done by itself', undefined, <Glyph key="g" name="bolt" className="lib-glyph" />)}
+          {nav(tab === 'results', () => go('results'), 'Is it working?', undefined, <Glyph key="g" name="check" className="lib-glyph" />)}
+          {nav(tab === 'how', () => go('how'), 'How it learns', mode, <Glyph key="g" name="info" className="lib-glyph" />)}
         </aside>
         <div className="k-split-main">
           <div className="pw-body pj-body" data-growth-view>

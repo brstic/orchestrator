@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { Window } from '@orchestrator/ui';
-import { ABOUT, LABEL } from '../../lib/menu.ts';
+import { ABOUT, GROUPS, HUE, LABEL } from '../../lib/menu.ts';
 import { usePrefs } from '../../lib/prefs.ts';
 import { mayOpenPanel } from '../../lib/visitor-panels.ts';
-import type { PanelId } from '../../lib/store.ts';
 import { Icon } from '../menu.tsx';
 import { useOffice } from '../../lib/store.ts';
 import { registerPanel } from './index.tsx';
@@ -71,19 +70,25 @@ function HelpPanel({ onClose }: PanelProps) {
 
         <section style={{ gridColumn: '1 / -1' }} data-help-windows>
           <h3>What each window is for</h3>
-          <div className="hp-windows">
-            {(Object.keys(ABOUT) as PanelId[])
-              .filter((id) => id !== 'help' && id !== 'mine' && id !== 'myroom' && mayOpenPanel(role, id))
-              .map((id) => (
-                <button key={id} type="button" className="mn-item" onClick={() => useOffice.getState().openPanel(id)} title={`Open ${LABEL[id] ?? id}`}>
-                  <span className="mn-icon">
-                    <Icon id={id} />
-                  </span>
-                  <span className="mn-words">
-                    <span className="mn-name">{LABEL[id] ?? id}</span>
-                    <span className="mn-about">{ABOUT[id]}</span>
-                  </span>
-                </button>
+          {/* The menu's groups and colours, each window with its line (lib/menu.ts). */}
+          <div className="hp-groups">
+            {GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => id !== 'help' && id !== 'mine' && id !== 'myroom' && mayOpenPanel(role, id)) }))
+              .filter((g) => g.ids.length)
+              .map((g) => (
+                <div key={g.title || 'yours'} className="hp-group" data-help-group={g.title || 'Yours'}>
+                  <div className="hp-group-title">{g.title || 'Yours'}</div>
+                  {g.ids.map((id) => (
+                    <button key={id} type="button" className="hp-win" style={{ ['--hue' as string]: HUE[id] ?? '#6ea8ff' }} onClick={() => useOffice.getState().openPanel(id)} title={`Open ${LABEL[id] ?? id}`}>
+                      <span className="hp-win-icon">
+                        <Icon id={id} size={17} />
+                      </span>
+                      <span className="hp-win-words">
+                        <span className="hp-win-name">{LABEL[id] ?? id}</span>
+                        <span className="hp-win-about">{ABOUT[id]}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
               ))}
           </div>
           <p className="small muted" style={{ marginTop: 8 }}>

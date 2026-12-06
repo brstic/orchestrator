@@ -170,7 +170,7 @@ function Layer({ view, layer, scope, scopes, onScope, reload, onImported }: { vi
         <div className="k-text">{ABOUT[layer]}</div>
         {!adding && (
           <Button variant="primary" onClick={() => setAdding(true)} disabled={layer !== 'office' && !scope} data-context-add>
-            Add a fact
+            <Glyph name="plus" size={14} /> Add a fact
           </Button>
         )}
       </div>

@@ -44,7 +44,7 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   that is kept on the ticket as a note beginning "Second opinion (would approve / would ask for changes)" and decides
   nothing (`secondOpinion`).
 - **On the ticket**: "Reviews" in the side column lists the reviews asked for on it — key, who has it, how it stands
-  (`apps/desktop/src/lib/reviews.ts`). In Tasks, review tickets stay behind "Show review tasks", except one whose key
+  (`apps/desktop/src/lib/reviews.ts`). In Tasks, review tickets stay behind the switch "Review tasks", except one whose key
   is what was searched for.
 - **`Task.reviewStage`** while a task is in REVIEW: `'peer'` — a colleague was asked (a review task exists for
   them) — or `'boss'`. `both` and `peer` start with a colleague when `pickReviewer` finds one, otherwise with the
