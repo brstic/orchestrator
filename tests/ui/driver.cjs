@@ -368,7 +368,7 @@ async function scenario() {
     return `hired ${names.filter((n) => n !== 'ClientNotes').join(', ')} and Scribe (renamed from ClientNotes); no session started`;
   });
 
-  await step('the menu opens from the top-left button: every window with a picture and a line about it, found by a word of what it is for, and it leads to a window', async () => {
+  await step('the menu opens from the top-left button: every window a tile with a picture in its family\'s colour, in rows by what it is about, what it is for said at the bottom, found by a word, and it leads to a window', async () => {
     if (await js(`!!document.querySelector('.dock')`)) throw new Error('the menu should be closed until asked for');
     await click(`document.querySelector('.brand-btn')`, 'the menu button');
     await waitFor(`!!document.querySelector('.dock')`, 3000);
@@ -376,9 +376,12 @@ async function scenario() {
     // Every window says what it is for (the two at the foot, Settings and Help, are known by their names).
     const bare = items.filter((i) => !i.icon || (!i.foot && i.about.length < 12));
     if (items.length < 15 || bare.length) throw new Error(`${items.length} windows in the menu; without a picture or a line about them: ${bare.map((i) => i.name).join(', ') || 'none'}`);
-    // Two columns: it is wide, not long, and all of it is on the screen.
-    const box = await js(`(() => { const d = document.querySelector('.dock').getBoundingClientRect(); const cols = [...document.querySelectorAll('.dock .mn-col')].map((c) => Math.round(c.getBoundingClientRect().left)); return { bottom: Math.round(d.bottom), height: innerHeight, cols, scrolls: document.querySelector('.dock').scrollHeight > document.querySelector('.dock').clientHeight + 2 }; })()`);
-    if (box.cols.length !== 2 || box.cols[1] <= box.cols[0] || box.bottom > box.height || box.scrolls) throw new Error(`the menu's shape: ${JSON.stringify(box)}`);
+    // Rows by what the windows are about (Knowledge and People side by side), all of it on the screen without scrolling.
+    const box = await js(`(() => { const d = document.querySelector('.dock').getBoundingClientRect(); const rows = [...document.querySelectorAll('.dock .mn-row')].map((r) => [...r.querySelectorAll('.mn-title')].map((t) => t.textContent)); const hues = [...document.querySelectorAll('.dock .mn-tiles [role=menuitem]')].map((b) => getComputedStyle(b).getPropertyValue('--hue').trim()); return { bottom: Math.round(d.bottom), height: innerHeight, rows, hues: new Set(hues).size, scrolls: document.querySelector('.dock').scrollHeight > document.querySelector('.dock').clientHeight + 2 }; })()`);
+    if (!box.rows.some((r) => r.join('|') === 'Knowledge|People') || box.hues < 4 || box.bottom > box.height || box.scrolls) throw new Error(`the menu's shape: ${JSON.stringify(box)}`);
+    // Pointing at a window says what it is for, in the line at the bottom.
+    await js(`document.querySelector('[data-menu-item=vault]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))`);
+    await waitFor(`/Passwords and keys/.test(document.querySelector('.dock .mn-told').textContent)`, 3000);
     await shot('menu');
     // The box at the top has the keyboard: a word of what one wants finds the window, and Enter opens it.
     if (!(await js(`document.activeElement === document.querySelector('.dock .mn-find')`))) throw new Error('the box that finds a window does not have the keyboard when the menu opens');

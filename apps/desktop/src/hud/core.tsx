@@ -111,7 +111,8 @@ export function TopBar() {
   };
   // What of mine waits for me: my employees' open questions and approvals.
   const mineWaiting = hasRoom ? Object.values(s.questions).filter((q) => q.status === 'open' && isMineEmployee(q.employeeId)).length : 0;
-  // The menu, in the order people look for things: their own, the work, the people, the place, and what is only for pleasure.
+  // The menu, in the order people look for things: their own, the work, what the office knows, the people, the place,
+  // and what is only for pleasure — a row each (docs/UI.md, "The menu").
   const groups: Array<{ title: string; items: Item[] }> = [
     // A member's own part of the shared office comes first: what is theirs, then their room.
     ...(hasRoom
@@ -133,8 +134,14 @@ export function TopBar() {
         { id: 'projects', label: 'Projects', k: key('projects') },
         { id: 'meetings', label: 'Meetings' },
         { id: 'reports', label: 'Reports', count: Object.keys(s.artifacts).length || undefined },
-        { id: 'growth', label: 'Growth', count: suggestions },
+      ],
+    },
+    // What the office knows: what every employee is always told, and what it learned from its own work.
+    {
+      title: 'Knowledge',
+      items: [
         { id: 'context', label: 'Context' },
+        { id: 'growth', label: 'Growth', count: suggestions },
       ],
     },
     {

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ABOUT, matches } from '../lib/menu.ts';
+import { ABOUT, HUE, matches } from '../lib/menu.ts';
 import type { PanelId } from '../lib/store.ts';
 
 /**
- * The office's menu (docs/UI.md, "The menu"): every window there is, each with a small picture, its name and one
- * line that says what it is for — so that nobody has to open a window to learn what it is. Two columns, so it is
- * wide and not long; a box at the top finds a window by a word of its name or of what it is for.
+ * The office's menu (docs/UI.md, "The menu"): every window there is, as a tile with its picture and name, in rows by
+ * what it is about; what the window pointed at is for is said in a line at the bottom. A box at the top finds a window
+ * by a word of its name, of what it is for, or of what people call it.
  */
 
 export interface MenuItem {
@@ -201,91 +201,144 @@ export function Icon({ id, size = 18 }: { id: PanelId; size?: number }) {
 }
 
 /**
- * The menu itself. `groups` come in the order people look for things; the last group without a title (Settings,
- * Help) stands across the bottom. Up and down move through what is listed, Enter opens it.
+ * The menu itself: a group's name over its windows as tiles (a picture in the colour of the window's family, and the
+ * name); a row per group, two small groups side by side. What the window under the pointer (or the keys) is for is said once, in the line at the
+ * bottom. `groups` come in the order people look for things; the group without a title (My character, Settings, Help)
+ * stands at the bottom right. The arrow keys move through what is shown, Enter opens it.
  */
 export function Menu({ groups, current, onPick }: { groups: MenuGroup[]; current: PanelId | null; onPick: (id: PanelId) => void }) {
   const [typed, setTyped] = useState('');
   const [at, setAt] = useState(0);
+  const [over, setOver] = useState<PanelId | null>(null);
+  // The keys have moved through the tiles (or a word was typed): the one they are on is shown as such.
+  const [keyed, setKeyed] = useState(false);
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => box.current?.focus(), []);
   const shown = useMemo(() => groups.map((g) => ({ ...g, items: g.items.filter((i) => matches(i, typed)) })).filter((g) => g.items.length), [groups, typed]);
   const titled = shown.filter((g) => g.title);
-  const foot = shown.filter((g) => !g.title).flatMap((g) => g.items);
-  // Two columns of about the same length: the groups stay whole, in their order.
-  const columns = useMemo(() => {
-    const total = titled.reduce((n, g) => n + g.items.length + 1, 0);
-    const left: MenuGroup[] = [];
-    const right: MenuGroup[] = [];
-    let n = 0;
+  // A group of one or two windows shares its row with the next such group; any other has a row of its own.
+  const rows = useMemo(() => {
+    const out: MenuGroup[][] = [];
     for (const g of titled) {
-      (n + (g.items.length + 1) / 2 <= total / 2 || left.length === 0 ? left : right).push(g);
-      n += g.items.length + 1;
+      const last = out[out.length - 1];
+      if (g.items.length <= 2 && last && last.length === 1 && last[0]!.items.length <= 2) last.push(g);
+      else out.push([g]);
     }
-    return [left, right].filter((c) => c.length);
+    return out;
   }, [titled]);
-  const flat = [...columns.flat().flatMap((g) => g.items), ...foot];
+  const foot = shown.filter((g) => !g.title).flatMap((g) => g.items);
+  const flat = [...rows.flat().flatMap((g) => g.items), ...foot];
   const active = flat[Math.min(at, flat.length - 1)]?.id;
+  // The line at the bottom: what the window pointed at is for — or, with the keys, the one they are on.
+  const told = flat.find((n) => n.id === (over ?? (typed || keyed ? active : null)));
 
-  const item = (n: MenuItem, small = false) => (
-    <button key={n.id} role="menuitem" className={`mn-item ${small ? 'mn-item-sm' : ''} ${current === n.id ? 'mn-item-on' : ''} ${active === n.id && typed ? 'mn-item-at' : ''}`} onClick={() => onPick(n.id)} data-menu-item={n.id}>
+  const tile = (n: MenuItem) => (
+    <button
+      key={n.id}
+      role="menuitem"
+      className={`mn-item ${current === n.id ? 'mn-item-on' : ''} ${active === n.id && (typed || keyed) ? 'mn-item-at' : ''}`}
+      style={{ ['--hue' as string]: HUE[n.id] ?? '#6ea8ff' }}
+      onClick={() => onPick(n.id)}
+      onMouseEnter={() => setOver(n.id)}
+      onMouseLeave={() => setOver((o) => (o === n.id ? null : o))}
+      onFocus={() => setOver(n.id)}
+      title={ABOUT[n.id] ? `${n.label} — ${ABOUT[n.id]}` : n.label}
+      data-menu-item={n.id}
+    >
       <span className="mn-icon">
-        <Icon id={n.id} />
+        <Icon id={n.id} size={19} />
+        {!!n.count && (
+          <span className={`mn-count ${n.bad ? 'mn-count-bad' : ''}`} aria-label={`${n.count}`}>
+            {n.count > 99 ? '99+' : n.count}
+          </span>
+        )}
       </span>
-      <span className="mn-words">
-        <span className="mn-name">{n.label}</span>
-        {!small && ABOUT[n.id] && <span className="mn-about">{ABOUT[n.id]}</span>}
-      </span>
-      {!!n.count && (
-        <span className={`mn-count ${n.bad ? 'mn-count-bad' : ''}`} aria-label={`${n.count}`}>
-          {n.count}
-        </span>
-      )}
-      {n.k && <kbd className="kbd">{n.k}</kbd>}
+      <span className="mn-name">{n.label}</span>
+      {ABOUT[n.id] && <span className="mn-about">{ABOUT[n.id]}</span>}
+      {n.k && <kbd className="mn-key">{n.k}</kbd>}
+    </button>
+  );
+  const small = (n: MenuItem) => (
+    <button
+      key={n.id}
+      role="menuitem"
+      className={`mn-item mn-item-sm ${current === n.id ? 'mn-item-on' : ''} ${active === n.id && (typed || keyed) ? 'mn-item-at' : ''}`}
+      onClick={() => onPick(n.id)}
+      onMouseEnter={() => setOver(n.id)}
+      onMouseLeave={() => setOver((o) => (o === n.id ? null : o))}
+      onFocus={() => setOver(n.id)}
+      title={ABOUT[n.id] ? `${n.label} — ${ABOUT[n.id]}` : n.label}
+      data-menu-item={n.id}
+    >
+      <Icon id={n.id} size={16} />
+      <span className="mn-name">{n.label}</span>
+      {ABOUT[n.id] && <span className="mn-about">{ABOUT[n.id]}</span>}
     </button>
   );
 
   return (
     <div className="glass dock mn" role="menu" aria-label="Menu">
-      <input
-        ref={box}
-        className="mn-find"
-        value={typed}
-        onChange={(ev) => {
-          setTyped(ev.target.value);
-          setAt(0);
-        }}
-        onKeyDown={(ev) => {
-          if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-            ev.preventDefault();
-            setAt((i) => (flat.length ? (i + (ev.key === 'ArrowDown' ? 1 : flat.length - 1)) % flat.length : 0));
-          } else if (ev.key === 'Enter' && active) {
-            ev.preventDefault();
-            onPick(active);
-          }
-          // The office's own keys (walking, its shortcuts) are not for a box that is being typed into.
-          if (ev.key !== 'Escape') ev.stopPropagation();
-        }}
-        placeholder="Find a window…"
-        aria-label="Find a window"
-        spellCheck={false}
-      />
+      <label className="mn-findbox">
+        <svg viewBox="0 0 24 24" width={16} height={16} {...stroke} aria-hidden>
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="M16 16l4 4" />
+        </svg>
+        <input
+          ref={box}
+          className="mn-find"
+          value={typed}
+          onChange={(ev) => {
+            setTyped(ev.target.value);
+            setAt(0);
+            setOver(null);
+          }}
+          onKeyDown={(ev) => {
+            const step = ev.key === 'ArrowDown' || ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowUp' || ev.key === 'ArrowLeft' ? -1 : 0;
+            // Left and right stay the box's own while there are words in it to move through.
+            if (step && !(typed && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight'))) {
+              ev.preventDefault();
+              setOver(null);
+              setAt((i) => (flat.length ? (i + step + flat.length) % flat.length : 0));
+              setKeyed(true);
+            } else if (ev.key === 'Enter' && active) {
+              ev.preventDefault();
+              onPick(active);
+            }
+            // The office's own keys (walking, its shortcuts) are not for a box that is being typed into.
+            if (ev.key !== 'Escape') ev.stopPropagation();
+          }}
+          placeholder="Find a window — “hire”, “password”, “radio”…"
+          aria-label="Find a window"
+          spellCheck={false}
+        />
+      </label>
       {flat.length === 0 && <div className="mn-none">Nothing is called that. Try a word of what you want to do — "hire", "password", "radio".</div>}
-      {columns.length > 0 && (
-        <div className="mn-cols">
-          {columns.map((col, i) => (
-            <div key={i} className="mn-col">
-              {col.map((g) => (
+      {rows.length > 0 && (
+        <div className="mn-rows">
+          {rows.map((row) => (
+            <div key={row[0]!.title} className="mn-row">
+              {row.map((g) => (
                 <div key={g.title} className="mn-group" role="group" aria-label={g.title}>
                   <div className="mn-title">{g.title}</div>
-                  {g.items.map((n) => item(n))}
+                  <div className="mn-tiles">{g.items.map(tile)}</div>
                 </div>
               ))}
             </div>
           ))}
         </div>
       )}
-      {foot.length > 0 && <div className="mn-foot">{foot.map((n) => item(n, true))}</div>}
+      <div className="mn-foot">
+        <div className="mn-told" aria-live="polite">
+          {told ? (
+            <>
+              <b>{told.label}</b> {ABOUT[told.id] ? `— ${ABOUT[told.id]}` : ''}
+            </>
+          ) : (
+            <span className="mn-hint">Point at a window to see what it is for</span>
+          )}
+        </div>
+        {foot.length > 0 && <div className="mn-own">{foot.map(small)}</div>}
+      </div>
     </div>
   );
 }

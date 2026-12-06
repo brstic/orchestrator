@@ -31,6 +31,20 @@ export const LABEL: Partial<Record<PanelId, string>> = {
   help: 'Help',
 };
 
+/**
+ * The colour of each window's family — in the menu's tiles and before the window's name: the work blue, what the office
+ * knows and its people violet, the place teal, the break room amber, settings grey.
+ */
+export const HUE: Partial<Record<PanelId, string>> = {
+  tasks: '#6ea8ff', task: '#6ea8ff', projects: '#6ea8ff', meetings: '#6ea8ff', reports: '#6ea8ff', docs: '#6ea8ff', overview: '#6ea8ff',
+  notifications: '#ffb020', question: '#ffb020',
+  growth: '#c792ea', context: '#c792ea',
+  team: '#f78fb3', people: '#f78fb3', mine: '#f78fb3', myroom: '#f78fb3', character: '#f78fb3',
+  map: '#4fd1c5', office: '#4fd1c5', hosts: '#4fd1c5', wall: '#4fd1c5', vault: '#4fd1c5', seat: '#4fd1c5', ceo: '#4fd1c5',
+  radio: '#f6ad55', tv: '#f6ad55', arcade: '#f6ad55',
+  settings: '#94a0b4', help: '#94a0b4',
+};
+
 /** What each window is for, in a line. A window without a line here is listed by its name alone. */
 export const ABOUT: Partial<Record<PanelId, string>> = {
   mine: 'Your people, your tasks, what waits',

@@ -28,3 +28,8 @@ test('every window that has a line about it has a name, and the other way round'
   const { LABEL } = await import('../src/lib/menu.ts');
   assert.deepEqual(Object.keys(ABOUT).sort(), Object.keys(LABEL).sort());
 });
+
+test('every window in the menu has the colour of its family (its tile, and the picture before its name)', async () => {
+  const { LABEL, HUE } = await import('../src/lib/menu.ts');
+  for (const id of Object.keys(LABEL)) assert.match(HUE[id as keyof typeof HUE] ?? '', /^#[0-9a-f]{6}$/, id);
+});

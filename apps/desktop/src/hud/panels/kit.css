@@ -718,68 +718,94 @@ button.k-row:focus-visible {
   }
 }
 
-/* ───────────── the menu (hud/menu.tsx): every window, with a picture and a line about it ───────────── */
+/* ───────────── the menu (hud/menu.tsx): a row per group, a tile per window, what it is for at the bottom ───────────── */
 .dock.mn {
-  width: min(720px, calc(100vw - 24px));
+  width: min(560px, calc(100vw - 24px));
   max-height: calc(100vh - 84px);
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: 6px;
+  padding: 10px;
   overflow: auto;
   border-radius: 16px;
   border-color: var(--line);
   background: #11161f;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
-.mn .mn-find {
+.mn-findbox {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   height: 38px;
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.035);
+  color: var(--faint);
+  cursor: text;
+}
+.mn-findbox:focus-within {
+  border-color: rgba(110, 168, 255, 0.45);
+  color: var(--muted);
+}
+.mn .mn-find {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
   font-size: 13.5px;
 }
 .mn .mn-find::placeholder {
   color: var(--faint);
 }
-.mn-cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 4px 12px;
-  align-items: start;
-}
-.mn-col {
+.mn-rows {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-width: 0;
+}
+.mn-row {
+  display: flex;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+.mn-row + .mn-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.045);
 }
 .mn-group {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .mn-title {
-  padding: 6px 10px 4px;
-  font-size: 11px;
+  padding: 2px 8px;
+  font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--faint);
 }
-.mn-item {
+.mn-tiles {
   display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.mn-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 6px 10px;
+  gap: 6px;
+  width: 104px;
+  padding: 9px 4px 8px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 11px;
   background: none;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
   transition: background 0.1s;
 }
@@ -792,78 +818,143 @@ button.k-row:focus-visible {
   outline-offset: -2px;
 }
 .mn-item-on {
-  background: rgba(110, 168, 255, 0.12);
+  background: rgba(110, 168, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(110, 168, 255, 0.28);
 }
 .mn-icon {
+  position: relative;
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #b9c6dc;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--hue) 15%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 22%, transparent);
+  color: var(--hue);
+  transition: background 0.1s, transform 0.1s;
 }
 .mn-item:hover .mn-icon,
 .mn-item-at .mn-icon,
 .mn-item-on .mn-icon {
-  background: rgba(110, 168, 255, 0.18);
-  color: #cfe2ff;
-}
-.mn-words {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  background: color-mix(in srgb, var(--hue) 26%, transparent);
 }
 .mn-name {
-  font-size: 13.5px;
+  max-width: 100%;
+  font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+/* (Said in the line at the bottom and to a screen reader; not on the tile.) */
 .mn-about {
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--muted);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .mn-count {
-  flex: none;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 600;
+  background: #2a3242;
+  box-shadow: 0 0 0 2px #11161f;
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .mn-count-bad {
   background: var(--bad);
   color: #fff;
 }
+.mn-key {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  font: 600 9.5px/14px var(--mono, ui-monospace, monospace);
+  color: var(--faint);
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.mn-item:hover .mn-key,
+.mn-item-at .mn-key {
+  opacity: 1;
+}
 .mn-foot {
   display: flex;
-  gap: 4px;
-  padding-top: 8px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 2px 0 8px;
   border-top: 1px solid var(--line);
 }
-.mn-item-sm {
-  width: auto;
+.mn-told {
   flex: 1;
-  min-height: 40px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.mn-item-sm .mn-icon {
-  width: 28px;
-  height: 28px;
-  background: none;
+.mn-told b {
+  color: var(--text);
+  font-weight: 600;
+}
+.mn-hint {
+  color: var(--faint);
+}
+.mn-own {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+.mn-item-sm {
+  flex-direction: row;
+  gap: 7px;
+  width: auto;
+  padding: 7px 10px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.mn-item-sm:hover,
+.mn-item-sm.mn-item-at {
+  color: var(--text);
+}
+.mn-item-sm .mn-name {
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .mn-none {
   padding: 18px 12px;
   font-size: 13px;
   color: var(--muted);
+}
+@media (max-width: 560px) {
+  .mn-row {
+    flex-direction: column;
+  }
+  .mn-item {
+    width: calc(25% - 2px);
+  }
+  .mn-told {
+    display: none;
+  }
 }
 
 /* ───────────── a window's head with a face before its name ───────────── */
