@@ -61,6 +61,31 @@ export class Attachments {
     return !!this.dir;
   }
 
+  /**
+   * Does what a tool was about to do reach into where task files are kept — the office's data folder (`<data>/files`)
+   * or a machine agent's copy of them (`<agent home>/files`)? (2026-12-07: a project manager looking for another's
+   * screenshots tried ls, find and cp there, one after the other, and each waited for the owner.)
+   */
+  reachesTaskFiles(text: string): boolean {
+    return (!!this.dir && text.includes(this.dir)) || /\.orchestrator-office\/(server|agent)\/files(\/|\s|'|"|$)/.test(text);
+  }
+
+  /**
+   * The tasks a command or a path means, as far as it says: a task's id or the start of one (a folder there is named
+   * by it), or a key ("T-786", "t786-*" as a screenshot's name, "T-778 screenshots" in its description). Only those
+   * the employee may see and that have files.
+   */
+  tasksNamedIn(text: string, employee: Employee): Task[] {
+    const found = new Map<string, Task>();
+    const tasks = this.core.tasks.all();
+    for (const m of text.matchAll(/\b([0-9a-f]{8})(?:-[0-9a-f-]*)?/gi)) for (const t of tasks) if (t.id.startsWith(m[1]!.toLowerCase())) found.set(t.id, t);
+    for (const m of text.matchAll(/\bT-?(\d{1,6})(?=\b|_|-|\*)/gi)) {
+      const t = this.eng.tasks.taskByKey(`T-${m[1]}`, employee.projectId);
+      if (t) found.set(t.id, t);
+    }
+    return [...found.values()].filter((t) => this.list(t).length && this.eng.tasks.canSee(employee, t)).slice(0, 6);
+  }
+
   private fileOf(taskId: string, id: string): string {
     if (!this.dir) throw new EngineError('this office keeps no files');
     if (!/^[A-Za-z0-9-]+$/.test(taskId) || !/^[A-Za-z0-9-]+$/.test(id)) throw new EngineError('no such file', 404);

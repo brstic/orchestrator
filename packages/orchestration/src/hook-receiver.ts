@@ -31,6 +31,9 @@ const NUDGE_LIMIT: Record<string, number> = { standard: 1, auto: 3, unrestricted
 /** How much of one field of a tool's input is kept for showing (characters). */
 const SHOWN_MAX = 200_000;
 
+/** Why a reach into the office's task files is refused, without asking anyone (docs/ATTACHMENTS.md). */
+const TASK_FILES_REFUSED = "Not run: that folder is the office's own data, which no employee reads or copies from (nobody is asked about it). Tasks' files come to you instead — attached ones and the evidence colleagues left.";
+
 export class HookReceiver {
   private eng: Engine;
   private rt = new Map<string, SessionRuntime>();
@@ -87,6 +90,15 @@ export class HookReceiver {
         // files, nor a high-risk ask from a machine too old to say which of the two it is: those are the owner's.
         const client = highRisk && asked?.for !== 'pattern' ? null : this.eng.rent.approverOf(employee?.id);
         rt.highRisk = null;
+        // A reach into where task files are kept: refused without asking anyone, and the files it was after given (as for
+        // an employee who runs without permission checks, below).
+        if (asked?.for === 'office_files' && employee && session.mode !== 'codex_managed') {
+          const said = [tool === 'Bash' ? String(payload.tool_input?.command ?? '') : '', String(payload.tool_input?.description ?? '')].join('\n');
+          if (this.eng.attachments.reachesTaskFiles(said)) {
+            const refuse = (reason: string) => respond({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: reason } } });
+            return void this.taskFilesInstead(employee, session, tool, payload, said).then((r) => refuse(String((r.hookSpecificOutput as { permissionDecisionReason: string }).permissionDecisionReason)), () => refuse(TASK_FILES_REFUSED));
+          }
+        }
         // A rented employee the owner let never wait for the office: what their switches allow is allowed at once — the
         // client is not kept waiting for an approval (rent.ts). What the machine escalated (the office's own files) is
         // still the owner's.
@@ -150,6 +162,13 @@ export class HookReceiver {
             this.core.audit('office', 'highrisk.not_held', employee.id, { employee: employee.name, tool, what: truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300) });
             return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'Unrestricted: the owner of the office does not want to be asked before high-risk commands.' } });
           }
+          // A command that reaches into where task files are kept (the office's own data folder, so the owner's to decide)
+          // is not put to the owner: what it is after is a task's files, and those come by themselves — copied to the
+          // employee's machine and named in the refusal (docs/ATTACHMENTS.md). Nothing of the folder is let through.
+          if (payload.orch_held_for === 'office_files' && employee && session.mode !== 'codex_managed') {
+            const said = [tool === 'Bash' ? String(payload.tool_input?.command ?? '') : '', String(payload.tool_input?.description ?? ''), String(payload.tool_input?.file_path ?? payload.tool_input?.path ?? payload.tool_input?.pattern ?? '')].join('\n');
+            if (this.eng.attachments.reachesTaskFiles(said)) return void this.taskFilesInstead(employee, session, tool, payload, said).then(respond, () => respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: TASK_FILES_REFUSED } }));
+          }
           // Why it is high-risk (every pattern it matches). Only for the list itself: the office's own files and the release
           // gate are never "always" anybody's. An owner who always allowed all of these for this employee is not asked.
           const risks = payload.orch_held_for === 'pattern' && tool === 'Bash' && employee ? risksOf(String(payload.tool_input?.command ?? ''), riskPatternsFor(this.core.projects.get(employee.projectId))) : [];
@@ -208,6 +227,24 @@ export class HookReceiver {
       default:
         return void respond(null);
     }
+  }
+
+  /**
+   * Refuse a reach into the task files' folder without asking anyone, and give what it was after instead: the files of
+   * the tasks it names, copied to the employee's machine, with their paths. When it names none: how to get them.
+   */
+  private async taskFilesInstead(employee: Employee, session: AgentSession, tool: string, payload: HookPayload, said: string): Promise<Record<string, unknown>> {
+    const tasks = this.eng.attachments.tasksNamedIn(said, employee);
+    const given: string[] = [];
+    for (const task of tasks) {
+      const files = await this.eng.attachments.deliver(task, employee, ['input', 'evidence']).catch(() => []);
+      if (files.length) given.push(`Files of ${task.key} (${truncate(task.title, 80)}):\n${files.map((f) => `- ${f.path}${f.image ? ' (image)' : ''} — ${f.kind === 'evidence' ? `evidence from ${f.by}` : `attached by ${f.by}`}${f.caption ? `: ${f.caption}` : ''}`).join('\n')}`);
+    }
+    const what = truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300);
+    this.core.audit('office', 'task_files.given_instead', employee.id, { employee: employee.name, tool, what, tasks: tasks.map((t) => t.key) });
+    this.core.event({ type: 'agent.permission_decided', source: 'server', summary: given.length ? `${employee.name} reached into the office's task files; refused, and given the files of ${tasks.map((t) => t.key).join(', ')} instead` : `${employee.name} reached into the office's task files; refused (no task named)`, employeeId: employee.id, sessionId: session.id, data: { decision: 'deny', taskFiles: tasks.map((t) => t.key), quiet: true } });
+    const reason = given.length ? `${TASK_FILES_REFUSED} What you are after is here — copied to this machine for you; open each with the Read tool (an image opened that way is shown to you):\n\n${given.join('\n\n')}` : `${TASK_FILES_REFUSED} Say which task and you get its files: get_task_files { task: "T-…" } — or, if you do not have that tool, the same command again with the task's key (T-…) in its description; the office then copies that task's files to this machine and tells you where, and still runs nothing there.`;
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   }
 
   /** A Project Manager's own request, approved by itself (it is almost the owner): written down, and said in the feed. */

@@ -31,6 +31,8 @@ Three things are held this way (`HookPending.kind` in `comms.ts`):
 
 Where the owner switched the hold off for Unrestricted while a session was already running, its machine still holds a high-risk command — and the office answers it *allow* at once, without a question (`HookReceiver.onHookRequest`, the `high_risk_held` case; recorded as `highrisk.not_held`). Only for the list (`orch_held_for: 'pattern'`), never for the office's own files.
 
+**A reach into the task files' folder is not a request at all** (2026-12-07). When what the machine held as "the office's own files" is a command that goes where task files are kept — the office's data folder `files/`, or a machine agent's copy of them — nobody is asked: the office **refuses** it at once and gives the employee what it was after, the files of the tasks the command names (a task's id or the start of one, or a key such as `T-786`, also in the command's description), copied to its machine with their paths in the refusal; naming none, it is told to use `get_task_files` (`taskFilesInstead` in `hook-receiver.ts`; audited as `task_files.given_instead`). The same for an employee below Unrestricted (its `PermissionRequest` for such a command is answered *deny* with the same words). Why: a project manager on Unrestricted tried `ls`, `find` and `cp` there one after another for another's screenshots, and each went to the owner's phone. Nothing of that folder is let through; every other command that names the office's own files is still the owner's to decide.
+
 Besides these, an employee asks the boss through the office's own tool (`ask_boss`, channel `mcp_tool`). That is a tool call that waits, not a hook; see "The same question twice" below.
 
 ## What each restart does

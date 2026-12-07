@@ -224,6 +224,37 @@ test('get_task_files: somebody else who may see a task gets its files — eviden
   fs.rmSync(out, { force: true });
 });
 
+test('an employee who reaches into the office\'s task files is not put to the owner: refused at once, and given the files it was after', async () => {
+  // (2026-12-07: a project manager on Unrestricted tried ls, find and cp in the office's data folder, one after another,
+  // and each went to the owner's phone — "it asks me five times, I allow, it asks again".)
+  const una = (await h.employee('Una', 'backend', { projectId: project, autonomy: 'unrestricted' })).id;
+  const done = await h.getTask(ids.task!);
+  const kept = path.join(path.dirname(h.agentHome), 'server', 'files');
+  assert.ok(fs.existsSync(path.join(kept, done.id)), 'the office keeps the files there');
+  const before = (await h.state()).questions.length;
+  await h.api('POST', `/employees/${una}/message`, { body: `Look. @@fake: bash ls ${kept}/${done.id}; say looked-6161@@` });
+  const session = await waitFor(async () => {
+    const s = await h.session(una);
+    return s?.status === 'running' && s.tmuxPane ? s : null;
+  }, { label: 'Una at her desk', timeout: 30000 });
+  assert.equal(session.permissionMode, 'bypassPermissions');
+  const paneOf = () => h.tmux('capture-pane', '-p', '-J', '-S', '-200', '-t', session.tmuxPane!);
+  await waitFor(() => /looked-6161/.test(paneOf()), { label: 'Una went on', timeout: 30000 });
+  const shown = paneOf().replace(/\s+/g, ' ');
+  assert.match(shown, /denied by hook: Not run: that folder is the office's own data/);
+  const given = new RegExp(`Files of ${done.key} .*?- (\\S+after\\.png) \\(image\\) — evidence from Alex`).exec(shown);
+  assert.ok(given, shown.slice(-1500));
+  assert.equal(sha(fs.readFileSync(given![1]!)), sha(PNG));
+  assert.equal((await h.state()).questions.length, before, 'nobody was asked');
+  // Naming no task: refused all the same, and told how to get them.
+  await h.api('POST', `/employees/${una}/message`, { body: `Again. @@fake: bash ls ${kept}; say looked-6262@@` });
+  await waitFor(() => /looked-6262/.test(paneOf()), { label: 'Una went on again', timeout: 30000 });
+  assert.match(paneOf().replace(/\s+/g, ' '), /Say which task and you get its files: get_task_files/);
+  assert.equal((await h.state()).questions.length, before, 'nobody was asked');
+  const audit = await h.api<any[]>('GET', '/audit?limit=50').catch(() => []);
+  if (Array.isArray(audit) && audit.length) assert.ok(audit.some((a) => a.action === 'task_files.given_instead'));
+});
+
 test('a review hands the reviewer the work\'s files — the author\'s evidence included — copied to their machine and named in the review', async () => {
   const rev = (await h.employee('Rev', 'reviewer', { projectId: project, autonomy: 'auto' })).id;
   const shot = path.join(fs.realpathSync(os.tmpdir()), `orch-shot-rv-${process.pid}`, 'page.png');
