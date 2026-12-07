@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-07
+- Telegram: the message that says how a turn goes comes after 3 s (not 20 s) and follows it second by second, with what the employee does this moment (a command, a file, waiting for a colleague) and what they wrote between steps — tried on turns of 23 s, the first version showed nothing until the answer.
 - **See what an employee is doing while a turn goes** ([LIVE.md](LIVE.md)): instead of an endless "thinking", Talk shows their newest thought over the live line and the turn's clock, steps, tokens and Claude Code's phase ("deep in thought") on it, or that the API is failing and being retried; on Telegram a turn longer than 20 s gets one quiet message that says how it goes (time, thought, last steps, tokens), edited as it changes and deleted when the answer comes — `/status` says it too; on the Rent portal the client's own turn shows a card with a running clock, what the employee wrote, the last steps and tokens (not the employee's thoughts).
 - A colleague was sent what another member's employee was saying in the turn in hand (`saying`); now only that member and the owners are — and the same for the new steps and thoughts.
 

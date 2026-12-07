@@ -242,17 +242,19 @@ test('somebody who cannot start says so in Telegram, instead of typing for ever'
 });
 
 test('a long turn: one quiet message says how it goes — how long, the newest thought, the steps, the tokens — and goes away when the answer comes (docs/LIVE.md)', async () => {
+  // (The office's own timing: 2026-12-07 the owner tried it with 20 s, and turns of 23 s showed nothing until the answer.)
+  assert.ok(TELEGRAM_LIMITS.progressAfterMs <= 5000, 'the message must come within seconds');
   const was = { ...TELEGRAM_LIMITS };
-  TELEGRAM_LIMITS.progressAfterMs = 1500;
-  TELEGRAM_LIMITS.progressEveryMs = 500;
   try {
     const before = tg.sent.length;
+    const asked = Date.now();
     tg.message(TOKEN, ME, 'Find the login bug @@fake: think The form trims twice.\\n\\nNext I check validate.; bash true; spin 75 3400 deep in thought; sleep 8000; say login-bug-found-9090@@');
     const first = await tg.waitSent((s) => s.method === 'sendMessage' && s.body.chat_id === ME.id && /^⏳ Kira/.test(String(s.body.text)), 30_000);
     assert.equal(first.body.disable_notification, true, 'it does not ring the phone');
+    assert.ok(Date.now() - asked < 9000, `the first word of how it goes came after ${Date.now() - asked} ms`);
     // As the turn goes: the thought before her step, the step (a command by the words given for it), the tokens and
     // the phase from her working line.
-    const going = (s: { method: string; body: Record<string, any> }) => (s.method === 'editMessageText' || s.method === 'sendMessage') && s.body.chat_id === ME.id && /💭 Next I check validate\./.test(String(s.body.text)) && /· scripted by test\n1 step/.test(String(s.body.text)) && /3\.4k tokens · deep in thought/.test(String(s.body.text));
+    const going = (s: { method: string; body: Record<string, any> }) => (s.method === 'editMessageText' || s.method === 'sendMessage') && s.body.chat_id === ME.id && /💭 Next I check validate\./.test(String(s.body.text)) && /✓ scripted by test\n1 step/.test(String(s.body.text)) && /\n▸ Thinking…/.test(String(s.body.text)) && /3\.4k tokens · deep in thought/.test(String(s.body.text));
     await tg.waitSent(going, 30_000);
     await tg.waitSent(textTo(ME.id, /login-bug-found-9090/), 40_000);
     const mine = tg.sent.slice(before);

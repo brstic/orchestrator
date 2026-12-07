@@ -44,21 +44,25 @@ owner, or the end of the session.
 - **Talk** (F, `talk.tsx`): over the live line, the newest thought (italic, a sparkle) — or, when the API is failing,
   that, in amber; on the line itself the turn's clock (since its prompt, no longer since the last step), its steps, the
   tokens and Claude Code's phase when it is not plain "thinking".
-- **Telegram** (`telegram.ts`, `progressText`): a turn that answers somebody in a **private chat** and takes longer than
-  20 s gets **one quiet message** (no sound on the phone) that says how it goes, edited as it changes (at most every
-  12 s, and the time only once a minute):
+- **Telegram** (`telegram.ts`, `progressText`): a turn that answers somebody in a **private chat** and is not done within
+  3 s gets **one quiet message** (no sound on the phone) that says how it goes. It is looked at every second and edited
+  when something changed (at most every 2.5 s):
   ```
-  ⏳ Kira is on it · 3 min
-  💭 So the second trim drops the domain. Fix it in validate.
-  · Read src/login.ts
-  · Run the tests
-  · Edit src/validate.ts
-  14 steps · 8.2k tokens · deep in thought
+  ⏳ Kira · 1 min 23 s
+  ▸ Running: $ npm test                       ← what they do this moment (a file, a command, waiting for Mila…)
+  💬 Found it, fixing the validator.           ← what they wrote between steps
+  💭 So the second trim drops the domain.       ← their newest thought
+  ✓ Read src/login.ts
+  ✓ Edit src/validate.ts
+  4 steps · 8.2k tokens · deep in thought
   ⚠️ The API is failing: Overloaded · retrying in 12s · attempt 3/10
   ```
   It is **deleted when the answer comes**, so the chat keeps only the answer. A message that has not reached the session
   yet (it is busy with something else first) says "⏳ Kira is finishing something else first — your message is next."
   Not in groups: there the employee may answer nothing at all. `/status` adds the same block while a turn goes.
+  (First built to come after 20 s and change once a minute; the owner tried it the same day on turns of 23 s and saw
+  nothing until the answer — hence 3 s, and what they do this moment, which also covers waiting for a colleague: the
+  office's own tools are no steps.)
 - **Rent portal** (`RentPortal.tsx`, `LiveCard`): while the turn in hand is **the client's own**, the dots under their
   message become a card — a clock that runs, what the employee wrote meanwhile (`saying`), the last four steps (the
   newest marked), "14 steps · 8.2k tokens written · deep in thought", and when the API is failing "The AI service is slow
