@@ -248,18 +248,19 @@ test('a long turn: one quiet message says how it goes — how long, the newest t
   try {
     const before = tg.sent.length;
     const asked = Date.now();
-    tg.message(TOKEN, ME, 'Find the login bug @@fake: think The form trims twice.\\n\\nNext I check validate.; bash true; spin 75 3400 deep in thought; sleep 8000; say login-bug-found-9090@@');
-    const first = await tg.waitSent((s) => s.method === 'sendMessage' && s.body.chat_id === ME.id && /^⏳ Kira/.test(String(s.body.text)), 30_000);
-    assert.equal(first.body.disable_notification, true, 'it does not ring the phone');
+    tg.message(TOKEN, ME, 'Nađi grešku u loginu @@fake: think The form trims twice.\\n\\nNext I check validate.; bash true; spin 75 3400 deep in thought; sleep 8000; say login-bug-found-9090@@');
+    const first = await tg.waitSent((s) => s.method === 'sendMessage' && s.body.chat_id === ME.id && /^[⏳⌛] <b>Kira radi<\/b>/.test(String(s.body.text)), 30_000);
+    assert.deepEqual([first.body.disable_notification, first.body.parse_mode], [true, 'HTML'], 'it does not ring the phone, and is drawn');
     assert.ok(Date.now() - asked < 9000, `the first word of how it goes came after ${Date.now() - asked} ms`);
     // As the turn goes: the thought before her step, the step (a command by the words given for it), the tokens and
     // the phase from her working line.
-    const going = (s: { method: string; body: Record<string, any> }) => (s.method === 'editMessageText' || s.method === 'sendMessage') && s.body.chat_id === ME.id && /💭 Next I check validate\./.test(String(s.body.text)) && /✓ scripted by test\n1 step/.test(String(s.body.text)) && /\n▸ Thinking…/.test(String(s.body.text)) && /3\.4k tokens · deep in thought/.test(String(s.body.text));
+    // In the language she was written to in: the office's words and the known steps in Serbian, her thought as she wrote it.
+    const going = (s: { method: string; body: Record<string, any> }) => (s.method === 'editMessageText' || s.method === 'sendMessage') && s.body.chat_id === ME.id && /<blockquote>💭 <i>Next I check validate\.<\/i><\/blockquote>/.test(String(s.body.text)) && /✓ Pokreće <code>true<\/code>\n<i>1 korak · 3,4k tokena · duboko zamišljen<\/i>/.test(String(s.body.text)) && /\n▸ <b>Razmišlja<\/b>…/.test(String(s.body.text));
     await tg.waitSent(going, 30_000);
     await tg.waitSent(textTo(ME.id, /login-bug-found-9090/), 40_000);
     const mine = tg.sent.slice(before);
     assert.ok(mine.some((s) => s.method === 'deleteMessage' && s.body.chat_id === ME.id), 'the message that said how it goes stayed after the answer');
-    assert.equal(mine.filter((s) => s.method === 'sendMessage' && /^⏳ Kira/.test(String(s.body.text))).length, 1, 'one message, edited — not a new one each time');
+    assert.equal(mine.filter((s) => s.method === 'sendMessage' && /^[⏳⌛] <b>Kira/.test(String(s.body.text))).length, 1, 'one message, edited — not a new one each time');
     // A quick answer gets none.
     const quick = tg.sent.length;
     tg.message(TOKEN, ME, 'Thanks @@fake: say quick-thanks-9191@@');

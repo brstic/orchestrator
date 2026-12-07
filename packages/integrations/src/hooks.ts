@@ -20,6 +20,8 @@ export interface HookInterpretation {
   said?: string | null;
   /** The tool this hook begins, in words, as a step of the turn ("Edit src/auth.ts", "Run the tests"); the office's own tools are no step. */
   step?: string;
+  /** The same step's tool and what it is at (a file, a command, a pattern, a page): for saying it in another language. */
+  stepTarget?: { tool: string; target: string | null };
   /** The end of the thinking before this step (read from the transcript by its machine), secrets hidden. */
   thought?: string;
   toolName: string | null;
@@ -150,6 +152,14 @@ export function describeTool(name: string, input: any, cwd?: string): string {
 export function stepOf(name: string, input: any, cwd?: string): string {
   const said = name === 'Bash' && typeof input?.description === 'string' ? input.description.trim() : '';
   return truncate(redactSecrets(said || describeTool(name, input, cwd)), 160);
+}
+
+/** What a tool begun is at, alone — a file, a command, a pattern, a page, a search — secrets hidden; null when nothing. */
+export function stepTargetOf(name: string, input: any, cwd?: string): string | null {
+  if (!input || typeof input !== 'object') return null;
+  const file = input.file_path ?? input.notebook_path;
+  const said = file ? rel(file, cwd) : name === 'Bash' ? String(input.command ?? '').replace(/\s+/g, ' ') : String(input.pattern ?? input.url ?? input.query ?? input.description ?? '');
+  return said.trim() ? truncate(redactSecrets(said.trim()), 120) : null;
 }
 
 /** Keep only small, non-sensitive parts of a tool input for the event store. */
@@ -295,7 +305,10 @@ export function interpretHook(payload: HookPayload, ctx: HookContext): HookInter
       }
       out.activity = toolActivity(tool, input, ctx, cwd);
       if (typeof payload.orch_said === 'string' && payload.orch_said.trim()) out.said = truncate(redactSecrets(payload.orch_said.trim()), 240);
-      if (!out.orchestratorTool) out.step = stepOf(tool, input, cwd);
+      if (!out.orchestratorTool) {
+        out.step = stepOf(tool, input, cwd);
+        out.stepTarget = { tool, target: stepTargetOf(tool, input, cwd) };
+      }
       if (typeof payload.orch_thought === 'string' && payload.orch_thought.trim()) out.thought = truncate(redactSecrets(payload.orch_thought.trim()), 400);
       break;
     }

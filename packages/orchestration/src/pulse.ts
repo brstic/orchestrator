@@ -100,8 +100,8 @@ export function pulseStart(at: string): SessionPulse {
 }
 
 /** The turn began a tool. */
-export function pulseStep(p: SessionPulse, text: string, at: string): SessionPulse {
-  const step: PulseStep = { text: truncate(text, 160), at };
+export function pulseStep(p: SessionPulse, text: string, at: string, what?: { tool: string; target: string | null }): SessionPulse {
+  const step: PulseStep = { text: truncate(text, 160), at, ...(what ? { tool: what.tool, target: what.target } : {}) };
   return { ...p, steps: p.steps + 1, recent: [...p.recent, step].slice(-PULSE_STEPS), trouble: null };
 }
 

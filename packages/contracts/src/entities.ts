@@ -472,6 +472,9 @@ export interface SessionUsage {
 export interface PulseStep {
   text: string;
   at: ISODate;
+  /** The tool and what it was at (a file, a command, a pattern), for saying it in another language. Absent on older steps. */
+  tool?: string;
+  target?: string | null;
 }
 
 /**

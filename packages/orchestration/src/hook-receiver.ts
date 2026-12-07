@@ -538,7 +538,7 @@ export class HookReceiver {
       let pulse = session.pulse ?? pulseStart(raw.ts);
       const thought = interp.thought ? thoughtOf(interp.thought) : null;
       if (thought) pulse = pulseThought(pulse, thought, raw.ts);
-      if (interp.step) pulse = pulseStep(pulse, interp.step, raw.ts);
+      if (interp.step) pulse = pulseStep(pulse, interp.step, raw.ts, interp.stepTarget);
       session.pulse = pulse;
     }
     // The machine gave the model the central context with this hook: the session holds that version now.

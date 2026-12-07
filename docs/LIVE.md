@@ -44,25 +44,34 @@ owner, or the end of the session.
 - **Talk** (F, `talk.tsx`): over the live line, the newest thought (italic, a sparkle) — or, when the API is failing,
   that, in amber; on the line itself the turn's clock (since its prompt, no longer since the last step), its steps, the
   tokens and Claude Code's phase when it is not plain "thinking".
-- **Telegram** (`telegram.ts`, `progressText`): a turn that answers somebody in a **private chat** and is not done within
-  3 s gets **one quiet message** (no sound on the phone) that says how it goes. It is looked at every second and edited
-  when something changed (at most every 2.5 s):
+- **Telegram** (`telegram-progress.ts`, `progressHtml`; sent by `progress` in `telegram.ts`): a turn that answers
+  somebody in a **private chat** and is not done within 3 s gets **one quiet message** (no sound on the phone) that says
+  how it goes, drawn with Telegram's HTML. It is looked at every second and edited when something changed (at most every
+  2.5 s); the hourglass turns (⏳/⌛) with each edit:
   ```
-  ⏳ Kira · 1 min 23 s
-  ▸ Running: $ npm test                       ← what they do this moment (a file, a command, waiting for Mila…)
-  💬 Found it, fixing the validator.           ← what they wrote between steps
-  💭 So the second trim drops the domain.       ← their newest thought
-  ✓ Read src/login.ts
-  ✓ Edit src/validate.ts
-  4 steps · 8.2k tokens · deep in thought
-  ⚠️ The API is failing: Overloaded · retrying in 12s · attempt 3/10
+  ⏳ Kira radi · 1 min 23 s                   ← bold
+  ▸ Pokreće npm test                          ← what they do this moment (a file, a command, waiting for Mila…)
+
+  💬 Found it, fixing the validator.           ← what they wrote between steps, as they wrote it
+  ┃ 💭 So the second trim drops the domain.     ← their newest thought, a quote in italics, as they wrote it
+
+  ✓ Čita src/login.ts                          ← files and commands as code
+  ✓ Menja src/validate.ts
+  4 koraka · 8,2k tokena · duboko zamišljen     ← small italics
   ```
+  **In the language the person writes in** (`chatLanguage`): each message a person sends in a private chat sets the
+  chat's language — Serbian in Latin or Cyrillic letters (by its letters and its small words; Russian is told apart),
+  else English; a message that says neither ("ok", a picture) keeps the last. The office's words follow it, and so do
+  the steps of the tools it knows: a step carries its tool and target (`PulseStep.tool`, `target`, from `stepTargetOf`
+  in `hooks.ts`) and is said anew ("Čita `src/login.ts`", "Pokreće `npm test`"). What comes from the employee — their
+  thought, what they wrote, the words Claude Code gave a command (kept in English) — stays as written: the office does
+  not translate. The language lives in memory (a restart starts at English until they write again).
   It is **deleted when the answer comes**, so the chat keeps only the answer. A message that has not reached the session
-  yet (it is busy with something else first) says "⏳ Kira is finishing something else first — your message is next."
-  Not in groups: there the employee may answer nothing at all. `/status` adds the same block while a turn goes.
-  (First built to come after 20 s and change once a minute; the owner tried it the same day on turns of 23 s and saw
-  nothing until the answer — hence 3 s, and what they do this moment, which also covers waiting for a colleague: the
-  office's own tools are no steps.)
+  yet says "Kira prvo završava nešto drugo — tvoja poruka je sledeća." Not in groups: there the employee may answer
+  nothing at all. `/status` adds the same block, plain. Should Telegram refuse the HTML, it goes as plain text.
+  (First built to come after 20 s and change once a minute, in English; the owner tried it the same day on turns of
+  23 s and saw nothing until the answer — hence 3 s and what they do this moment — then asked for a nicer look in the
+  language they write in.)
 - **Rent portal** (`RentPortal.tsx`, `LiveCard`): while the turn in hand is **the client's own**, the dots under their
   message become a card — a clock that runs, what the employee wrote meanwhile (`saying`), the last four steps (the
   newest marked), "14 steps · 8.2k tokens written · deep in thought", and when the API is failing "The AI service is slow
@@ -84,7 +93,7 @@ was sent another member's employee's `saying` as it was). A visitor gets neither
 - `packages/execution/src/host.ts` — `lastWordsIn`, `readLastWords`; `test/last-said.test.ts`.
 - `packages/integrations/src/hooks.ts` — `stepOf`, `step` and `thought` of a `PreToolUse`; `test/integrations.test.ts`.
 - `hook-receiver.ts` (the pulse through a turn), `registry.ts` (`pulseOnScreen`), `rent.ts` (`rentLive`),
-  `apps/server/src/telegram.ts` (`progressText`, `progress`, `endProgress`), `access.ts` (`sessionFor`).
+  `apps/server/src/telegram.ts` (`progress`, `endProgress`), `telegram-progress.ts` (`chatLanguage`, `progressHtml`; `test/telegram-progress.test.ts`), `access.ts` (`sessionFor`).
 - `apps/server/test/access.test.ts` — who is sent what; `tests/e2e/59-telegram.test.ts` — the message on Telegram,
   edited and taken away, none for a quick answer; `tests/e2e/60-rent.test.ts` — the client's own turn, never a thought,
   nothing of the office's turns; UI steps *a long turn in Talk…* and *Rent: …* (`rent-portal-live.png`).
@@ -92,6 +101,8 @@ was sent another member's employee's `saying` as it was). A visitor gets neither
   `spin <seconds> <tokens> [phase]` (a working line drawn as Claude Code draws it) for these tests.
 
 ## Not verified
+
+- The look on a real phone (the HTML was checked against Telegram's documented tags, not seen in the app).
 
 - On a real Claude Code session: the working line and the retry lines were read from the installed CLI's source and from
   terminals seen before, and tested against the scripted worker's copy of them — not yet watched on a real long turn.

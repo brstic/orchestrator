@@ -22,9 +22,10 @@
  */
 import crypto from 'node:crypto';
 import { EngineError, type Engine } from '@orchestrator/orchestration';
-import type { Message, Notification, Question, SessionPulse } from '@orchestrator/contracts';
+import type { Message, Notification, Question } from '@orchestrator/contracts';
 import { ACTIVITY_LABEL, notificationFor } from '@orchestrator/contracts';
 import type { Storage } from '@orchestrator/database';
+import { chatLanguage, progressHtml, progressPlain, type ChatLang } from './telegram-progress.ts';
 
 /** Who may use an employee's bot is decided as for anything else in the office: by the server (`access.ts`). */
 export interface TelegramPerson {
@@ -107,60 +108,6 @@ export const TELEGRAM_LIMITS = {
   /** That message is edited at most this often (it is looked at every second, and edited when something changed). */
   progressEveryMs: 2_500,
 };
-
-/** "8 s", "2 min 05 s", "1 h 12 min". */
-export function tookFor(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
-  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min`;
-}
-
-/** "8.2k tokens". */
-const tokensSaid = (n: number): string => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(/\.0$/, '')}k` : String(n)) + ' tokens';
-
-/** What an employee is doing, in the words of a chat message. */
-const DOING_WORDS: Record<string, string> = {
-  thinking: 'Thinking',
-  planning: 'Planning',
-  reading: 'Reading',
-  researching: 'Looking things up',
-  reviewing: 'Reviewing',
-  coding: 'Writing',
-  debugging: 'Debugging',
-  testing: 'Running the tests',
-  running_command: 'Running',
-  waiting_command: 'A command is running',
-  delegating: 'Working with helpers',
-  waiting_answer: 'Waiting for a decision',
-  needs_approval: 'Waiting for approval',
-  waiting_input: 'Waiting',
-  meeting: 'In a meeting',
-};
-
-/**
- * How the turn a person waits on goes, as one message (docs/LIVE.md): how long; what they do this moment (a command,
- * a file, waiting for a colleague); what they wrote meanwhile; their newest thought; the last steps; how many steps
- * and tokens; the API failing when it does. `pulse` null: the turn has not shown anything yet. `queued`: their
- * message has not reached the session yet (it is busy with something else first).
- */
-export function progressText(name: string, pulse: SessionPulse | null, now: number, opts: { since?: number; queued?: boolean; activity?: string | null; detail?: string | null; said?: string | null } = {}): string {
-  if (opts.queued) return `⏳ ${name} is finishing something else first — your message is next.`;
-  const since = pulse ? Date.parse(pulse.since) : (opts.since ?? now);
-  const lines = [`⏳ ${name} · ${tookFor(now - since)}`];
-  const doing = opts.activity ? DOING_WORDS[opts.activity] : undefined;
-  const detail = opts.detail?.trim();
-  if (doing) lines.push(`▸ ${doing}${detail ? `: ${detail}` : '…'}`);
-  if (opts.said) lines.push(`💬 ${opts.said}`);
-  if (pulse?.thought) lines.push(`💭 ${pulse.thought}`);
-  // (The step in hand is already the line above.)
-  const steps = (pulse?.recent ?? []).map((x) => x.text).filter((t) => !detail || !detail.includes(t));
-  for (const step of steps.slice(-3)) lines.push(`✓ ${step}`);
-  const facts = [pulse?.steps ? `${pulse.steps} ${pulse.steps === 1 ? 'step' : 'steps'}` : '', pulse?.line?.tokens ? tokensSaid(pulse.line.tokens) : '', pulse?.line?.phase && !/^thinking$/.test(pulse.line.phase) && !/^(ran|running) tool/.test(pulse.line.phase) ? pulse.line.phase : ''].filter(Boolean);
-  if (facts.length) lines.push(facts.join(' · '));
-  if (pulse?.trouble) lines.push(`⚠️ The API is failing: ${pulse.trouble}`);
-  return lines.join('\n');
-}
 
 const STORE_KEY = 'telegram.bots';
 const TOKEN = /^\d{5,}:[A-Za-z0-9_-]{30,}$/;
@@ -311,7 +258,9 @@ export class Telegram {
    * Who waits for an answer in which chat, and for which messages: `pending` is each message said here and when it
    * reached the session. Only a turn that ends after a message reached it answers that message (`turnEnded`).
    */
-  private waiting = new Map<string, { chats: Map<number, { replyTo: number | null; group: boolean }>; pending: Map<string, { chat: number; deliveredAt: number | null }>; since: number; timer: NodeJS.Timeout; /** When "typing…" was last sent. */ typedAt?: number; /** A look at the progress message is under way. */ busy?: boolean; /** The message in each private chat that says how the turn goes (docs/LIVE.md). */ progress?: Map<number, { id: number; text: string; at: number }> }>();
+  private waiting = new Map<string, { chats: Map<number, { replyTo: number | null; group: boolean }>; pending: Map<string, { chat: number; deliveredAt: number | null }>; since: number; timer: NodeJS.Timeout; /** When "typing…" was last sent. */ typedAt?: number; /** A look at the progress message is under way. */ busy?: boolean; /** The message in each private chat that says how the turn goes (docs/LIVE.md); `n`: how many times it was drawn. */ progress?: Map<number, { id: number; text: string; at: number; n: number }> }>();
+  /** The language each chat writes to the employee in (the message that says how a turn goes is in it; docs/LIVE.md). */
+  private chatLang = new Map<number, ChatLang>();
   /** What was said lately in each group (for context), and whom the employee last answered there, when. */
   private heard = new Map<number, Array<Heard & { at: number }>>();
   private lastAnswer = new Map<number, { to: number; at: number }>();
@@ -578,7 +527,7 @@ export class Telegram {
       return;
     }
     if (start !== null || /^\/help(@\w+)?$/.test(text)) return void (await this.send(b, p.chatId, this.help(b)));
-    if (/^\/status(@\w+)?$/.test(text)) return void (await this.send(b, p.chatId, this.status(b.employeeId)));
+    if (/^\/status(@\w+)?$/.test(text)) return void (await this.send(b, p.chatId, this.status(b.employeeId, p.chatId)));
     // A reply to a question the bot passed on answers that question.
     const repliedTo = m.reply_to_message ? this.replyTo.get(`${p.chatId}:${m.reply_to_message.message_id}`) : undefined;
     if (repliedTo && text) {
@@ -656,6 +605,7 @@ export class Telegram {
     const sent = await engine.saidFiles.deliver(employee, fileIds, as.id);
     const from = group?.from ?? (as.id === 'owner' ? 'the boss' : as.owner ? `${as.name} (an owner of this office)` : `${as.name} (a colleague the boss invited; not the boss)`);
     // The employee gets the whole of it (a group's context and how to answer); a window shows what was said.
+    if (!group) this.chatLang.set(chatId, chatLanguage(text, this.chatLang.get(chatId) ?? null));
     const said = engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: from }, fromOwner: !group && (as.id === 'owner' || as.owner), toEmployeeId: employee.id, body: text + (sent.lines.length ? `\n\n${sent.lines.join('\n')}` : ''), files: sent.files, said: group?.said ?? text, channel: 'telegram', ...(group ? { chat: group.title } : {}) });
     // "typing…" while they work on it, and their answer back here when the turn ends.
     const w = this.waiting.get(employee.id) ?? { chats: new Map<number, { replyTo: number | null; group: boolean }>(), pending: new Map<string, { chat: number; deliveredAt: number | null }>(), since: Date.now(), timer: setInterval(() => this.typing(employee.id), 1000) };
@@ -710,16 +660,24 @@ export class Telegram {
       if (!shown && now - (queued ? w.since : Math.min(...reached)) < TELEGRAM_LIMITS.progressAfterMs) continue;
       // (Once their message has reached the session, the turn in hand is the one that answers it — one handed over in the
       // middle of a turn, after a tool call, is answered by that turn.)
-      const text = progressText(this.nameOf(employeeId), queued ? null : pulse, now, { since: queued ? w.since : Math.min(...reached), queued, activity: session?.activity ?? null, detail: session?.activityDetail ?? null, said: session?.saying ?? null });
-      if (shown?.text === text || (shown && now - shown.at < TELEGRAM_LIMITS.progressEveryMs)) continue;
+      const input = { name: this.nameOf(employeeId), lang: this.chatLang.get(chat) ?? 'en', pulse: queued ? null : pulse, now, since: queued ? w.since : Math.min(...reached), queued, activity: session?.activity ?? null, detail: session?.activityDetail ?? null, said: session?.saying ?? null };
+      // (Compared without the hourglass, which turns at every drawing: only a real change draws it again.)
+      const same = progressHtml({ ...input, tick: shown?.n ?? 0 });
+      if (shown?.text === same || (shown && now - shown.at < TELEGRAM_LIMITS.progressEveryMs)) continue;
+      const n = (shown?.n ?? -1) + 1;
+      const text = progressHtml({ ...input, tick: n });
       w.progress ??= new Map();
       // (Marked as being sent, so the next look does not send a second one meanwhile.)
-      w.progress.set(chat, { id: shown?.id ?? 0, text, at: now });
-      if (shown?.id) await this.call(this.token(b), 'editMessageText', { chat_id: chat, message_id: shown.id, text }).catch(() => undefined);
+      w.progress.set(chat, { id: shown?.id ?? 0, text, at: now, n });
+      // (Telegram refusing the marks — it should not, everything in them is escaped — it goes as plain text.)
+      const plain = progressPlain({ ...input, tick: n });
+      if (shown?.id) await this.call(this.token(b), 'editMessageText', { chat_id: chat, message_id: shown.id, text, parse_mode: 'HTML' }).catch((e: Error) => (/: 400 /.test(e.message) && !/not modified/.test(e.message) ? this.call(this.token(b), 'editMessageText', { chat_id: chat, message_id: shown.id, text: plain }) : undefined)).catch(() => undefined);
       else {
-        const id = await this.call<{ message_id?: number }>(this.token(b), 'sendMessage', { chat_id: chat, text, disable_notification: true }).then((r) => Number(r?.message_id ?? 0), () => 0);
+        const id = await this.call<{ message_id?: number }>(this.token(b), 'sendMessage', { chat_id: chat, text, parse_mode: 'HTML', disable_notification: true })
+          .catch((e: Error) => (/: 400 /.test(e.message) ? this.call<{ message_id?: number }>(this.token(b), 'sendMessage', { chat_id: chat, text: plain, disable_notification: true }) : Promise.reject(e)))
+          .then((r) => Number(r?.message_id ?? 0), () => 0);
         // The answer may have come while it was being sent: then it goes at once.
-        if (this.waiting.get(employeeId)?.progress?.get(chat)) this.waiting.get(employeeId)!.progress!.set(chat, { id, text, at: now });
+        if (this.waiting.get(employeeId)?.progress?.get(chat)) this.waiting.get(employeeId)!.progress!.set(chat, { id, text, at: now, n });
         else if (id) await this.call(this.token(b), 'deleteMessage', { chat_id: chat, message_id: id }).catch(() => undefined);
       }
     }
@@ -891,7 +849,7 @@ export class Telegram {
       }
       return;
     }
-    if (/^\/status(@\w+)?$/.test(text)) return void (await this.send(b, chatId, this.status(b.employeeId), m.message_id));
+    if (/^\/status(@\w+)?$/.test(text)) return void (await this.send(b, chatId, this.status(b.employeeId, chatId), m.message_id));
     if (/^\/help(@\w+)?$/.test(text)) return void (await this.send(b, chatId, `I'm ${this.nameOf(b.employeeId)}'s line to the office. Talk to me — mention @${b.username}, say my name, or reply to me — and I answer here.${g.mode === 'all' ? ' I also follow the whole conversation and speak up when something is for me.' : ''}\n/status — what I am doing`, m.message_id));
     const who = [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') || String(m.from.username ?? 'someone');
     if (!text && !m.photo && !m.document) return;
@@ -1101,7 +1059,7 @@ export class Telegram {
     return `I am ${this.nameOf(b.employeeId)}'s line to the office.\n\nWrite anything: it goes into their real Claude Code session, and their answer comes back here. Send a picture or a file and it goes to them too.${this.deps.hear ? ' Send a voice message and it is written down here and given to them as words (Serbian first).' : ''}${b.questions ? '\nTheir questions and permission requests come here with buttons; reply to a question to answer it in words.' : ''}\n\n/status — what they are doing now\n/help — this`;
   }
 
-  private status(employeeId: string): string {
+  private status(employeeId: string, chat?: number): string {
     const core = this.deps.engine.core;
     const e = core.employees.get(employeeId);
     if (!e) return 'They are no longer in the office.';
@@ -1110,7 +1068,7 @@ export class Telegram {
     const task = [...core.tasks.all()].find((t) => t.assigneeId === employeeId && t.status === 'IN_PROGRESS');
     const open = [...core.questions.all()].filter((q) => q.employeeId === employeeId && q.status === 'open').length;
     // (In the middle of a turn: how it goes, as the message that waits on one says it.)
-    const going = s?.pulse && s.inTurn !== false ? `\n\n${progressText(e.name, s.pulse, Date.now(), { activity: s.activity, detail: s.activityDetail, said: s.saying ?? null })}` : '';
+    const going = s?.pulse && s.inTurn !== false ? `\n\n${progressPlain({ name: e.name, lang: chat !== undefined ? (this.chatLang.get(chat) ?? 'en') : 'en', pulse: s.pulse, now: Date.now(), activity: s.activity, detail: s.activityDetail, said: s.saying ?? null })}` : '';
     return `${e.name}${e.title ? ` · ${e.title}` : ''}\nNow: ${activity}${task ? `\nTask: ${task.key} ${task.title}${task.progress?.note ? ` — ${task.progress.note}` : ''}` : ''}${open ? `\nWaiting for an answer: ${open}` : ''}${going}`;
   }
 

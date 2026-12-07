@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOLLOW_UP_MS, addressedTo, answerOf, groupPrompt, pieces, startPayload, telegramHtml, progressText } from '../src/telegram.ts';
+import { FOLLOW_UP_MS, addressedTo, answerOf, groupPrompt, pieces, startPayload, telegramHtml } from '../src/telegram.ts';
 
 const base = { botUsername: 'kira_office_bot', botId: 9001, name: 'Kira', replyToFrom: null, entities: [], from: 1, lastAnswer: null, now: 1_000_000 };
 
@@ -88,18 +88,4 @@ test("an employee's Markdown is shown as Telegram formats it, not as stars (2026
   assert.equal(telegramHtml('`**x**` my_file_name 2 * 3'), '<code>**x**</code> my_file_name 2 * 3');
   // A link that is not http(s) is not a link.
   assert.equal(telegramHtml('[x](javascript:alert(1))'), '[x](javascript:alert(1))');
-});
-
-test('how a turn goes, as one Telegram message: how long, what this moment, what was written, the thought, the steps (docs/LIVE.md)', () => {
-  const pulse = { since: '2026-12-07T12:00:00.000Z', steps: 4, recent: ['Read src/login.ts', 'Run the tests', 'Edit src/validate.ts', '$ npm test'].map((text) => ({ text, at: '2026-12-07T12:00:05.000Z' })), thought: 'So the second trim drops the domain.', thoughtAt: '2026-12-07T12:00:06.000Z', line: { verb: 'Cogitating', seconds: 80, tokens: 8200, phase: 'deep in thought', at: 'x' }, movedAt: null, trouble: null };
-  const now = Date.parse('2026-12-07T12:01:23.000Z');
-  assert.equal(
-    progressText('Kira', pulse, now, { activity: 'running_command', detail: '$ npm test', said: 'Found it, fixing the validator.' }),
-    ['⏳ Kira · 1 min 23 s', '▸ Running: $ npm test', '💬 Found it, fixing the validator.', '💭 So the second trim drops the domain.', '✓ Read src/login.ts', '✓ Run the tests', '✓ Edit src/validate.ts', '4 steps · 8.2k tokens · deep in thought'].join('\n'),
-  );
-  // Waiting for a colleague says for whom; nothing shown yet is just the clock and what it does.
-  assert.equal(progressText('Kira', null, now, { since: now - 4000, activity: 'thinking' }), '⏳ Kira · 4 s\n▸ Thinking…');
-  assert.match(progressText('Kira', { ...pulse, recent: [], steps: 0, thought: null, line: null }, now, { activity: 'waiting_input', detail: 'Waiting for Mila to answer' }), /▸ Waiting: Waiting for Mila to answer/);
-  assert.match(progressText('Kira', { ...pulse, trouble: 'Overloaded · retrying in 12s · attempt 3/10' }, now), /⚠️ The API is failing: Overloaded/);
-  assert.equal(progressText('Kira', pulse, now, { queued: true }), '⏳ Kira is finishing something else first — your message is next.');
 });
