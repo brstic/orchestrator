@@ -21,7 +21,7 @@
  * Stop-hook delivery), and the end of that turn carries the client (`clientOfTurn`).
  */
 import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, shortId, truncate, type Employee, type OrchestratorEvent, type RentClient, type RentFence, type RentLine, type RentPerms, type RentSite, type RentVisitor, type Rental, type SaidFile, type SessionPulse } from '@orchestrator/contracts';
-import { LEAD_ROLE, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchestrator/contracts';
+import { LEAD_ROLE, answerInLanguage, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { Counter, SITE_DEFAULTS, SITE_LIMITS, newSiteKey, siteFrom, visitorName, visitorText } from './rent-site.ts';
@@ -574,6 +574,8 @@ export class Rent {
     return [
       `On the Rent portal, ${who} writes — a client of the office who rents you:`,
       text,
+      // (In the language they write in: the words around theirs are English — docs/LIVE.md, docs/RENT.md.)
+      ...[answerInLanguage(chatLanguage(text, this.langOf(client.id, employee.id)), client.name)].filter(Boolean),
       '',
       `(Your reply goes to ${client.name} on the portal; they see only what you reply${rental.perms.files ? ' and the files you give them with attach_file' : ''}, nothing of the office. ` +
         (eff.anywhere

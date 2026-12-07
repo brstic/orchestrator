@@ -20,3 +20,13 @@ test('from Telegram: a private chat says so and how to answer; a group message c
   assert.match(group, /^\[ORCH:MSG:[^\]]+\] On Telegram, in the group "Launch team"/);
   assert.doesNotMatch(group, /Message from/);
 });
+
+test('a person who writes in Serbian is answered in Serbian: the message says so, wherever it comes from; English adds nothing', () => {
+  const told = /\(They wrote in Serbian: write your answer in Serbian, in Latin letters — not in English\. Code, commands, file names and quoted text stay as they are\.\)$/;
+  assert.match(messagePrompt(msg({ body: 'pogledaj baner', lang: 'sr' }), undefined), told);
+  assert.match(messagePrompt(msg({ body: 'pogledaj baner', lang: 'sr', channel: 'telegram' }), undefined), told);
+  assert.match(messagePrompt(msg({ body: 'Погледај банер', lang: 'sr-Cyrl' }), undefined), /in Cyrillic letters — not in English/);
+  assert.doesNotMatch(messagePrompt(msg({}), undefined), /wrote in/);
+  // A colleague's message to a colleague is theirs to word.
+  assert.doesNotMatch(messagePrompt(msg({ from: { kind: 'employee', id: 'e2', name: 'Mila' }, lang: 'sr' }), undefined), /wrote in Serbian/);
+});

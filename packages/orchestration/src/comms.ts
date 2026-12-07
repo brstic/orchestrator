@@ -1,5 +1,5 @@
-import type { AgentSession, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchestrator/contracts';
-import { correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, truncate } from '@orchestrator/contracts';
+import type { AgentSession, ChatLang, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchestrator/contracts';
+import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, truncate } from '@orchestrator/contracts';
 import { xpForAssist } from '@orchestrator/game-systems';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
@@ -1070,8 +1070,19 @@ export class Comms {
   // ─────────────────────────── messages ────────────────────────────
 
   /** `returned`: it is handed to the recipient as the result of a tool call of theirs that is waiting for it, so nothing is typed into their terminal. */
+  /** The language each person last wrote to each employee in (memory only: a restart starts from their next words). */
+  private personLang = new Map<string, ChatLang>();
+
   sendMessage(input: { from: Message['from']; fromOwner?: boolean; toEmployeeId: string; body: string; kind?: MessageKind; wake?: boolean; taskId?: string | null; threadId?: string | null; routineId?: string | null; returned?: boolean; files?: Message['files']; said?: string; channel?: Message['channel']; chat?: string; clientId?: string; visitorId?: string }): Message {
     const to = this.core.employees.require(input.toEmployeeId);
+    // The language a person writes in, so the employee answers in it (`answerInLanguage`): from their words, else as they
+    // wrote last to this employee ("ok" decides nothing). Not a client's on the Rent portal: rent.ts says it there.
+    let lang: ChatLang | null = null;
+    if (input.from.kind === 'owner' && input.kind !== 'system' && !input.clientId) {
+      const key = `${input.chat ? `chat:${input.chat}` : `from:${input.from.name}`}:${to.id}`;
+      lang = chatLanguage(input.said ?? input.body, this.personLang.get(key) ?? null);
+      this.personLang.set(key, lang);
+    }
     // A credential somebody wrote into a message goes to the vault; the message goes on with its name there. (Not a
     // stranger's on a website, docs/EMBED.md: what they paste is not the office's to keep.)
     const stranger = !!input.visitorId;
@@ -1096,6 +1107,7 @@ export class Comms {
       // What the person said, as a window shows it, where the prompt the employee is given says more (files, a chat's context).
       ...(input.files?.length ? { files: input.files, said: input.said ?? input.body } : input.said !== undefined && input.said !== input.body ? { said: input.said } : {}),
       ...(input.channel ? { channel: input.channel } : {}),
+      ...(lang && lang !== 'en' ? { lang } : {}),
       ...(input.fromOwner ? { fromOwner: true } : {}),
       ...(input.chat ? { chat: input.chat } : {}),
       ...(input.clientId ? { clientId: input.clientId } : {}),

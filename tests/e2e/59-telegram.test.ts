@@ -252,6 +252,8 @@ test('a long turn: one quiet message says how it goes — how long, the newest t
     const first = await tg.waitSent((s) => s.method === 'sendMessage' && s.body.chat_id === ME.id && /^[⏳⌛] <b>Kira radi<\/b>/.test(String(s.body.text)), 30_000);
     assert.deepEqual([first.body.disable_notification, first.body.parse_mode], [true, 'HTML'], 'it does not ring the phone, and is drawn');
     assert.ok(Date.now() - asked < 9000, `the first word of how it goes came after ${Date.now() - asked} ms`);
+    // Written in Serbian: the employee is told to answer in Serbian.
+    assert.equal((await h.state()).messages.find((m) => m.channel === 'telegram' && /Nađi grešku u loginu/.test(m.body))?.lang, 'sr');
     // As the turn goes: the thought before her step, the step (a command by the words given for it), the tokens and
     // the phase from her working line.
     // In the language she was written to in: the office's words and the known steps in Serbian, her thought as she wrote it.

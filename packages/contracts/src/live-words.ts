@@ -7,10 +7,27 @@
 
 export type ChatLang = 'en' | 'sr' | 'sr-Cyrl';
 
-const SR_WORDS = new Set('je da li sta šta sto što kako ovo ono nije ima imam mi ti se za sam si smo su može moze mozes možeš uradi uradio napravi pogledaj proveri molim hvala gde gdje zašto zasto koji koja koje sve samo jos još ali ili kad kada sada sad treba trebam evo ajde aj bre dobro nesto nešto ne nisam radi radiš radis'.split(' '));
+/**
+ * Serbian words as people write them on a keyboard without the marks (šta → sta, zašto → zasto), and some with them:
+ * the small words of every sentence and what is said to a colleague at work. Not words English has too ("to", "on",
+ * "me", "a", "i", "no"): those decide nothing.
+ */
+const SR_WORDS = new Set(
+  (
+    'je da li ne sta šta sto što kako ovo ono ova ovaj taj ta te ti mi vi oni se si sam smo ste su bi bio bila bilo bude biti ' +
+    'za sa s na u od do iz po pre posle kod kroz preko oko ka ako kao jer pa ili ali nego vec već jos još samo sve svi svaki nista ništa nesto nešto neki neka neko ' +
+    'kad kada gde gdje zasto zašto koji koja koje kakav kakva koliko zato onda sada sad tada ovde ovdje tu tamo evo eto ' +
+    'nije nisu nisam nema nemam nemoj nemojte ima imam imas imaš imamo imate hocu hoću hoces hoćeš hoce hoće moze može mozes možeš mogu moramo mora moras moraš treba trebam trebalo ' +
+    'uradi uradio uradila uradite napravi napravio napravite pogledaj proveri provjeri sredi resi reši popravi dodaj obrisi obriši pokreni pusti stavi vrati posalji pošalji javi reci kazi kaži probaj probao ' +
+    'molim hvala izvini brate bre aj ajde hajde jel jesi jeste jesu dobro lose loše bolje gore odlicno odlično ' +
+    'mene tebe njega nje nas vas njih meni tebi njemu njoj nama vama njima moj moja moje tvoj tvoja tvoje nas naš nasa naša njegov njen ' +
+    'radi radis radiš radimo rade radio radila posao zadatak greska greška opet uvek uvijek nikad stalno uporno malo mnogo vise više manje ' +
+    'srpski srpskom srpskog engleski engleskom pricaj pričaj pricas pričaš pricam pričam kazem kažem pisem pišem odgovaraj odgovori odgovara'
+  ).split(' '),
+);
 /** Russian words Serbian does not have (a Russian message without the letters Serbian lacks). */
 const RU_WORDS = new Set('что это где почему пожалуйста есть нет мне вы сделай посмотри происходит сейчас только хорошо спасибо можно нужно'.split(' '));
-const EN_WORDS = new Set('the is are a an to and of you your please can could what how it this that do does with for on in i we have has be there check make look why when where which all just now'.split(' '));
+const EN_WORDS = new Set('the is are an and of you your please can could would should what how it this that these those do does did with for in we have has had be been there check make look why when where which all just now was were will not but from about my our their they them he she his her if then than also only'.split(' '));
 
 /**
  * The language of what a person wrote: Serbian in Cyrillic or in Latin letters (by its letters and its small words),
@@ -134,4 +151,15 @@ export const LIVE_TOOL_ACTIVITY: ReadonlySet<string> = new Set(['reading', 'codi
 export function stepsNow<T>(recent: readonly T[], activity: string | null | undefined): { inHand: T | null; done: T[] } {
   const inHand = activity && LIVE_TOOL_ACTIVITY.has(activity) && recent.length ? recent[recent.length - 1]! : null;
   return { inHand, done: inHand ? recent.slice(0, -1) : [...recent] };
+}
+
+/**
+ * What an employee is told with a person's message in Serbian (2026-12-07; the owner: "why do the agents keep talking
+ * to me in English — if I talk to them in Serbian they should answer in Serbian"). Their instructions and the office's
+ * words around a message are English, which pulls their answer to English unless told. Nothing for English.
+ */
+export function answerInLanguage(lang: ChatLang | null | undefined, who = 'They'): string {
+  if (lang === 'sr') return `(${who} wrote in Serbian: write your answer in Serbian, in Latin letters — not in English. Code, commands, file names and quoted text stay as they are.)`;
+  if (lang === 'sr-Cyrl') return `(${who} wrote in Serbian, in Cyrillic: write your answer in Serbian, in Cyrillic letters — not in English. Code, commands, file names and quoted text stay as they are.)`;
+  return '';
 }

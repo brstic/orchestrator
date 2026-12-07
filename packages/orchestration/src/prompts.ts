@@ -1,5 +1,5 @@
 import type { AutonomyLevel, CollabRequest, CommunicationStyle, Employee, Meeting, Message, Project, Question, Task } from '@orchestrator/contracts';
-import { correlationMarker, roleByKey, LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
+import { answerInLanguage, chatLanguage, correlationMarker, roleByKey, LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
 
 const STYLE_GUIDE: Record<CommunicationStyle, string> = {
   concise: 'Communicate briefly: lead with the result, skip preamble.',
@@ -167,6 +167,7 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
     lines.push(`## How your work happens here`);
     lines.push(
       [
+        `- Answer a person in the language they write to you in — Serbian to Serbian (in the letters they use), English to English. The office's own words around a message are English; that says nothing about theirs. Code, commands and file names stay as they are.`,
         `- Your boss talks to you directly: a prompt tagged [ORCH:MSG:…] "Message from the boss". Keep those tags out of your own writing. Between messages you do nothing: never poll, wait or look around unasked.`,
         hasMcp
           ? [
@@ -185,6 +186,7 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
     return lines.filter(Boolean).join('\n\n');
   }
   lines.push(`## How work happens here`);
+  lines.push(`- Answer a person in the language they write to you in — Serbian to Serbian (in the letters they use), English to English. The office's own words around a message are English; that says nothing about theirs. Code, commands and file names stay as they are.`);
   lines.push(`- The boss may walk up and talk to you directly: a prompt tagged [ORCH:MSG:…] "Message from the boss" is the boss speaking. Do what is asked, in your folder, and answer plainly in your reply — the boss reads it. When the answer is something to look at or to have — a screenshot, a picture, a document, an export — give it with attach_file: the boss sees a picture right in the conversation and downloads anything else. A path in your reply shows them nothing.`);
   if (hasMcp) {
     lines.push(
@@ -320,6 +322,13 @@ export const ROUTINE_GUIDE = [
 export const TELEGRAM_REPLY = '(Your reply is sent back to Telegram as a chat message: plain and short, as people write there — no tables or headings. Messages without "On Telegram" come from the office, as usual.)';
 
 export function messagePrompt(msg: Message, collab: CollabRequest | undefined): string {
+  const text = messageText(msg, collab);
+  // A person who wrote in Serbian is answered in Serbian (`Message.lang`; the words around their message are English).
+  const lang = msg.from.kind === 'owner' ? answerInLanguage(msg.lang) : '';
+  return lang ? `${text}\n${lang}` : text;
+}
+
+function messageText(msg: Message, collab: CollabRequest | undefined): string {
   // A person: the boss, or by name — an owner or a colleague the boss invited is not the boss.
   const from = msg.from.kind === 'owner' ? (/^the boss$/i.test(msg.from.name) || !msg.from.name ? 'the boss' : msg.from.name) : msg.from.name;
   // From a client on the Rent portal: the text says who writes and how to answer them (rent.ts).
@@ -344,7 +353,14 @@ export function messagePrompt(msg: Message, collab: CollabRequest | undefined): 
 
 export function answerPrompt(q: Question): string {
   const answer = q.answers && Object.keys(q.answers).length ? Object.entries(q.answers).map(([k, v]) => `${k} → ${v}`).join('; ') : (q.answer ?? '');
-  return `${correlationMarker('ANSWER', q.id)} ${q.answeredBy?.kind === 'foreman' ? `${q.answeredBy.name} (the foreman) answered your question "${q.text}" on the boss's behalf` : `The boss answered your question "${q.text}"`}: ${answer}${releaseNote(q)}`;
+  return `${correlationMarker('ANSWER', q.id)} ${q.answeredBy?.kind === 'foreman' ? `${q.answeredBy.name} (the foreman) answered your question "${q.text}" on the boss's behalf` : `The boss answered your question "${q.text}"`}: ${answer}${releaseNote(q)}${answeredIn(q)}`;
+}
+
+/** The boss answered in Serbian (in words, not by a button): what is written to them next is in Serbian. */
+function answeredIn(q: Question): string {
+  if (q.answeredBy?.kind === 'foreman' || !q.answer || q.answer.trim().split(/\s+/).length < 2) return '';
+  const note = answerInLanguage(chatLanguage(q.answer), 'The boss');
+  return note ? `\n${note.replace('write your answer', 'write to them')}` : '';
 }
 
 /** An owner's yes to a release opened the gate: said with the answer. */
@@ -357,7 +373,7 @@ function releaseNote(q: Question): string {
 
 /** What an employee is told when a question of theirs is answered through a tool call. */
 export function answerLine(q: Question): string {
-  return `${q.answeredBy?.kind === 'foreman' ? `${q.answeredBy.name} (the foreman) answered on the boss's behalf` : 'The boss answered'}: ${q.answer ?? ''}${releaseNote(q)}`;
+  return `${q.answeredBy?.kind === 'foreman' ? `${q.answeredBy.name} (the foreman) answered on the boss's behalf` : 'The boss answered'}: ${q.answer ?? ''}${releaseNote(q)}${answeredIn(q)}`;
 }
 
 export function meetingPrompt(meeting: Meeting, employee: Employee, round: 'proposal' | 'response' | 'synthesis', others: Array<{ name: string; title: string; body: string; disagreements: string[] }>): string {

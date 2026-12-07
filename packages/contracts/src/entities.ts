@@ -1,3 +1,4 @@
+import type { ChatLang } from './live-words.ts';
 /**
  * Core domain entities.
  *
@@ -1135,6 +1136,8 @@ export interface Message {
    * Rent portal, by a client who rents them (`docs/RENT.md`; `clientId` says which).
    */
   channel?: 'telegram' | 'rent';
+  /** The language the person wrote in (`chatLanguage`), when it is not English: the employee is told to answer in it. */
+  lang?: ChatLang;
   /** The client who wrote it on the Rent portal. */
   clientId?: ID;
   /** A visitor of a website the client is (External Rent, `docs/EMBED.md`): which visitor wrote it. */

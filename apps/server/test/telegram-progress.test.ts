@@ -12,6 +12,14 @@ test('the language a person writes in: Serbian in either alphabet, else English;
   assert.equal(chatLanguage('ok', 'sr'), 'sr');
   assert.equal(chatLanguage('👍'), 'en');
   assert.equal(toCyrillic('Razmišlja — njih ljudi džep'), 'Размишља — њих људи џеп');
+  // As people write at a keyboard without the marks, with English words of the trade in between.
+  assert.equal(chatLanguage('zasto mi agenti stalno odgovaraju na engleskom kad im pisem na srpskom'), 'sr');
+  assert.equal(chatLanguage('daj sredi to brate, nemoj da me pita svaki put'), 'sr');
+  assert.equal(chatLanguage('napravi PR za ovo i pushuj na main kad testovi prodju'), 'sr');
+  assert.equal(chatLanguage('jel radi deploy?'), 'sr');
+  assert.equal(chatLanguage('Can you fix the login page? It was broken after the deploy.'), 'en');
+  assert.equal(chatLanguage('deploy', 'sr'), 'sr', 'one word of the trade decides nothing');
+  assert.equal(chatLanguage('ok', 'en'), 'en');
 });
 
 const pulse: SessionPulse = {
