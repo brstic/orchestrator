@@ -187,7 +187,7 @@ export class RentDoor {
 
         api.get('/me', async (req) => {
           const c = clientOf(req);
-          return { office: engine.core.settings.companyName, name: c.name, company: c.company, agents: c.rentals.map((r) => ({ r, e: engine.core.employees.get(r.employeeId) })).filter((x) => x.e && !x.e.archived).map((x) => ({ ...engine.rent.agentView(x.e!, x.r), last: engine.rent.lines(c.id, x.e!.id).slice(-1)[0] ?? null, asks: engine.rent.asksFor(c.id, x.e!.id).length })) };
+          return { office: engine.core.settings.companyName, name: c.name, company: c.company, agents: c.rentals.map((r) => ({ r, e: engine.core.employees.get(r.employeeId) })).filter((x) => x.e && !x.e.archived).map((x) => ({ ...engine.rent.agentView(x.e!, x.r, c.id), last: engine.rent.lines(c.id, x.e!.id).slice(-1)[0] ?? null, asks: engine.rent.asksFor(c.id, x.e!.id).length })) };
         });
         api.get('/chats/:eid', async (req) => {
           const { client, employee } = rented(req);
@@ -203,7 +203,7 @@ export class RentDoor {
           const pending = all.filter((l) => l.from === 'client' && l.messageId).slice(-12);
           // (The client's lines not yet taken in are sent again with how far they got; `whole`: these are all the lines from the start, not an addition.)
           // (What the employee asks the client to approve now: decided below, as an owner would.)
-          return { agent: engine.rent.agentView(employee, rental), lines: this.shown(fresh), pending: this.shown(pending), whole: seen < 0, more: seen < 0 && from > 0, asks: engine.rent.asksFor(client.id, employee.id) };
+          return { agent: engine.rent.agentView(employee, rental, client.id), lines: this.shown(fresh), pending: this.shown(pending), whole: seen < 0, more: seen < 0 && from > 0, asks: engine.rent.asksFor(client.id, employee.id) };
         });
         // The client approves (or refuses) a step the employee asked permission for in their turn (docs/RENT.md, "The client approves").
         api.post('/chats/:eid/asks/:qid', { bodyLimit: 4096 }, async (req) => {

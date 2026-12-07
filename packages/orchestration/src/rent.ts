@@ -20,7 +20,7 @@
  * Which turn is a client's: the office notes what started each turn (`turnStarted`, from the prompt's marker or the
  * Stop-hook delivery), and the end of that turn carries the client (`clientOfTurn`).
  */
-import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, shortId, truncate, type Employee, type OrchestratorEvent, type RentClient, type RentFence, type RentLine, type RentPerms, type RentSite, type RentVisitor, type Rental, type SaidFile } from '@orchestrator/contracts';
+import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, shortId, truncate, type Employee, type OrchestratorEvent, type RentClient, type RentFence, type RentLine, type RentPerms, type RentSite, type RentVisitor, type Rental, type SaidFile, type SessionPulse } from '@orchestrator/contracts';
 import { LEAD_ROLE, matchesWords, searchWords } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
@@ -51,6 +51,28 @@ const clean = (s: unknown, max: number): string =>
     .slice(0, max);
 
 /** What a client is told their employee is doing: a word of their own, never what the office calls it inside (no approvals, no tasks). */
+/**
+ * How the client's own turn goes, as the portal shows it under their message (docs/LIVE.md): since when, the steps in
+ * words, what the employee wrote meanwhile, the tokens, and whether the AI service is failing. Not the employee's
+ * thoughts: they reason over the office's instructions too, and those are not the client's to read.
+ */
+export interface RentLive {
+  since: string;
+  steps: number;
+  recent: string[];
+  said: string | null;
+  tokens: number | null;
+  /** Claude Code's word for a long think ("deep in thought"), when it says one. */
+  phase: string | null;
+  /** The AI service is not answering and it is being tried again (the office's account and its limits are not said). */
+  trouble: boolean;
+}
+
+export function rentLive(p: SessionPulse, said: string | null): RentLive {
+  const phase = p.line?.phase && /^(still thinking|thinking more|thinking some more|deep in thought)$/.test(p.line.phase) ? p.line.phase : null;
+  return { since: p.since, steps: p.steps, recent: p.recent.slice(-4).map((x) => x.text), said, tokens: p.line?.tokens ?? null, phase, trouble: !!p.trouble };
+}
+
 export type RentDoing = 'thinking' | 'reading' | 'writing' | 'running' | 'researching' | 'waiting';
 const DOING: Record<string, RentDoing> = { thinking: 'thinking', planning: 'thinking', reviewing: 'reading', reading: 'reading', coding: 'writing', debugging: 'writing', testing: 'running', running_command: 'running', waiting_command: 'running', researching: 'researching', delegating: 'thinking', needs_approval: 'waiting', waiting_answer: 'waiting', blocked: 'waiting' };
 
@@ -947,8 +969,11 @@ export class Rent {
     return null;
   }
 
-  /** What the client is told about an employee they rent: who they are and what they are doing — nothing of the office. */
-  agentView(e: Employee, rental: Rental): { id: string; name: string; title: string; appearance: Employee['appearance']; state: string; busy: boolean; files: boolean; since: string; offline: boolean; doing: RentDoing | null; rest: 'asleep' | 'waking' | null } {
+  /**
+   * What the client is told about an employee they rent: who they are and what they are doing — nothing of the office.
+   * `clientId`: the client asking; while the turn in hand is theirs, how it goes (`live`, docs/LIVE.md).
+   */
+  agentView(e: Employee, rental: Rental, clientId?: string): { id: string; name: string; title: string; appearance: Employee['appearance']; state: string; busy: boolean; files: boolean; since: string; offline: boolean; doing: RentDoing | null; rest: 'asleep' | 'waking' | null; live: RentLive | null } {
     const s = this.core.runningSessionOf(e.id);
     // (Their machine not connected: a member's own computer that is off. They are away until it is back.)
     const offline = !!e.hostId && !this.core.agents.isOnline(e.hostId);
@@ -957,7 +982,8 @@ export class Rent {
     // (`rest`: asleep — the office stopped their session to free memory, and what the client writes wakes them — or waking
     // up now. A field of its own, so that a portal page opened before it existed still reads `state` as it knows it.)
     const rest: 'asleep' | 'waking' | null = offline ? null : !s ? (this.eng.comms.waking(e.id) ? 'waking' : this.eng.sessions.asleep(e.id) ? 'asleep' : null) : s.status === 'starting' ? 'waking' : null;
-    return { id: e.id, name: e.name, title: e.title, appearance: e.appearance, state: offline ? 'away' : state, busy: !offline && busy, files: rental.perms.files, since: rental.since, offline, doing: !offline && s ? (DOING[s.activity] ?? (busy ? 'thinking' : null)) : null, rest };
+    const live = !offline && busy && s?.pulse && clientId && this.clientOfTurn(e.id) === clientId && !this.visitorOfTurn(e.id) ? rentLive(s.pulse, s.saying ?? null) : null;
+    return { id: e.id, name: e.name, title: e.title, appearance: e.appearance, state: offline ? 'away' : state, busy: !offline && busy, files: rental.perms.files, since: rental.since, offline, doing: !offline && s ? (DOING[s.activity] ?? (busy ? 'thinking' : null)) : null, rest, live };
   }
 
   /**

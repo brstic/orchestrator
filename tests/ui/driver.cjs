@@ -452,6 +452,19 @@ async function scenario() {
     return 'reply shown in the conversation';
   });
 
+  await step('a long turn in Talk: their newest thought over the live line, with the steps, the tokens and the turn\'s clock — gone when the answer comes (docs/LIVE.md)', async () => {
+    await js(`window.__t.store().openPanel('talk', window.__t.emp('Ava').id)`);
+    await type(`window.__t.scope().querySelector('textarea')`, 'Look into the login bug @@fake: think The form trims the email twice.\\n\\nNext I check validate.; read README.md; spin 95 2100 deep in thought; sleep 6000; say login-looked-7171@@');
+    await clickText('Send');
+    await waitFor(`/Next I check validate\\./.test(window.__t.scope().querySelector('[data-talk-mind="thought"]')?.textContent || '')`, 25000);
+    await waitFor(`(() => { const l = window.__t.scope().querySelector('[data-talk-live]'); return !!l && /2\\.1k tok/.test(l.textContent) && /deep in thought/.test(l.textContent) && /(^|\\D)1 step(?!s)/.test(l.textContent); })()`, 15000);
+    await shot('talk-live-turn');
+    await waitFor(`/login-looked-7171/.test(window.__t.scope().textContent.replace('Look into the login bug', ''))`, 30000);
+    await waitFor(`!window.__t.scope().querySelector('[data-talk-mind]')`, 8000);
+    await js(`window.__t.store().openPanel(null)`);
+    return 'thought over the line, 1 step · 2.1k tok · deep in thought, gone at the answer';
+  });
+
   await step('an answer that comes after I walked away is announced: dots while they work, then a card and a bubble over their head', async () => {
     const ava = await js(`window.__t.emp('Ava').id`);
     await js(`window.__t.store().openPanel('talk', ${JSON.stringify(ava)})`);
@@ -3302,9 +3315,13 @@ async function scenario() {
       await gjs(`document.querySelector('[data-rent-join]').click()`);
       await gwait(`!!document.querySelector('[data-rent-box]') && location.pathname === '/rent'`, 15000);
       await gshot('rent-portal-hello');
-      await gset('[data-rent-box]', 'Hi Quinn, can you check the docs folder for me? @@fake: sleep 1200; say Sure, Ana. **Found two guides** in the docs folder:\n\n- GUIDE.md — the steps\n- README.md — the overview\n\nWant me to summarise them?@@');
+      await gset('[data-rent-box]', 'Hi Quinn, can you check the docs folder for me? @@fake: think Office note: rent-thought-6262.; bash true; spin 70 1800 still thinking; sleep 4000; say Sure, Ana. **Found two guides** in the docs folder:\n\n- GUIDE.md — the steps\n- README.md — the overview\n\nWant me to summarise them?@@');
       await gjs(`document.querySelector('[data-rent-send]').click()`);
       await gwait(`!!document.querySelector('[data-rent-typing]')`, 10000);
+      // While it is theirs, how the turn goes: a clock, the steps, the tokens — not the employee's thoughts (docs/LIVE.md).
+      await gwait(`(() => { const c = document.querySelector('[data-rent-live]'); return !!c && !!c.querySelector('[data-live-steps] li') && /1\.8k tokens written/.test(c.textContent) && /still thinking/.test(c.textContent) && /\\d+ s/.test(c.querySelector('[data-live-time]').textContent); })()`, 20000);
+      if (await gjs(`document.querySelector('[data-rent-live]').textContent.includes('rent-thought-6262')`)) throw new Error('a thought of the employee reached the client');
+      await gshot('rent-portal-live');
       await gwait(`[...document.querySelectorAll('[data-rent-line="agent"]')].some((b) => /Found two guides/.test(b.textContent))`, 40000);
       // The desk in 3D beside the conversation; a click on the employee is a hello.
       await gwait(`!!document.querySelector('[data-rent-stage] canvas')`, 20000);

@@ -397,7 +397,7 @@ const forVisitor = {
   host: (h: Host): Host => ({ id: h.id, name: h.name, status: h.status, info: null, resources: null, enrolledAt: h.enrolledAt, lastSeenAt: null, revokedAt: h.revokedAt, local: h.local, claudeAccounts: [], memberId: h.memberId ?? null, memberName: h.memberName ?? null, room: h.room ?? null, ownerId: h.ownerId ?? null, ownerName: h.ownerName ?? null }),
   // (`autonomy` has no empty value: a visitor's page does not show it, and what is sent says nothing about the real one.)
   employee: (e: Employee): Employee => ({ ...e, model: null, effort: null, claudeConfigDir: null, workingDir: null, instructions: '', allowedTools: [], disallowedTools: [], autonomy: 'standard', captureOnboarded: [], captureSkills: [], keptBy: null, hiredBy: null, goal: null, moving: e.moving ? { ...e.moving, by: '', error: null } : null }),
-  session: (s: AgentSession): AgentSession => ({ ...s, launchId: null, tmuxSession: '', tmuxPane: null, cwd: '', repoRoot: null, branch: null, claudeSessionId: null, codexThreadId: null, permissionMode: null, claudeConfigDir: null, saying: null, model: null, effort: null, pid: null, usage: null, exitReason: null }),
+  session: (s: AgentSession): AgentSession => ({ ...s, launchId: null, tmuxSession: '', tmuxPane: null, cwd: '', repoRoot: null, branch: null, claudeSessionId: null, codexThreadId: null, permissionMode: null, claudeConfigDir: null, saying: null, pulse: null, model: null, effort: null, pid: null, usage: null, exitReason: null }),
   project: (p: Project): Project => ({ id: p.id, name: p.name, description: p.description, goals: '', requirements: '', docs: '', hostId: p.hostId, repoPath: null, baseBranch: '', integrationBranch: '', workspace: p.workspace, ownerEmployeeId: p.ownerEmployeeId, verifyCommand: null, verifyTimeoutSec: 0, extraRepos: [], dependsOn: p.dependsOn ?? [], color: p.color, status: p.status, policy: { ...p.policy, allow: [], deny: [], highRiskPatterns: [] }, milestones: p.milestones, deliveredAt: p.deliveredAt, createdAt: p.createdAt }),
   // Named field by field, unlike the others: a task is where the work is talked about, and what it is given later
   // (as its conversation was) must not reach a visitor just because nobody thought of it here.
@@ -424,7 +424,8 @@ const NOT_FOR_VISITORS = new Set<EntityKind>(['question', 'message', 'collab', '
  * events, messages, questions and routines by the functions above. Taking a thing away is told to everyone.
  */
 export function shownTo<T>(engine: Engine, who: Who, kind: EntityKind, data: T, op: 'upsert' | 'remove' = 'upsert'): T | null {
-  if (who.role !== 'visitor' || op === 'remove') return data;
+  if (op === 'remove') return data;
+  if (who.role !== 'visitor') return kind === 'session' ? (sessionFor(engine, who, data as unknown as AgentSession) as unknown as T) : data;
   if (NOT_FOR_VISITORS.has(kind)) return null;
   const d = data as unknown as { id: string };
   switch (kind) {
@@ -446,6 +447,17 @@ export function shownTo<T>(engine: Engine, who: Who, kind: EntityKind, data: T, 
     default:
       return data;
   }
+}
+
+/**
+ * A session of a member's own computer, for somebody who may not read what is said there (another colleague; an owner
+ * kept out of a closed room): that it is at work and for how long, not what it says, thinks or does (docs/LIVE.md).
+ */
+function sessionFor(engine: Engine, who: Who, s: AgentSession): AgentSession {
+  if (!s.saying && !s.pulse) return s;
+  const member = memberOf(engine, 'session', s.id) ?? memberOf(engine, 'host', s.hostId);
+  if (!member || (can(engine, who, 'read', member) && !closedTo(engine, who, member))) return s;
+  return { ...s, saying: null, pulse: s.pulse ? { ...s.pulse, recent: [], thought: null, thoughtAt: null } : null };
 }
 
 /** The office's state as this person may read it. */
@@ -480,7 +492,7 @@ export function stateFor(engine: Engine, who: Who, state: FullState): FullState 
   if (state.notifications?.some((n) => n.for?.length)) state = { ...state, notifications: state.notifications.filter((n) => notificationFor(n, { id: who.id, owner: who.kind === 'owner' })) };
   // An owner reads the whole state unless some member has closed their room; then what is said there is left out for them too.
   if (who.kind === 'owner' && !engine.hosts.closedMembers().some((id) => id !== who.id)) return state;
-  return { ...state, events: state.events.map((e) => eventFor(engine, who, e)).filter((e): e is OrchestratorEvent => !!e), messages: state.messages.filter((m) => mayReadMessage(engine, who, m)), questions: state.questions.filter((q) => mayReadQuestion(engine, who, q)), routines: (state.routines ?? []).filter((r) => mayReadRoutine(engine, who, r)) };
+  return { ...state, sessions: (state.sessions ?? []).map((s) => sessionFor(engine, who, s)), events: state.events.map((e) => eventFor(engine, who, e)).filter((e): e is OrchestratorEvent => !!e), messages: state.messages.filter((m) => mayReadMessage(engine, who, m)), questions: state.questions.filter((q) => mayReadQuestion(engine, who, q)), routines: (state.routines ?? []).filter((r) => mayReadRoutine(engine, who, r)) };
 }
 
 /**

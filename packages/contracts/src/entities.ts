@@ -468,6 +468,36 @@ export interface SessionUsage {
   costUsdEstimate?: number | null;
 }
 
+/** One step of a turn: a tool the agent began, in words ("Edit src/auth.ts", "Run the test suite"). */
+export interface PulseStep {
+  text: string;
+  at: ISODate;
+}
+
+/**
+ * The turn in progress, as it goes (`AgentSession.pulse`, `docs/LIVE.md`). Hooks give the steps and the thoughts;
+ * the working line Claude Code draws in its terminal ("✻ Cogitating… (1m 12s · ↓ 3.4k tokens · still thinking)")
+ * gives the time, the tokens and whether it is still producing — the only sign of life while it thinks for minutes
+ * without running anything.
+ */
+export interface SessionPulse {
+  /** When the turn began (its prompt). */
+  since: ISODate;
+  /** How many tools it has begun in this turn (the office's own bookkeeping not counted). */
+  steps: number;
+  /** The newest steps, oldest first (at most 6). */
+  recent: PulseStep[];
+  /** The end of its newest thought (Claude Code's thinking, from the transcript), and when it was read. */
+  thought: string | null;
+  thoughtAt: ISODate | null;
+  /** Claude Code's working line, read from the screen; null when it is not drawn (another runtime, or between steps). */
+  line: { verb: string; seconds: number | null; tokens: number | null; phase: string | null; at: ISODate } | null;
+  /** When the token count last went up: it is still producing. */
+  movedAt: ISODate | null;
+  /** The API is failing and Claude Code is trying again ("Overloaded · retrying in 12s · attempt 3/10"); null when not. */
+  trouble: string | null;
+}
+
 export interface AgentSession {
   id: ID;
   /** The launch currently in force for a managed session; reports from the host about another launch are stale. */
@@ -493,6 +523,12 @@ export interface AgentSession {
    * terminal shows it. null between turns and before it has said anything. Absent where its machine's agent is older.
    */
   saying?: string | null;
+  /**
+   * What the turn in progress has done so far, for those who wait on it (`docs/LIVE.md`): when it began, its steps,
+   * the newest thought, and what Claude Code's working line says (time, tokens, an API retry). null between turns.
+   * Not kept: it is rebuilt from hooks and the screen.
+   */
+  pulse?: SessionPulse | null;
   /**
    * Whether Claude is in the middle of a turn, derived from hooks
    * (UserPromptSubmit … Stop). false = between turns, safe to hand it a prompt;

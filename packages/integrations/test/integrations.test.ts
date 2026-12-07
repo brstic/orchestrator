@@ -102,6 +102,18 @@ test('the MCP server speaks the protocol and validates arguments', async () => {
   assert.equal((await handleMcpPost('garbage', opts, c)).status, 400);
 });
 
+test('a tool begun is a step of the turn, in words; the thought before it goes with it (docs/LIVE.md)', () => {
+  const pre = (tool: string, input: any, extra: object = {}) => interpretHook({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input, cwd: '/w', ...extra } as any, ctx);
+  assert.equal(pre('Bash', { command: 'npm test', description: 'Run the tests' }).step, 'Run the tests');
+  assert.equal(pre('Bash', { command: 'ls -la' }).step, '$ ls -la');
+  assert.equal(pre('Edit', { file_path: '/w/src/a.ts' }).step, 'Edit src/a.ts');
+  assert.doesNotMatch(pre('Bash', { command: 'curl -H "x-api-key: sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789" x' }).step ?? '', /abcdefghijklmnop/);
+  // The office's own tools are bookkeeping, not steps.
+  assert.equal(pre('mcp__orchestrator__report_progress', { note: 'x' }).step, undefined);
+  assert.equal(pre('Read', { file_path: '/w/a' }, { orch_thought: ' Read the form first. ' }).thought, 'Read the form first.');
+  assert.equal(pre('Read', { file_path: '/w/a' }).thought, undefined);
+});
+
 test('quoted text is not mistaken for a test run', () => {
   assert.ok(!isTestCommand('git add -A && git commit -m "Add greet(); verified with npm test"'));
   assert.ok(!isTestCommand("echo 'run pytest later'"));

@@ -86,6 +86,67 @@ interface Agent {
   last: RentLine | null;
   /** How many steps wait for the client's approval. */
   asks?: number;
+  /** How the client's own turn goes, while it is theirs (docs/LIVE.md). Absent from an older office. */
+  live?: Live | null;
+}
+interface Live {
+  since: string;
+  steps: number;
+  recent: string[];
+  said: string | null;
+  tokens: number | null;
+  phase: string | null;
+  trouble: boolean;
+}
+
+/** "8 s", "2 min 05 s", "1 h 12 min". */
+function tookFor(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min`;
+}
+const tokensWord = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n));
+
+/**
+ * Under the client's message while the employee works on it: for how long (a clock that runs), what they wrote
+ * meanwhile, their last steps, and the tokens they have written — so a long think is not three dots for minutes
+ * (docs/LIVE.md).
+ */
+function LiveCard({ live, name, word }: { live: Live; name: string; word: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const facts = [live.steps ? `${live.steps} ${live.steps === 1 ? 'step' : 'steps'}` : '', live.tokens ? `${tokensWord(live.tokens)} tokens written` : '', live.phase ?? ''].filter(Boolean);
+  return (
+    <div className="rp-bubble rp-bubble-agent rp-live" aria-label={`${name} is working on it`} data-rent-typing data-rent-live>
+      <div className="rp-live-head">
+        <span className="rp-typing" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+        <b>{word ? word[0]!.toUpperCase() + word.slice(1) : 'Working on it'}</b>
+        <span className="rp-live-time" data-live-time>
+          {tookFor(now - Date.parse(live.since))}
+        </span>
+      </div>
+      {live.said && <p className="rp-live-said">{live.said}</p>}
+      {live.recent.length > 0 && (
+        <ol className="rp-live-steps" data-live-steps>
+          {live.recent.map((step, i) => (
+            <li key={`${i}-${step}`} className={i === live.recent.length - 1 ? 'rp-live-now' : ''}>
+              {step}
+            </li>
+          ))}
+        </ol>
+      )}
+      {facts.length > 0 && <span className="rp-live-facts">{facts.join(' · ')}</span>}
+      {live.trouble && <span className="rp-live-trouble">The AI service is slow to answer right now — {name} keeps trying. Nothing for you to do.</span>}
+    </div>
+  );
 }
 /** A step the employee asks the client to approve (docs/RENT.md, "The client approves"). */
 interface Ask {
@@ -1102,12 +1163,16 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
               <span className="rp-row-face">
                 <Avatar appearance={live.appearance} size={28} />
               </span>
-              <div className="rp-bubble rp-bubble-agent rp-typing" aria-label={`${live.name} is working on it`} data-rent-typing>
-                <i />
-                <i />
-                <i />
-                {doingWord && <span className="rp-typing-word">{doingWord}</span>}
-              </div>
+              {live.live ? (
+                <LiveCard live={live.live} name={live.name} word={doingWord} />
+              ) : (
+                <div className="rp-bubble rp-bubble-agent rp-typing" aria-label={`${live.name} is working on it`} data-rent-typing>
+                  <i />
+                  <i />
+                  <i />
+                  {doingWord && <span className="rp-typing-word">{doingWord}</span>}
+                </div>
+              )}
             </div>
           )}
         </div>

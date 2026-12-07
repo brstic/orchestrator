@@ -18,6 +18,10 @@ export interface HookInterpretation {
    * undefined: this hook says nothing about it; null: a new turn, nothing said yet.
    */
   said?: string | null;
+  /** The tool this hook begins, in words, as a step of the turn ("Edit src/auth.ts", "Run the tests"); the office's own tools are no step. */
+  step?: string;
+  /** The end of the thinking before this step (read from the transcript by its machine), secrets hidden. */
+  thought?: string;
   toolName: string | null;
   /** Name of the Orchestrator MCP tool being called, without the mcp__orchestrator__ prefix. */
   orchestratorTool: string | null;
@@ -137,6 +141,15 @@ export function describeTool(name: string, input: any, cwd?: string): string {
   if (DELEGATE_TOOLS.has(name)) return `${name}: ${truncate(String(input.description ?? input.subagent_type ?? ''), 60)}`;
   if (name.startsWith('mcp__')) return name.replace(/^mcp__/, '').replace(/__/g, '.');
   return name;
+}
+
+/**
+ * A tool begun, as a step of a turn for whoever waits on it: a command by the words Claude Code gave it ("Run the
+ * tests") when it gave some, else as `describeTool` says it. Secrets hidden.
+ */
+export function stepOf(name: string, input: any, cwd?: string): string {
+  const said = name === 'Bash' && typeof input?.description === 'string' ? input.description.trim() : '';
+  return truncate(redactSecrets(said || describeTool(name, input, cwd)), 160);
 }
 
 /** Keep only small, non-sensitive parts of a tool input for the event store. */
@@ -282,6 +295,8 @@ export function interpretHook(payload: HookPayload, ctx: HookContext): HookInter
       }
       out.activity = toolActivity(tool, input, ctx, cwd);
       if (typeof payload.orch_said === 'string' && payload.orch_said.trim()) out.said = truncate(redactSecrets(payload.orch_said.trim()), 240);
+      if (!out.orchestratorTool) out.step = stepOf(tool, input, cwd);
+      if (typeof payload.orch_thought === 'string' && payload.orch_thought.trim()) out.thought = truncate(redactSecrets(payload.orch_thought.trim()), 400);
       break;
     }
     case 'PostToolUse': {

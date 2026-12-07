@@ -41,7 +41,7 @@ A **server a member brought in themselves** (My room → My servers; `Host.owner
 | work | colleagues, owners | that member, owners |
 | admin | owners | owners |
 
-Other members still see that a personal employee exists and its state (name, activity, in the member's room). They do not get its terminal, monitor frames, documents, diffs or history, and cannot talk to it.
+Other members still see that a personal employee exists and its state (name, activity, in the member's room). They do not get its terminal, monitor frames, documents, diffs or history, nor what it is saying, thinking or doing step by step in the turn in hand (its session's `saying` and the steps and thought of its `pulse` are left out for them — `sessionFor`, `docs/LIVE.md`; how long the turn has gone and its tokens stay), and cannot talk to it.
 
 ### A closed room
 A member can close their room (`PUT /me/room` with `locked: true`). Then, for everything on that member's own computers and the servers they keep to themselves, the table above has one line: **that member, and nobody else** — at every level, for owners and the office's own computer alike (`closedTo`). Everyone still sees that the employees are there and what state they are in. Not closed: a server the member shared; and what is about the office rather than about what is on a machine — members, machines, settings — so an owner can still revoke that member or their machines.

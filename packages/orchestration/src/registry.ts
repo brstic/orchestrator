@@ -21,6 +21,7 @@ import { AUTONOMY_LEVELS, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, 
 import { generateToken } from '@orchestrator/database';
 import { inputBox, menuKeys, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
+import { pulseScreen, pulseStart } from './pulse.ts';
 import type { Engine } from './engine.ts';
 import { DEFAULT_HIGH_RISK_PATTERNS, asksHighRisk, permissionsFor, systemPromptFor } from './prompts.ts';
 
@@ -2037,6 +2038,7 @@ export class SessionRegistry {
    * prompt, which appears before any hook can fire.
    */
   onScreen(sessionId: string, screen: TerminalScreen): void {
+    this.pulseOnScreen(sessionId, screen);
     this.promptOnScreen(sessionId, false, screen);
     this.bypassWarningOnScreen(sessionId, screen);
     this.externalImportsOnScreen(sessionId, screen);
@@ -2107,6 +2109,26 @@ export class SessionRegistry {
     }
     this.trustAsked.add(asked);
     this.askTrust(s, employee, folder);
+  }
+
+  /** When each session's pulse was last sent for a change of its time or tokens only. */
+  private pulseTicks = new Map<string, number>();
+
+  /**
+   * Claude Code's working line and its API retries, read from the screen into the turn's pulse (docs/LIVE.md). What
+   * changes in words goes out at once; the time and the tokens alone at most every 5 s. Not kept: sent, not stored.
+   */
+  private pulseOnScreen(sessionId: string, screen: TerminalScreen): void {
+    const s = this.core.sessions.get(sessionId);
+    if (!s || s.status !== 'running' || s.mode !== 'interactive_cli' || s.inTurn === false) return;
+    if (!s.pulse && s.inTurn !== true) return;
+    const { pulse, changed } = pulseScreen(s.pulse ?? pulseStart(s.activitySince), screen.lines, nowIso());
+    if (!changed) return;
+    s.pulse = pulse;
+    const now = Date.now();
+    if (changed === 'tick' && now - (this.pulseTicks.get(sessionId) ?? 0) < 5000) return;
+    this.pulseTicks.set(sessionId, now);
+    this.core.broadcast('session', s);
   }
 
   /**
@@ -2597,6 +2619,7 @@ export class SessionRegistry {
     this.core.gateway.setPaused(s.id, true);
     // The interrupt ended the turn; no Stop hook is guaranteed after one.
     s.inTurn = s.capabilities.hooks ? false : null;
+    s.pulse = null;
     this.setActivity(s, 'paused', 'Interrupted by the owner');
     const emp = this.core.employees.get(employeeId);
     this.core.audit(actor, 'session.interrupted', s.id, { employee: emp?.name });

@@ -1,5 +1,5 @@
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import type { Message, OrchestratorEvent, SaidFile } from '@orchestrator/contracts';
+import type { Message, OrchestratorEvent, SaidFile, SessionPulse } from '@orchestrator/contracts';
 import { ACTIVITY_LABEL, ROUTINE_LIMITS, isTalkEvent, isTalkMessage, releaseRulesOf, talkReply } from '@orchestrator/contracts';
 import { useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { Avatar, Badge, Button, Markdown, Window, clock } from '@orchestrator/ui';
@@ -82,7 +82,7 @@ const NOTE_WORD: Record<string, string> = { good: 'done', bad: 'stuck', start: '
  * command), for how long, the step before while they are back to thinking, and the note of the task in progress.
  * All of it is already in this window (`lib/live-line.ts`); nothing is asked for and nothing is kept.
  */
-function LiveLine({ name, activity, detail, saying, since, working, task }: { name: string; activity: string; detail: string | null; saying: string | null; since: string | null; working: boolean; task: { key: string; progress: { percent: number | null; note: string | null } } | undefined }) {
+function LiveLine({ name, activity, detail, saying, since, working, task, pulse }: { name: string; activity: string; detail: string | null; saying: string | null; since: string | null; working: boolean; task: { key: string; progress: { percent: number | null; note: string | null } } | undefined; /** The turn as it goes, from the office (docs/LIVE.md): its steps, its newest thought, the tokens, an API failing. */ pulse: SessionPulse | null }) {
   const [trail, setTrail] = useState(NO_TRAIL);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -97,36 +97,51 @@ function LiveLine({ name, activity, detail, saying, since, working, task }: { na
   }, [working, since]);
   const tone = toneOf(activity);
   const at = detail?.trim() || null;
-  const sinceMs = since ? Date.parse(since) : NaN;
+  // (The turn's own clock and steps when the office has them — they outlive this window — else what this window saw.)
+  const turn = working ? pulse : null;
+  const sinceMs = turn ? Date.parse(turn.since) : since ? Date.parse(since) : NaN;
+  const steps = turn ? turn.steps : trail.steps;
+  const tokens = turn?.line?.tokens ?? null;
+  const phase = turn?.line?.phase && !/^(thinking|(ran|running) tool .*)$/.test(turn.line.phase) ? turn.line.phase : null;
   return (
-    <div className={`talk-live talk-live-${tone}`} data-talk-live={activity} title={`What ${name} is doing right now, as their Claude Code session reports it`}>
-      <span className="talk-live-dot" />
-      <span className="talk-live-state">{ACTIVITY_LABEL[activity as keyof typeof ACTIVITY_LABEL] ?? activity}</span>
-      {/* Their own sentence first — what the terminal shows above the tool — then what the tool is at. */}
-      {working && saying && (
-        <span className="talk-live-said truncate" title={saying}>
-          {saying}
-        </span>
+    <>
+      {turn && (turn.trouble || turn.thought) && (
+        <div className={`talk-mind ${turn.trouble ? 'talk-mind-bad' : ''}`} data-talk-mind={turn.trouble ? 'trouble' : 'thought'} title={turn.trouble ? 'Claude Code cannot reach the API and tries again' : `What ${name} last thought, read from their session`}>
+          <Glyph name={turn.trouble ? 'warn' : 'sparkle'} size={12} />
+          <span className="truncate">{turn.trouble ? `The API is failing: ${turn.trouble}` : turn.thought}</span>
+        </div>
       )}
-      {at ? (
-        <span className={`talk-live-at truncate ${working && saying ? 'talk-live-under' : ''}`} title={at}>
-          {at}
-        </span>
-      ) : working && trail.last ? (
-        <span className={`talk-live-at talk-live-before truncate ${saying ? 'talk-live-under' : ''}`}>after: {trail.last}</span>
-      ) : null}
-      <span className="talk-live-rest">
-        {task && (task.progress.note || task.progress.percent != null) && (
-          <span className="truncate" title={task.progress.note ?? undefined}>
-            <span className="talk-key">{task.key}</span>
-            {task.progress.percent != null ? ` ${task.progress.percent}%` : ''}
-            {task.progress.note ? ` · ${task.progress.note}` : ''}
+      <div className={`talk-live talk-live-${tone}`} data-talk-live={activity} title={`What ${name} is doing right now, as their Claude Code session reports it`}>
+        <span className="talk-live-dot" />
+        <span className="talk-live-state">{ACTIVITY_LABEL[activity as keyof typeof ACTIVITY_LABEL] ?? activity}</span>
+        {/* Their own sentence first — what the terminal shows above the tool — then what the tool is at. */}
+        {working && saying && (
+          <span className="talk-live-said truncate" title={saying}>
+            {saying}
           </span>
         )}
-        {working && trail.steps > 0 && <span>{trail.steps} {trail.steps === 1 ? 'step' : 'steps'}</span>}
-        {working && !Number.isNaN(sinceMs) && <span className="mono">{took(now - sinceMs)}</span>}
-      </span>
-    </div>
+        {at ? (
+          <span className={`talk-live-at truncate ${working && saying ? 'talk-live-under' : ''}`} title={at}>
+            {at}
+          </span>
+        ) : working && trail.last ? (
+          <span className={`talk-live-at talk-live-before truncate ${saying ? 'talk-live-under' : ''}`}>after: {trail.last}</span>
+        ) : null}
+        <span className="talk-live-rest">
+          {task && (task.progress.note || task.progress.percent != null) && (
+            <span className="truncate" title={task.progress.note ?? undefined}>
+              <span className="talk-key">{task.key}</span>
+              {task.progress.percent != null ? ` ${task.progress.percent}%` : ''}
+              {task.progress.note ? ` · ${task.progress.note}` : ''}
+            </span>
+          )}
+          {phase && <span data-talk-phase>{phase}</span>}
+          {working && steps > 0 && <span>{steps} {steps === 1 ? 'step' : 'steps'}</span>}
+          {tokens != null && tokens > 0 && <span className="mono" title="Tokens Claude Code has received in this turn, as its working line shows them">{tokens >= 1000 ? `${(tokens / 1000).toFixed(1).replace(/\.0$/, '')}k` : tokens} tok</span>}
+          {working && !Number.isNaN(sinceMs) && <span className="mono" title={turn ? 'How long this turn has been going' : undefined}>{took(now - sinceMs)}</span>}
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -644,7 +659,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
         {!hooks && live && <div className="talk-note talk-note-info">This session has no hooks, so replies cannot be captured here — open the terminal to read them.</div>}
         <div ref={bottom} />
       </div>
-      {live && <LiveLine name={e.name} activity={activity} detail={session?.activityDetail ?? null} saying={session?.saying ?? null} since={session?.activitySince ?? null} working={WORKING.has(activity)} task={task} />}
+      {live && <LiveLine name={e.name} activity={activity} detail={session?.activityDetail ?? null} saying={session?.saying ?? null} since={session?.activitySince ?? null} working={WORKING.has(activity)} task={task} pulse={session?.pulse ?? null} />}
       <div
         className={`talk-compose ${over ? 'talk-compose-over' : ''}`}
         onDragOver={(ev) => {

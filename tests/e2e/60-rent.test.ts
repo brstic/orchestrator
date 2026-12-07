@@ -237,6 +237,26 @@ test('two clients, one employee: each has their own conversation — the answer 
   await h.api('DELETE', `/rent/clients/${made.client.id}`);
 });
 
+test('while their own turn goes, the client sees how — since when, the steps, the tokens — not the employee\'s thoughts, and nothing of the office\'s turns (docs/LIVE.md)', async () => {
+  await portal('POST', `/chats/${kira.id}`, { text: 'Check the shop @@fake: think The office rule here is secret-thought-5151.; bash true; spin 95 2100 deep in thought; sleep 6000; say live-done-5252@@' });
+  const live = await waitFor(async () => {
+    const a = (await portal('GET', `/chats/${kira.id}`)).body.agent;
+    return a?.live?.steps >= 1 && a.live.tokens ? a.live : null;
+  }, { label: 'how the turn goes', timeout: 30_000 });
+  assert.deepEqual([live.recent, live.tokens, live.phase, live.trouble, typeof live.since], [['scripted by test'], 2100, 'deep in thought', false, 'string']);
+  assert.ok(!JSON.stringify(live).includes('secret-thought-5151'), 'a thought reached the client');
+  // The owner sees the thought (it is the office's).
+  assert.match((await h.session(kira.id))?.pulse?.thought ?? '', /secret-thought-5151/);
+  await said(kira.id, /live-done-5252/);
+  assert.equal((await portal('GET', `/chats/${kira.id}`)).body.agent.live, null, 'the turn is over');
+  // The office's own turn: the client sees that Kira works, not how.
+  await h.api('POST', `/employees/${kira.id}/message`, { body: 'Office work @@fake: bash true; spin 30 900; sleep 5000; say office-only-5353@@' });
+  await waitFor(async () => ((await h.session(kira.id))?.pulse?.line?.tokens ?? 0) === 900, { label: "the office's turn under way", timeout: 30_000 });
+  const a = (await portal('GET', `/chats/${kira.id}`)).body.agent;
+  assert.deepEqual([a.busy, a.live], [true, null]);
+  await waitFor(async () => (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=50`)).find((e) => e.type === 'agent.turn_finished' && /office-only-5353/.test(e.data.lastMessage)), { label: "the office's turn over", timeout: 40_000 });
+});
+
 test('the boss tells a rented employee to ask the client something: it is in the client\'s conversation at once, before they write (message_client)', async () => {
   const before = (await linesOf(kira.id)).length;
   await h.api('POST', `/employees/${kira.id}/message`, { body: 'Ask Ana where the idea came from @@fake: mcp message_client {"message":"A question from the boss: where did this idea come from?"}; result to-client.txt; say asked-client-5252@@' });

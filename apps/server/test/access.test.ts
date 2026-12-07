@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allowed, closedTo, eventFor, mayCall, mayDrive, mayReadMessage, mayReadQuestion, maySee, memberOf, outcomesScopeFor, stateFor, type Who, mayReadRoutine } from '../src/access.ts';
+import { allowed, closedTo, eventFor, shownTo, mayCall, mayDrive, mayReadMessage, mayReadQuestion, maySee, memberOf, outcomesScopeFor, stateFor, type Who, mayReadRoutine } from '../src/access.ts';
 
 /** An office with one shared machine and Jovan's own computer, and one employee, session, project, task and question on each. */
 const table = <T extends { id: string }>(rows: T[]) => ({ get: (id: string) => rows.find((r) => r.id === id) });
@@ -107,6 +107,23 @@ test('what is said on a member’s own computer is theirs and the owners’', ()
   const forAna = stateFor(engine, ana, state);
   assert.deepEqual([forAna.events.length, forAna.messages.length, forAna.questions.length, forAna.employees], [1, 1, 1, ['kept']]);
   assert.equal(stateFor(engine, vera, state), state);
+});
+
+test('what a member’s employee is saying and thinking in the turn in hand is that member’s and the owners’ (docs/LIVE.md)', () => {
+  const pulse = { since: '2026-12-07T10:00:00.000Z', steps: 3, recent: [{ text: 'Edit src/secret.ts', at: '2026-12-07T10:01:00.000Z' }], thought: 'the private plan', thoughtAt: '2026-12-07T10:01:00.000Z', line: { verb: 'Cogitating', seconds: 70, tokens: 3400, phase: 'thinking', at: '2026-12-07T10:01:10.000Z' }, movedAt: null, trouble: null };
+  const session = (id: string) => ({ id, hostId: id === 's-jovan' ? 'h-jovan' : 'h-shared', employeeId: id === 's-jovan' ? 'e-jovan' : 'e-shared', saying: 'what they write', pulse }) as any;
+  const seen = (who: Who, id: string) => shownTo(engine, who, 'session', session(id)) as any;
+  // Theirs and the owners': as it is.
+  for (const who of [root, vera, jovan]) assert.deepEqual([seen(who, 's-jovan').saying, seen(who, 's-jovan').pulse.thought, seen(who, 's-jovan').pulse.recent.length], ['what they write', 'the private plan', 1]);
+  // Another colleague: that they are at it and for how long, not what they think, do or say.
+  const ana1 = seen(ana, 's-jovan');
+  assert.deepEqual([ana1.saying, ana1.pulse.thought, ana1.pulse.recent, ana1.pulse.steps, ana1.pulse.line.verb, ana1.pulse.since], [null, null, [], 3, 'Cogitating', pulse.since]);
+  assert.equal(seen(ana, 's-shared').pulse.thought, 'the private plan', 'a shared employee: whoever works here');
+  // A visitor: nothing of it.
+  assert.deepEqual([seen(mila, 's-shared').pulse, seen(mila, 's-shared').saying], [null, null]);
+  // The same in the whole state.
+  const forAna = stateFor(engine, ana, { events: [], messages: [], questions: [], routines: [], sessions: [session('s-jovan'), session('s-shared')] } as any);
+  assert.deepEqual(forAna.sessions.map((s: any) => s.pulse.thought), [null, 'the private plan']);
 });
 
 test('the hi-fi plays for the whole office: everyone is told what is on, owners and colleagues switch it, the list of stations is the owners’', () => {

@@ -44,6 +44,8 @@ interface ActiveTurn {
   interruptSent: boolean;
   continuation: boolean;
   reply: string;
+  /** The newest summary of its reasoning in this turn, given with its next step (docs/LIVE.md). */
+  thought?: string;
 }
 
 interface Prompt {
@@ -411,8 +413,13 @@ export async function runCodex(specPath: string): Promise<void> {
         tool_name: name,
         tool_use_id: item.id,
         tool_input: item.arguments,
-        ...(started ? { orch_said: turn.reply } : { tool_response: item.result, error: object(item.error).message }),
+        ...(started ? { orch_said: turn.reply, ...(turn.thought ? { orch_thought: turn.thought } : {}) } : { tool_response: item.result, error: object(item.error).message }),
       });
+    }
+    // (Codex gives a summary of its reasoning, when it gives one, as a list of short texts: the newest is what it is at.)
+    if (method === 'item/completed' && item.type === 'reasoning' && Array.isArray(item.summary)) {
+      const said = item.summary.map((x) => (typeof x === 'string' ? x : string(object(x).text))).filter((x) => x.trim());
+      if (said.length) turn.thought = said[said.length - 1]!.trim().slice(0, 400);
     }
     if (method === 'item/completed' && item.type === 'agentMessage') {
       const reply = string(item.text);

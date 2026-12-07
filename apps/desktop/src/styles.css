@@ -1857,6 +1857,33 @@ table.tbl {
 .talk-them h3 {
   color: var(--violet);
 }
+/* Above the line, while a turn goes: their newest thought, or the API failing (docs/LIVE.md). */
+.talk-mind {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 26px;
+  padding: 0 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.talk-mind svg {
+  flex: none;
+  color: var(--violet);
+}
+.talk-mind-bad {
+  font-style: normal;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+.talk-mind-bad svg {
+  color: var(--warn);
+}
 /* What they are doing right now: one line, always in sight, that changes as it happens. */
 .talk-live {
   --live: var(--faint);

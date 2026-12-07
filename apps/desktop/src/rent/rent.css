@@ -1242,6 +1242,72 @@
 .rp-suggest button:active {
   transform: translateY(1px);
 }
+/* How the client's own turn goes (docs/LIVE.md): a clock, what they wrote meanwhile, their last steps. */
+.rp-live {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: min(340px, 100%);
+  max-width: 520px;
+  padding: 12px 14px;
+}
+.rp-live-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.rp-live-head .rp-typing {
+  padding: 0;
+}
+.rp-live-time {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-live-said {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.rp-live-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--code);
+  font-size: 12px;
+  color: var(--faint);
+}
+.rp-live-steps li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-live-steps li::before {
+  content: '✓ ';
+  color: var(--good);
+}
+.rp-live-steps li.rp-live-now {
+  color: var(--text);
+}
+.rp-live-steps li.rp-live-now::before {
+  content: '▸ ';
+  color: var(--gold);
+}
+.rp-live-facts {
+  color: var(--dim);
+  font-size: 12px;
+}
+.rp-live-trouble {
+  color: var(--warn);
+  font-size: 13px;
+}
 .rp-typing-word {
   margin-left: 6px;
   color: var(--dim);

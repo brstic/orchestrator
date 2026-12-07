@@ -49,7 +49,7 @@ import {
   planClaudeLaunch,
   type ClaudeLaunchPlan,
   readMarkdown,
-  readLastSaid, readTranscriptUsage,
+  readLastWords, readTranscriptUsage,
   readProcessTable,
   toolShells,
   runVerify,
@@ -2238,8 +2238,10 @@ export class HostAgent {
     // What the agent wrote before this tool — the sentence one reads in the terminal above it — goes with the hook,
     // for the line of a conversation that says what they are doing (one small read of the end of the transcript).
     if (payload.hook_event_name === 'PreToolUse' && tracked.transcriptPath) {
-      const said = await readLastSaid(tracked.transcriptPath);
+      const { said, thought } = await readLastWords(tracked.transcriptPath);
       if (said) payload = { ...payload, orch_said: said };
+      // (And the end of its newest thought: what it is about to do, for whoever waits on the turn — docs/LIVE.md.)
+      if (thought) payload = { ...payload, orch_thought: thought };
     }
 
     // A hook that tries again after this agent was restarted comes under the same name: the event keeps its id, so

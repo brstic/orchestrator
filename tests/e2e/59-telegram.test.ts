@@ -8,6 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 import { fakeTelegram, type FakeTelegram } from './fake-telegram.ts';
+import { TELEGRAM_LIMITS } from '../../apps/server/src/telegram.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -238,6 +239,33 @@ test('somebody who cannot start says so in Telegram, instead of typing for ever'
   tg.message(THIRD, ME, 'hello?');
   await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /Noa cannot start: /)(s));
   await h.api('DELETE', `/employees/${nowhere.id}/telegram`);
+});
+
+test('a long turn: one quiet message says how it goes — how long, the newest thought, the steps, the tokens — and goes away when the answer comes (docs/LIVE.md)', async () => {
+  const was = { ...TELEGRAM_LIMITS };
+  TELEGRAM_LIMITS.progressAfterMs = 1500;
+  TELEGRAM_LIMITS.progressEveryMs = 500;
+  try {
+    const before = tg.sent.length;
+    tg.message(TOKEN, ME, 'Find the login bug @@fake: think The form trims twice.\\n\\nNext I check validate.; bash true; spin 75 3400 deep in thought; sleep 8000; say login-bug-found-9090@@');
+    const first = await tg.waitSent((s) => s.method === 'sendMessage' && s.body.chat_id === ME.id && /^⏳ Kira/.test(String(s.body.text)), 30_000);
+    assert.equal(first.body.disable_notification, true, 'it does not ring the phone');
+    // As the turn goes: the thought before her step, the step (a command by the words given for it), the tokens and
+    // the phase from her working line.
+    const going = (s: { method: string; body: Record<string, any> }) => (s.method === 'editMessageText' || s.method === 'sendMessage') && s.body.chat_id === ME.id && /💭 Next I check validate\./.test(String(s.body.text)) && /· scripted by test\n1 step/.test(String(s.body.text)) && /3\.4k tokens · deep in thought/.test(String(s.body.text));
+    await tg.waitSent(going, 30_000);
+    await tg.waitSent(textTo(ME.id, /login-bug-found-9090/), 40_000);
+    const mine = tg.sent.slice(before);
+    assert.ok(mine.some((s) => s.method === 'deleteMessage' && s.body.chat_id === ME.id), 'the message that said how it goes stayed after the answer');
+    assert.equal(mine.filter((s) => s.method === 'sendMessage' && /^⏳ Kira/.test(String(s.body.text))).length, 1, 'one message, edited — not a new one each time');
+    // A quick answer gets none.
+    const quick = tg.sent.length;
+    tg.message(TOKEN, ME, 'Thanks @@fake: say quick-thanks-9191@@');
+    await tg.waitSent(textTo(ME.id, /quick-thanks-9191/), 30_000);
+    assert.ok(!tg.sent.slice(quick).some((s) => s.method === 'sendMessage' && /^⏳/.test(String(s.body.text))));
+  } finally {
+    Object.assign(TELEGRAM_LIMITS, was);
+  }
 });
 
 test('a held high-risk command has "Always allow" for an owner: pressed, that reason is not asked about again', async () => {

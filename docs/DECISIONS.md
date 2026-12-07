@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-07 — A turn shows how it goes; a client sees steps, not thoughts ([LIVE.md](LIVE.md))
+
+The owner: nobody knows what an employee is doing while it "thinks" for minutes — on Rent, on Telegram and in the office. Decided while building it:
+- **Read what Claude Code already shows, do not ask the model.** The working line on the screen (time, tokens, phase, API retries) is the only sign of life during a long think, and the office already has every screen; the thought is the transcript's own thinking, read with the step that follows it. Rejected: asking employees to report progress more often (costs turns, and a think of ten minutes cannot report); polling the transcript on a timer (a thinking block is written whole when it ends, so polling finds nothing sooner).
+- **A Rent client sees the steps, the time, the tokens and what the employee wrote — not their thoughts, and not the API's own words.** Thoughts reason over the office's instructions too, which are not the client's; the API's words can name the office's account and its limits ("The AI service is slow to answer" instead). A website's visitors see the dots as before.
+- **Telegram gets one message, edited, deleted at the answer, private chats only, after 20 s.** A new message per step would bury the answer and ring the phone; a quick answer needs nothing; in a group the employee may answer nothing at all, and a progress message there would speak for them.
+- **A colleague does not get another member's employee's steps, thoughts or words (`saying`)** — what is said on a member's own computer is that member's and the owners' (ACCESS.md); `saying` had slipped through that until now.
+
 ## 2026-12-06 — External Rent: an employee on a website is a client of a kind of its own, locked down, for strangers ([EMBED.md](EMBED.md))
 
 The owner asked for a way to put an employee "anywhere on the internet with JavaScript" — a chatbot, or a feature of a new site. Decided while building it (the owner set the goal, not these details):

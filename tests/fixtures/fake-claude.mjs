@@ -385,6 +385,18 @@ async function runDirectives(text) {
         case 'sleep':
           await sleep(Number(rest) || 100);
           break;
+        case 'think':
+          // A thinking block, written to the transcript as Claude Code writes it (its words are read with the next step).
+          transcript({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'thinking', thinking: rest.replace(/\\n/g, '\n'), signature: 'fake' }] } });
+          break;
+        case 'spin': {
+          // Claude Code's working line: `spin <seconds> <tokens> [phase]` draws "✻ Cogitating… (1m 12s · ↓ 3.4k tokens · still thinking)".
+          const [secs, toks, ...phase] = restParts;
+          const s = Number(secs) || 0;
+          const time = s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
+          say(`\x1b[38;5;174m✻\x1b[39m Cogitating… \x1b[2m(${[time, `↓ ${toks ?? '0'} tokens`, phase.join(' ')].filter(Boolean).join(' · ')})\x1b[22m`);
+          break;
+        }
         case 'read':
           await useTool('Read', { file_path: path.join(cwd, rest) }, () => ({ content: fs.existsSync(path.join(cwd, rest)) ? fs.readFileSync(path.join(cwd, rest), 'utf8') : '' }));
           break;

@@ -1,0 +1,97 @@
+# A turn as it goes
+
+_Built on 2026-12-07 on the owner's request: "as soon as we send a prompt they go into thinking, and sometimes that
+lasts very long and none of us knows what is happening — on Rent, on Telegram, and in general. Fix it so we see what
+happens with the agents while they work, instead of an endless thinking spinner."_
+
+A turn can think for minutes without running a tool, and then nothing reaches the office: no hook fires. Before this,
+whoever waited saw "thinking…" (the office), three dots (the Rent portal) or "typing…" (Telegram), and nothing else —
+not whether it was still alive, not what it was at, not that the API was failing and Claude Code was retrying.
+
+Now every running session carries a **pulse** while it is in a turn (`AgentSession.pulse`, `SessionPulse` in
+`packages/contracts/src/entities.ts`), and each place that waits on a turn shows it.
+
+## What a pulse holds, and where each part comes from
+
+| Part | Source | Runtimes |
+| --- | --- | --- |
+| `since`: when the turn began | the `UserPromptSubmit` hook (a turn already under way when the office came up: its first step) | all |
+| `steps`, `recent` (the last 6): each tool begun, in words — a command by the words Claude Code gave it ("Run the tests"), else `describeTool` ("Edit src/a.ts", "$ ls") | `PreToolUse` hooks (`stepOf` in `packages/integrations/src/hooks.ts`); the office's own tools are not steps | all |
+| `thought`: the last paragraph of the newest thinking of the turn, on one line, at most 400 characters, secrets hidden | the machine's agent reads the end of the transcript with each `PreToolUse` (the same small read as `saying`) and sends it as `orch_thought` (`lastWordsIn` in `packages/execution/src/host.ts`); Codex: the newest reasoning summary (`codex-runner.ts`) | interactive CLI, SDK (its hooks carry the transcript path), Codex when it gives a summary |
+| `line`: Claude Code's working line — its word ("Cogitating", or the step of its plan in hand), the time, the tokens (`↓ 3.4k tokens`), the phase ("still thinking", "deep in thought", "thought for 6s", "running tool for 41s") | the session's screen, which the office already has (`term.screen`); `workingLine` in `packages/orchestration/src/pulse.ts` | interactive CLI only (the others draw no such line) |
+| `movedAt`: when the token count last changed | the same | interactive CLI |
+| `trouble`: the API is failing and Claude Code waits to try again — its own words ("Overloaded · retrying in 12s · attempt 3/10", "No response from the API after 2m …", "Waiting for API response · will retry in 30s") | the screen (`troubleLine`) | interactive CLI |
+
+The thought is only there once a thinking block is finished: Claude Code writes it to the transcript whole, and it is
+read with the step after it. A single think of ten minutes shows no thought until it ends — but its working line shows
+the time, the tokens and the phase all along, which is what says it is alive.
+
+**How the line is read.** At the bottom of the screen (the last 14 lines with anything on them): a spinner mark, a few
+words ending in "…", and in brackets parts split by " · " of which at least one is a duration (`45s`, `2m 05s`,
+`1h 2m 3s`), a token count, or "esc to interrupt". A line without such brackets is not taken (a conversation can hold
+"…" and brackets). Formats were taken from the installed Claude Code (2.1.337) and older ones seen in terminals; a
+screen without the line keeps the last one read (a redraw, a dialog over it).
+
+**What goes out, and how often.** Hooks change the pulse with the session's own update. The screen changes it every
+second; what changes in words (the line came, its word or phase changed, the API began or stopped failing) is sent at
+once, the time and tokens alone at most every 5 s (`pulseOnScreen` in `registry.ts`), as a broadcast — not stored.
+(A session written for another reason carries its pulse with it; the next prompt replaces it.) It ends when the turn has
+really ended (`afterTurn`: a Stop the office answers with more work goes on), at an idle prompt, an interrupt by the
+owner, or the end of the session.
+
+## Where it is shown
+
+- **Talk** (F, `talk.tsx`): over the live line, the newest thought (italic, a sparkle) — or, when the API is failing,
+  that, in amber; on the line itself the turn's clock (since its prompt, no longer since the last step), its steps, the
+  tokens and Claude Code's phase when it is not plain "thinking".
+- **Telegram** (`telegram.ts`, `progressText`): a turn that answers somebody in a **private chat** and takes longer than
+  20 s gets **one quiet message** (no sound on the phone) that says how it goes, edited as it changes (at most every
+  12 s, and the time only once a minute):
+  ```
+  ⏳ Kira is on it · 3 min
+  💭 So the second trim drops the domain. Fix it in validate.
+  · Read src/login.ts
+  · Run the tests
+  · Edit src/validate.ts
+  14 steps · 8.2k tokens · deep in thought
+  ⚠️ The API is failing: Overloaded · retrying in 12s · attempt 3/10
+  ```
+  It is **deleted when the answer comes**, so the chat keeps only the answer. A message that has not reached the session
+  yet (it is busy with something else first) says "⏳ Kira is finishing something else first — your message is next."
+  Not in groups: there the employee may answer nothing at all. `/status` adds the same block while a turn goes.
+- **Rent portal** (`RentPortal.tsx`, `LiveCard`): while the turn in hand is **the client's own**, the dots under their
+  message become a card — a clock that runs, what the employee wrote meanwhile (`saying`), the last four steps (the
+  newest marked), "14 steps · 8.2k tokens written · deep in thought", and when the API is failing "The AI service is slow
+  to answer right now — Kira keeps trying. Nothing for you to do." (`rentLive` in `rent.ts`, `agent.live` in
+  `GET /rent/api/me` and `/rent/api/chats/:id`). **Not the employee's thoughts** — they reason over the office's
+  instructions too — and not the API's own words (they can name the office's account and its limits). The office's own
+  turns show only that the employee works, as before. A website's visitors (`EMBED.md`) keep the dots.
+
+## Who sees it
+
+Like `saying`: an owner, and whoever may read that employee. For a session on a **member's own computer**, another
+colleague — and an owner kept out of a closed room — gets the pulse without its steps and thought (that it works, for how
+long, the tokens), and no `saying` either (`sessionFor` in `apps/server/src/access.ts`; before 2026-12-07 a colleague
+was sent another member's employee's `saying` as it was). A visitor gets neither.
+
+## Code and tests
+
+- `packages/orchestration/src/pulse.ts` — reading the line and the trouble, building the pulse; `test/pulse.test.ts`.
+- `packages/execution/src/host.ts` — `lastWordsIn`, `readLastWords`; `test/last-said.test.ts`.
+- `packages/integrations/src/hooks.ts` — `stepOf`, `step` and `thought` of a `PreToolUse`; `test/integrations.test.ts`.
+- `hook-receiver.ts` (the pulse through a turn), `registry.ts` (`pulseOnScreen`), `rent.ts` (`rentLive`),
+  `apps/server/src/telegram.ts` (`progressText`, `progress`, `endProgress`), `access.ts` (`sessionFor`).
+- `apps/server/test/access.test.ts` — who is sent what; `tests/e2e/59-telegram.test.ts` — the message on Telegram,
+  edited and taken away, none for a quick answer; `tests/e2e/60-rent.test.ts` — the client's own turn, never a thought,
+  nothing of the office's turns; UI steps *a long turn in Talk…* and *Rent: …* (`rent-portal-live.png`).
+- The scripted worker (`tests/fixtures/fake-claude.mjs`) has `think <text>` (a thinking block in its transcript) and
+  `spin <seconds> <tokens> [phase]` (a working line drawn as Claude Code draws it) for these tests.
+
+## Not verified
+
+- On a real Claude Code session: the working line and the retry lines were read from the installed CLI's source and from
+  terminals seen before, and tested against the scripted worker's copy of them — not yet watched on a real long turn.
+  A Claude Code that draws the line differently shows no line (steps, thoughts and the clock still come).
+- Whether the token count rises during a long think in every Claude Code version (in some it counts only what is
+  written after thinking); the phase ("still thinking", "deep in thought") is drawn either way.
+- SDK and Codex workers with a real model (thoughts come only if their hooks carry them).

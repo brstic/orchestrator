@@ -26,3 +26,4 @@ export * from './vault-detect.ts';
 export { CentralContext, CONTEXT_LIMITS, CONTEXT_STRAIGHT_IN, type ContextChange } from './context.ts';
 export * from './always-allow.ts';
 export { SITE_LIMITS, SITE_DEFAULTS, frameAncestors, isSiteKey, originAllowed, originOf, siteFrom } from './rent-site.ts';
+export * from './pulse.ts';

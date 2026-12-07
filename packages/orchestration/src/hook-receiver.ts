@@ -4,6 +4,7 @@ import { describeTool, interpretHook } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
 import { asksHighRisk, nudgePrompt } from './prompts.ts';
 import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
+import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
 
 interface SessionRuntime {
   /** A test run failed and none has passed since. */
@@ -323,6 +324,7 @@ export class HookReceiver {
   /** What an employee is doing once a turn has genuinely ended. */
   private afterTurn(session: AgentSession, employee: Employee | null, payload: HookPayload): void {
     session.inTurn = false;
+    session.pulse = null;
     this.core.put('session', session);
     if (employee && this.eng.sessions.cutOff(session.id)) void this.eng.sessions.reconnect(employee.id);
     else if (employee && this.eng.sessions.restartDue(session.id)) void this.eng.sessions.restartNow(employee.id);
@@ -385,7 +387,10 @@ export class HookReceiver {
         break;
       case 'Notification':
         // Claude Code only sends idle_prompt while it sits at an empty prompt.
-        if (payload.notification_type === 'idle_prompt') session.inTurn = false;
+        if (payload.notification_type === 'idle_prompt') {
+          session.inTurn = false;
+          session.pulse = null;
+        }
         break;
     }
     // A Bash call in front of the session began or ended, or a turn did: which of its commands run in the background.
@@ -524,6 +529,18 @@ export class HookReceiver {
     }
 
     if (interp.said !== undefined) session.saying = interp.said;
+    // The turn in hand, as it goes, for whoever waits on it (docs/LIVE.md): begun by its prompt, a step at each tool, the
+    // newest thought with it; over when the turn has really ended (`afterTurn`: a Stop the office answers with more work
+    // goes on). (A turn already under way when the office came up begins at its first step.)
+    if (payload.hook_event_name === 'UserPromptSubmit') session.pulse = pulseStart(raw.ts);
+    else if (interp.sessionEnded) session.pulse = null;
+    else if (interp.step || interp.thought) {
+      let pulse = session.pulse ?? pulseStart(raw.ts);
+      const thought = interp.thought ? thoughtOf(interp.thought) : null;
+      if (thought) pulse = pulseThought(pulse, thought, raw.ts);
+      if (interp.step) pulse = pulseStep(pulse, interp.step, raw.ts);
+      session.pulse = pulse;
+    }
     // The machine gave the model the central context with this hook: the session holds that version now.
     if (typeof payload.orch_context === 'string' && payload.orch_context) session.contextRev = payload.orch_context.slice(0, 16);
     if (interp.activity) {

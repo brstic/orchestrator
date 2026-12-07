@@ -187,7 +187,17 @@ export function isPidAlive(pid: number | null): boolean {
  * started the turn, so that the answer of the turn before is never shown as what is being said now.
  */
 export function lastSaidIn(lines: readonly string[]): string | null {
-  for (let i = lines.length - 1; i >= 0; i--) {
+  return lastWordsIn(lines).said;
+}
+
+/**
+ * What the agent last wrote in words in the turn in progress (`lastSaidIn`), and the newest thinking it wrote in it:
+ * the whole text of its last thinking block (docs/LIVE.md). Both null when the turn has none yet.
+ */
+export function lastWordsIn(lines: readonly string[]): { said: string | null; thought: string | null } {
+  let said: string | null = null;
+  let thought: string | null = null;
+  for (let i = lines.length - 1; i >= 0 && (said === null || thought === null); i--) {
     const line = lines[i]!;
     if (!line || line[0] !== '{') continue;
     let rec: any;
@@ -203,20 +213,45 @@ export function lastSaidIn(lines: readonly string[]): string | null {
     if (role === 'user') {
       // A prompt (typed, or pasted by the office) starts the turn; a tool's result is in the middle of it.
       if (rec.isMeta) continue;
-      if (typeof content === 'string' || (Array.isArray(content) && content.some((b: any) => b?.type === 'text'))) return null;
+      if (typeof content === 'string' || (Array.isArray(content) && content.some((b: any) => b?.type === 'text'))) break;
       continue;
     }
     if (role !== 'assistant' || !Array.isArray(content)) continue;
-    const texts = content.filter((b: any) => b?.type === 'text' && typeof b.text === 'string' && b.text.trim());
-    if (!texts.length) continue;
-    const first = String(texts[texts.length - 1].text)
-      .split('\n')
-      .map((l) => l.replace(/^\s*(#{1,6}\s+|[-*>]\s+|\d+[.)]\s+)/, '').replace(/[*_`]{1,3}/g, '').trim())
-      .find((l) => l.length > 0);
-    if (!first) continue;
-    return first.length > 240 ? `${first.slice(0, 239)}…` : first;
+    if (thought === null) {
+      const thinking = content.filter((b: any) => b?.type === 'thinking' && typeof b.thinking === 'string' && b.thinking.trim());
+      if (thinking.length) thought = lastParagraph(String(thinking[thinking.length - 1].thinking));
+    }
+    if (said === null) said = firstLineOf(content);
   }
-  return null;
+  return { said, thought };
+}
+
+/** The last paragraph of a thought (what it is about to do), on one line, without Markdown marks, at most 400 characters. */
+function lastParagraph(text: string): string | null {
+  const paragraphs = text
+    .split(/\n\s*\n/)
+    .map((p) =>
+      p
+        .split('\n')
+        .map((l) => l.replace(/^\s*(#{1,6}\s+|[-*>]\s+|\d+[.)]\s+)/, '').replace(/[*_`]{1,3}/g, '').trim())
+        .filter(Boolean)
+        .join(' '),
+    )
+    .filter(Boolean);
+  const last = paragraphs[paragraphs.length - 1];
+  if (!last) return null;
+  return last.length > 400 ? `${last.slice(0, 399)}…` : last;
+}
+
+function firstLineOf(content: any[]): string | null {
+  const texts = content.filter((b: any) => b?.type === 'text' && typeof b.text === 'string' && b.text.trim());
+  if (!texts.length) return null;
+  const first = String(texts[texts.length - 1].text)
+    .split('\n')
+    .map((l) => l.replace(/^\s*(#{1,6}\s+|[-*>]\s+|\d+[.)]\s+)/, '').replace(/[*_`]{1,3}/g, '').trim())
+    .find((l) => l.length > 0);
+  if (!first) return null;
+  return first.length > 240 ? `${first.slice(0, 239)}…` : first;
 }
 
 /**
@@ -224,6 +259,11 @@ export function lastSaidIn(lines: readonly string[]): string | null {
  * few records), so this costs one small read. null when the file cannot be read or says nothing.
  */
 export async function readLastSaid(transcriptPath: string, maxBytes = 96 * 1024): Promise<string | null> {
+  return (await readLastWords(transcriptPath, maxBytes)).said;
+}
+
+/** `lastWordsIn` from the file, with the same one small read of its end. Both null when it cannot be read. */
+export async function readLastWords(transcriptPath: string, maxBytes = 96 * 1024): Promise<{ said: string | null; thought: string | null }> {
   let fh: fs.FileHandle | null = null;
   try {
     fh = await fs.open(transcriptPath, 'r');
@@ -234,9 +274,9 @@ export async function readLastSaid(transcriptPath: string, maxBytes = 96 * 1024)
     const lines = buf.toString('utf8').split('\n');
     // (Read from the middle of the file, the first line is the end of a record.)
     if (from > 0) lines.shift();
-    return lastSaidIn(lines);
+    return lastWordsIn(lines);
   } catch {
-    return null;
+    return { said: null, thought: null };
   } finally {
     await fh?.close().catch(() => undefined);
   }

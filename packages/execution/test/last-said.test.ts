@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { lastSaidIn, readLastSaid } from '../src/host.ts';
+import { lastSaidIn, lastWordsIn, readLastSaid, readLastWords } from '../src/host.ts';
 
 /** Records as Claude Code writes them to a transcript: one content block to a line. */
 const prompt = (text: string) => JSON.stringify({ type: 'user', message: { role: 'user', content: text } });
 const says = (text: string, extra: object = {}) => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] }, ...extra });
-const thinks = () => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'hm', signature: 'x'.repeat(400) }] } });
+const thinks = (thinking = 'hm') => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'thinking', thinking, signature: 'x'.repeat(400) }] } });
 const runs = (command: string) => JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command } }] } });
 const result = (out: string) => JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: out }] } });
 
@@ -36,5 +36,27 @@ test('only the end of the file is read, and a file that is not there says nothin
   // A window so small that it starts inside the last record: nothing whole to read, so nothing.
   assert.equal(await readLastSaid(file, 40), null);
   assert.equal(await readLastSaid(path.join(dir, 'missing.jsonl')), null);
+  await fs.rm(dir, { recursive: true, force: true });
+});
+
+test('the newest thought of the turn: the last paragraph of its last thinking, on one line (docs/LIVE.md)', () => {
+  const turn = [prompt('why does login fail?'), thinks('The user asks about login.\n\nFirst I should read **the form**,\n- then the `validate` call.'), runs('cat src/login.ts')];
+  assert.deepEqual(lastWordsIn(turn), { said: null, thought: 'First I should read the form, then the validate call.' });
+  // The newer one wins; the words said stand beside it.
+  const later = [...turn, result('…'), says('The form trims the email twice.'), thinks('So the second trim drops the domain. Fix it in validate.'), runs('npm test')];
+  assert.deepEqual(lastWordsIn(later), { said: 'The form trims the email twice.', thought: 'So the second trim drops the domain. Fix it in validate.' });
+  // Not the turn before's, not a subagent's, not an empty one (a thinking Claude Code keeps without its words); cut when long.
+  assert.equal(lastWordsIn([...later, says('Fixed.'), prompt('and the docs?'), runs('ls')]).thought, null);
+  assert.equal(lastWordsIn([prompt('go'), thinks('Mine.'), JSON.stringify({ isSidechain: true, type: 'assistant', message: { role: 'assistant', content: [{ type: 'thinking', thinking: 'The helper thinks.' }] } }), runs('ls')]).thought, 'Mine.');
+  assert.equal(lastWordsIn([prompt('go'), thinks('Mine.'), thinks('   '), runs('ls')]).thought, 'Mine.');
+  assert.equal(lastWordsIn([prompt('go'), thinks('y'.repeat(900))]).thought!.length, 400);
+});
+
+test('the thought is read from the end of the file with the words', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'orch-thought-'));
+  const file = path.join(dir, 't.jsonl');
+  await fs.writeFile(file, [prompt('start'), thinks('Checking the migration order before I touch it.'), runs('ls migrations')].join('\n') + '\n');
+  assert.deepEqual(await readLastWords(file), { said: null, thought: 'Checking the migration order before I touch it.' });
+  assert.deepEqual(await readLastWords(path.join(dir, 'missing.jsonl')), { said: null, thought: null });
   await fs.rm(dir, { recursive: true, force: true });
 });
