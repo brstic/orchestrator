@@ -43,7 +43,7 @@ function describeTask(eng: Engine, t: Task): string {
     t.evidence.verification && t.evidence.verification.passed === false ? `\nLast verification failed:\n${truncate(t.evidence.verification.outputTail, 1500)}` : '',
     thread ? `\nThe conversation on it (newest last):\n${thread}` : '',
     t.attachments?.length
-      ? `\nFiles on the task:\n${t.attachments.map((x) => `- ${x.name} (${x.kind === 'evidence' ? `evidence from ${x.addedBy.name}` : `attached by ${x.addedBy.name}`}${x.caption ? `: ${x.caption}` : ''})${x.kind === 'input' && Object.values(x.paths ?? {}).length ? ` — on the machine it was sent to: ${Object.values(x.paths!).join(', ')}` : ''}`).join('\n')}`
+      ? `\nFiles on the task:\n${t.attachments.map((x) => `- ${x.name} (${x.kind === 'evidence' ? `evidence from ${x.addedBy.name}` : `attached by ${x.addedBy.name}`}${x.caption ? `: ${x.caption}` : ''})`).join('\n')}\n(get_task_files copies them to your machine and gives their paths.)`
       : '',
   ];
   return lines.filter((l) => l !== '').join('\n');
@@ -588,6 +588,16 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       }
     },
 
+    get_task_files: async (a, { employee }) => {
+      const task = a.task ? seen(employee, a.task) : eng.tasks.currentTask(employee.id);
+      if (!task) return a.task ? noTask(a.task) : err('You have no task in progress: say which task, e.g. task "T-7".');
+      if (!(task.attachments ?? []).length) return `${task.key} has no files.`;
+      const files = await eng.attachments.deliver(task, employee, ['input', 'evidence']).catch(() => []);
+      const missing = (task.attachments ?? []).length - files.length;
+      if (!files.length) return err(`The files of ${task.key} could not be copied to this machine right now (is it connected to the office?). Try again shortly.`);
+      return [`Files of ${task.key}, on this machine — open each with the Read tool:`, ...files.map((f) => `- ${f.path}${f.image ? ' (image)' : ''} — ${f.kind === 'evidence' ? `evidence from ${f.by}` : `attached by ${f.by}`}${f.caption ? `: ${f.caption}` : ''}`), missing > 0 ? `(${missing} more could not be copied; try again shortly.)` : ''].filter(Boolean).join('\n');
+    },
+
     release_task: async (a, { employee }) => {
       if (!managing()) return OFF;
       const task = seen(employee, a.task);
@@ -745,7 +755,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     ...eng.lead.handlers(),
   };
 
-  const codexUnavailable = new Set(['attach_file', 'vault_read']);
+  const codexUnavailable = new Set(['attach_file', 'get_task_files', 'vault_read']);
 
   // A rented employee is given the office's tools only as far as its rental lets it (rent.ts, `toolAllowed`): the rest
   // is neither listed nor answered.
@@ -761,7 +771,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const leadTools = new Set(LEAD_TOOLS.map((t) => t.name));
   // What a lead is shown besides its own tools: how it asks its boss and hears back, and how colleagues reach it. Nothing
   // about tasks of its own — it has none — so that its every turn carries as little as possible.
-  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'check_messages', 'respond_to_request']);
+  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'check_messages', 'respond_to_request', 'get_task_files']);
   const boardTools = new Set(BOARD_TOOLS.map((t) => t.name));
   const memoryTools = new Set(MEMORY_TOOLS.map((t) => t.name));
   return {
@@ -772,6 +782,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     tools: [...ORCHESTRATOR_TOOLS, ...BOARD_TOOLS, ...FILE_TOOLS, ...VAULT_TOOLS, ...MEMORY_TOOLS, ...LEAD_TOOLS],
     handlers,
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (tool.name !== 'attach_file' || eng.attachments.available()) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

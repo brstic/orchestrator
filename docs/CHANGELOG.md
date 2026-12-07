@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-07
+- Files of a task reach whoever else needs them: a reviewer gets the work's files — the author's evidence included — on their machine with the review, and anyone who may see a task gets them with the new tool `get_task_files`. Before, a project manager looking at another's screenshots dug in the office's own data folder, and every command waited for the owner (`ATTACHMENTS.md`).
 - Rent portal: the card that says how the client's turn goes speaks the client's language (Serbian or English, from their newest message), says what the employee does this moment and the step in hand, and shows files and commands as code — the same words as Telegram, now in `packages/contracts/src/live-words.ts`.
 - Telegram: the message that says how a turn goes is drawn (bold head, the thought as a quote, files and commands as code, an hourglass that turns) and speaks the language the person writes in — Serbian (Latin or Cyrillic) or English; the steps of known tools are said in it, the employee's own words stay as written.
 - Telegram: the message that says how a turn goes comes after 3 s (not 20 s) and follows it second by second, with what the employee does this moment (a command, a file, waiting for a colleague) and what they wrote between steps — tried on turns of 23 s, the first version showed nothing until the answer.

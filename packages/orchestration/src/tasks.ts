@@ -1185,6 +1185,14 @@ export class TaskManager {
       if (task.kind === 'review' && task.reviewOf) {
         const target = this.core.tasks.require(task.reviewOf);
         text = reviewPrompt(task, target, project, this.core.employees.get(target.assigneeId)?.name ?? 'a teammate', employee.executionMode === 'codex_managed');
+        // The work's files — what people attached and the evidence its author left (screenshots of the result) — copied to
+        // the reviewer's machine, so they look at them instead of looking for them (docs/ATTACHMENTS.md).
+        if (employee.executionMode !== 'codex_managed') {
+          const files = await this.eng.attachments.deliver(target, employee, ['input', 'evidence']).catch(() => []);
+          const missing = (target.attachments ?? []).length - files.length;
+          if (files.length) text += `\n\nFiles on ${target.key}, copied to this machine — open them with the Read tool (an image opened that way is shown to you):\n${files.map((f) => `- ${f.path}${f.image ? ' (image)' : ''} — ${f.kind === 'evidence' ? `evidence from ${f.by}` : `attached by ${f.by}`}${f.caption ? `: ${f.caption}` : ''}`).join('\n')}`;
+          if (missing > 0) text += `\n\n${missing} file${missing === 1 ? '' : 's'} of ${target.key} could not be copied to this machine; get_task_files tries again.`;
+        }
         // (First task on this project: what the team has learned, once, ahead of the lessons chosen for this task.)
         const playbook = [this.eng.improver.capture.onboardingBlock(employee, project), this.eng.improver.playbookBlock(employee, project.id, true, task)].filter(Boolean).join('\n\n');
         if (playbook) text += `\n\n${playbook}`;

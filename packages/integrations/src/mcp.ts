@@ -634,6 +634,12 @@ export const FILE_TOOLS: McpToolSpec[] = [
       required: ['path'],
     },
   },
+  {
+    name: 'get_task_files',
+    description:
+      "Get the files of a task onto this machine — what people attached to it (a screenshot of the bug, a mock-up, a document) and the evidence whoever did it left (screenshots of the result, reports) — and the path of each here, to open with the Read tool (an image opened that way is shown to you). Use it whenever you need to look at a task's files: one you review, check, plan from or were asked about. This is the only way to them: the office's own data folder is not yours to search, and a command that reaches into it waits for the boss's approval every time.",
+    inputSchema: { type: 'object', properties: { task: str('Task key, e.g. "T-7". Default: your current task') } },
+  },
 ];
 
 /**

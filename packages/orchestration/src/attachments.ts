@@ -197,15 +197,17 @@ export class Attachments {
   }
 
   /**
-   * Copy the files people attached to a task onto the machine of the employee who has it (once per machine), and say
-   * where they are there. Nothing is copied into the repository: they land in the host agent's own folder.
+   * Copy the files of a task onto the machine of an employee (once per machine), and say where they are there: what
+   * people attached (`input`) for the one who has it; with `evidence` too for whoever reviews it or asks for them
+   * (`get_task_files`) — so nobody goes looking for them in the office's own data folder, which the office never lets
+   * through without the owner. Nothing is copied into the repository: they land in the host agent's own folder.
    */
-  async deliver(task: Task, employee: Employee): Promise<Array<{ id: string; name: string; path: string; caption: string | null; image: boolean }>> {
+  async deliver(task: Task, employee: Employee, kinds: ReadonlyArray<'input' | 'evidence'> = ['input']): Promise<Array<{ id: string; name: string; path: string; caption: string | null; image: boolean; kind: 'input' | 'evidence'; by: string }>> {
     const hostId = this.core.runningSessionOf(employee.id)?.hostId ?? employee.hostId;
-    const out: Array<{ id: string; name: string; path: string; caption: string | null; image: boolean }> = [];
+    const out: Array<{ id: string; name: string; path: string; caption: string | null; image: boolean; kind: 'input' | 'evidence'; by: string }> = [];
     if (!hostId || !this.dir) return out;
     let changed = false;
-    for (const a of this.list(task).filter((x) => x.kind === 'input')) {
+    for (const a of this.list(task).filter((x) => kinds.includes(x.kind))) {
       let where = a.paths?.[hostId] ?? null;
       if (!where && this.core.agents.isOnline(hostId)) {
         try {
@@ -230,7 +232,7 @@ export class Attachments {
           where = null;
         }
       }
-      if (where) out.push({ id: a.id, name: a.name, path: where, caption: a.caption, image: isImage(a.mime) });
+      if (where) out.push({ id: a.id, name: a.name, path: where, caption: a.caption, image: isImage(a.mime), kind: a.kind, by: a.addedBy.name });
     }
     if (changed) this.core.put('task', task);
     return out;

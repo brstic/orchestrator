@@ -276,7 +276,7 @@ export async function runCodex(specPath: string): Promise<void> {
       `mcp_servers.orchestrator.bearer_token_env_var="${TOKEN_ENV}"`,
       'mcp_servers.orchestrator.required=true',
       // These tools can read local files or secrets outside Codex's file boundary.
-      'mcp_servers.orchestrator.disabled_tools=["attach_file","vault_read"]',
+      'mcp_servers.orchestrator.disabled_tools=["attach_file","get_task_files","vault_read"]',
     );
   }
   const app = new AppServer(spec.codexBin, scratch, env, config.flatMap((entry) => ['-c', entry]), (method, params) => {

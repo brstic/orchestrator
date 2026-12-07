@@ -35,6 +35,8 @@ step "an employee gives me a sound (an mp3)…" with a real 0.6-second tone (`te
 
 **Files for the employee.** In the task window (and in *New task*) a person attaches files — a button, a drop, or a pasted screenshot. The office keeps the bytes. When the task is handed over, each file is copied to the machine the employee's session runs on, into a folder of the host agent *outside every repository*, and the hand-over lists the paths. The employee opens them with Claude Code's own **Read** tool.
 
+**Files for whoever else needs them.** The one who reviews the work gets its files with the review: what people attached and the evidence its author left, copied to the reviewer's machine the same way and listed in the review's hand-over ("Files on T-12, copied to this machine — … page.png (image) — evidence from Alex: the footer now"). Anyone else who may see a task — a project manager checking it, a team lead, someone asked about it — calls **`get_task_files { task }`** and gets the same, with the path of each file on their machine. Not for Codex workers (they cannot open a file outside their workspace) nor for a rented employee without office work. Added 2026-12-07: a project manager who wanted to look at another's screenshots went into the office's own data folder with `ls`/`find`/`cp`, and each command waited for the owner on Telegram — the high-risk gate holds anything that reaches into the office's own files, at every autonomy level, and stays so. Their instructions now say that `get_task_files` is the way, never that folder.
+
 **Eyes.** Nothing had to be added for an employee to see: Claude Code's Read tool shows an image file to the model, which looks at it (a PNG, JPEG, GIF or WebP; a PDF is read as a document). What was missing was a way for the image to *reach* the session, and for the employee to be told to look — that is the paragraph above and one paragraph of their instructions.
 
 **Evidence to look at.** An employee calls `attach_file { path, caption }` and the office takes that file from their machine and puts it on the task as *evidence*. The task window shows evidence pictures at the top of the *Evidence* tab and under *Files*. Their instructions say: when the work has something to look at — a page, a screen, a chart — take a picture of the result and leave it before `complete_task`.
@@ -51,6 +53,8 @@ person ──(pieces of ≤ 384 KB)──▶ office: <data folder>/files/<task i
                                     │  the path stands in the task's hand-over
                                     ▼
                          Claude Code: Read <path>   → an image is seen, a document is read
+                                    the reviewer at the review, or anyone who may see the task with get_task_files:
+                                    the same copy (input and evidence) to their own machine
 
 employee: attach_file { path } ──▶ office asks the machine: files.get (pieces) ──▶ <data folder>/files/…   kind: evidence
 person in the office: GET /api/tasks/:id/attachments/:aid  → the picture, or a download

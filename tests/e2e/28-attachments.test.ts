@@ -197,6 +197,57 @@ test('what may not be attached is refused, in words the employee can act on', as
   ids.sarahTask = task.id;
 });
 
+test('get_task_files: somebody else who may see a task gets its files — evidence too — on their own machine, with no command reaching into the office\'s data folder', async () => {
+  // (2026-12-07: a project manager looking at another's screenshots went into the office's data folder with ls/cp, and
+  // each command waited for the owner. This is the way that needs nobody.)
+  const sarah = (await h.session(ids.Sarah!))!;
+  await waitFor(async () => (await h.session(ids.Sarah!))!.inTurn === false, { label: 'Sarah between turns', timeout: 20000 });
+  const done = await h.getTask(ids.task!);
+  const out = path.join(sarah.cwd, 'files-result.txt');
+  fs.rmSync(out, { force: true });
+  await h.api('POST', `/employees/${ids.Sarah}/message`, { body: `Look at it. @@fake: mcp get_task_files {"task":"${done.key}"}; result files-result.txt@@` });
+  await waitFor(() => fs.existsSync(out), { label: "Sarah's files", timeout: 30000 });
+  const said = fs.readFileSync(out, 'utf8');
+  fs.rmSync(out, { force: true });
+  assert.match(said, new RegExp(`^Files of ${done.key}, on this machine`));
+  const shot = /- (\S+after\.png) \(image\) — evidence from Alex: the header after the fix/.exec(said);
+  assert.ok(shot, said);
+  assert.equal(sha(fs.readFileSync(shot![1]!)), sha(PNG));
+  assert.match(said, /spec\.pdf — attached by /);
+  // Not in her repository, and not in the office's data folder: the machine agent's own.
+  assert.ok(!shot![1]!.startsWith(sarah.cwd) && shot![1]!.startsWith(h.agentHome), shot![1]);
+  // No task named, none in hand: said so.
+  await waitFor(async () => (await h.session(ids.Sarah!))!.inTurn === false, { label: 'Sarah between turns', timeout: 20000 });
+  await h.api('POST', `/employees/${ids.Sarah}/message`, { body: `And mine? @@fake: mcp get_task_files {"task":"T-9999"}; result files-result.txt@@` });
+  await waitFor(() => fs.existsSync(out), { label: 'an answer', timeout: 20000 });
+  assert.match(fs.readFileSync(out, 'utf8'), /^ERROR .*No task "T-9999"/);
+  fs.rmSync(out, { force: true });
+});
+
+test('a review hands the reviewer the work\'s files — the author\'s evidence included — copied to their machine and named in the review', async () => {
+  const rev = (await h.employee('Rev', 'reviewer', { projectId: project, autonomy: 'auto' })).id;
+  const shot = path.join(fs.realpathSync(os.tmpdir()), `orch-shot-rv-${process.pid}`, 'page.png');
+  fs.mkdirSync(path.dirname(shot), { recursive: true });
+  fs.writeFileSync(shot, PNG);
+  const task = await h.task({ projectId: project, title: 'Restyle the footer', assigneeId: ids.Alex, requiresReview: true, description: `@@fake: mcp attach_file {"path":"${shot}","caption":"the footer now"}; write footer.txt styled; commit style the footer; complete footer styled@@` });
+  const review = await waitFor(async () => (await h.state()).tasks.find((t) => t.reviewOf === task.id), { label: 'the review', timeout: 40000 });
+  assert.equal(review.assigneeId, rev);
+  // (What a session was handed is in its transcript, as Claude Code keeps it.)
+  const revSession = await waitFor(async () => (await h.session(rev))?.id ?? null, { label: "Rev's session", timeout: 30000 });
+  const transcript = path.join(h.agentHome, 'sessions', revSession, 'fake-transcript.jsonl');
+  const handed = await waitFor(() => {
+    const prompts = fs.existsSync(transcript) ? fs.readFileSync(transcript, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.type === 'user').map((r) => String(r.message.content)) : [];
+    return prompts.find((p) => /Files on T-\d+, copied to this machine/.test(p)) ?? null;
+  }, { label: 'the review with its files', timeout: 30000 }).catch((e) => {
+    throw new Error(`${e.message}\n${fs.existsSync(transcript) ? fs.readFileSync(transcript, 'utf8').slice(-3000) : 'no transcript at ' + transcript}`);
+  });
+  const line = /- (\S+page\.png) \(image\) — evidence from Alex: the footer now/.exec(handed);
+  assert.ok(line, handed);
+  assert.equal(sha(fs.readFileSync(line![1]!)), sha(PNG));
+  fs.rmSync(path.dirname(shot), { recursive: true, force: true });
+  await waitFor(async () => (await h.getTask(task.id)).status === 'DONE', { label: 'approved', timeout: 40000 });
+});
+
 test('who may: whoever works here and sees the task opens its files; adding and removing is for those who may work with it; a removed task takes its files along', async () => {
   const engine = h.server.engine;
   const task = await h.getTask(ids.task!);
