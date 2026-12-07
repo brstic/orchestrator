@@ -435,14 +435,22 @@ export class HookReceiver {
 
     // What began this turn: a message of the office's (its marker), or anything else. A client's turn is tagged below,
     // so that its end goes back to that client's conversation and stays out of the owner's (rent.ts).
-    if (employee && payload.hook_event_name === 'UserPromptSubmit') this.eng.rent.turnStarted(employee.id, interp.markers.find((m) => m.kind === 'MSG')?.id ?? null, typeof payload.prompt === 'string' ? payload.prompt : '');
+    if (employee && payload.hook_event_name === 'UserPromptSubmit') {
+      const began = interp.markers.find((m) => m.kind === 'MSG')?.id ?? null;
+      this.eng.rent.turnStarted(employee.id, began, typeof payload.prompt === 'string' ? payload.prompt : '');
+      this.eng.comms.turnBegan(employee.id, began, typeof payload.prompt === 'string' ? payload.prompt : '');
+    }
     // (What they send off — a command in the background, a helper — may come back in a turn of its own: noted as this turn's.)
     if (employee && payload.hook_event_name === 'PreToolUse') this.eng.rent.toolStarted(employee.id, payload.tool_use_id);
     const rentClientId = employee ? this.eng.rent.clientOfTurn(employee.id) : null;
     // (A website's visitor too: their answer goes to their own conversation — docs/EMBED.md.)
     const rentVisitorId = rentClientId && employee ? this.eng.rent.visitorOfTurn(employee.id) : null;
     interp.events.forEach((ev, i) => {
-      const forClient = rentClientId && (ev.type === 'agent.turn_finished' || ev.type === 'agent.prompt_submitted') ? { rentClientId, ...(rentVisitorId ? { rentVisitorId } : {}) } : {};
+      const forClient = {
+        ...(rentClientId && (ev.type === 'agent.turn_finished' || ev.type === 'agent.prompt_submitted') ? { rentClientId, ...(rentVisitorId ? { rentVisitorId } : {}) } : {}),
+        // (Whose the turn was, for whoever answers somebody outside the office with its end — Telegram.)
+        ...(ev.type === 'agent.turn_finished' && employee ? { turnParty: this.eng.comms.turnPartyOf(employee.id) } : {}),
+      };
       this.core.event({
         id: `${raw.id}:${i}`,
         ts: raw.ts,

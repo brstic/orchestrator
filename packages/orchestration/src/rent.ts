@@ -167,8 +167,9 @@ export class Rent {
       }
       this.clients.set(c.id, c);
     }
-    const kept = eng.core.store.kvGet<{ turns?: Record<string, string | null>; sentOff?: Record<string, Array<[string, string | null]>> }>(TURNS_KV, {});
+    const kept = eng.core.store.kvGet<{ turns?: Record<string, string | null>; sentOff?: Record<string, Array<[string, string | null]>>; heard?: Record<string, string> }>(TURNS_KV, {});
     for (const [e, c] of Object.entries(kept.turns ?? {})) this.turns.set(e, c);
+    for (const [k, c] of Object.entries(kept.heard ?? {})) this.heardIn.set(k, c);
     for (const [e, list] of Object.entries(kept.sentOff ?? {})) if (Array.isArray(list)) this.sentOff.set(e, list);
   }
 
@@ -536,6 +537,32 @@ export class Rent {
 
   // ───────────── conversations ─────────────
 
+  /**
+   * The Claude Code conversation each client's conversation was last answered in (`chatKey` → `claudeSessionId`). A
+   * client's next message that lands in another one — the employee was started again, or moved to another folder for
+   * the office's work in between — carries what was said so far (`recap`). 2026-12-07 on the server office: a client
+   * said "fix 1-3" about the employee's own list of a few minutes before, and was told "I don't have that list".
+   */
+  private heardIn = new Map<string, string>();
+
+  /** What was said so far in a conversation, for a session that may not hold it; '' when that session does. */
+  private recap(client: RentClient, employee: Employee): string {
+    const key = chatKey(client.id, employee.id);
+    const now = this.core.runningSessionOf(employee.id)?.claudeSessionId ?? null;
+    if (now && this.heardIn.get(key) === now) return '';
+    const earlier = this.lines(client.id, employee.id).filter((l) => l.from !== 'note' && (l.text.trim() || l.files?.length)).slice(-8);
+    if (!earlier.length) return '';
+    let budget = 9000;
+    const said: string[] = [];
+    for (const l of [...earlier].reverse()) {
+      const files = l.files?.length ? ` [files: ${l.files.map((f) => f.name).join(', ')}]` : '';
+      const line = `[${l.ts.slice(0, 16).replace('T', ' ')} UTC] ${l.from === 'client' ? client.name : 'You'}: ${truncate(l.text.trim(), 1800)}${files}`;
+      if ((budget -= line.length) < 0) break;
+      said.unshift(line);
+    }
+    return [`(Your conversation with ${client.name} on the Rent portal so far — this session may not hold it, because you were started again or moved for other work since. The newest last; what they write now follows it.)`, ...said, ''].join('\n\n');
+  }
+
   /** The language a client writes in, per conversation (docs/LIVE.md): set by each line they write, else read once from the kept ones. */
   private langs = new Map<string, ChatLang>();
   langOf(clientId: string, employeeId: string): ChatLang {
@@ -572,6 +599,7 @@ export class Rent {
     const who = `${client.name}${client.company ? ` (${client.company})` : ''}`;
     const can = [eff.commands ? null : 'run no commands', eff.edit ? null : 'change no files', eff.web ? null : 'use no web'].filter(Boolean);
     return [
+      ...[this.recap(client, employee)].filter(Boolean),
       `On the Rent portal, ${who} writes — a client of the office who rents you:`,
       text,
       // (In the language they write in: the words around theirs are English — docs/LIVE.md, docs/RENT.md.)
@@ -953,7 +981,7 @@ export class Rent {
   }
 
   private keepTurns(): void {
-    this.core.store.kvSet(TURNS_KV, { turns: Object.fromEntries(this.turns), sentOff: Object.fromEntries(this.sentOff) });
+    this.core.store.kvSet(TURNS_KV, { turns: Object.fromEntries(this.turns), sentOff: Object.fromEntries(this.sentOff), heard: Object.fromEntries(this.heardIn) });
   }
 
   /** The client whose message the employee's turn in hand answers, if it is one (for a website: the website). */
@@ -975,6 +1003,12 @@ export class Rent {
     if (client.site) return this.onVisitEvent(client, typeof e.data.rentVisitorId === 'string' ? e.data.rentVisitorId : null, e);
     if (e.type === 'agent.turn_finished') {
       const text = String(e.data.lastMessage ?? '').trim();
+      // (Which conversation of Claude Code's holds this one now: a message that lands in another gets the recap.)
+      const heard = (e.sessionId ? this.core.sessions.get(e.sessionId) : this.core.runningSessionOf(e.employeeId))?.claudeSessionId;
+      if (heard) {
+        this.heardIn.set(chatKey(clientId, e.employeeId), heard);
+        this.keepTurns();
+      }
       if (text) this.add({ clientId, employeeId: e.employeeId, from: 'agent', text, ts: e.ts });
       // Nothing written back: the client is still told that the employee is done, rather than waiting on dots.
       else this.add({ clientId, employeeId: e.employeeId, from: 'note', text: `${this.core.employees.get(e.employeeId)?.name ?? 'They'} finished without writing anything back. Ask again if you need an answer.`, ts: e.ts });

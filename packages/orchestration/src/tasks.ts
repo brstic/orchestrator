@@ -1098,6 +1098,20 @@ export class TaskManager {
       const hostId = employee.hostId!;
       const attached = this.core.runningSessionOf(employee.id);
       const isAttached = attached?.origin === 'attached';
+      // In the middle of a turn — answering somebody (a client on the Rent portal, a Telegram chat, the boss), or work of
+      // their own — the task waits for its end: starting it now may move their session to the task's folder, which ends
+      // that turn and its answer with it, and puts what comes next in a conversation that never had it (2026-12-07 on the
+      // server office). The end of every turn looks at the board again (`afterTurn`). (A turn that has said nothing for
+      // ten minutes is not waited for: its end may have been missed.)
+      const quietFor = attached?.lastEventAt ? Date.now() - Date.parse(attached.lastEventAt) : Infinity;
+      if (attached && !isAttached && attached.inTurn === true && quietFor < 10 * 60_000) {
+        const note = `Waiting for ${employee.name} to finish what they are doing; it starts at the end of that turn`;
+        if (task.progress.note !== note) {
+          task.progress = { percent: null, note, ts: nowIso() };
+          this.core.put('task', task);
+        }
+        return;
+      }
       const codeTask = !NON_CODE_KINDS.has(task.kind);
       const repo = this.repoFor(project, employee);
       let cwd: string;

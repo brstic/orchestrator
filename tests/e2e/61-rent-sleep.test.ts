@@ -6,6 +6,8 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 let h: Harness;
@@ -25,12 +27,14 @@ const asleep = () =>
     return s && s.status === 'exited' && s.asleepSince ? s : null;
   }, { label: 'Kira asleep', timeout: 30_000 });
 
+let anaId = '';
 before(async () => {
   // Two seconds without work and a session is put to sleep.
   h = await createHarness({ timings: { sleepTickMs: 200, sleepIdleMs: 2000 } });
   await h.api('POST', '/sharing', { address: 'https://office.example.test' });
   kira = await h.employee('Kira', 'backend', { workingDir: h.makeRepo('kira-shop'), autonomy: 'auto' });
   const made = await h.api<any>('POST', '/rent/clients', { name: 'Ana Client', employeeIds: [kira.id] });
+  anaId = made.client.id;
   const joined = await raw('POST', '/rent/join', { code: made.link.split('/r/')[1], password: 'a good password 42' });
   token = joined.body.token;
   assert.ok(token);
@@ -63,4 +67,54 @@ test('the office restarts in the middle of a client\'s turn: the end of that tur
   const finished = talk.filter((e) => e.type === 'agent.turn_finished' && /The site is up/.test(e.data.lastMessage ?? ''));
   assert.ok(finished.length >= 1);
   assert.ok(finished.every((e) => typeof e.data.rentClientId === 'string'), 'the turn is tagged as the client\'s, so the owner\'s Talk leaves it out');
+});
+
+const prompts = async (): Promise<string[]> => {
+  const s = await h.session(kira.id);
+  const file = s ? path.join(h.agentHome, 'sessions', s.id, 'fake-transcript.jsonl') : '';
+  if (!file || !fs.existsSync(file)) return [];
+  return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((r) => r.type === 'user').map((r) => String(r.message.content));
+};
+
+test('a client\'s message that lands in another conversation of Claude Code\'s carries what was said so far — and only then', async () => {
+  // (2026-12-07 on the server office: the employee was moved to another folder for the office's work between two
+  // messages of a client's, and answered "fix 1-3" about its own list with "I don't have that list".)
+  await portal('POST', `/chats/${kira.id}`, { text: 'Make me a list @@fake: say My list: 1. alpha-8181 2. beta 3. gamma@@' });
+  await said(/alpha-8181/);
+  const before = (await h.session(kira.id))?.claudeSessionId;
+  // Started again in a new conversation (as when the office moves them to another folder for its own work).
+  await h.api('POST', `/employees/${kira.id}/stop`, {}).catch(() => undefined);
+  await waitFor(async () => (await h.session(kira.id))?.status !== 'running', { label: 'Kira stopped', timeout: 20_000 });
+  await h.api('POST', `/employees/${kira.id}/start`, { resume: false });
+  await waitFor(async () => { const s = await h.session(kira.id); return s?.status === 'running' && s.claudeSessionId && s.claudeSessionId !== before ? s : null; }, { label: 'Kira in a new conversation', timeout: 20_000 });
+  await portal('POST', `/chats/${kira.id}`, { text: 'Fix 1 @@fake: say fixing-8282@@' });
+  await said(/fixing-8282/);
+  assert.notEqual((await h.session(kira.id))?.claudeSessionId, before, 'another conversation');
+  const fix = (await prompts()).find((p) => /Fix 1 @@fake/.test(p)) ?? '';
+  assert.match(fix, /Your conversation with Ana Client on the Rent portal so far/);
+  assert.match(fix, /Ana Client: Make me a list/);
+  assert.match(fix, /You: My list: 1\. alpha-8181/);
+  // The same conversation next time: nothing repeated.
+  await portal('POST', `/chats/${kira.id}`, { text: 'And 2 @@fake: say fixing-8383@@' });
+  await said(/fixing-8383/);
+  assert.doesNotMatch((await prompts()).find((p) => /And 2 @@fake/.test(p)) ?? 'missing', /so far/);
+});
+
+test('work of the office handed on at the end of a client\'s turn is the office\'s: its report does not go to the client', async () => {
+  await h.api('PATCH', `/rent/clients/${anaId}/agents/${kira.id}`, { perms: { office: true } });
+  const projectId = (await h.state()).employees.find((e) => e.id === kira.id)!.projectId!;
+  await portal('POST', `/chats/${kira.id}`, { text: 'A long one @@fake: sleep 3000; say client-answer-7171@@' });
+  await waitFor(async () => (await chat()).agent.busy, { label: 'Kira at work for Ana', timeout: 20_000 });
+  // Given a task while she answers Ana: it waits for that turn's end, and is handed on there (the Stop hook).
+  const task = await h.task({ projectId, title: 'Office work', assigneeId: kira.id, description: '@@fake: say task-report-7272@@' });
+  await said(/client-answer-7171/);
+  await waitFor(async () => (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).find((e) => e.type === 'agent.turn_finished' && /task-report-7272/.test(e.data.lastMessage ?? '')), { label: "the task's turn", timeout: 40_000 }).catch(async (e) => {
+    const ev = await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`);
+    throw new Error(`${e.message}\n${JSON.stringify((await h.getTask(task.id)).status)} ${JSON.stringify((await h.getTask(task.id)).delivery)}\n${ev.filter((x) => /turn_finished|task\.|delivered/.test(x.type)).slice(-14).map((x) => `${x.type} ${x.summary} ${String(x.data?.lastMessage ?? '').slice(0, 60)} ${x.data?.rentClientId ?? ''}`).join('\n')}`);
+  });
+  const ended = (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).filter((e) => e.type === 'agent.turn_finished' && /task-report-7272/.test(e.data.lastMessage ?? ''));
+  assert.ok(ended.every((e) => !e.data.rentClientId), "the task's turn is the office's");
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal((await chat()).lines.some((l) => /task-report-7272/.test(l.text)), false, "the task's report reached the client");
+  void task;
 });

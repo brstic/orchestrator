@@ -124,6 +124,29 @@ test('said on Telegram while she works with her tools: she reads it in that turn
   assert.equal(tg.sent.filter(textTo(ME.id, /review-only-6060/)).length, 0);
 });
 
+test('work of the office handed on at the end of a Telegram turn is not its answer: the task\'s report does not go to Telegram (2026-12-07)', async () => {
+  await waitFor(async () => (await h.session(kira.id))?.inTurn === false, { label: 'Kira between turns', timeout: 30_000 });
+  tg.message(TOKEN, ME, 'One thing @@fake: bash sleep 3; say tg-answer-9191@@');
+  await waitFor(async () => (await h.session(kira.id))?.inTurn === true, { label: 'Kira answering', timeout: 20_000 });
+  // A task for her while she answers: handed on at that turn's end (the Stop hook), in the same chain.
+  const projectId = (await h.state()).employees.find((e) => e.id === kira.id)!.projectId!;
+  await h.task({ projectId, title: 'Office work for Kira', assigneeId: kira.id, description: '@@fake: say tg-task-9292@@' });
+  await tg.waitSent(textTo(ME.id, /tg-answer-9191/), 40_000).catch(async (e) => {
+    const ev = await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`);
+    const m = (await h.state()).messages.find((x) => /One thing @@/.test(x.body));
+    throw new Error(`${String(e.message).slice(0, 200)}\nmsg: ${JSON.stringify(m?.delivery)} ${m?.channel} ${m?.chat}\n${ev.slice(-30).map((x) => `${x.ts.slice(11, 19)} ${x.type} ${String(x.data?.lastMessage ?? '').slice(0, 40)} party=${JSON.stringify(x.data?.turnParty)}`).join('\n')}`);
+  });
+  await waitFor(async () => (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).find((e) => e.type === 'agent.turn_finished' && /tg-task-9292/.test(e.data.lastMessage ?? '')), { label: "the task's turn", timeout: 40_000 });
+  await sleep(800);
+  assert.equal(tg.sent.filter(textTo(ME.id, /tg-task-9292/)).length, 0, "the task's report went to Telegram");
+  const ended = (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).filter((e) => e.type === 'agent.turn_finished');
+  assert.match(String(ended.find((e) => /tg-answer-9191/.test(e.data.lastMessage ?? ''))?.data.turnParty), /^telegram:dm:/);
+  assert.equal(ended.find((e) => /tg-task-9292/.test(e.data.lastMessage ?? ''))?.data.turnParty, null);
+  // (Stopped, so that the nudges about the unfinished task do not run into the next case.)
+  const t = (await h.state()).tasks.find((x) => x.title === 'Office work for Kira')!;
+  await h.api('POST', `/tasks/${t.id}/cancel`, {}).catch(() => h.api('PATCH', `/tasks/${t.id}`, { status: 'CANCELLED' }).catch(() => undefined));
+});
+
 test('an answer written in Markdown arrives formatted, not with its stars (2026-11-30)', async () => {
   tg.message(TOKEN, ME, 'Status? @@fake: say **Done:** the footer-bold-7171@@');
   await tg.waitSent(textTo(ME.id, /footer-bold-7171/), 40_000);

@@ -1590,6 +1590,8 @@ export class Comms {
    */
   private async noteMidTurn(employeeId: string, session: AgentSession, list: Delivery[]): Promise<void> {
     if (session.mode !== 'interactive_cli' || !session.capabilities.hooks || this.noNotes.has(session.hostId)) return;
+    // (A client's turn is theirs alone: somebody else's words wait for its end, or its answer would be theirs too.)
+    if (this.turnPartyOf(employeeId)?.startsWith('rent:')) return;
     const picked = list.filter((d) => this.saidByPerson(d));
     if (!picked.length) return;
     const held = this.notes.get(employeeId);
@@ -1669,6 +1671,12 @@ export class Comms {
     const first = this.partyOf(list[0]!);
     const batch = list.filter((d) => this.partyOf(d) === first);
     for (const d of batch) list.splice(list.indexOf(d), 1);
+    // What is handed on makes the rest of the turn its party's: the office's work handed on in a client's or a Telegram
+    // chat's turn (a task, a system message) is not their answer. (2026-12-07: a task's report went to the client who
+    // had written last.)
+    if (first === null) this.eng.rent.turnStarted(employeeId, null);
+    const firstMessage = batch.find((d) => d.ref.kind === 'message');
+    this.turnBegan(employeeId, first === null ? null : (firstMessage?.ref.id ?? null));
     for (const d of batch) {
       d.attempts++;
       d.sentAt = Date.now();
@@ -1680,11 +1688,42 @@ export class Comms {
     return batch.map((d) => d.text).join('\n\n---\n\n');
   }
 
-  /** Whose answer a delivery asks for: a client of the Rent portal, a website's visitor (`client:visitor`), or null (the office). */
+  /** Whose answer a delivery asks for (`partyOfMessage`); null: the office's (a task, Talk, a colleague, the office itself). */
   private partyOf(d: Delivery): string | null {
-    if (d.ref.kind !== 'message') return null;
-    const m = this.core.messages.get(d.ref.id);
-    return m?.channel === 'rent' && m.clientId ? (m.visitorId ? `${m.clientId}:${m.visitorId}` : m.clientId) : null;
+    return d.ref.kind === 'message' ? this.partyOfMessage(this.core.messages.get(d.ref.id)) : null;
+  }
+
+  /**
+   * Whose answer a message asks for, when it is somebody's who reads the answer elsewhere than the office: a client of
+   * the Rent portal or a website's visitor (`rent:client[:visitor]`), a Telegram chat — a private one by its person, a
+   * group by its name (`telegram:…`). One turn answers one of them (`takeForStopHook`), and its end says whose it was
+   * (`turnPartyOf`), so that an answer goes to that one only. Null: the office's.
+   */
+  partyOfMessage(m: Message | undefined): string | null {
+    if (!m) return null;
+    if (m.channel === 'rent' && m.clientId) return `rent:${m.clientId}${m.visitorId ? `:${m.visitorId}` : ''}`;
+    if (m.channel === 'telegram') return `telegram:${m.chat ? `group:${m.chat}` : `dm:${m.from.name}`}`;
+    return null;
+  }
+
+  /** Whose the turn in hand is (`partyOfMessage`), kept across a restart. */
+  private turnParty = new Map<string, string | null>();
+  turnPartyOf(employeeId: string): string | null {
+    if (!this.turnParty.size) for (const [e, p] of Object.entries(this.core.store.kvGet<Record<string, string | null>>('comms.turnParty', {}))) this.turnParty.set(e, p);
+    return this.turnParty.get(employeeId) ?? null;
+  }
+
+  /**
+   * A turn began, with this message (null: a task, a person at the keyboard, the office's own work). A turn Claude Code
+   * begins by itself when something sent off is done (`<task-notification>`) stays whoever's turn it was.
+   */
+  turnBegan(employeeId: string, messageId: string | null, prompt = ''): void {
+    if (!messageId && /^\s*<task-notification>/.test(prompt)) return;
+    const party = this.partyOfMessage(messageId ? this.core.messages.get(messageId) : undefined);
+    this.turnPartyOf(employeeId);
+    if (this.turnParty.get(employeeId) === party && this.turnParty.has(employeeId)) return;
+    this.turnParty.set(employeeId, party);
+    this.core.store.kvSet('comms.turnParty', Object.fromEntries(this.turnParty));
   }
 
   private requeue(d: Delivery): void {
@@ -1707,6 +1746,8 @@ export class Comms {
         this.core.put('message', m);
         // Handed over as the Stop hook's feedback, it goes on the turn that was ending: that turn now answers it.
         if (status === 'sent' && via === 'stop_hook') this.eng.rent.turnStarted(m.toEmployeeId, m.id);
+        // Read in the middle of a turn: the rest of that turn answers them (Telegram sends its end to them, and only to them).
+        if (status === 'confirmed' && via === 'tool_hook') this.turnBegan(m.toEmployeeId, m.id);
         if (status === 'confirmed' || status === 'sent') {
           const to = this.core.employees.get(m.toEmployeeId);
           if (status === 'confirmed') {

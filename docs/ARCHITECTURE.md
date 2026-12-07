@@ -363,3 +363,25 @@ pulled answers to English. Now:
 
 Running sessions get it with the next message (the note travels with it); the standing line comes with their next start.
 
+## Whose a turn is
+
+Several people can talk to one employee at once — the boss in *Talk*, people on Telegram (private chats and groups),
+clients on the Rent portal — and the office's own work (tasks, notes) comes in between. Each answer must go to the
+one it answers (2026-12-07; the owner: "when several people talk to the same agent … it starts mixing up whom it
+answers"). How:
+
+- **Each message has a party** (`Comms.partyOfMessage`): `rent:<client>[:<visitor>]`, `telegram:dm:<person>`,
+  `telegram:group:<name>`, else the office's (null).
+- **One turn answers one party**: what waits for a turn's end is handed on as the Stop hook's feedback only with what
+  is of the same party (`takeForStopHook`); the rest waits for the next turn. A person's words read in the middle of
+  somebody else's turn (`noteMidTurn`) are not put into a client's turn at all.
+- **Each turn knows whose it is** (`Comms.turnBegan`, kept in kv `comms.turnParty`): set by the message that began it
+  (`UserPromptSubmit`), by what the Stop hook handed on (a task or a system message: the office's), and by a person's
+  words read in the middle of it. Its end (`agent.turn_finished`) carries `turnParty`.
+- **An answer goes only to its party**: the Rent portal by `rentClientId` (as before, `rent.ts`); Telegram sends a
+  turn's end only to the chat whose turn it was (`turnEnded`).
+- **A task waits for the end of a turn** (`startTask`): starting it can move the session to the task's folder, which
+  ends the turn in hand — and its answer with it — and puts what comes next in another conversation. A turn that has
+  said nothing for ten minutes is not waited for.
+- **Another conversation gets what was said** — a client's (`recap`, `RENT.md`) and a Telegram group's (`unseen`).
+

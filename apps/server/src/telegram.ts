@@ -282,7 +282,7 @@ export class Telegram {
     const core = deps.engine.core;
     core.bus.on('event', (e: { type: string; ts?: string; employeeId: string | null; data: Record<string, unknown> }) => {
       if (e.type === 'agent.message_delivered' && e.employeeId) this.delivered(e.employeeId, e.data ?? {}, e.ts);
-      if (e.type === 'agent.turn_finished' && e.employeeId) void this.turnEnded(e.employeeId, String(e.data?.lastMessage ?? ''), e.ts);
+      if (e.type === 'agent.turn_finished' && e.employeeId) void this.turnEnded(e.employeeId, String(e.data?.lastMessage ?? ''), e.ts, e.data && 'turnParty' in e.data ? ((e.data.turnParty as string | null) ?? null) : undefined);
     });
     core.bus.on('entity', (kind: string, op: string, data: unknown) => {
       if (kind === 'question' && op === 'upsert') this.askInTurn((data as Question).id);
@@ -715,7 +715,7 @@ export class Telegram {
    * answer to "and Pink?", and the real answer, a turn later, was never sent: the owner asked five times). A turn that
    * whose end came before the message reached the session — the one whose Stop handed it over — is not its answer.
    */
-  private async turnEnded(employeeId: string, last: string, ts?: string): Promise<void> {
+  private async turnEnded(employeeId: string, last: string, ts?: string, party?: string | null): Promise<void> {
     const w = this.waiting.get(employeeId);
     const b = this.bots.get(employeeId);
     if (!w || !b) return;
@@ -723,6 +723,10 @@ export class Telegram {
     const answered = new Set<number>();
     for (const [id, p] of w.pending) {
       if (p.deliveredAt === null || end <= p.deliveredAt) continue;
+      // Only a turn that was this chat's answers it (2026-12-07: with several people writing to one employee — on
+      // Telegram, the Rent portal, Talk — and work of the office handed on in between, answers went to the wrong one).
+      // (`party` undefined: an office from before turns said whose they were.)
+      if (party !== undefined && party !== this.deps.engine.comms.partyOfMessage(this.deps.engine.core.messages.get(id))) continue;
       answered.add(p.chat);
       w.pending.delete(id);
     }
