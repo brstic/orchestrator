@@ -343,3 +343,23 @@ Not verified, because the development machine cannot do it:
 - **A notarized macOS installer.** The `.app`/`.dmg` are ad-hoc signed; this machine has no Developer ID identity, and notarization needs an Apple developer account. `pnpm package:notarize` does the whole job once you have both (`--check` lists what is missing). Its signing step — every binary inside the app, inside out, with the hardened runtime and Electron's entitlements — was verified with an ad-hoc identity (the signed app still starts and renders); the submission to Apple was not.
 
 Other limits: every desktop bundle needs a system Node 22.18+ for a local office (Electron's embedded Node is older); there is no `.rpm` or AppImage. The app's icon is the logo (`apps/desktop/electron/icons/`, made by `pnpm icons` from `docs/assets/logo.svg`): in the macOS bundle, in `Orchestrator.exe` and on every window. PostgreSQL is functionally tested (PostgreSQL 17), not load-tested, and stores the same JSON documents as SQLite rather than a normalised schema. Only Claude Code 2.1.321/2.1.322 and Agent SDK 0.3.321 were run. A few paths ran only with the scripted worker — for example priority decisions escalated to the owner and the Stop-hook nudge budget on Auto — and the UI run, broad as it is, answers the app's native confirmation dialogs in-page (a hidden window cannot click them) and does not press literally every control (for example the remaining graphics and game-mechanics settings). The office and characters are procedural geometry, not authored assets.
+
+## The language they answer in
+
+An employee answers a person in the language that person writes in (2026-12-07; the owner: "if I talk to them in
+Serbian they should answer in Serbian"). Their instructions and the office's words around a message are English, which
+pulled answers to English. Now:
+
+- each person's message is put through `chatLanguage` (`packages/contracts/src/live-words.ts`): Serbian in Latin or
+  Cyrillic letters — by its letters and by a few hundred of its words as people type them without the marks ("zasto",
+  "sredi", "brate") — else English; a message that decides nothing ("ok", "deploy") keeps what that person last wrote
+  to that employee (`personLang` in `comms.ts`, memory only). The result is `Message.lang` (absent for English);
+- `messagePrompt` adds to a Serbian message: *"(They wrote in Serbian: write your answer in Serbian, in Latin letters —
+  not in English. Code, commands, file names and quoted text stay as they are.)"* — in *Talk*, on Telegram (private
+  and groups), from a colleague; not to what an employee writes to an employee;
+- an answer of the boss's to a question, in Serbian words, says to write to them in Serbian (`answerPrompt`,
+  `answerLine`); a Rent client's message the same, by the client's language (`rent.ts`);
+- every employee's standing instructions say it once: answer a person in the language they write in.
+
+Running sessions get it with the next message (the note travels with it); the standing line comes with their next start.
+

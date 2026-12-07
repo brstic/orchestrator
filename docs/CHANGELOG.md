@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-07
+- Employees answer in the language a person writes in: a message in Serbian (Latin or Cyrillic) tells them to answer in Serbian — Talk, Telegram, Rent, answers to their questions — and their instructions say so; Serbian is recognised by far more words as typed without the marks. They kept answering the owner in English.
 - A command that reaches into the office's task files no longer goes to the owner: it is refused at once, and the employee gets the files of the tasks it names, copied to its machine with their paths (also for sessions started before `get_task_files`). The owner had been asked five times in a row, once per `ls`/`find`/`cp`.
 - Files of a task reach whoever else needs them: a reviewer gets the work's files — the author's evidence included — on their machine with the review, and anyone who may see a task gets them with the new tool `get_task_files`. Before, a project manager looking at another's screenshots dug in the office's own data folder, and every command waited for the owner (`ATTACHMENTS.md`).
 - Rent portal: the card that says how the client's turn goes speaks the client's language (Serbian or English, from their newest message), says what the employee does this moment and the step in hand, and shows files and commands as code — the same words as Telegram, now in `packages/contracts/src/live-words.ts`.
