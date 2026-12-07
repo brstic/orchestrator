@@ -21,7 +21,7 @@
  * Stop-hook delivery), and the end of that turn carries the client (`clientOfTurn`).
  */
 import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, shortId, truncate, type Employee, type OrchestratorEvent, type RentClient, type RentFence, type RentLine, type RentPerms, type RentSite, type RentVisitor, type Rental, type SaidFile, type SessionPulse } from '@orchestrator/contracts';
-import { LEAD_ROLE, matchesWords, searchWords } from '@orchestrator/contracts';
+import { LEAD_ROLE, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { Counter, SITE_DEFAULTS, SITE_LIMITS, newSiteKey, siteFrom, visitorName, visitorText } from './rent-site.ts';
@@ -59,7 +59,14 @@ const clean = (s: unknown, max: number): string =>
 export interface RentLive {
   since: string;
   steps: number;
+  /** The last steps as words (for a portal page from before 2026-12-07's second change; `trail` carries more). */
   recent: string[];
+  /** The same steps with their tool and target, to be said in the client's language (`stepWords`). */
+  trail: Array<{ text: string; tool?: string; target?: string | null }>;
+  /** The language the client writes in, in this conversation (their newest message; `chatLanguage`). */
+  lang: ChatLang;
+  /** What the employee does this moment (`AgentSession.activity`). */
+  activity: string | null;
   said: string | null;
   tokens: number | null;
   /** Claude Code's word for a long think ("deep in thought"), when it says one. */
@@ -68,9 +75,10 @@ export interface RentLive {
   trouble: boolean;
 }
 
-export function rentLive(p: SessionPulse, said: string | null): RentLive {
+export function rentLive(p: SessionPulse, said: string | null, lang: ChatLang = 'en', activity: string | null = null): RentLive {
   const phase = p.line?.phase && /^(still thinking|thinking more|thinking some more|deep in thought)$/.test(p.line.phase) ? p.line.phase : null;
-  return { since: p.since, steps: p.steps, recent: p.recent.slice(-4).map((x) => x.text), said, tokens: p.line?.tokens ?? null, phase, trouble: !!p.trouble };
+  const last = p.recent.slice(-4);
+  return { since: p.since, steps: p.steps, recent: last.map((x) => x.text), trail: last.map((x) => ({ text: x.text, ...(x.tool ? { tool: x.tool, target: x.target ?? null } : {}) })), lang, activity, said, tokens: p.line?.tokens ?? null, phase, trouble: !!p.trouble };
 }
 
 export type RentDoing = 'thinking' | 'reading' | 'writing' | 'running' | 'researching' | 'waiting';
@@ -528,6 +536,19 @@ export class Rent {
 
   // ───────────── conversations ─────────────
 
+  /** The language a client writes in, per conversation (docs/LIVE.md): set by each line they write, else read once from the kept ones. */
+  private langs = new Map<string, ChatLang>();
+  langOf(clientId: string, employeeId: string): ChatLang {
+    const key = chatKey(clientId, employeeId);
+    let lang = this.langs.get(key);
+    if (!lang) {
+      lang = 'en';
+      for (const l of this.lines(clientId, employeeId).filter((x) => x.from === 'client' && !x.visitorId).slice(-5)) lang = chatLanguage(l.text, lang);
+      this.langs.set(key, lang);
+    }
+    return lang;
+  }
+
   lines(clientId: string, employeeId: string): RentLine[] {
     return this.core.store.kvGet<RentLine[]>(chatKey(clientId, employeeId), []);
   }
@@ -536,6 +557,7 @@ export class Rent {
     const full: RentLine = { id: newId(), ts: line.ts ?? nowIso(), ...line } as RentLine;
     const key = chatKey(full.clientId, full.employeeId);
     this.core.store.kvSet(key, [...this.core.store.kvGet<RentLine[]>(key, []), full].slice(-RENT_LIMITS.lines));
+    if (full.from === 'client' && this.langs.has(key)) this.langs.set(key, chatLanguage(full.text, this.langs.get(key)!));
     this.onLine(full);
     return full;
   }
@@ -982,7 +1004,7 @@ export class Rent {
     // (`rest`: asleep — the office stopped their session to free memory, and what the client writes wakes them — or waking
     // up now. A field of its own, so that a portal page opened before it existed still reads `state` as it knows it.)
     const rest: 'asleep' | 'waking' | null = offline ? null : !s ? (this.eng.comms.waking(e.id) ? 'waking' : this.eng.sessions.asleep(e.id) ? 'asleep' : null) : s.status === 'starting' ? 'waking' : null;
-    const live = !offline && busy && s?.pulse && clientId && this.clientOfTurn(e.id) === clientId && !this.visitorOfTurn(e.id) ? rentLive(s.pulse, s.saying ?? null) : null;
+    const live = !offline && busy && s?.pulse && clientId && this.clientOfTurn(e.id) === clientId && !this.visitorOfTurn(e.id) ? rentLive(s.pulse, s.saying ?? null, this.langOf(clientId, e.id), s.activity) : null;
     return { id: e.id, name: e.name, title: e.title, appearance: e.appearance, state: offline ? 'away' : state, busy: !offline && busy, files: rental.perms.files, since: rental.since, offline, doing: !offline && s ? (DOING[s.activity] ?? (busy ? 'thinking' : null)) : null, rest, live };
   }
 

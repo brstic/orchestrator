@@ -238,12 +238,15 @@ test('two clients, one employee: each has their own conversation — the answer 
 });
 
 test('while their own turn goes, the client sees how — since when, the steps, the tokens — not the employee\'s thoughts, and nothing of the office\'s turns (docs/LIVE.md)', async () => {
-  await portal('POST', `/chats/${kira.id}`, { text: 'Check the shop @@fake: think The office rule here is secret-thought-5151.; bash true; spin 95 2100 deep in thought; sleep 6000; say live-done-5252@@' });
+  await portal('POST', `/chats/${kira.id}`, { text: 'Proveri prodavnicu, šta ne radi @@fake: think The office rule here is secret-thought-5151.; bash true; spin 95 2100 deep in thought; sleep 6000; say live-done-5252@@' });
   const live = await waitFor(async () => {
     const a = (await portal('GET', `/chats/${kira.id}`)).body.agent;
     return a?.live?.steps >= 1 && a.live.tokens ? a.live : null;
   }, { label: 'how the turn goes', timeout: 30_000 });
   assert.deepEqual([live.recent, live.tokens, live.phase, live.trouble, typeof live.since], [['scripted by test'], 2100, 'deep in thought', false, 'string']);
+  // In the language she writes in, with each step's tool and target, so the portal says it in Serbian ("Pokreće `true`").
+  assert.deepEqual([live.lang, live.trail], ['sr', [{ text: 'scripted by test', tool: 'Bash', target: 'true' }]]);
+  assert.equal(typeof live.activity, 'string');
   assert.ok(!JSON.stringify(live).includes('secret-thought-5151'), 'a thought reached the client');
   // The owner sees the thought (it is the office's).
   assert.match((await h.session(kira.id))?.pulse?.thought ?? '', /secret-thought-5151/);

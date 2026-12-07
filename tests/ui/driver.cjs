@@ -3315,11 +3315,12 @@ async function scenario() {
       await gjs(`document.querySelector('[data-rent-join]').click()`);
       await gwait(`!!document.querySelector('[data-rent-box]') && location.pathname === '/rent'`, 15000);
       await gshot('rent-portal-hello');
-      await gset('[data-rent-box]', 'Hi Quinn, can you check the docs folder for me? @@fake: think Office note: rent-thought-6262.; bash true; spin 70 1800 still thinking; sleep 4000; say Sure, Ana. **Found two guides** in the docs folder:\n\n- GUIDE.md — the steps\n- README.md — the overview\n\nWant me to summarise them?@@');
+      await gset('[data-rent-box]', 'Ćao Quinn, možeš li da pogledaš docs folder? @@fake: think Office note: rent-thought-6262.; bash true; spin 70 1800 still thinking; sleep 4000; say Sure, Ana. **Found two guides** in the docs folder:\n\n- GUIDE.md — the steps\n- README.md — the overview\n\nWant me to summarise them?@@');
       await gjs(`document.querySelector('[data-rent-send]').click()`);
       await gwait(`!!document.querySelector('[data-rent-typing]')`, 10000);
       // While it is theirs, how the turn goes: a clock, the steps, the tokens — not the employee's thoughts (docs/LIVE.md).
-      await gwait(`(() => { const c = document.querySelector('[data-rent-live]'); return !!c && !!c.querySelector('[data-live-steps] li') && /1\.8k tokens written/.test(c.textContent) && /still thinking/.test(c.textContent) && /\\d+ s/.test(c.querySelector('[data-live-time]').textContent); })()`, 20000);
+      // In the language she writes in: the card's words and the known steps in Serbian.
+      await gwait(`(() => { const c = document.querySelector('[data-rent-live]'); return !!c && c.dataset.liveLang === 'sr' && /Pokreće true/.test(c.querySelector('[data-live-steps] li')?.textContent || '') && !!c.querySelector('[data-live-steps] li code') && /1,8k napisanih tokena/.test(c.textContent) && /i dalje razmišlja/.test(c.textContent) && /Razmišlja/.test(c.querySelector('[data-live-doing]').textContent) && /\\d+ s/.test(c.querySelector('[data-live-time]').textContent); })()`, 20000);
       if (await gjs(`document.querySelector('[data-rent-live]').textContent.includes('rent-thought-6262')`)) throw new Error('a thought of the employee reached the client');
       await gshot('rent-portal-live');
       await gwait(`[...document.querySelectorAll('[data-rent-line="agent"]')].some((b) => /Found two guides/.test(b.textContent))`, 40000);

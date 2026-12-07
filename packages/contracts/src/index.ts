@@ -10,3 +10,4 @@ export * from './outside.ts';
 export * from './search.ts';
 export * from './talk.ts';
 export * from './release.ts';
+export * from './live-words.ts';

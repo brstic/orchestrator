@@ -11,7 +11,7 @@
  * `orch.rent-token`). The office answers nothing else to it.
  */
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { matchesWords, searchWords, snippetOf, type Appearance, type RentLine, type SaidFile } from '@orchestrator/contracts';
+import { LIVE_WORDS, kiloOf, matchesWords, searchWords, snippetOf, stepWords, stepsNow, tookFor, type Appearance, type ChatLang, type RentLine, type SaidFile } from '@orchestrator/contracts';
 import { Avatar, Markdown } from '@orchestrator/ui';
 import { serverBase } from '../lib/api.ts';
 import { Marked, useFoundMarks, useSettled } from '../lib/found.tsx';
@@ -93,25 +93,36 @@ interface Live {
   since: string;
   steps: number;
   recent: string[];
+  /** The steps with their tool and target; the client's language; what they do this moment (absent from an older office). */
+  trail?: LiveStep[];
+  lang?: ChatLang;
+  activity?: string | null;
   said: string | null;
   tokens: number | null;
   phase: string | null;
   trouble: boolean;
 }
-
-/** "8 s", "2 min 05 s", "1 h 12 min". */
-function tookFor(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s} s`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
-  return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min`;
+interface LiveStep {
+  text: string;
+  tool?: string;
+  target?: string | null;
 }
-const tokensWord = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n));
+
+/** A step in the client's language: a known tool's word and its file or command as code, else as the step said it. */
+function LiveStepWords({ step, lang }: { step: LiveStep; lang: ChatLang }) {
+  const w = stepWords(step, lang);
+  if (!w) return <>{step.text}</>;
+  return (
+    <>
+      {w.verb} {w.quoted ? <q>{w.target}</q> : <code className="rp-live-code">{w.target}</code>}
+    </>
+  );
+}
 
 /**
- * Under the client's message while the employee works on it: for how long (a clock that runs), what they wrote
- * meanwhile, their last steps, and the tokens they have written — so a long think is not three dots for minutes
- * (docs/LIVE.md).
+ * Under the client's message while the employee works on it, in the language the client writes in (docs/LIVE.md): what
+ * they do (a clock that runs beside it), the step in hand, what they wrote meanwhile, the steps done, the tokens they
+ * have written — so a long think is not three dots for minutes. Not their thoughts.
  */
 function LiveCard({ live, name, word }: { live: Live; name: string; word: string | null }) {
   const [now, setNow] = useState(() => Date.now());
@@ -119,32 +130,43 @@ function LiveCard({ live, name, word }: { live: Live; name: string; word: string
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
-  const facts = [live.steps ? `${live.steps} ${live.steps === 1 ? 'step' : 'steps'}` : '', live.tokens ? `${tokensWord(live.tokens)} tokens written` : '', live.phase ?? ''].filter(Boolean);
+  const lang: ChatLang = live.lang ?? 'en';
+  const W = LIVE_WORDS[lang];
+  const trail: LiveStep[] = live.trail ?? live.recent.map((text) => ({ text }));
+  const { inHand, done } = stepsNow(trail, live.activity ?? null);
+  // (A step in hand says what they do itself; else the activity in words — "Thinking", "Waiting for approval".)
+  const doing = inHand ? W.workingOnIt : live.activity && W.doing[live.activity] ? W.doing[live.activity]! : word && !live.lang ? word[0]!.toUpperCase() + word.slice(1) : W.workingOnIt;
+  const facts = [live.steps ? W.steps(live.steps) : '', live.tokens ? W.written(kiloOf(live.tokens, lang)) : '', live.phase ? (W.phase[live.phase] ?? live.phase) : ''].filter(Boolean);
   return (
-    <div className="rp-bubble rp-bubble-agent rp-live" aria-label={`${name} is working on it`} data-rent-typing data-rent-live>
+    <div className="rp-bubble rp-bubble-agent rp-live" aria-label={`${name} is working on it`} data-rent-typing data-rent-live data-live-lang={lang}>
       <div className="rp-live-head">
         <span className="rp-typing" aria-hidden>
           <i />
           <i />
           <i />
         </span>
-        <b>{word ? word[0]!.toUpperCase() + word.slice(1) : 'Working on it'}</b>
+        <b data-live-doing>{doing}</b>
         <span className="rp-live-time" data-live-time>
           {tookFor(now - Date.parse(live.since))}
         </span>
       </div>
+      {inHand && (
+        <div className="rp-live-hand" data-live-now>
+          <LiveStepWords step={inHand} lang={lang} />
+        </div>
+      )}
       {live.said && <p className="rp-live-said">{live.said}</p>}
-      {live.recent.length > 0 && (
+      {done.length > 0 && (
         <ol className="rp-live-steps" data-live-steps>
-          {live.recent.map((step, i) => (
-            <li key={`${i}-${step}`} className={i === live.recent.length - 1 ? 'rp-live-now' : ''}>
-              {step}
+          {done.slice(-3).map((step, i) => (
+            <li key={`${i}-${step.text}`}>
+              <LiveStepWords step={step} lang={lang} />
             </li>
           ))}
         </ol>
       )}
       {facts.length > 0 && <span className="rp-live-facts">{facts.join(' · ')}</span>}
-      {live.trouble && <span className="rp-live-trouble">The AI service is slow to answer right now — {name} keeps trying. Nothing for you to do.</span>}
+      {live.trouble && <span className="rp-live-trouble">{W.slow(name)}</span>}
     </div>
   );
 }

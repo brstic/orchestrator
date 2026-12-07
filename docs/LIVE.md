@@ -73,12 +73,23 @@ owner, or the end of the session.
   23 s and saw nothing until the answer — hence 3 s and what they do this moment — then asked for a nicer look in the
   language they write in.)
 - **Rent portal** (`RentPortal.tsx`, `LiveCard`): while the turn in hand is **the client's own**, the dots under their
-  message become a card — a clock that runs, what the employee wrote meanwhile (`saying`), the last four steps (the
-  newest marked), "14 steps · 8.2k tokens written · deep in thought", and when the API is failing "The AI service is slow
-  to answer right now — Kira keeps trying. Nothing for you to do." (`rentLive` in `rent.ts`, `agent.live` in
-  `GET /rent/api/me` and `/rent/api/chats/:id`). **Not the employee's thoughts** — they reason over the office's
-  instructions too — and not the API's own words (they can name the office's account and its limits). The office's own
-  turns show only that the employee works, as before. A website's visitors (`EMBED.md`) keep the dots.
+  message become a card, **in the language the client writes in** — the same rule and words as Telegram
+  (`packages/contracts/src/live-words.ts`), set per conversation by the client's newest message (`langOf` in `rent.ts`):
+  ```
+  ● ● ●  Razmišlja                         1 min 23 s     ← what they do (or "Radi na tome" while a tool runs)
+  ▸ Pokreće npm test                                      ← the step in hand, the command as code
+  Found it, fixing it.                                    ← what they wrote meanwhile (`saying`), as written
+  ✓ Čita src/login.ts
+  ✓ Menja src/validate.ts
+  4 koraka · 8,2k napisanih tokena · i dalje razmišlja
+  AI servis trenutno sporo odgovara — Kira pokušava ponovo. Ne moraš ništa da radiš.   ← only when it fails
+  ```
+  The server sends `agent.live` (`rentLive` in `rent.ts`, in `GET /rent/api/me` and `/rent/api/chats/:id`): the clock,
+  the counts, `trail` (the last four steps with their tool and target), `lang`, `activity`, `saying`, the phase of a
+  long think and `trouble: true`. **Not the employee's thoughts** — they reason over the office's instructions too — and
+  not the API's own words (they can name the office's account and its limits); no colleague's name either (what they
+  wait for is said as "Čeka", not for whom). The office's own turns show only that the employee works, as before. A
+  website's visitors (`EMBED.md`) keep the dots. (`recent`, the steps as words, stays for a portal page opened before.)
 
 ## Who sees it
 
@@ -93,9 +104,9 @@ was sent another member's employee's `saying` as it was). A visitor gets neither
 - `packages/execution/src/host.ts` — `lastWordsIn`, `readLastWords`; `test/last-said.test.ts`.
 - `packages/integrations/src/hooks.ts` — `stepOf`, `step` and `thought` of a `PreToolUse`; `test/integrations.test.ts`.
 - `hook-receiver.ts` (the pulse through a turn), `registry.ts` (`pulseOnScreen`), `rent.ts` (`rentLive`),
-  `apps/server/src/telegram.ts` (`progress`, `endProgress`), `telegram-progress.ts` (`chatLanguage`, `progressHtml`; `test/telegram-progress.test.ts`), `access.ts` (`sessionFor`).
+  `apps/server/src/telegram.ts` (`progress`, `endProgress`), `telegram-progress.ts` (`progressHtml`; `test/telegram-progress.test.ts`), `packages/contracts/src/live-words.ts` (`chatLanguage`, `LIVE_WORDS`, `stepWords`, `stepsNow` — shared by Telegram and the Rent portal), `access.ts` (`sessionFor`).
 - `apps/server/test/access.test.ts` — who is sent what; `tests/e2e/59-telegram.test.ts` — the message on Telegram,
-  edited and taken away, none for a quick answer; `tests/e2e/60-rent.test.ts` — the client's own turn, never a thought,
+  edited and taken away, none for a quick answer; `tests/e2e/60-rent.test.ts` — the client's own turn, in her language, never a thought,
   nothing of the office's turns; UI steps *a long turn in Talk…* and *Rent: …* (`rent-portal-live.png`).
 - The scripted worker (`tests/fixtures/fake-claude.mjs`) has `think <text>` (a thinking block in its transcript) and
   `spin <seconds> <tokens> [phase]` (a working line drawn as Claude Code draws it) for these tests.
