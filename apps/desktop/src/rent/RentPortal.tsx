@@ -913,8 +913,10 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
     const el = box.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
-  }, [text]);
+    el.style.height = `${Math.min(Math.ceil(el.scrollHeight), 180)}px`;
+    // (A scroll bar only once it is as tall as it gets: a pixel of rounding showed one in an empty box on a phone.)
+    el.style.overflowY = el.scrollHeight > 180 ? 'auto' : 'hidden';
+  }, [text, goalMode]);
 
   const upload = async (file: File) => {
     const key = `${file.name}-${file.size}-${Math.random()}`;
@@ -1110,7 +1112,7 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
           </button>
         </div>
       )}
-      <div className={`rp-chat-body ${show3d && stageOn ? 'rp-with-stage' : ''} ${typing ? 'rp-typing' : ''}`}>
+      <div className={`rp-chat-body ${show3d && stageOn ? 'rp-with-stage' : ''} ${typing ? 'rp-writing' : ''}`}>
       {show3d && stageOn && (
         <aside className="rp-stage" data-rent-stage={mood}>
           <Quiet fallback={<div className="rp-stage-canvas rp-stage-wait"><Avatar appearance={live.appearance} size={64} /></div>}>

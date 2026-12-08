@@ -527,6 +527,7 @@
 .rp-lines {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
@@ -537,7 +538,7 @@
   padding: 22px 22px 12px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
 }
 .rp-hello {
   margin: 8vh auto 24px;
@@ -580,7 +581,7 @@
   gap: 8px;
 }
 .rp-row-first {
-  margin-top: 10px;
+  margin-top: 14px;
 }
 .rp-row-me {
   justify-content: flex-end;
@@ -1175,8 +1176,8 @@
 }
 .rp-stage-card {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: max-content 1fr;
+  gap: 12px 28px;
   margin: 0 18px 18px;
   padding: 14px 16px;
   border: 1px solid var(--line);
@@ -1189,6 +1190,8 @@
   line-height: 1.3;
 }
 .rp-stage-card small {
+  white-space: nowrap;
+  margin-bottom: 3px;
   color: var(--faint);
   font-size: 11.5px;
   text-transform: uppercase;
@@ -1374,7 +1377,7 @@
     height: 132px;
   }
   /* Writing: the desk steps aside, the conversation and the box get the screen the keyboard leaves. */
-  .rp-typing .rp-stage {
+  .rp-writing .rp-stage {
     display: none;
   }
   .rp-lines {
@@ -1570,10 +1573,14 @@
 /* A goal (docs/RENT.md, "A goal"): the strip over the conversation while it stands (and a while after it ended), the
    button by the box, the client's line that gave it, and the office's note on how it ended. */
 .rp-goal {
+  /* In line with the conversation under it (.rp-lines-in: 820px less its 22px sides). */
+  box-sizing: border-box;
+  width: calc(100% - 44px);
+  max-width: 776px;
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 10px 16px 0;
+  margin: 14px auto 6px;
   padding: 10px 12px;
   border: 1px solid rgba(255, 209, 102, 0.35);
   border-radius: 14px;
@@ -1697,8 +1704,19 @@
   max-width: min(560px, 92%);
   text-align: left;
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .rp-goal {
-    margin: 8px 10px 0;
+    width: calc(100% - 24px);
+    margin: 10px auto 4px;
+    padding: 8px 10px;
+    gap: 10px;
   }
+  .rp-goal-text b {
+    font-size: 13.5px;
+  }
+}
+/* What scrolls up under the goal's strip fades out instead of being cut at its edge. */
+.rp-goal + .rp-lines {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px);
 }
