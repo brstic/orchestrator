@@ -24,6 +24,7 @@ import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, sho
 import { LEAD_ROLE, answerInLanguage, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
+import { GOAL_RULES } from './goals.ts';
 import { Counter, SITE_DEFAULTS, SITE_LIMITS, newSiteKey, siteFrom, visitorName, visitorText } from './rent-site.ts';
 
 const KV = 'rent.clients';
@@ -83,6 +84,9 @@ export function rentLive(p: SessionPulse, said: string | null, lang: ChatLang = 
 
 export type RentDoing = 'thinking' | 'reading' | 'writing' | 'running' | 'researching' | 'waiting';
 const DOING: Record<string, RentDoing> = { thinking: 'thinking', planning: 'thinking', reviewing: 'reading', reading: 'reading', coding: 'writing', debugging: 'writing', testing: 'running', running_command: 'running', waiting_command: 'running', researching: 'researching', delegating: 'thinking', needs_approval: 'waiting', waiting_answer: 'waiting', blocked: 'waiting' };
+
+/** A goal as the client sees it: their own, or only that somebody else's stands. */
+export type RentGoalView = { condition: string; status: 'active' | 'met' | 'stopped'; turns: number; setAt: string; endedAt: string | null } | { other: true };
 
 export const RENT_LIMITS = { name: 60, company: 80, note: 2000, text: 8000, lines: 3000, clients: 500, agents: 20, clientsPerEmployee: 20 };
 
@@ -375,6 +379,7 @@ export class Rent {
     client.rentals = client.rentals.filter((r) => r.employeeId !== employeeId);
     if (client.rentals.length === before) throw new EngineError('that employee is not rented to this client', 404);
     this.save();
+    this.endGoalsOf(client, [employeeId], 'the rental ended');
     this.core.audit(actor, 'rent.released', id, { client: client.name, employee: this.core.employees.get(employeeId)?.name });
     this.changed(client, [employeeId, ...client.rentals.map((r) => r.employeeId)]);
     return client;
@@ -387,6 +392,7 @@ export class Rent {
     const ids = client.rentals.map((r) => r.employeeId);
     client.revokedAt = nowIso();
     this.save();
+    this.endGoalsOf(client, ids, 'the client was let go');
     this.core.audit(actor, 'rent.client_revoked', id, { name: client.name });
     this.changed(client, ids);
     return client;
@@ -550,7 +556,9 @@ export class Rent {
     const key = chatKey(client.id, employee.id);
     const now = this.core.runningSessionOf(employee.id)?.claudeSessionId ?? null;
     if (now && this.heardIn.get(key) === now) return '';
-    const earlier = this.lines(client.id, employee.id).filter((l) => l.from !== 'note' && (l.text.trim() || l.files?.length)).slice(-8);
+    // (Not what has not reached them yet: that comes to them as it is, in the same hand-over.)
+    const waiting = (l: RentLine) => !!l.messageId && ['queued', 'failed'].includes(this.core.messages.get(l.messageId)?.delivery.status ?? '');
+    const earlier = this.lines(client.id, employee.id).filter((l) => l.from !== 'note' && (l.text.trim() || l.files?.length) && !waiting(l)).slice(-8);
     if (!earlier.length) return '';
     let budget = 9000;
     const said: string[] = [];
@@ -590,7 +598,7 @@ export class Rent {
   }
 
   /** The body the employee is given: who writes, what, and how to answer — the client sees only the reply. */
-  private body(client: RentClient, employee: Employee, rental: Rental, text: string): string {
+  private body(client: RentClient, employee: Employee, rental: Rental, text: string, goal = false): string {
     const peers = rental.perms.teamwork ? this.agentsOf(client).filter((e) => e.id !== employee.id && !!this.rentalBy(client.id, e.id)?.perms.teamwork) : [];
     // Others rent them too: each client's conversation is that client's.
     const others = this.rentalsOf(employee.id).filter((r) => r.client.id !== client.id).map((r) => r.client.name);
@@ -600,8 +608,9 @@ export class Rent {
     const can = [eff.commands ? null : 'run no commands', eff.edit ? null : 'change no files', eff.web ? null : 'use no web'].filter(Boolean);
     return [
       ...[this.recap(client, employee)].filter(Boolean),
-      `On the Rent portal, ${who} writes — a client of the office who rents you:`,
+      goal ? `On the Rent portal, ${who} — a client of the office who rents you — gives you a goal, to work on until it fully holds:` : `On the Rent portal, ${who} writes — a client of the office who rents you:`,
       text,
+      ...(goal ? ['', GOAL_RULES(null, client.name)] : []),
       // (In the language they write in: the words around theirs are English — docs/LIVE.md, docs/RENT.md.)
       ...[answerInLanguage(chatLanguage(text, this.langOf(client.id, employee.id)), client.name)].filter(Boolean),
       '',
@@ -627,7 +636,7 @@ export class Rent {
    * A client writes to an employee they rent. Their session is brought in if nobody is at the desk. The line stands in
    * the conversation whatever happens next; when it cannot be handed over, the office says so under it.
    */
-  async say(clientId: string, employeeId: string, text: unknown, fileIds: string[], by: string): Promise<RentLine> {
+  async say(clientId: string, employeeId: string, text: unknown, fileIds: string[], by: string, opts: { goal?: boolean } = {}): Promise<RentLine> {
     const client = this.active(clientId);
     if (!client) throw new EngineError('this client is no longer a client of the office', 403);
     const rental = client.rentals.find((r) => r.employeeId === employeeId);
@@ -639,8 +648,8 @@ export class Rent {
     // Their machine is not connected (a member's own computer that is off): the words wait, and they get them when it is back.
     if (employee.hostId && !this.core.agents.isOnline(employee.hostId) && !this.core.runningSessionOf(employee.id)) {
       if (fileIds.length) throw new EngineError(`${employee.name} is away (their computer is not connected): send the files when they are back.`);
-      const message = this.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: `${client.name} (a client who rents you)` }, toEmployeeId: employee.id, body: this.body(client, employee, rental, words), said: words, channel: 'rent', clientId });
-      const line = this.add({ clientId, employeeId, from: 'client', text: words, messageId: message.id });
+      const message = this.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: `${client.name} (a client who rents you)` }, toEmployeeId: employee.id, body: this.body(client, employee, rental, words, opts.goal), said: words, channel: 'rent', clientId });
+      const line = this.add({ clientId, employeeId, from: 'client', text: words, messageId: message.id, ...(opts.goal ? { goal: 'set' as const } : {}) });
       this.add({ clientId, employeeId, from: 'note', text: `${employee.name} is away right now. They get this as soon as they are back.` });
       return line;
     }
@@ -655,7 +664,7 @@ export class Rent {
               (e: Error) => e.message,
             );
       if (why) {
-        const line = this.add({ clientId, employeeId, from: 'client', text: words });
+        const line = this.add({ clientId, employeeId, from: 'client', text: words, ...(opts.goal ? { goal: 'set' as const } : {}) });
         this.add({ clientId, employeeId, from: 'note', text: `${employee.name} cannot start right now. The office has been told; try again a little later.` });
         this.core.log('warn', `rent: ${employee.name} could not start for ${client.name}: ${why}`);
         this.eng.comms.notify({ kind: 'info', severity: 'warning', title: `${employee.name} could not start for ${client.name}`, body: `A message from ${client.name} on the Rent portal is waiting: ${why}`, employeeId: employee.id });
@@ -667,13 +676,95 @@ export class Rent {
     const message = this.eng.comms.sendMessage({
       from: { kind: 'owner', id: null, name: `${client.name} (a client who rents you)` },
       toEmployeeId: employee.id,
-      body: this.body(client, employee, rental, said) + (sent.lines.length ? `\n\nFiles that go with this — open ${sent.lines.length === 1 ? 'it' : 'each'} with the Read tool before you answer:\n${sent.lines.join('\n')}` : ''),
+      body: this.body(client, employee, rental, said, opts.goal) + (sent.lines.length ? `\n\nFiles that go with this — open ${sent.lines.length === 1 ? 'it' : 'each'} with the Read tool before you answer:\n${sent.lines.join('\n')}` : ''),
       files: sent.files,
       said,
       channel: 'rent',
       clientId,
     });
-    return this.add({ clientId, employeeId, from: 'client', text: words, messageId: message.id, ...(sent.files.length ? { files: sent.files } : {}) });
+    return this.add({ clientId, employeeId, from: 'client', text: words, messageId: message.id, ...(sent.files.length ? { files: sent.files } : {}), ...(opts.goal ? { goal: 'set' as const } : {}) });
+  }
+
+  // ───────────── a client's goal (docs/RENT.md, "A goal") ─────────────
+
+  /**
+   * A client gives an employee they rent a goal: what has to be true when the work is done. It is the office's goal
+   * (`goals.ts`) with the client as who gave it, and it is handed over as the client's line — so the turn it begins,
+   * and every turn it sends the employee on, is the client's.
+   */
+  async setGoal(clientId: string, employeeId: string, condition: unknown): Promise<RentLine> {
+    const client = this.active(clientId);
+    if (!client) throw new EngineError('this client is no longer a client of the office', 403);
+    if (client.site) throw new EngineError('a website does not give goals', 403);
+    if (!this.rentalBy(clientId, employeeId)) throw new EngineError('no such employee', 404);
+    const words = String(condition ?? '').replace(/\r\n/g, '\n').trim().slice(0, RENT_LIMITS.text);
+    this.eng.goals.set(employeeId, { condition: words }, { kind: 'client', id: client.id, name: client.name });
+    return this.say(clientId, employeeId, words, [], `client:${client.id}`, { goal: true });
+  }
+
+  /** The client stops their goal. Nothing else of the employee's work is stopped: the turn in hand ends as it would. */
+  clearGoal(clientId: string, employeeId: string): void {
+    const client = this.active(clientId);
+    if (!client) throw new EngineError('this client is no longer a client of the office', 403);
+    if (!this.rentalBy(clientId, employeeId)) throw new EngineError('no such employee', 404);
+    const g = this.core.employees.get(employeeId)?.goal;
+    if (!g || g.status !== 'active' || g.setBy.kind !== 'client' || g.setBy.id !== clientId) throw new EngineError('There is no goal of yours to stop.', 409);
+    this.eng.goals.clear(employeeId, { kind: 'client', id: client.id, name: client.name }, 'stopped');
+  }
+
+  /** How a client's goal ended, said in their conversation (`goals.ts` calls this). */
+  goalEnded(clientId: string, employeeId: string, status: 'met' | 'stopped', outcome: string): void {
+    const client = this.get(clientId);
+    const e = this.core.employees.get(employeeId);
+    if (!client || !e) return;
+    const why = /^stopped by /.test(outcome) ? 'You stopped it.' : /^cleared by /.test(outcome) ? 'The office stopped it.' : /^no progress/.test(outcome) ? `${e.name} made no progress for three turns in a row, so the office stopped sending them on. Write to them, or give the goal again with what is missing.` : /times and it still did not hold/.test(outcome) ? `${e.name} worked a hundred turns on it and it still did not hold, so the office stopped. Write to them about where it stands.` : /no longer rents|rental ended|let go/.test(outcome) ? '' : outcome;
+    const text = status === 'met' ? `Goal reached. ${e.name}: ${outcome}` : `The goal stopped. ${why}`.trim();
+    if (!this.active(clientId) || !this.rentalBy(clientId, employeeId)) return;
+    // Said in the middle of the client's turn (goal_met is a tool call): the note follows what that turn ends with.
+    const key = chatKey(clientId, employeeId);
+    if (this.clientOfTurn(employeeId) === clientId && this.core.runningSessionOf(employeeId)?.inTurn === true) {
+      this.goalNotes.set(key, { text, goal: status });
+      setTimeout(() => this.flushGoalNote(clientId, employeeId), 120_000).unref?.();
+      return;
+    }
+    this.add({ clientId, employeeId, from: 'note', text, goal: status });
+  }
+
+  /** A goal's end said during the turn, waiting for that turn's end (`goalEnded`). */
+  private goalNotes = new Map<string, { text: string; goal: 'met' | 'stopped' }>();
+  private flushGoalNote(clientId: string, employeeId: string, ts?: string): void {
+    const key = chatKey(clientId, employeeId);
+    const n = this.goalNotes.get(key);
+    if (!n) return;
+    this.goalNotes.delete(key);
+    this.add({ clientId, employeeId, from: 'note', text: n.text, goal: n.goal, ...(ts ? { ts } : {}) });
+  }
+
+  /** The turn the goal sends them on in is the client's (an answer to them, `onEvent`), whatever was handed on before. */
+  goalTurn(employeeId: string, clientId: string): void {
+    if (this.turns.get(employeeId) !== clientId) {
+      this.turns.set(employeeId, clientId);
+      this.keepTurns();
+    }
+    this.eng.comms.turnIs(employeeId, `rent:${clientId}`);
+  }
+
+  /** The client's goals on these employees end with the rental. */
+  private endGoalsOf(client: RentClient, employeeIds: string[], why: string): void {
+    for (const id of employeeIds) {
+      const g = this.core.employees.get(id)?.goal;
+      if (g?.status === 'active' && g.setBy.kind === 'client' && g.setBy.id === client.id) this.eng.goals.clear(id, { kind: 'owner', id: null, name: 'the office' }, why);
+    }
+  }
+
+  /** What the client is shown of the employee's goal: their own (and for two hours after it ended), or that another stands. */
+  goalView(e: Employee, clientId: string): RentGoalView | null {
+    const g = e.goal;
+    if (!g) return null;
+    const mine = g.setBy.kind === 'client' && g.setBy.id === clientId;
+    if (!mine) return g.status === 'active' && g.setBy.kind !== 'employee' ? { other: true } : null;
+    if (g.status !== 'active' && (!g.endedAt || Date.now() - Date.parse(g.endedAt) > 2 * 3_600_000)) return null;
+    return { condition: g.condition, status: g.status, turns: g.turns, setAt: g.setAt, endedAt: g.endedAt };
   }
 
   /**
@@ -1011,7 +1102,8 @@ export class Rent {
       }
       if (text) this.add({ clientId, employeeId: e.employeeId, from: 'agent', text, ts: e.ts });
       // Nothing written back: the client is still told that the employee is done, rather than waiting on dots.
-      else this.add({ clientId, employeeId: e.employeeId, from: 'note', text: `${this.core.employees.get(e.employeeId)?.name ?? 'They'} finished without writing anything back. Ask again if you need an answer.`, ts: e.ts });
+      else if (!this.goalNotes.has(chatKey(clientId, e.employeeId))) this.add({ clientId, employeeId: e.employeeId, from: 'note', text: `${this.core.employees.get(e.employeeId)?.name ?? 'They'} finished without writing anything back. Ask again if you need an answer.`, ts: e.ts });
+      this.flushGoalNote(clientId, e.employeeId, e.ts);
     } else if (e.type === 'agent.file_given' && e.data.file && !e.data.taskId) {
       const file = e.data.file as SaidFile;
       this.add({ clientId, employeeId: e.employeeId, from: 'agent', text: typeof e.data.caption === 'string' ? e.data.caption : '', files: [file], ts: e.ts });
@@ -1031,7 +1123,7 @@ export class Rent {
    * What the client is told about an employee they rent: who they are and what they are doing — nothing of the office.
    * `clientId`: the client asking; while the turn in hand is theirs, how it goes (`live`, docs/LIVE.md).
    */
-  agentView(e: Employee, rental: Rental, clientId?: string): { id: string; name: string; title: string; appearance: Employee['appearance']; state: string; busy: boolean; files: boolean; since: string; offline: boolean; doing: RentDoing | null; rest: 'asleep' | 'waking' | null; live: RentLive | null } {
+  agentView(e: Employee, rental: Rental, clientId?: string): { id: string; name: string; title: string; appearance: Employee['appearance']; state: string; busy: boolean; files: boolean; since: string; offline: boolean; doing: RentDoing | null; rest: 'asleep' | 'waking' | null; live: RentLive | null; goal: RentGoalView | null } {
     const s = this.core.runningSessionOf(e.id);
     // (Their machine not connected: a member's own computer that is off. They are away until it is back.)
     const offline = !!e.hostId && !this.core.agents.isOnline(e.hostId);
@@ -1041,7 +1133,7 @@ export class Rent {
     // up now. A field of its own, so that a portal page opened before it existed still reads `state` as it knows it.)
     const rest: 'asleep' | 'waking' | null = offline ? null : !s ? (this.eng.comms.waking(e.id) ? 'waking' : this.eng.sessions.asleep(e.id) ? 'asleep' : null) : s.status === 'starting' ? 'waking' : null;
     const live = !offline && busy && s?.pulse && clientId && this.clientOfTurn(e.id) === clientId && !this.visitorOfTurn(e.id) ? rentLive(s.pulse, s.saying ?? null, this.langOf(clientId, e.id), s.activity) : null;
-    return { id: e.id, name: e.name, title: e.title, appearance: e.appearance, state: offline ? 'away' : state, busy: !offline && busy, files: rental.perms.files, since: rental.since, offline, doing: !offline && s ? (DOING[s.activity] ?? (busy ? 'thinking' : null)) : null, rest, live };
+    return { id: e.id, name: e.name, title: e.title, appearance: e.appearance, state: offline ? 'away' : state, busy: !offline && busy, files: rental.perms.files, since: rental.since, offline, doing: !offline && s ? (DOING[s.activity] ?? (busy ? 'thinking' : null)) : null, rest, live, goal: clientId && !this.get(clientId)?.site ? this.goalView(e, clientId) : null };
   }
 
   /**

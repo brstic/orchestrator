@@ -9,7 +9,7 @@
  *   GET  /rent                the portal
  *   GET  /rent/join/:code     whose the link is: the office, the client's name, whom they rent (nothing is used up)
  *   POST /rent/join           the link and a password of their choosing → a session (the link is used up)
- *   /rent/api/…               with that session: me, the conversations, sending, files, their password, signing out
+ *   /rent/api/…               with that session: me, the conversations, sending, files, a goal, their password, signing out
  *
  * The owner's side — making a client and a link, renting and releasing employees, what each may do, reading the
  * conversations — is under `/api/rent` (`ownerRoutes`), which needs an owner like every route not given to members.
@@ -228,6 +228,17 @@ export class RentDoor {
           const files = Array.isArray(b.files) ? b.files.map(String).slice(0, 10) : [];
           const line = await engine.rent.say(client.id, employee.id, b.text, files, `client:${client.id}`);
           return this.shown([line])[0];
+        });
+        // A goal (docs/RENT.md, "A goal"): what has to be true when the work is done; the employee works until it holds.
+        api.put('/chats/:eid/goal', { bodyLimit: 64 * 1024 }, async (req) => {
+          const { client, employee } = rented(req);
+          const line = await engine.rent.setGoal(client.id, employee.id, ((req.body ?? {}) as Record<string, unknown>).condition);
+          return { line: this.shown([line])[0], agent: engine.rent.agentView(engine.core.employees.require(employee.id), client.rentals.find((r) => r.employeeId === employee.id)!, client.id) };
+        });
+        api.delete('/chats/:eid/goal', async (req) => {
+          const { client, employee } = rented(req);
+          engine.rent.clearGoal(client.id, employee.id);
+          return { agent: engine.rent.agentView(engine.core.employees.require(employee.id), client.rentals.find((r) => r.employeeId === employee.id)!, client.id) };
         });
         api.post('/chats/:eid/files', async (req) => {
           const { client, employee, files } = rented(req);

@@ -139,6 +139,20 @@ Who sees what in the office: messages with `channel: 'rent'`, events with `rentC
 - **Teamwork is per client**: they reach (and reach the folders of) the colleagues each of their clients rents with them; two colleagues of different clients do not reach each other through them.
 - When one client leaves, the others keep the employee, under their own switches.
 
+## A goal
+
+_The owner, 2026-12-08: "make a goal on Rent, so that the client can set a goal and the agent works until it is completely done"._ (`docs/DECISIONS.md`, "A client's goal on the Rent portal".) It is the office's `/goal` (`CLAUDE-CODE-INTEGRATION.md`, "Goals"; `goals.ts`) with the client as who gave it (`EmployeeGoal.setBy.kind: 'client'`).
+
+- **Giving one**: the target button by the box (it turns the box into "The goal — what has to be true when … is done", and the send button gold), or `/goal <what has to be true>` typed; `/goal clear` stops it. `PUT /rent/api/chats/:eid/goal {condition}`, `DELETE /rent/api/chats/:eid/goal` (`Rent.setGoal`, `Rent.clearGoal`). The goal is the client's line in the conversation, marked **Goal** (`RentLine.goal: 'set'`), and it is handed over as a client's message — so the turn it begins is the client's.
+- **The employee is told** to work until it fully holds — all of it — without stopping to ask; to end each round with a line on what is done and what comes next (the client sees it); to say how they know when they call `goal_met` (the client sees that too); and to ask the client, ending the reply with the question, when something is the client's to decide.
+- **Round after round**: each time a turn ends while the goal stands, the office's Stop hook sends them on (as for any goal), and **that next turn is the client's** (`Rent.goalTurn`, `Comms.turnIs`) — even when office work was handed on in between — so what each round ends with goes into the client's conversation.
+- **It waits** (not sent on, does not count as idle) when a round ends with a question — the last line ends in "?" (`endsWithQuestion`) — until the client answers; their answer is a turn of its own, and at its end the goal is there again. It also waits for everything any goal waits for (an open question to the office, a blocker, a paused session).
+- **How it ended is said in the conversation**, after the last round's words (`Rent.goalEnded`; a note marked `goal: 'met' | 'stopped'`): "Goal reached. Kira: <how they know>", or "The goal stopped." with why — the client stopped it, the office did, three rounds without progress, a hundred rounds. The office's Inbox is told of the last two, as for any goal.
+- **The strip** over the conversation: the goal, "Kira works on it until it is done · N rounds so far", **Stop**; green "Goal reached" or grey "Goal stopped" for two hours after (`agentView.goal`).
+- **Whose it is**: words only (a command to check by is a person of the office's, `SECURITY.md`); a client does not take over or stop a goal somebody else gave — the office's or another client's, whose words are not shown ("is already working toward another goal"; the button is greyed); an employee cannot set themselves one over it or clear it; the office can — and the client is told theirs stopped. Ending the rental or letting the client go ends their goal.
+- Not on a website (`EMBED.md`): visitors give no goals.
+- Tests: `packages/orchestration/test/goals.test.ts` (who may do what; a question), `tests/e2e/77-rent-goal.test.ts` (rounds until it holds, each round and the end in the client's conversation, a question waits, the client stops it, the office's goal stands). The portal was looked at in a development office (desktop and 390 px); the UI suite's Rent step was not run for it.
+
 ## The client approves
 
 _The owner, 2026-12-06: "when something has to be approved for an agent, do not wait for the owner of the office: the one who rents it can approve too … the person we rent an agent to should be seen as an owner"._ (`docs/DECISIONS.md`, "Project managers and clients approve".)

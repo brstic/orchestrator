@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-08 — A client's goal on the Rent portal ([RENT.md](RENT.md), "A goal")
+
+The owner: a client should be able to set a goal, and the agent works until it is completely done. Decided while building it:
+- **The office's own goal, not a second mechanism.** The Stop hook already sends an employee on toward a goal (`goals.ts`); a client's is the same goal with the client as who gave it — one goal per employee, the same idle and turn limits, the same waits.
+- **Its rounds are the client's turns.** Each time the goal sends them on, the turn is set to the client's (`Rent.goalTurn`), even if office work was handed on in between: what each round ends with is the client's to read, and the client sees the work go on instead of one answer at the end.
+- **A question to the client pauses it.** A round that ends with a question (its last line ends in "?") is not sent on — sending them on would make them guess or ask again — and does not count toward the three idle rounds. Rejected: a tool for "I wait for the client" (one more thing to learn and to forget); judging with a model (a run per round on the account).
+- **Words only, and never over somebody else's goal.** A command to check by runs outside Claude Code's permissions: only a person of the office gives one. A client cannot take over or see the office's or another client's goal; the office can replace a client's, and the client is told it stopped.
+
 ## 2026-12-07 — A turn shows how it goes; a client sees steps, not thoughts ([LIVE.md](LIVE.md))
 
 The owner: nobody knows what an employee is doing while it "thinks" for minutes — on Rent, on Telegram and in the office. Decided while building it:

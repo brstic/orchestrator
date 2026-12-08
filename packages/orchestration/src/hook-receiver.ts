@@ -337,7 +337,7 @@ export class HookReceiver {
     if (this.eng.background.busy(session.id)) return null;
     if (this.core.questions.find((q) => q.employeeId === employee.id && (q.status === 'open' || q.status === 'answered') && q.channel !== 'system')) return null;
     // A goal: sent on toward it until it holds (and not nudged about a task as well).
-    const goal = this.eng.goals.onStop(employee, session, didSomething);
+    const goal = this.eng.goals.onStop(employee, session, didSomething, String(payload.last_assistant_message ?? ''));
     if (goal) return { decision: 'block', reason: goal };
     const task = this.eng.tasks.currentTask(employee.id);
     if (!task || task.delivery.status !== 'confirmed') return null;

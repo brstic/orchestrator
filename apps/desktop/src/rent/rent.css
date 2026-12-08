@@ -1566,3 +1566,139 @@
   }
 }
 .rp-empty-find { padding: 8px 20px; }
+
+/* A goal (docs/RENT.md, "A goal"): the strip over the conversation while it stands (and a while after it ended), the
+   button by the box, the client's line that gave it, and the office's note on how it ended. */
+.rp-goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 16px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 209, 102, 0.35);
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.1), rgba(255, 209, 102, 0.03));
+}
+.rp-goal-met {
+  border-color: rgba(61, 220, 132, 0.4);
+  background: linear-gradient(90deg, rgba(61, 220, 132, 0.1), rgba(61, 220, 132, 0.03));
+}
+.rp-goal-stopped {
+  border-color: var(--line-2);
+  background: var(--panel);
+}
+.rp-goal-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 209, 102, 0.14);
+  color: var(--gold);
+  font-weight: 700;
+}
+.rp-goal-met .rp-goal-icon {
+  background: rgba(61, 220, 132, 0.15);
+  color: var(--good);
+}
+.rp-goal-stopped .rp-goal-icon {
+  background: var(--panel-2);
+  color: var(--dim);
+  font-size: 11px;
+}
+.rp-goal-active .rp-goal-icon svg {
+  animation: rp-goal-turn 6s linear infinite;
+}
+@keyframes rp-goal-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rp-goal-active .rp-goal-icon svg {
+    animation: none;
+  }
+}
+.rp-goal-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rp-goal-text small {
+  color: var(--dim);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+.rp-goal-text b {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: pre-line;
+}
+.rp-goal-stop {
+  flex: none;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.rp-goal-toggle {
+  flex: none;
+  align-self: flex-end;
+  width: 40px;
+  height: 40px;
+  color: var(--dim);
+}
+.rp-goal-toggle[aria-pressed='true'] {
+  color: var(--gold);
+}
+.rp-goal-toggle:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.rp-send-goal {
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+.rp-bubble-goal {
+  border: 1px solid rgba(255, 209, 102, 0.5);
+}
+.rp-goal-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.rp-goal-tag svg {
+  width: 13px;
+  height: 13px;
+}
+.rp-note-goal-met {
+  background: rgba(61, 220, 132, 0.12);
+  color: var(--good);
+  border-radius: 14px;
+  max-width: min(560px, 92%);
+  text-align: left;
+}
+.rp-note-goal-stopped {
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 14px;
+  max-width: min(560px, 92%);
+  text-align: left;
+}
+@media (max-width: 640px) {
+  .rp-goal {
+    margin: 8px 10px 0;
+  }
+}

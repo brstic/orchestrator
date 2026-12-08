@@ -18,6 +18,7 @@ import { Marked, useFoundMarks, useSettled } from '../lib/found.tsx';
 import logo from '../entrance/logo.svg';
 import type { StageMood, StageReaction } from './AgentStage.tsx';
 import { isNew, landOn } from './landing.ts';
+import { goalCommand } from '../lib/goal.ts';
 import './rent.css';
 import { phoneReady } from './phone.ts';
 
@@ -88,7 +89,11 @@ interface Agent {
   asks?: number;
   /** How the client's own turn goes, while it is theirs (docs/LIVE.md). Absent from an older office. */
   live?: Live | null;
+  /** Their goal (docs/RENT.md, "A goal"), or only that another goal stands. Absent from an older office. */
+  goal?: GoalView | null;
 }
+type GoalView = { condition: string; status: 'active' | 'met' | 'stopped'; turns: number; setAt: string; endedAt: string | null } | { other: true };
+const goalOf = (a: Agent) => (a.goal && !('other' in a.goal) ? a.goal : null);
 interface Live {
   since: string;
   steps: number;
@@ -703,6 +708,17 @@ interface Jump {
   at: number;
 }
 
+/** A goal: a target. */
+function TargetIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    </svg>
+  );
+}
+
 function SearchIcon() {
   return (
     <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden className="rp-search-icon">
@@ -741,6 +757,8 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
     }
   };
   const [text, setText] = useState('');
+  // Writing a goal instead of a message (docs/RENT.md, "A goal"): the button by the box, or `/goal …` typed.
+  const [goalMode, setGoalMode] = useState(false);
   const [files, setFiles] = useState<Pending[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -919,14 +937,34 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
     }
   };
   const ready = files.every((f) => f.id || f.error);
+  const giveGoal = async (condition: string) => {
+    const r = await ask<{ line: Line; agent: Partial<Agent> }>('PUT', `/chats/${agent.id}/goal`, { condition });
+    setLive((a) => ({ ...a, ...r.agent }));
+    setGoalMode(false);
+    return r.line;
+  };
+  const stopGoal = async () => {
+    setError('');
+    try {
+      const r = await ask<{ agent: Partial<Agent> }>('DELETE', `/chats/${agent.id}/goal`);
+      setLive((a) => ({ ...a, ...r.agent }));
+      void pull().catch(() => undefined);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   const send = async () => {
     const words = text.trim();
     const ids = files.filter((f) => f.id).map((f) => f.id!);
     if (sending || !ready || (!words && !ids.length)) return;
+    const typed = ids.length ? null : goalCommand(words);
+    if (typed?.kind === 'clear') return void (setText(''), stopGoal());
+    if (typed?.kind === 'show') return void (setText(''), setGoalMode(true), box.current?.focus());
+    if (goalMode && ids.length) return void setError('A goal is said in words. Send the files as a message first, then give the goal.');
     setSending(true);
     setError('');
     try {
-      const line = await ask<Line>('POST', `/chats/${agent.id}`, { text: words, files: ids });
+      const line = goalMode || typed ? await giveGoal(typed?.kind === 'set' ? typed.condition : words) : await ask<Line>('POST', `/chats/${agent.id}`, { text: words, files: ids });
       stick.current = true;
       setReadingUntil(Date.now() + 5000);
       setLines((ls) => (ls.some((l) => l.id === line.id) ? ls : [...ls, line]));
@@ -1103,6 +1141,26 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
         </aside>
       )}
       <div className="rp-chat-col">
+      {(() => {
+        const g = goalOf(live);
+        if (!g) return null;
+        return (
+          <div className={`rp-goal rp-goal-${g.status}`} role="status" data-rent-goal={g.status}>
+            <span className="rp-goal-icon" aria-hidden>
+              {g.status === 'met' ? '✓' : g.status === 'stopped' ? '■' : <TargetIcon />}
+            </span>
+            <div className="rp-goal-text">
+              <small>{g.status === 'active' ? `Goal · ${live.name} works on it until it is done${g.turns ? ` · ${g.turns} ${g.turns === 1 ? 'round' : 'rounds'} so far` : ''}` : g.status === 'met' ? 'Goal reached' : 'Goal stopped'}</small>
+              <b title={g.condition}>{g.condition}</b>
+            </div>
+            {g.status === 'active' && (
+              <button type="button" className="rp-btn rp-btn-ghost rp-goal-stop" onClick={() => void stopGoal()} data-rent-goal-stop>
+                Stop
+              </button>
+            )}
+          </div>
+        );
+      })()}
       <div
         className="rp-lines"
         ref={scroller}
@@ -1243,11 +1301,23 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
               />
             </>
           )}
+          <button
+            type="button"
+            className={`rp-icon rp-goal-toggle ${goalMode ? 'rp-stage-toggle-on' : ''}`}
+            aria-pressed={goalMode}
+            disabled={!!live.goal && 'other' in live.goal}
+            title={live.goal && 'other' in live.goal ? `${live.name} is working toward another goal right now` : goalMode ? 'Write a message instead' : `Give ${live.name} a goal: they work until it is done`}
+            aria-label={goalMode ? 'Write a message instead' : `Give ${live.name} a goal`}
+            onClick={() => (setGoalMode(!goalMode), box.current?.focus())}
+            data-rent-goal-toggle
+          >
+            <TargetIcon />
+          </button>
           <textarea
             ref={box}
-            rows={1}
+            rows={goalMode ? 2 : 1}
             value={text}
-            placeholder={`Message ${live.name}…`}
+            placeholder={goalMode ? `The goal — what has to be true when ${live.name} is done…` : `Message ${live.name}…`}
             onChange={(e) => setText(e.target.value)}
             onFocus={() => setTyping(true)}
             onBlur={() => setTyping(false)}
@@ -1266,16 +1336,16 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
                 for (const f of pasted.slice(0, 10)) void upload(f);
               }
             }}
-            aria-label={`Message ${live.name}`}
+            aria-label={goalMode ? `The goal for ${live.name}` : `Message ${live.name}`}
             data-rent-box
           />
-          <button type="submit" className="rp-send" aria-label="Send" disabled={sending || !ready || (!text.trim() && !files.some((f) => f.id))} data-rent-send>
+          <button type="submit" className={`rp-send ${goalMode ? 'rp-send-goal' : ''}`} aria-label={goalMode ? 'Give the goal' : 'Send'} disabled={sending || !ready || (!text.trim() && !files.some((f) => f.id))} data-rent-send>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
               <path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         </div>
-        <small className="rp-compose-hint">{live.offline ? `${live.name} is away; they get what you write when they are back.` : live.state === 'away' ? `${live.name} is resting; what you write wakes them.` : 'Enter to send · Shift+Enter for a new line'}</small>
+        <small className="rp-compose-hint">{goalMode ? `${live.name} works on it round after round until it is done, and tells you here as they go${goalOf(live)?.status === 'active' ? ' — it takes the place of the goal they have now' : ''}.` : live.offline ? `${live.name} is away; they get what you write when they are back.` : live.state === 'away' ? `${live.name} is resting; what you write wakes them.` : 'Enter to send · Shift+Enter for a new line'}</small>
       </form>
       </div>
       </div>
@@ -1286,7 +1356,7 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
 function Bubble({ line, first, agent, ask, fresh, found }: { line: Line; first: boolean; agent: Agent; ask: <T>(method: string, path: string, body?: unknown) => Promise<T>; fresh?: boolean; found?: boolean }) {
   if (line.from === 'note')
     return (
-      <div className="rp-note" role="status" data-found-skip>
+      <div className={`rp-note ${line.goal ? `rp-note-goal rp-note-goal-${line.goal}` : ''}`} role="status" data-found-skip data-rent-goal-note={line.goal}>
         {line.text}
       </div>
     );
@@ -1295,7 +1365,12 @@ function Bubble({ line, first, agent, ask, fresh, found }: { line: Line; first: 
   return (
     <div className={`rp-row ${mine ? 'rp-row-me' : 'rp-row-agent'} ${first ? 'rp-row-first' : ''} ${fresh ? 'rp-row-new' : ''} ${found ? 'rp-row-found' : ''}`} data-rent-line={line.from} data-line-id={line.id}>
       {!mine && <span className="rp-row-face">{first && <Avatar appearance={agent.appearance} size={28} />}</span>}
-      <div className={`rp-bubble ${mine ? 'rp-bubble-me' : 'rp-bubble-agent'}`}>
+      <div className={`rp-bubble ${mine ? 'rp-bubble-me' : 'rp-bubble-agent'} ${line.goal === 'set' ? 'rp-bubble-goal' : ''}`}>
+        {line.goal === 'set' && (
+          <span className="rp-goal-tag" data-found-skip>
+            <TargetIcon /> Goal
+          </span>
+        )}
         {line.files?.map((f) => (
           <FileView key={f.id} file={f} employeeId={line.employeeId} ask={ask} />
         ))}

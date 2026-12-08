@@ -2,6 +2,10 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-08
+- Rent: a client gives an employee a goal (the target button by the box, or `/goal …`), and the employee works round after round until it fully holds — each round's words in the client's conversation, a question to the client pauses it, "Goal reached" or "The goal stopped" at the end, a strip with **Stop** over the conversation (`docs/RENT.md`, "A goal").
+- Rent: a client's message that lands in another conversation no longer repeats, in the recap, the client's own lines that have not reached the employee yet.
+
 ## 2026-12-07
 - Several people, one employee: each turn knows whose it is and its end goes only there. A task's report no longer goes to the Rent client or the Telegram chat whose turn ended just before; two Telegram chats are never answered in one turn; a task waits for the end of the turn in hand instead of moving the session to its folder mid-answer; a client's message that lands in another conversation brings what was said before (it had answered "fix 1–3" with "I don't have that list").
 - Employees answer in the language a person writes in: a message in Serbian (Latin or Cyrillic) tells them to answer in Serbian — Talk, Telegram, Rent, answers to their questions — and their instructions say so; Serbian is recognised by far more words as typed without the marks. They kept answering the owner in English.

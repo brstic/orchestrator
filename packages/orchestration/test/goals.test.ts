@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { AgentSession, Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { handleMcpPost } from '@orchestrator/integrations';
-import { Engine, GOAL_IDLE_TURNS, GOAL_MAX_TURNS, type AgentLink } from '../src/index.ts';
+import { Engine, GOAL_IDLE_TURNS, GOAL_MAX_TURNS, endsWithQuestion, type AgentLink } from '../src/index.ts';
 
 /**
  * Goals, the office's /goal (the owner, 2026-11-13: "something like Claude Code's /goal, so that it can work until it
@@ -182,4 +182,25 @@ test('who may do what: they set their own (not over a person\'s), give no comman
   o.eng.goals.set(o.alex.id, { condition: 'Ship the login page.' }, BOSS);
   assert.match((await o.tool('get_current_task', {})).text, /Your goal \(from the boss, 0 turns so far\): Ship the login page\./);
   assert.throws(() => o.eng.goals.set(o.alex.id, { condition: '  ' }, BOSS), /Say what has to be true/);
+});
+
+test('a client of the Rent portal: words only, never over somebody else\'s goal, and only their own to stop', () => {
+  const o = office();
+  const ana = { kind: 'client' as const, id: 'client-ana', name: 'Ana' };
+  assert.throws(() => o.eng.goals.set(o.alex.id, { condition: 'x is done', check: 'make test' }, ana), /said in words only/);
+  o.eng.goals.set(o.alex.id, { condition: 'Ship the login page.' }, BOSS);
+  assert.throws(() => o.eng.goals.set(o.alex.id, { condition: 'Mine instead.' }, ana), /already working toward another goal/);
+  assert.throws(() => o.eng.goals.clear(o.alex.id, ana), /not yours to stop/);
+  assert.equal(o.goal()!.condition, 'Ship the login page.');
+  // Theirs: an employee does not take it over or stop it either.
+  o.eng.goals.clear(o.alex.id, BOSS);
+  o.eng.goals.set(o.alex.id, { condition: 'The banner is blue.' }, ana);
+  assert.throws(() => o.eng.goals.set(o.alex.id, { condition: 'Something else.' }, { kind: 'employee', id: o.alex.id, name: 'Alex' }), /already have a goal Ana gave you/);
+  assert.throws(() => o.eng.goals.clear(o.alex.id, { kind: 'employee', id: o.alex.id, name: 'Alex' }), /only a person can clear it/);
+  assert.throws(() => o.eng.goals.clear(o.alex.id, { kind: 'client', id: 'client-bo', name: 'Bo' }), /not yours to stop/);
+});
+
+test('a turn that ends asking something: its last line ends with a question mark', () => {
+  for (const t of ['Which colour do you want?', 'Done the header.\n\nShould I deploy it now?  ', 'Koju boju želiš?', 'Is that OK?**', 'Ready (shall I go on?)']) assert.equal(endsWithQuestion(t), true, t);
+  for (const t of ['Done. What next? I went on with the footer.', 'All three steps are done.', '', 'Why? Because the test was flaky.\nFixed it.']) assert.equal(endsWithQuestion(t), false, t);
 });

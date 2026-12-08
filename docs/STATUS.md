@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-07. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**A client's goal on the Rent portal** (2026-12-08, `RENT.md` "A goal"): the client sets a goal from the portal (the target button or `/goal …`), the employee works round after round until it holds, each round's words and the end go into the client's conversation, a round ending with a question waits for the client. Checked: unit (`goals.test.ts`), e2e `77-rent-goal` (new), `57-goal`, `60-rent`, `61-rent-sleep`; the portal looked at in a development office at desktop width and 390 px. Not run: the UI suite's Rent step. Not yet seen with real Claude Code — how faithfully a real model ends a round with a question when it needs the client, and how many rounds a real goal takes.
 
 **Whose a turn is** (2026-12-07, `ARCHITECTURE.md` "Whose a turn is", `RENT.md`): after a client on the Rent portal got a task's report and an "I don't have that list" — the owner: agents mix up whom they answer when several people talk to them. Each turn now has one party (a Rent client, a Telegram chat, or the office), batches never mix parties, Telegram answers only its chat's turns, a task waits for the turn in hand, and a client's message in another conversation brings the earlier lines. Checked: e2e `61-rent-sleep` (the recap, the task's report kept from the client) and `59-telegram` (a task's report kept from Telegram) — each failing without its change. Not covered by a test: two people's Telegram chats with one employee at the same moment.
 

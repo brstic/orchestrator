@@ -21,6 +21,11 @@ import type { Engine } from './engine.ts';
  * Who sets one: whoever may give that employee work (an owner, or a colleague for a shared employee or their own), and
  * the employee for themselves (`set_goal`) — not over a person's goal. A command to check by is given only by a
  * person: it runs on the machine outside Claude Code's permissions, as a project's verification command does.
+ *
+ * A client of the Rent portal sets one for an employee they rent (`docs/RENT.md`, "A goal"): words only, never over a
+ * goal somebody else gave, and the turns it sends the employee on are that client's — what they say goes into the
+ * client's conversation, and so does how it ended. An employee who ends a turn of a client's goal with a question to
+ * the client is not sent on: the goal waits for the client's answer.
  */
 
 /** Turns in a row without anything done after which a goal stops. */
@@ -31,7 +36,11 @@ const CONDITION_MAX = 2000;
 const CHECK_MAX = 500;
 const CHECK_TIMEOUT_MS = 10 * 60_000;
 
-export type GoalSetter = { kind: 'owner'; id: string | null; name: string } | { kind: 'employee'; id: string; name: string };
+export type GoalSetter = { kind: 'owner'; id: string | null; name: string } | { kind: 'client'; id: string; name: string } | { kind: 'employee'; id: string; name: string };
+
+const actorOf = (by: GoalSetter) => (by.kind === 'owner' ? `owner:${by.name}` : by.kind === 'client' ? `client:${by.name}` : `employee:${by.name}`);
+/** A turn's last words ask the one it answers something: the last line ends with a question mark. */
+export const endsWithQuestion = (text: string): boolean => /\?\s*[)*_"'»”]*\s*$/.test(String(text).trim().split('\n').filter((l) => l.trim()).pop() ?? '');
 
 export class Goals {
   private eng: Engine;
@@ -57,17 +66,24 @@ export class Goals {
     if (!condition) throw new EngineError('Say what has to be true for the goal to be met.', 400);
     if (condition.length > CONDITION_MAX) throw new EngineError(`A goal is said in at most ${CONDITION_MAX} characters.`, 400);
     const check = typeof input.check === 'string' && input.check.trim() ? input.check.trim() : null;
-    if (check && by.kind !== 'owner') throw new EngineError('Only a person gives a command to check a goal by.', 403);
+    if (check && by.kind !== 'owner') throw new EngineError(by.kind === 'client' ? 'A goal from the portal is said in words only.' : 'Only a person gives a command to check a goal by.', 403);
     if (check && check.length > CHECK_MAX) throw new EngineError(`A command to check by is at most ${CHECK_MAX} characters.`, 400);
     const was = this.active(e.id);
-    if (by.kind === 'employee' && was && was.setBy.kind === 'owner') {
+    if (by.kind === 'employee' && was && was.setBy.kind !== 'employee') {
       throw new EngineError(`You already have a goal ${was.setBy.name} gave you: "${truncate(was.condition, 200)}". It stays until it is met or ${was.setBy.name} clears it.`, 409);
     }
+    // A client does not take over a goal somebody else gave — the office's, or another client's (whose words it does not show).
+    if (by.kind === 'client' && was && !(was.setBy.kind === 'client' && was.setBy.id === by.id) && was.setBy.kind !== 'employee') {
+      throw new EngineError(`${e.name} is already working toward another goal. You can give them yours once that one is done — or just write to them.`, 409);
+    }
+    // Somebody of the office gives another goal over a client's: the client is told that theirs stopped.
+    if (was && was.setBy.kind === 'client' && !(by.kind === 'client' && by.id === was.setBy.id)) this.eng.rent.goalEnded(was.setBy.id!, e.id, 'stopped', 'The office gave them other work to finish first.');
     const goal: EmployeeGoal = { condition, check, setBy: { kind: by.kind, id: by.id, name: by.name }, setAt: nowIso(), status: 'active', turns: 0, idle: 0, endedAt: null, outcome: null };
     this.core.put('employee', { ...e, goal });
-    this.core.audit(by.kind === 'owner' ? `owner:${by.name}` : `employee:${by.name}`, 'goal.set', e.id, { employee: e.name, condition: truncate(redactSecrets(condition), 400), check: check ? truncate(redactSecrets(check), 200) : null, replaced: was ? truncate(was.condition, 200) : null });
-    this.core.event({ type: 'agent.goal', source: 'server', summary: `${e.name}'s goal${by.kind === 'owner' ? ` (from ${by.name})` : ''}: ${truncate(condition, 160)}`, employeeId: e.id, projectId: e.projectId ?? null, data: { phase: 'set', condition: truncate(condition, 400), check, by: by.name } });
-    // They are told in their session — unless they set it themselves, in which case they know.
+    this.core.audit(actorOf(by), 'goal.set', e.id, { employee: e.name, condition: truncate(redactSecrets(condition), 400), check: check ? truncate(redactSecrets(check), 200) : null, replaced: was ? truncate(was.condition, 200) : null });
+    this.core.event({ type: 'agent.goal', source: 'server', summary: `${e.name}'s goal${by.kind === 'owner' ? ` (from ${by.name})` : by.kind === 'client' ? ` (from ${by.name}, a client)` : ''}: ${truncate(condition, 160)}`, employeeId: e.id, projectId: e.projectId ?? null, data: { phase: 'set', condition: truncate(condition, 400), check, by: by.name } });
+    // They are told in their session — unless they set it themselves, in which case they know. (A client's goal is given
+    // in the client's conversation, as their line: `Rent.setGoal`.)
     if (by.kind === 'owner') {
       this.eng.comms.sendMessage({
         from: { kind: 'system', id: null, name: 'The office' },
@@ -84,9 +100,10 @@ export class Goals {
     const e = this.core.employees.require(employeeId);
     const g = this.active(e.id);
     if (!g) return null;
-    if (by.kind === 'employee' && g.setBy.kind === 'owner') throw new EngineError(`${g.setBy.name} gave you this goal; only a person can clear it. If you cannot reach it, say so with report_blocker.`, 403);
+    if (by.kind === 'employee' && g.setBy.kind !== 'employee') throw new EngineError(`${g.setBy.name} gave you this goal; only a person can clear it. If you cannot reach it, say so with report_blocker.`, 403);
+    if (by.kind === 'client' && !(g.setBy.kind === 'client' && g.setBy.id === by.id)) throw new EngineError('This goal is not yours to stop.', 403);
     this.end(e, g, 'stopped', `${why} by ${by.name}`);
-    this.core.audit(by.kind === 'owner' ? `owner:${by.name}` : `employee:${by.name}`, 'goal.cleared', e.id, { employee: e.name, condition: truncate(g.condition, 200) });
+    this.core.audit(actorOf(by), 'goal.cleared', e.id, { employee: e.name, condition: truncate(g.condition, 200) });
     return this.core.employees.require(e.id).goal ?? null;
   }
 
@@ -119,11 +136,22 @@ export class Goals {
    * A turn of theirs is ending (the Stop hook, held): the words that send them on toward their goal, or null when it
    * does not hold them — no goal, or something they wait for. `didSomething`: a tool was used in this turn.
    */
-  onStop(employee: Employee, session: AgentSession, didSomething: boolean): string | null {
+  onStop(employee: Employee, session: AgentSession, didSomething: boolean, lastWords = ''): string | null {
     const g = this.active(employee.id);
     if (!g) return null;
     // They reported that they cannot go on: the owner has it; sending them on would only repeat it.
     if (session.activity === 'blocked') return null;
+    const client = g.setBy.kind === 'client' ? g.setBy.id : null;
+    if (client) {
+      // The client is no longer theirs (the rental ended, the client was let go): the goal ends with it.
+      if (!this.eng.rent.rentalBy(client, employee.id) || !this.eng.rent.active(client)) {
+        this.end(employee, g, 'stopped', `${g.setBy.name} no longer rents them`);
+        return null;
+      }
+      // They asked the client something: the goal waits for the answer (whatever the client writes is a turn of its own,
+      // and at its end the goal is there again).
+      if (endsWithQuestion(lastWords)) return null;
+    }
     const idle = didSomething ? 0 : g.idle + 1;
     if (idle >= GOAL_IDLE_TURNS) {
       this.end(employee, g, 'stopped', `no progress: ${GOAL_IDLE_TURNS} turns in a row ended without anything done`);
@@ -137,14 +165,16 @@ export class Goals {
     }
     const next: EmployeeGoal = { ...g, turns: g.turns + 1, idle };
     this.core.put('employee', { ...this.core.employees.require(employee.id), goal: next });
-    return `Goal not yet met — keep working toward it:\n\n${g.condition}\n\n${GOAL_RULES(g.check)}${idle ? `\n\nThat turn ended without anything done (${idle} of ${GOAL_IDLE_TURNS}): do the next concrete step now.` : ''}`;
+    // What comes next is the client's turn: what it ends with is said in their conversation.
+    if (client) this.eng.rent.goalTurn(employee.id, client);
+    return `Goal not yet met — keep working toward it:\n\n${g.condition}\n\n${GOAL_RULES(g.check, client ? g.setBy.name : null)}${idle ? `\n\nThat turn ended without anything done (${idle} of ${GOAL_IDLE_TURNS}): do the next concrete step now.` : ''}`;
   }
 
   /** For `get_current_task`: what they work toward, if anything. */
   describe(employeeId: string): string | null {
     const g = this.active(employeeId);
     if (!g) return null;
-    return `Your goal (${g.setBy.kind === 'owner' ? `from ${g.setBy.name}` : 'you set it'}, ${g.turns} turns so far): ${g.condition}${g.check ? `\nChecked by: ${g.check}` : ''}\nKeep working until it holds, then call goal_met with how you know.`;
+    return `Your goal (${g.setBy.kind === 'owner' ? `from ${g.setBy.name}` : g.setBy.kind === 'client' ? `from ${g.setBy.name}, a client who rents you` : 'you set it'}, ${g.turns} turns so far): ${g.condition}${g.check ? `\nChecked by: ${g.check}` : ''}\nKeep working until it holds, then call goal_met with how you know.`;
   }
 
   private end(employee: Employee, g: EmployeeGoal, status: 'met' | 'stopped', outcome: string): void {
@@ -152,12 +182,19 @@ export class Goals {
     this.core.put('employee', { ...e, goal: { ...g, status, endedAt: nowIso(), outcome } });
     const summary = status === 'met' ? `${e.name} met their goal: ${truncate(g.condition, 140)}` : `${e.name}'s goal stopped (${truncate(outcome, 120)}): ${truncate(g.condition, 120)}`;
     this.core.event({ type: 'agent.goal', source: 'server', summary, employeeId: e.id, projectId: e.projectId ?? null, data: { phase: status, condition: truncate(g.condition, 400), turns: g.turns, outcome: truncate(outcome, 400) } });
+    if (g.setBy.kind === 'client') this.eng.rent.goalEnded(g.setBy.id!, e.id, status, outcome);
     if (status === 'met' && g.setBy.kind === 'owner') this.eng.comms.notify({ kind: 'task_completed', severity: 'success', title: `${e.name} met the goal you gave them`, body: `"${truncate(g.condition, 300)}" — ${truncate(outcome, 500)}`, employeeId: e.id });
   }
 }
 
-/** What an employee with a goal is told each time: how to go on, and how to finish. */
-function GOAL_RULES(check: string | null): string {
+/** What an employee with a goal is told each time: how to go on, and how to finish. `client`: a client's goal (their name). */
+export function GOAL_RULES(check: string | null, client: string | null = null): string {
+  if (client)
+    return [
+      `Treat it as your directive: work toward it now, step after step, until it fully holds — all of it, not a first part — without stopping to ask what to do next. The office sends you on each time your turn ends until it holds; what each turn ends with is shown to ${client} on the portal, so end each with a line or two on what is done and what comes next.`,
+      `When it holds, call goal_met with how you know (what you ran, what you saw) — ${client} is shown that too, so say it for them.`,
+      `If something is truly ${client}'s to decide or give (a choice, access, a file), ask them in your reply and end it with the question: the office then waits for their answer before sending you on.`,
+    ].join('\n');
   return [
     'Treat it as your directive: work toward it now, step after step, without stopping to ask what to do next. The office sends you on each time your turn ends until it holds.',
     `When it holds, call goal_met with how you know (what you ran, what you saw)${check ? ` — the office then runs \`${check}\` to confirm` : ''}.`,

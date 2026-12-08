@@ -376,8 +376,8 @@ export interface EmployeeGoal {
   condition: string;
   /** A shell command, run in their folder, that succeeds once the condition holds. Only a person gives one. */
   check: string | null;
-  /** Who set it: a person by name, or the employee themselves. */
-  setBy: { kind: 'owner' | 'employee'; id: ID | null; name: string };
+  /** Who set it: a person of the office by name, a client of the Rent portal (`id`: the client), or the employee themselves. */
+  setBy: { kind: 'owner' | 'client' | 'employee'; id: ID | null; name: string };
   setAt: ISODate;
   status: 'active' | 'met' | 'stopped';
   /** How many times the office sent them on toward it. */
@@ -1279,6 +1279,8 @@ export interface RentLine {
   files?: SaidFile[];
   /** On a website (`docs/EMBED.md`): the visitor whose conversation it is. */
   visitorId?: ID;
+  /** A goal the client gave (`set`: their line is the goal), and how it ended (`met`, `stopped`: the office's note). */
+  goal?: 'set' | 'met' | 'stopped';
 }
 
 /** The limits of what a rented employee reaches on its machine (`LaunchSpec.fence`). */

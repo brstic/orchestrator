@@ -1713,6 +1713,14 @@ export class Comms {
     return this.turnParty.get(employeeId) ?? null;
   }
 
+  /** The turn goes on as this party's (a client's goal sends the employee on in the client's turn, `goals.ts`). */
+  turnIs(employeeId: string, party: string | null): void {
+    this.turnPartyOf(employeeId);
+    if (this.turnParty.has(employeeId) && this.turnParty.get(employeeId) === party) return;
+    this.turnParty.set(employeeId, party);
+    this.core.store.kvSet('comms.turnParty', Object.fromEntries(this.turnParty));
+  }
+
   /**
    * A turn began, with this message (null: a task, a person at the keyboard, the office's own work). A turn Claude Code
    * begins by itself when something sent off is done (`<task-notification>`) stays whoever's turn it was.

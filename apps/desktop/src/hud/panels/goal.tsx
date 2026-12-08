@@ -30,7 +30,7 @@ export function GoalStrip({ employee, canWork = true }: { employee: Employee; ca
         </span>
         <span className="goal-sub">
           {active
-            ? `${goalWords(g)} · from ${g.setBy.kind === 'employee' ? 'themselves' : g.setBy.name} · ${timeAgo(g.setAt)}${g.check ? ` · checked by ${g.check}` : ''}`
+            ? `${goalWords(g)} · from ${g.setBy.kind === 'employee' ? 'themselves' : g.setBy.kind === 'client' ? `${g.setBy.name} (a client, on the Rent portal)` : g.setBy.name} · ${timeAgo(g.setAt)}${g.check ? ` · checked by ${g.check}` : ''}`
             : `${g.outcome ?? ''}${g.endedAt ? ` · ${timeAgo(g.endedAt)}` : ''}`}
         </span>
       </span>
@@ -83,7 +83,7 @@ export function GoalRow({ employee, canWork }: { employee: Employee; canWork: bo
         ) : (
           <>
             <span className="k-title k-title-sm">{g && goalStillShown(g) ? (active ? `Goal: ${g.condition}` : `${g.status === 'met' ? 'Goal met' : 'Goal stopped'}: ${g.condition}`) : 'No goal'}</span>
-            <span className="k-sub">{g && goalStillShown(g) ? (active ? `${goalWords(g)} · from ${g.setBy.kind === 'employee' ? 'themselves' : g.setBy.name}${g.check ? ` · checked by ${g.check}` : ''}` : (g.outcome ?? '')) : 'Something they keep working toward until it holds — like /goal in Claude Code. Also: type /goal … in Talk.'}</span>
+            <span className="k-sub">{g && goalStillShown(g) ? (active ? `${goalWords(g)} · from ${g.setBy.kind === 'employee' ? 'themselves' : g.setBy.kind === 'client' ? `${g.setBy.name} (a client, on the Rent portal)` : g.setBy.name}${g.check ? ` · checked by ${g.check}` : ''}` : (g.outcome ?? '')) : 'Something they keep working toward until it holds — like /goal in Claude Code. Also: type /goal … in Talk.'}</span>
           </>
         )}
       </span>
