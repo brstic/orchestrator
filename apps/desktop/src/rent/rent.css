@@ -941,6 +941,18 @@
   resize: none;
   outline: none;
 }
+/* The box's frame shows the focus (.rp-box:focus-within): not the outline the office's own look gives a textarea. */
+.rp-box textarea:focus,
+.rp-box textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.rp-box textarea:placeholder-shown {
+  /* (One line, however narrow: a placeholder that wraps makes an empty box taller.) */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .rp-box textarea::placeholder {
   color: var(--faint);
 }

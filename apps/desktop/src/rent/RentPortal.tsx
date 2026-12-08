@@ -1317,9 +1317,9 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
           </button>
           <textarea
             ref={box}
-            rows={goalMode ? 2 : 1}
+            rows={1}
             value={text}
-            placeholder={goalMode ? `The goal — what has to be true when ${live.name} is done…` : `Message ${live.name}…`}
+            placeholder={goalMode ? 'Goal: when is it done?' : `Message ${live.name}…`}
             onChange={(e) => setText(e.target.value)}
             onFocus={() => setTyping(true)}
             onBlur={() => setTyping(false)}
@@ -1347,7 +1347,7 @@ function Chat({ agent, me, ask, jump, onBack, onSeen, onSent }: { agent: Agent; 
             </svg>
           </button>
         </div>
-        <small className="rp-compose-hint">{goalMode ? `${live.name} works on it round after round until it is done, and tells you here as they go${goalOf(live)?.status === 'active' ? ' — it takes the place of the goal they have now' : ''}.` : live.offline ? `${live.name} is away; they get what you write when they are back.` : live.state === 'away' ? `${live.name} is resting; what you write wakes them.` : 'Enter to send · Shift+Enter for a new line'}</small>
+        <small className="rp-compose-hint">{goalMode ? (goalOf(live)?.status === 'active' ? `A new goal takes the place of the one ${live.name} has now.` : `${live.name} works on it until it is done, and tells you here as they go.`) : live.offline ? `${live.name} is away; they get what you write when they are back.` : live.state === 'away' ? `${live.name} is resting; what you write wakes them.` : 'Enter to send · Shift+Enter for a new line'}</small>
       </form>
       </div>
       </div>

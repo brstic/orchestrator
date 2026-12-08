@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-08
+- Rent portal: pressing the goal button no longer makes the box taller or draws a yellow frame inside it — the box stays one line (it grows only with what is written), the office's focus outline for text boxes is off in it, and its hint is one line that fits a phone ("Goal: when is it done?").
 - Rent portal: clicking into the box no longer breaks the page. While the client wrote, the conversation took the class of the "working on it" dots (`rp-typing`): it got their padding, everything shifted, and the employee's avatar (made of `<i>` parts) shrank to dots and bounced. Its own class now (`rp-writing`, test `apps/desktop/test/rent-writing.test.ts`). Also: the goal's strip lines up with the conversation, messages have a little more room between them, the desk's card no longer breaks "Works for you since" over two lines, an empty box shows no scroll bar on a phone, and the conversation never scrolls sideways.
 - Rent: a client gives an employee a goal (the target button by the box, or `/goal …`), and the employee works round after round until it fully holds — each round's words in the client's conversation, a question to the client pauses it, "Goal reached" or "The goal stopped" at the end, a strip with **Stop** over the conversation (`docs/RENT.md`, "A goal").
 - Rent: a client's message that lands in another conversation no longer repeats, in the recap, the client's own lines that have not reached the employee yet.

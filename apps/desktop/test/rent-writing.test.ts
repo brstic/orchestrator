@@ -19,3 +19,13 @@ test('the class the conversation takes while the client writes is its own, with 
   // And nothing else in the page is called that.
   assert.equal([...tsx.matchAll(new RegExp(`['" ]${cls}['" ]`, 'g'))].length, 1, `.${cls} is used for something else in the page too`);
 });
+
+test('the box stays as it is when it takes a goal: one line that grows with the words, and no outline of its own (2026-12-08)', () => {
+  const tsx = fs.readFileSync(new URL('../src/rent/RentPortal.tsx', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../src/rent/rent.css', import.meta.url), 'utf8');
+  const box = /<textarea\s+ref=\{box\}[\s\S]*?data-rent-box/.exec(tsx)?.[0] ?? '';
+  assert.ok(box, 'the box');
+  assert.match(box, /rows=\{1\}/, 'one line, whatever is written in it');
+  // The office's own look draws an outline round a focused textarea (styles.css); the box's frame shows the focus instead.
+  assert.match(css, /\.rp-box textarea:focus-visible\s*\{[^}]*outline:\s*none/);
+});
