@@ -24,7 +24,7 @@ const audit = async (action: string, name: string) => (await h.api<any[]>('GET',
 const up = (name: string) => waitFor(async () => { const s = await h.session(ids[name]!); return s?.status === 'running' && s.inTurn === false ? s : null; }, { label: `${name} is up and between turns`, timeout: 30000 });
 
 before(async () => {
-  h = await createHarness();
+  h = await createHarness({ timings: { startLookMs: 1500 } });
   repo = h.makeRepo('shop');
   project = (await h.project('Shop', repo, { verifyCommand: null })).id;
 });
@@ -119,6 +119,40 @@ test('a conversation started on another Claude account: the office copies it to 
   const said = (await h.api<any[]>('GET', '/events?limit=300')).find((e) => /started on another Claude account/.test(e.summary) && e.employeeId === ids.Acc);
   assert.ok(said, 'said in the feed');
   assert.doesNotMatch(said.summary, /@/, 'no account e-mail in the feed');
+});
+
+test('a session that stood at the question while the office was down is looked at after the office starts again, and answered (2026-12-09: three sessions stood at it through a deploy)', async () => {
+  await h.api('PATCH', '/settings', { acceptStartPrompts: false });
+  fs.writeFileSync(path.join(repo, '.fake-other-account'), '');
+  ids.Still = (await h.employee('Still', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  await h.api('POST', `/employees/${ids.Still}/start`, {});
+  await waitFor(async () => (await asked('Still')).find((x) => x.status === 'open' && x.tool?.name === 'account_copy'), { label: 'asked while the switch is off', timeout: 30000 });
+  await h.api('PATCH', '/settings', { acceptStartPrompts: true });
+  await h.restartServer();
+  await up('Still');
+  assert.ok(fs.existsSync(path.join(repo, '.fake-account-copied')), 'answered after the restart, with no new screen');
+  fs.rmSync(path.join(repo, '.fake-account-copied'));
+  assert.equal((await asked('Still')).filter((x) => x.status === 'open').length, 0, "the owner's question was taken back");
+});
+
+test('nothing is typed into the question while it waits for the owner — a message waiting for them no longer presses Enter on "Exit Claude Code" (2026-12-09: sessions exited, were started, and exited again)', async () => {
+  await h.api('PATCH', '/settings', { acceptStartPrompts: false });
+  // As a resumed conversation shows it: after SessionStart, so the office takes the session for one between turns.
+  fs.writeFileSync(path.join(repo, '.fake-other-account'), 'after');
+  ids.Wait = (await h.employee('Wait', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  await h.api('POST', `/employees/${ids.Wait}/start`, {});
+  const q = await waitFor(async () => (await asked('Wait')).find((x) => x.status === 'open' && x.tool?.name === 'account_copy'), { label: 'asked while the switch is off', timeout: 30000 });
+  const first = (await h.session(ids.Wait!))!;
+  await h.api('POST', `/employees/${ids.Wait}/message`, { body: 'What is on the board?' });
+  await sleep(24_000); // past the first 20 s, when the office used to type into whatever stood there
+  const now = (await h.session(ids.Wait!))!;
+  assert.equal(now.status, 'running', 'still running');
+  assert.equal(now.startedAt, first.startedAt, 'not exited and started again');
+  assert.ok(fs.existsSync(path.join(repo, '.fake-other-account')), 'the question is still there');
+  await h.api('POST', `/questions/${q.id}/answer`, { answer: 'Copy it and continue' });
+  await waitFor(() => fs.existsSync(path.join(repo, '.fake-account-copied')), { label: 'copied', timeout: 15000 });
+  fs.rmSync(path.join(repo, '.fake-account-copied'));
+  await h.api('PATCH', '/settings', { acceptStartPrompts: true });
 });
 
 test('switched off, the owner is asked as before: about the folder for somebody on Standard, and about the warning', async () => {

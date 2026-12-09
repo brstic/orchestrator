@@ -4,6 +4,7 @@ Newest first. One line per change that someone using or developing the office wo
 
 ## 2026-12-09
 - **"This session belongs to another account" no longer stops a session.** When the conversation a session continues was started on another Claude account than the one logged in now, Claude Code asks what to do with "Exit Claude Code" chosen, and the session stood there. The office now chooses "Copy to … and continue" itself, like its other start-up questions (Settings → Employees, *Answer Claude Code's start-up questions*); switched off, you are asked in the Inbox. The feed says so without naming the account.
+- **A message waiting for an employee is no longer typed into one of Claude Code's own questions.** 20 s after a start the office typed into whatever stood on the screen, and the Enter picked the question's marked answer — "Exit Claude Code" on the one above — so the session exited, was started again, and exited again. It now waits until the input box is back. And a question that stands still is looked at every 30 s (it sends no screens of its own), also after the office restarts.
 
 ## 2026-12-08
 - Rent portal: pressing the goal button no longer makes the box taller or draws a yellow frame inside it — the box stays one line (it grows only with what is written), the office's focus outline for text boxes is off in it, and its hint is one line that fits a phone ("Goal: when is it done?").

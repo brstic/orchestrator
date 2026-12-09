@@ -76,6 +76,7 @@ export class Engine {
   readonly mcp: McpServerOptions<McpContext>;
   private housekeeping: NodeJS.Timeout | null = null;
   private accountsTimer: NodeJS.Timeout | null = null;
+  private startLooks: NodeJS.Timeout | null = null;
 
   constructor(opts: EngineOptions, gatewayDeps: Pick<GatewayDeps, 'send'>) {
     this.core = new Core(opts);
@@ -239,6 +240,9 @@ export class Engine {
     // An account's figures arrive only while a session on it reports; a look every minute catches the rest.
     this.accountsTimer = setInterval(() => void this.sessions.failover(), this.core.timings.accountFailoverMs ?? 60_000);
     this.accountsTimer.unref?.();
+    // A question of Claude Code's start that stands still sends no screens: looked at (`Sessions.lookAtStarts`).
+    this.startLooks = setInterval(() => void this.sessions.lookAtStarts(), this.core.timings.startLookMs ?? 30_000);
+    this.startLooks.unref?.();
     void this.employees.retireForemen();
     this.routines.start();
     this.sleeper.start();
@@ -251,6 +255,7 @@ export class Engine {
   stop(): void {
     if (this.housekeeping) clearInterval(this.housekeeping);
     if (this.accountsTimer) clearInterval(this.accountsTimer);
+    if (this.startLooks) clearInterval(this.startLooks);
     this.routines.stop();
     this.sleeper.stop();
     this.work.stop();

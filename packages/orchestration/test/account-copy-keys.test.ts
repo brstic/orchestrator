@@ -1,4 +1,4 @@
-/** Claude Code's "This session belongs to another account" question, read from the screen (2026-12-09). */
+/** Claude Code's "This session belongs to another account" question, read from the screen, and its questions not typed into (2026-12-09). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { accountCopyKeys } from '../src/comms.ts';
@@ -25,4 +25,13 @@ test('nothing is pressed blind: no question, no marked answer, or the words of i
   assert.equal(accountCopyKeys(screen(-1)), null);
   assert.equal(accountCopyKeys(screen(0).slice(0, 5)), null);
   assert.equal(accountCopyKeys(['> what does "This session belongs to another account" mean?', '⏺ It is a question Claude Code asks.']), null);
+});
+
+test('a question of Claude Code on the screen is seen as one, so nothing is typed into it; the input box is not', async () => {
+  const { dialogOnScreen } = await import('../src/comms.ts');
+  assert.equal(dialogOnScreen(screen(0)), true);
+  assert.equal(dialogOnScreen([' Do you trust this folder?', ' ❯ 1. Yes, proceed', '   2. No, exit', '', ' Enter to confirm · Esc to cancel']), true);
+  const idle = ['⏺ Done. "Enter to confirm" is what the dialog says.', '', '─'.repeat(60), '❯ ', '─'.repeat(60), '  ? for shortcuts'];
+  assert.equal(dialogOnScreen(idle), false);
+  assert.equal(dialogOnScreen(['⏺ All done.']), false);
 });

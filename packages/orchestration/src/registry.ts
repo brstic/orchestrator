@@ -2211,12 +2211,42 @@ export class SessionRegistry {
             this.core.audit('system', 'account_copy.auto_accepted', s.id, { employee: employee.name, host: s.hostId, account: employee.claudeConfigDir ?? 'default' });
             this.core.event({ type: 'session.started', source: 'server', summary: `${employee.name}'s conversation was started on another Claude account: Claude Code was told to copy it to the account ${employee.name} runs on now and go on, without asking you`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { accountCopy: 'auto' } });
           }
+          for (const q of this.core.questions.filter((x) => x.sessionId === s.id && x.status === 'open' && x.tool?.name === 'account_copy')) this.eng.comms.supersede(q.id, 'The office answered it by itself.');
           this.checkAccountTook(s.id);
         })
         .catch(() => this.accountAsked.delete(sessionId));
       return;
     }
     this.askAccountCopy(s, employee);
+  }
+
+  /**
+   * A question of Claude Code's start that stands still sends no more screens, and an office started again has seen
+   * none of it (2026-12-09: three sessions stood at "This session belongs to another account" through a deploy).
+   * So, every `startLookMs`: a session not heard from since it was started (10 s on), and — once after the office
+   * starts — any session whose screen it has not seen, is looked at, and what is there is read as a screen.
+   */
+  private lookedOnce = new Set<string>();
+  private looking = false;
+  async lookAtStarts(): Promise<void> {
+    if (this.looking) return;
+    this.looking = true;
+    try {
+      for (const s of this.core.sessions.filter((x) => x.status === 'running' && x.origin === 'managed' && x.mode === 'interactive_cli')) {
+        if (!this.core.agents.isOnline(s.hostId)) continue;
+        const unseen = !this.core.gateway.screens.has(s.id) && !this.lookedOnce.has(s.id);
+        const starting = !heardFromSinceStart(s) && !!s.startedAt && Date.now() - Date.parse(s.startedAt) > 10_000;
+        if (!unseen && !starting) continue;
+        this.lookedOnce.add(s.id);
+        const fresh = await this.core.agents.rpc(s.hostId, { method: 'term.history', params: { sessionId: s.id, lines: SESSION_ROWS } }).catch(() => null);
+        const text = fresh && typeof (fresh as { text?: unknown }).text === 'string' ? (fresh as { text: string }).text : null;
+        if (!text || this.core.sessions.get(s.id)?.status !== 'running') continue;
+        const lines = text.replace(/\s+$/, '').split('\n').slice(-SESSION_ROWS);
+        this.onScreen(s.id, { cols: SESSION_COLS, rows: SESSION_ROWS, cursor: { x: 0, y: 0, visible: false }, lines, ts: nowIso(), hash: `look-${Date.now()}` });
+      }
+    } finally {
+      this.looking = false;
+    }
   }
 
   /** An answer pressed before the question takes keys is lost: looked at again, answered again — three times, then a person. */

@@ -119,6 +119,20 @@ export function inputBox(lines: string[]): { text: string } | null {
   return sign.test(last) ? { text: last.replace(sign, '').trim() } : null;
 }
 
+/**
+ * One of Claude Code's own questions stands on the screen — a list of answers with one marked and "Enter to confirm"
+ * under it — and no input box. Whatever is typed there is lost, and its Enter picks the marked answer, which is often
+ * "No, exit" or "Exit Claude Code" (2026-12-09: a message waiting for a resumed session was typed into "This session
+ * belongs to another account" and exited it, again at every start).
+ */
+export function dialogOnScreen(lines: string[]): boolean {
+  if (inputBox(lines)) return false;
+  const plain = plainScreen(lines).map((l) => l.trimEnd());
+  while (plain.length && !plain[plain.length - 1]!.trim()) plain.pop();
+  const tail = plain.slice(-16);
+  return tail.some((l) => /Enter to confirm/i.test(l)) && tail.some((l) => /^[\s│┃|]*(?:❯|›)\s*\S/.test(l));
+}
+
 /** Does the box hold this prompt — its end, as the box shows the end of a long text — or a paste folded into a tag? */
 export function boxHolds(box: { text: string }, prompt: string): boolean {
   if (/\[pasted\b/i.test(box.text)) return true;
@@ -1552,6 +1566,11 @@ export class Comms {
     if (session.mode === 'interactive_cli' && session.capabilities.hooks && Date.now() - Date.parse(session.startedAt) < 20_000) {
       const screen = this.core.gateway.screens.get(session.id);
       if (screen && !inputBox(screen.lines)) return this.schedulePump(employeeId, 700);
+    }
+    // Never into one of Claude Code's own questions: its Enter would pick an answer (see `dialogOnScreen`).
+    if (session.mode === 'interactive_cli') {
+      const screen = this.core.gateway.screens.get(session.id);
+      if (screen && dialogOnScreen(screen.lines)) return this.schedulePump(employeeId, 2000);
     }
     // What is being gathered waits; anything else goes first, and what was gathered rides behind it (the Stop hook).
     const next = nextToType(list, Date.now());
