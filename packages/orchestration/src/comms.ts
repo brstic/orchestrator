@@ -17,6 +17,31 @@ export function trustPromptKeys(lines: string[]): string[] | null {
 }
 
 /**
+ * Claude Code's question when the conversation it continues was started on another account than the one logged in
+ * now (2.1.3xx: "This session belongs to another account" — Exit Claude Code / Change login / Copy to <login> and
+ * continue). The keys that move to "Copy to … and continue" and confirm it; null when the question is not on the screen
+ * or its answers cannot be read — no key is pressed blind.
+ */
+export const OTHER_ACCOUNT = /This session belongs to another account/i;
+export function accountCopyKeys(lines: string[]): string[] | null {
+  const plain = plainScreen(lines);
+  const start = plain.findIndex((l) => OTHER_ACCOUNT.test(l));
+  if (start < 0) return null;
+  const options: Array<{ selected: boolean; label: string }> = [];
+  for (const line of plain.slice(start + 1)) {
+    const m = /^[\s│┃|]*(❯|>|›)?\s*(?:\d+\.\s*)?((?:Exit Claude Code|Change login|Copy to .+ and continue)\b.*?)[\s│┃|]*$/.exec(line);
+    if (m) options.push({ selected: !!m[1], label: m[2]!.trim() });
+  }
+  const from = options.findIndex((o) => o.selected);
+  const to = options.findIndex((o) => /^Copy to .+ and continue$/i.test(o.label));
+  if (options.length < 2 || from < 0 || to < 0) return null;
+  const keys: string[] = [];
+  for (let i = 0; i < Math.abs(to - from); i++) keys.push(to > from ? 'Down' : 'Up');
+  keys.push('Enter');
+  return keys;
+}
+
+/**
  * A screen's lines as plain text, for the patterns below: colour codes out, and no more of a line than a wide
  * terminal shows. (A machine's agent sends what it captured; a member's own computer could send lines of any length,
  * and three of these patterns take time with the square or the cube of a line of spaces.)
@@ -941,17 +966,19 @@ export class Comms {
           }
           break;
         }
-        if (q.kind === 'trust_prompt' && /^(trust|yes)/i.test(q.answer ?? '')) {
+        const copy = q.tool?.name === 'account_copy';
+        if (q.kind === 'trust_prompt' && (copy ? /^copy/i : /^(trust|yes)/i).test(q.answer ?? '')) {
           try {
             // Work out the keystrokes from what the prompt actually shows right now: the
             // default selection differs between Claude Code versions (it can be "No, exit").
-            const keys = trustPromptKeys(this.core.gateway.screens.get(session.id)?.lines ?? []);
+            const lines = this.core.gateway.screens.get(session.id)?.lines ?? [];
+            const keys = copy ? accountCopyKeys(lines) : trustPromptKeys(lines);
             if (!keys) {
               this.setStatus(q, 'failed', 'Could not read the trust prompt on screen; open the workstation and answer it in the terminal.');
               break;
             }
             await this.core.agents.rpc(session.hostId, { method: 'session.keys', params: { sessionId: session.id, keys } });
-            this.setStatus(q, 'delivered', `Selected "Yes" on the trust prompt in the terminal (${keys.join(' ')})`);
+            this.setStatus(q, 'delivered', copy ? `Selected "Copy to … and continue" in the terminal (${keys.join(' ')})` : `Selected "Yes" on the trust prompt in the terminal (${keys.join(' ')})`);
             // Claude Code's bypass warning is accepted per account: sessions of the same account on the same machine
             // that stand at it too (several were started together) are answered with it, not asked one by one.
             if (q.tool?.name === 'bypass_warning') {

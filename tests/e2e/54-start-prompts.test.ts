@@ -106,6 +106,21 @@ test('the answer pressed before the question took keys was lost: the office sees
   assert.deepEqual(await asked('Deaf'), []);
 });
 
+test('a conversation started on another Claude account: the office copies it to the account the employee runs on and goes on — nobody is asked (2026-12-09: a project manager stood in front of the question)', async () => {
+  // (Pressed too early, the answer is lost: 2.5 s in which the question takes no keys.)
+  fs.writeFileSync(path.join(repo, '.fake-other-account'), '2500');
+  ids.Acc = (await h.employee('Acc', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  await h.api('POST', `/employees/${ids.Acc}/start`, {});
+  await up('Acc');
+  assert.ok(fs.existsSync(path.join(repo, '.fake-account-copied')), '"Copy to … and continue" was chosen');
+  fs.rmSync(path.join(repo, '.fake-account-copied'));
+  assert.deepEqual(await asked('Acc'), []);
+  assert.equal((await audit('account_copy.auto_accepted', 'Acc')).length >= 1, true);
+  const said = (await h.api<any[]>('GET', '/events?limit=300')).find((e) => /started on another Claude account/.test(e.summary) && e.employeeId === ids.Acc);
+  assert.ok(said, 'said in the feed');
+  assert.doesNotMatch(said.summary, /@/, 'no account e-mail in the feed');
+});
+
 test('switched off, the owner is asked as before: about the folder for somebody on Standard, and about the warning', async () => {
   await h.api('PATCH', '/settings', { acceptStartPrompts: false });
   // The folder, for somebody on Standard.
@@ -137,6 +152,17 @@ test('switched off, the owner is asked as before: about the folder for somebody 
   await h.api('POST', `/questions/${i.id}/answer`, { answer: 'Yes, allow external imports' });
   await up('Imo');
   assert.equal(fs.readFileSync(path.join(repo, '.fake-imports-allowed'), 'utf8'), '/home/office/AGENTS.md');
+  // The question about a conversation of another account, for somebody on Standard: asked, and answered from the office.
+  await h.api('POST', `/employees/${ids.Acc}/stop`, {});
+  fs.writeFileSync(path.join(repo, '.fake-other-account'), '');
+  await h.api('POST', `/employees/${ids.Acc}/start`, {});
+  const a = await waitFor(async () => (await asked('Acc')).find((x) => x.status === 'open' && x.tool?.name === 'account_copy'), { label: 'the owner is asked about the account', timeout: 30000 });
+  assert.match(a.text, /started on another Claude account/);
+  assert.doesNotMatch(a.text + a.context, /@/);
+  assert.ok(!fs.existsSync(path.join(repo, '.fake-account-copied')), 'nothing was answered for them');
+  await h.api('POST', `/questions/${a.id}/answer`, { answer: 'Copy it and continue' });
+  await up('Acc');
+  assert.ok(fs.existsSync(path.join(repo, '.fake-account-copied')));
   // Only an owner changes the switch.
   const { mayCall } = await import('../../apps/server/src/access.ts');
   assert.equal(mayCall(h.server.engine, { kind: 'guest', id: 'm1', name: 'M', role: 'colleague' }, 'PATCH', '/settings', { acceptStartPrompts: true }).ok, false);

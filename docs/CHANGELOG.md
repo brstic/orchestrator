@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-09
+- **"This session belongs to another account" no longer stops a session.** When the conversation a session continues was started on another Claude account than the one logged in now, Claude Code asks what to do with "Exit Claude Code" chosen, and the session stood there. The office now chooses "Copy to … and continue" itself, like its other start-up questions (Settings → Employees, *Answer Claude Code's start-up questions*); switched off, you are asked in the Inbox. The feed says so without naming the account.
+
 ## 2026-12-08
 - Rent portal: pressing the goal button no longer makes the box taller or draws a yellow frame inside it — the box stays one line (it grows only with what is written), the office's focus outline for text boxes is off in it, and its hint is one line that fits a phone ("Goal: when is it done?").
 - Rent portal: clicking into the box no longer breaks the page. While the client wrote, the conversation took the class of the "working on it" dots (`rp-typing`): it got their padding, everything shifted, and the employee's avatar (made of `<i>` parts) shrank to dots and bounced. Its own class now (`rp-writing`, test `apps/desktop/test/rent-writing.test.ts`). Also: the goal's strip lines up with the conversation, messages have a little more room between them, the desk's card no longer breaks "Works for you since" over two lines, an empty box shows no scroll bar on a phone, and the conversation never scrolls sideways.

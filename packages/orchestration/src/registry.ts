@@ -19,7 +19,7 @@ import type {
 import type { ServiceProvider } from '@orchestrator/contracts';
 import { AUTONOMY_LEVELS, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
 import { generateToken } from '@orchestrator/database';
-import { inputBox, menuKeys, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
+import { accountCopyKeys, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
 import { pulseScreen, pulseStart } from './pulse.ts';
 import type { Engine } from './engine.ts';
@@ -2042,6 +2042,7 @@ export class SessionRegistry {
     this.promptOnScreen(sessionId, false, screen);
     this.bypassWarningOnScreen(sessionId, screen);
     this.externalImportsOnScreen(sessionId, screen);
+    this.otherAccountOnScreen(sessionId, screen);
     this.limitMenuOnScreen(sessionId, screen);
     const s = this.core.sessions.get(sessionId);
     // Only the interactive CLI shows a trust prompt; an SDK-managed worker's pane is a transcript.
@@ -2173,6 +2174,83 @@ export class SessionRegistry {
       tool: { name: 'external_imports', input: { cwd: s.cwd, imports } },
       options: [
         { label: 'Yes, allow external imports', description: 'Choose "Yes, allow external imports" on the question' },
+        { label: 'Decide in the terminal', description: 'Leave the question for you to answer at the workstation' },
+      ],
+    });
+  }
+
+  /**
+   * The conversation a session continues was started on another Claude account than the one logged in for it now
+   * (the employee was moved to another account, or the machine's login changed): Claude Code 2.1.3xx stops at "This
+   * session belongs to another account" with "Exit Claude Code" chosen — seen on the server office, 2026-12-09, a
+   * project manager standing in front of it. The account it runs on is the one the office (or an owner) put it on, so
+   * the office answers "Copy to … and continue" itself, on the record, under the same rule and switch as the other
+   * questions of the start (`acceptStartPrompts`; with it off, for Auto and Unrestricted). Otherwise a person is asked.
+   * The feed names no account: the e-mail stays on the machine's screen.
+   */
+  private accountAsked = new Set<string>();
+  private accountAnswers = new Map<string, number>();
+  private otherAccountOnScreen(sessionId: string, screen: TerminalScreen): void {
+    if (this.accountAsked.has(sessionId)) return;
+    const s = this.core.sessions.get(sessionId);
+    if (!s || s.status !== 'running' || s.origin !== 'managed' || s.mode !== 'interactive_cli') return;
+    const text = plainScreen(screen.lines).join('\n');
+    if (!OTHER_ACCOUNT.test(text) || !/Enter to confirm/i.test(text) || inputBox(screen.lines)) return;
+    const employee = this.core.employees.get(s.employeeId) ?? null;
+    const mayAnswer = !!employee && (this.core.settings.acceptStartPrompts !== false || employee.autonomy === 'auto' || employee.autonomy === 'unrestricted');
+    const keys = mayAnswer ? accountCopyKeys(screen.lines) : null;
+    if (mayAnswer && !keys) return; // still being drawn: the next screen (or the look again below) reads it
+    this.accountAsked.add(sessionId);
+    if (employee && keys) {
+      void this.core.agents
+        .rpc(s.hostId, { method: 'session.keys', params: { sessionId: s.id, keys } })
+        .then(() => {
+          const tries = (this.accountAnswers.get(sessionId) ?? 0) + 1;
+          this.accountAnswers.set(sessionId, tries);
+          if (tries === 1) {
+            this.core.audit('system', 'account_copy.auto_accepted', s.id, { employee: employee.name, host: s.hostId, account: employee.claudeConfigDir ?? 'default' });
+            this.core.event({ type: 'session.started', source: 'server', summary: `${employee.name}'s conversation was started on another Claude account: Claude Code was told to copy it to the account ${employee.name} runs on now and go on, without asking you`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { accountCopy: 'auto' } });
+          }
+          this.checkAccountTook(s.id);
+        })
+        .catch(() => this.accountAsked.delete(sessionId));
+      return;
+    }
+    this.askAccountCopy(s, employee);
+  }
+
+  /** An answer pressed before the question takes keys is lost: looked at again, answered again — three times, then a person. */
+  private checkAccountTook(sessionId: string): void {
+    const t = setTimeout(async () => {
+      const now = this.core.sessions.get(sessionId);
+      if (!now || now.status !== 'running') return;
+      const fresh = await this.core.agents.rpc(now.hostId, { method: 'term.history', params: { sessionId: now.id, lines: 60 } }).catch(() => null);
+      const text = fresh && typeof (fresh as { text?: unknown }).text === 'string' ? (fresh as { text: string }).text : null;
+      const lines = text === null ? [] : text.replace(/\s+$/, '').split('\n').slice(-30);
+      if (!lines.length || inputBox(lines) || !accountCopyKeys(lines) || !/Enter to confirm/i.test(plainScreen(lines).join('\n'))) return;
+      if ((this.accountAnswers.get(sessionId) ?? 0) >= 3) {
+        if (!this.core.questions.find((x) => x.sessionId === now.id && x.status === 'open' && x.tool?.name === 'account_copy')) this.askAccountCopy(now, this.core.employees.get(now.employeeId) ?? null);
+        return;
+      }
+      this.accountAsked.delete(sessionId);
+      this.otherAccountOnScreen(now.id, { cols: 200, rows: 60, cursor: { x: 0, y: 0, visible: false }, lines, ts: nowIso(), hash: `again-${Date.now()}` });
+    }, Math.max(1000, (this.core.timings.terminalPromptMs ?? 5000) / 2));
+    t.unref?.();
+  }
+
+  private askAccountCopy(s: AgentSession, employee: Employee | null): void {
+    this.setActivity(s, 'needs_approval', 'Claude Code asks what to do with a conversation started on another account');
+    this.eng.comms.createQuestion({
+      kind: 'trust_prompt',
+      channel: 'terminal',
+      employee,
+      session: s,
+      text: `${employee?.name ?? 'This session'}'s conversation was started on another Claude account. Claude Code asks whether to copy it to the account logged in now and continue.`,
+      context: 'Claude Code\'s own question at the start: "This session belongs to another account". The other answers exit Claude Code or change the login.',
+      why: 'The session waits at this question until it is answered.',
+      tool: { name: 'account_copy', input: { hostId: s.hostId, account: employee?.claudeConfigDir ?? null } },
+      options: [
+        { label: 'Copy it and continue', description: 'Choose "Copy to … and continue" on the question', consequence: 'The conversation goes on under the account the employee runs on now.' },
         { label: 'Decide in the terminal', description: 'Leave the question for you to answer at the workstation' },
       ],
     });
@@ -2406,6 +2484,8 @@ export class SessionRegistry {
     for (const k of [...this.trustWaits.keys()]) if (k.startsWith(`${session.id}|`)) this.clearTrustWait(k);
     this.bypassAsked.delete(session.id);
     this.importsAsked.delete(session.id);
+    this.accountAsked.delete(session.id);
+    this.accountAnswers.delete(session.id);
     if (resume) this.resumeProbes.set(session.id, session.lastEventAt);
     else this.resumeProbes.delete(session.id);
 

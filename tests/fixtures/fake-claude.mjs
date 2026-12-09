@@ -863,6 +863,51 @@ if (fs.existsSync(path.join(cwd, '.fake-untrusted'))) {
   fs.rmSync(path.join(cwd, '.fake-untrusted'), { force: true });
   out('\x1b[6A\x1b[J');
 }
+// The conversation it continues was started on another Claude account: Claude Code (2.1.3xx) asks what to do, with
+// "Exit Claude Code" chosen. A test asks for this with a file named `.fake-other-account` in the working folder (its
+// content: how long, in ms, the dialog takes no keys). "Copy to … and continue" leaves `.fake-account-copied` there and
+// goes on; anything else exits. (Seen on the server office, 2026-12-09: a project manager stood in front of it.)
+if (fs.existsSync(path.join(cwd, '.fake-other-account'))) {
+  say(' This session belongs to another account');
+  say('');
+  say(' Started as    another account');
+  say(' Logged in as  someone@example.test (Example)');
+  say('');
+  const labels = ['Exit Claude Code', 'Change login', 'Copy to someone@example.test (Example) and continue'];
+  labels.forEach((l, i) => say(`${i === 0 ? ' ❯ ' : '   '}${l}`));
+  say('');
+  say(' Enter to confirm · Esc to exit');
+  let at = 0;
+  dialogOpen = true;
+  const deafMs = Number(fs.readFileSync(path.join(cwd, '.fake-other-account'), 'utf8').trim()) || 0;
+  const drawnAt = Date.now();
+  for (;;) {
+    const key = await nextKey();
+    if (Date.now() - drawnAt < deafMs) continue;
+    if (key === '\x1b') {
+      const a = await Promise.race([nextKey(), sleep(150).then(() => null)]);
+      if (a === null) {
+        keyWaiter = null;
+        at = 0;
+        break;
+      }
+      const b = a === '[' || a === 'O' ? await nextKey() : '';
+      if (b === 'B') at = Math.min(labels.length - 1, at + 1);
+      else if (b === 'A') at = Math.max(0, at - 1);
+      continue;
+    }
+    if (key === '\r') break;
+  }
+  dialogOpen = false;
+  keyQueue.length = 0;
+  if (at !== 2) {
+    say(' Exiting.');
+    process.exit(1);
+  }
+  fs.rmSync(path.join(cwd, '.fake-other-account'), { force: true });
+  fs.writeFileSync(path.join(cwd, '.fake-account-copied'), '');
+  out('\x1b[11A\x1b[J');
+}
 // The project's CLAUDE.md imports a file from outside the folder: Claude Code asks before it reads it, with "No"
 // chosen. A test asks for this with a file named `.fake-external-imports` in the working folder (its content: the file
 // imported). "Yes" leaves `.fake-imports-allowed` there; "No" goes on without the imports.
