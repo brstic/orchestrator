@@ -19,7 +19,7 @@ import type {
 import type { ServiceProvider } from '@orchestrator/contracts';
 import { AUTONOMY_LEVELS, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
 import { generateToken } from '@orchestrator/database';
-import { accountCopyKeys, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
+import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
 import { pulseScreen, pulseStart } from './pulse.ts';
 import type { Engine } from './engine.ts';
@@ -2191,10 +2191,11 @@ export class SessionRegistry {
   private accountAsked = new Set<string>();
   private accountAnswers = new Map<string, number>();
   private otherAccountOnScreen(sessionId: string, screen: TerminalScreen): void {
-    if (this.accountAsked.has(sessionId)) return;
     const s = this.core.sessions.get(sessionId);
     if (!s || s.status !== 'running' || s.origin !== 'managed' || s.mode !== 'interactive_cli') return;
     const text = plainScreen(screen.lines).join('\n');
+    if (ACCOUNT_COPY_CONFIRM.test(text)) return this.accountCopyConfirmOnScreen(s, screen, text);
+    if (this.accountAsked.has(sessionId)) return;
     if (!OTHER_ACCOUNT.test(text) || !/Enter to confirm/i.test(text) || inputBox(screen.lines)) return;
     const employee = this.core.employees.get(s.employeeId) ?? null;
     const mayAnswer = !!employee && (this.core.settings.acceptStartPrompts !== false || employee.autonomy === 'auto' || employee.autonomy === 'unrestricted');
@@ -2209,7 +2210,7 @@ export class SessionRegistry {
           this.accountAnswers.set(sessionId, tries);
           if (tries === 1) {
             this.core.audit('system', 'account_copy.auto_accepted', s.id, { employee: employee.name, host: s.hostId, account: employee.claudeConfigDir ?? 'default' });
-            this.core.event({ type: 'session.started', source: 'server', summary: `${employee.name}'s conversation was started on another Claude account: Claude Code was told to copy it to the account ${employee.name} runs on now and go on, without asking you`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { accountCopy: 'auto' } });
+            this.core.event({ type: 'session.started', source: 'server', summary: `${employee.name}'s conversation was started on another Claude account: Claude Code was told to copy it — its history included — to the account ${employee.name} runs on now and go on, without asking you`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { accountCopy: 'auto' } });
           }
           for (const q of this.core.questions.filter((x) => x.sessionId === s.id && x.status === 'open' && x.tool?.name === 'account_copy')) this.eng.comms.supersede(q.id, 'The office answered it by itself.');
           this.checkAccountTook(s.id);
@@ -2249,6 +2250,33 @@ export class SessionRegistry {
     }
   }
 
+  /**
+   * Right after "Copy to … and continue" Claude Code asks once more — "Copy this session to <login>?", continuing
+   * shares the conversation's history with that account, whose organization's admins may read it — with "Go Back"
+   * chosen. It is the same choice, confirmed: "Continue" is pressed where the office chose the copy (the same rule and
+   * switch) or where an owner answered "Copy it and continue"; otherwise whoever pressed "Copy to …" in the terminal
+   * is there to answer it. On the record (`account_copy.confirmed`).
+   */
+  private accountConfirmed = new Map<string, number>();
+  private accountCopyConfirmOnScreen(s: AgentSession, screen: TerminalScreen, text: string): void {
+    if (!/Enter to confirm/i.test(text) || inputBox(screen.lines)) return;
+    const last = this.accountConfirmed.get(s.id) ?? 0;
+    if (Date.now() - last < 3000) return; // answered a moment ago: give it the time to take the key
+    const employee = this.core.employees.get(s.employeeId) ?? null;
+    const mayAnswer = !!employee && (this.core.settings.acceptStartPrompts !== false || employee.autonomy === 'auto' || employee.autonomy === 'unrestricted');
+    const ownerSaid = !!this.core.questions.find((x) => x.sessionId === s.id && x.tool?.name === 'account_copy' && /^copy/i.test(x.answer ?? ''));
+    const keys = mayAnswer || ownerSaid ? accountCopyConfirmKeys(screen.lines) : null;
+    if (!employee || !keys) return;
+    this.accountConfirmed.set(s.id, Date.now());
+    void this.core.agents
+      .rpc(s.hostId, { method: 'session.keys', params: { sessionId: s.id, keys } })
+      .then(() => {
+        this.core.audit('system', 'account_copy.confirmed', s.id, { employee: employee.name, host: s.hostId, account: employee.claudeConfigDir ?? 'default', by: ownerSaid ? 'owner' : 'office' });
+        this.checkAccountTook(s.id);
+      })
+      .catch(() => this.accountConfirmed.delete(s.id));
+  }
+
   /** An answer pressed before the question takes keys is lost: looked at again, answered again — three times, then a person. */
   private checkAccountTook(sessionId: string): void {
     const t = setTimeout(async () => {
@@ -2257,13 +2285,20 @@ export class SessionRegistry {
       const fresh = await this.core.agents.rpc(now.hostId, { method: 'term.history', params: { sessionId: now.id, lines: 60 } }).catch(() => null);
       const text = fresh && typeof (fresh as { text?: unknown }).text === 'string' ? (fresh as { text: string }).text : null;
       const lines = text === null ? [] : text.replace(/\s+$/, '').split('\n').slice(-30);
-      if (!lines.length || inputBox(lines) || !accountCopyKeys(lines) || !/Enter to confirm/i.test(plainScreen(lines).join('\n'))) return;
+      if (!lines.length || inputBox(lines) || !/Enter to confirm/i.test(plainScreen(lines).join('\n'))) return;
+      const screen = { cols: 200, rows: 60, cursor: { x: 0, y: 0, visible: false }, lines, ts: nowIso(), hash: `again-${Date.now()}` };
+      // The confirmation that follows the copy: answered from what is on the screen now.
+      if (accountCopyConfirmKeys(lines)) {
+        this.accountConfirmed.delete(sessionId);
+        return this.otherAccountOnScreen(now.id, screen);
+      }
+      if (!accountCopyKeys(lines)) return;
       if ((this.accountAnswers.get(sessionId) ?? 0) >= 3) {
         if (!this.core.questions.find((x) => x.sessionId === now.id && x.status === 'open' && x.tool?.name === 'account_copy')) this.askAccountCopy(now, this.core.employees.get(now.employeeId) ?? null);
         return;
       }
       this.accountAsked.delete(sessionId);
-      this.otherAccountOnScreen(now.id, { cols: 200, rows: 60, cursor: { x: 0, y: 0, visible: false }, lines, ts: nowIso(), hash: `again-${Date.now()}` });
+      this.otherAccountOnScreen(now.id, screen);
     }, Math.max(1000, (this.core.timings.terminalPromptMs ?? 5000) / 2));
     t.unref?.();
   }
@@ -2280,7 +2315,7 @@ export class SessionRegistry {
       why: 'The session waits at this question until it is answered.',
       tool: { name: 'account_copy', input: { hostId: s.hostId, account: employee?.claudeConfigDir ?? null } },
       options: [
-        { label: 'Copy it and continue', description: 'Choose "Copy to … and continue" on the question', consequence: 'The conversation goes on under the account the employee runs on now.' },
+        { label: 'Copy it and continue', description: 'Choose "Copy to … and continue", then "Continue"', consequence: "The conversation, its history included, goes on under the account the employee runs on now; that account's organization's admins may be able to read it." },
         { label: 'Decide in the terminal', description: 'Leave the question for you to answer at the workstation' },
       ],
     });
@@ -2516,6 +2551,7 @@ export class SessionRegistry {
     this.importsAsked.delete(session.id);
     this.accountAsked.delete(session.id);
     this.accountAnswers.delete(session.id);
+    this.accountConfirmed.delete(session.id);
     if (resume) this.resumeProbes.set(session.id, session.lastEventAt);
     else this.resumeProbes.delete(session.id);
 

@@ -42,6 +42,30 @@ export function accountCopyKeys(lines: string[]): string[] | null {
 }
 
 /**
+ * The question Claude Code asks right after "Copy to … and continue": "Copy this session to <login>?" — continuing
+ * shares the conversation's history with that account (its organization's admins may read it) — with "Go Back"
+ * chosen (seen on the server, 2026-12-09). The keys to "Continue"; null when it is not on the screen or unreadable.
+ */
+export const ACCOUNT_COPY_CONFIRM = /Copy this session to .+\?/i;
+export function accountCopyConfirmKeys(lines: string[]): string[] | null {
+  const plain = plainScreen(lines);
+  const start = plain.findIndex((l) => ACCOUNT_COPY_CONFIRM.test(l));
+  if (start < 0) return null;
+  const options: Array<{ selected: boolean; label: string }> = [];
+  for (const line of plain.slice(start + 1)) {
+    const m = /^[\s│┃|]*(❯|>|›)?\s*(?:\d+\.\s*)?(Continue|Go Back)[\s│┃|]*$/.exec(line);
+    if (m) options.push({ selected: !!m[1], label: m[2]! });
+  }
+  const from = options.findIndex((o) => o.selected);
+  const to = options.findIndex((o) => o.label === 'Continue');
+  if (options.length < 2 || from < 0 || to < 0) return null;
+  const keys: string[] = [];
+  for (let i = 0; i < Math.abs(to - from); i++) keys.push(to > from ? 'Down' : 'Up');
+  keys.push('Enter');
+  return keys;
+}
+
+/**
  * A screen's lines as plain text, for the patterns below: colour codes out, and no more of a line than a wide
  * terminal shows. (A machine's agent sends what it captured; a member's own computer could send lines of any length,
  * and three of these patterns take time with the square or the cube of a line of spaces.)

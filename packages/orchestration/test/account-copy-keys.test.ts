@@ -35,3 +35,19 @@ test('a question of Claude Code on the screen is seen as one, so nothing is type
   assert.equal(dialogOnScreen(idle), false);
   assert.equal(dialogOnScreen(['⏺ All done.']), false);
 });
+
+test('the confirmation after the copy ("Copy this session to …?", "Go Back" chosen): one up to "Continue", then Enter', async () => {
+  const { accountCopyConfirmKeys } = await import('../src/comms.ts');
+  const confirm = (marked: 'Continue' | 'Go Back' | null) => [
+    '▔'.repeat(60),
+    '  Copy this session to someone@example.test (Example)?',
+    "  Continuing this conversation in a new account shares its history, including the files that Claude read, with that account. Its organization's admins may be able to read it.",
+    `  ${marked === 'Continue' ? '❯' : ' '} Continue`,
+    `  ${marked === 'Go Back' ? '❯' : ' '} Go Back`,
+    '  Enter to confirm · Esc to cancel',
+  ];
+  assert.deepEqual(accountCopyConfirmKeys(confirm('Go Back')), ['Up', 'Enter']);
+  assert.deepEqual(accountCopyConfirmKeys(confirm('Continue')), ['Enter']);
+  assert.equal(accountCopyConfirmKeys(confirm(null)), null);
+  assert.equal(accountCopyConfirmKeys(screen(0)), null, 'not the first question');
+});

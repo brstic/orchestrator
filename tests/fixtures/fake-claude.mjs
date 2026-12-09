@@ -1037,7 +1037,35 @@ async function otherAccountQuestion() {
     say(' Exiting.');
     process.exit(1);
   }
+  out('\x1b[11A\x1b[J');
+  // Then it asks once more, with "Go Back" chosen (as on the server, 2026-12-09); going back asks the first again.
+  say(' Copy this session to someone@example.test (Example)?');
+  say(" Continuing this conversation in a new account shares its history, including the files that Claude read, with that account. Its organization's admins may be able to read it.");
+  say('   Continue');
+  say(' ❯ Go Back');
+  say(' Enter to confirm · Esc to cancel');
+  let go = false;
+  dialogOpen = true;
+  for (;;) {
+    const key = await nextKey();
+    if (key === '\x1b') {
+      const a = await Promise.race([nextKey(), sleep(150).then(() => null)]);
+      if (a === null) {
+        keyWaiter = null;
+        go = false;
+        break;
+      }
+      const b = a === '[' || a === 'O' ? await nextKey() : '';
+      if (b === 'A') go = true;
+      else if (b === 'B') go = false;
+      continue;
+    }
+    if (key === '\r') break;
+  }
+  dialogOpen = false;
+  keyQueue.length = 0;
+  out('\x1b[5A\x1b[J');
+  if (!go) return otherAccountQuestion();
   fs.rmSync(path.join(cwd, '.fake-other-account'), { force: true });
   fs.writeFileSync(path.join(cwd, '.fake-account-copied'), '');
-  out('\x1b[11A\x1b[J');
 }
