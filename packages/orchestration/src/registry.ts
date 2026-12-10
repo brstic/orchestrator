@@ -1114,6 +1114,7 @@ export class SessionRegistry {
     if (existing?.launchId && r.launchId && r.launchId !== existing.launchId) return existing;
     // Put to sleep by the office and not started since: the host saying that it has ended is not news.
     if (existing?.asleepSince && !r.alive && existing.status === 'exited') return existing;
+    const wasStarting = existing?.status === 'starting';
     const s = this.fromReport(hostId, r, existing);
     const wasRunning = existing && (existing.status === 'running' || existing.status === 'starting');
     const sizeChanged = !!existing && (existing.cols !== r.cols || existing.rows !== r.rows);
@@ -1176,6 +1177,14 @@ export class SessionRegistry {
     this.core.gateway.refresh(s.id);
     if (sizeChanged || wasOffline) void this.core.gateway.resync(s.id);
     if (r.alive && employee) this.eng.comms.schedulePump(employee.id);
+    // Screens that came while the machine had not yet said the start was done were not looked at (the session was
+    // "starting") — and a question of Claude Code's start that was drawn then stands still and sends no more (a
+    // session in the home folder, 2026-12-10, the machine's word 4 s late: 36 s in front of "Accessing workspace",
+    // until the look every 30 s). The last screen of this start is looked at now; one from before it never is.
+    if (wasStarting && s.status === 'running') {
+      const seen = this.core.gateway.screens.get(s.id);
+      if (seen && s.startedAt && Date.parse(seen.ts) >= Date.parse(s.startedAt)) this.onScreen(s.id, seen);
+    }
     return s;
   }
 
