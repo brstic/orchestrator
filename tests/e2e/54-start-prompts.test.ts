@@ -155,6 +155,31 @@ test('nothing is typed into the question while it waits for the owner — a mess
   await h.api('PATCH', '/settings', { acceptStartPrompts: true });
 });
 
+test('a long conversation continued: the office answers "Resume from summary", as Claude Code recommends — never "Don\'t ask again"; switched off, the owner chooses (2026-12-10: a session stood at it)', async () => {
+  fs.writeFileSync(path.join(repo, '.fake-resume-choice'), '');
+  ids.Long = (await h.employee('Long', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  await h.api('POST', `/employees/${ids.Long}/message`, { body: 'Are you there?' }); // something waiting, as on the server
+  await h.api('POST', `/employees/${ids.Long}/start`, {});
+  await up('Long');
+  await waitFor(() => fs.existsSync(path.join(repo, '.fake-resumed')), { label: 'answered', timeout: 15000 });
+  assert.equal(fs.readFileSync(path.join(repo, '.fake-resumed'), 'utf8'), 'summary');
+  fs.rmSync(path.join(repo, '.fake-resumed'));
+  assert.equal((await audit('resume_choice.auto_accepted', 'Long')).length, 1);
+  assert.deepEqual(await asked('Long'), []);
+  // Switched off: asked, and the owner's choice is what is chosen.
+  await h.api('PATCH', '/settings', { acceptStartPrompts: false });
+  await h.api('POST', `/employees/${ids.Long}/stop`, {});
+  fs.writeFileSync(path.join(repo, '.fake-resume-choice'), '');
+  await h.api('POST', `/employees/${ids.Long}/start`, {});
+  const q = await waitFor(async () => (await asked('Long')).find((x) => x.status === 'open' && x.tool?.name === 'resume_choice'), { label: 'the owner is asked how to resume', timeout: 30000 });
+  assert.deepEqual(q.options.map((o: any) => o.label), ['Resume from summary', 'Resume full session as-is', 'Decide in the terminal']);
+  await h.api('POST', `/questions/${q.id}/answer`, { answer: 'Resume full session as-is' });
+  await waitFor(() => fs.existsSync(path.join(repo, '.fake-resumed')), { label: 'answered', timeout: 15000 });
+  assert.equal(fs.readFileSync(path.join(repo, '.fake-resumed'), 'utf8'), 'full');
+  fs.rmSync(path.join(repo, '.fake-resumed'));
+  await h.api('PATCH', '/settings', { acceptStartPrompts: true });
+});
+
 test('switched off, the owner is asked as before: about the folder for somebody on Standard, and about the warning', async () => {
   await h.api('PATCH', '/settings', { acceptStartPrompts: false });
   // The folder, for somebody on Standard.

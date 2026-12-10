@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-10
+- **A long conversation continued no longer waits at "Resume from summary?"** The office chooses "Resume from summary", as Claude Code recommends (the whole conversation uses much more of the account's limits); with *Answer Claude Code's start-up questions* off, you choose in the Inbox — the summary or the whole conversation. "Don't ask again" is never chosen for you.
 - **Claude Code's question about trusting a folder no longer stands half a minute when the server is busy.** When the question was drawn before the machine had finished reporting the start, the office did not look at it, and a question that stands still sends no new screen — it waited for the look every 30 s. It is now looked at as soon as the start is reported.
 
 ## 2026-12-09

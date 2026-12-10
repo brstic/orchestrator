@@ -998,6 +998,38 @@ if (permissionMode === 'bypassPermissions') {
 }
 noteContext(await fireHook('SessionStart', { source: resumeId ? 'resume' : 'startup' }), resumeId ? 'resume' : 'startup');
 if (fs.existsSync(otherAccount)) await otherAccountQuestion();
+// A long conversation continued: Claude Code asks whether to go on from a summary, "Resume from summary" chosen (seen on
+// the server, 2026-12-10). A test asks for this with `.fake-resume-choice` in the working folder; the answer is left in
+// `.fake-resumed` ("summary" or "full").
+if (fs.existsSync(path.join(cwd, '.fake-resume-choice'))) {
+  say(' This session is 1h 48m old and 328.6k tokens.');
+  say(' Resuming the full session uses a lot of your usage limits. Resuming from a summary uses less.');
+  const labels = ['Resume from summary (instant, recommended)', 'Resume full session as-is', "Don't ask again"];
+  labels.forEach((l, i) => say(`${i === 0 ? ' ❯ ' : '   '}${i + 1}. ${l}`));
+  say(' enter to confirm · esc to cancel');
+  let at = 0;
+  dialogOpen = true;
+  for (;;) {
+    const key = await nextKey();
+    if (key === '\x1b') {
+      const a = await Promise.race([nextKey(), sleep(150).then(() => null)]);
+      if (a === null) {
+        keyWaiter = null;
+        break;
+      }
+      const b = a === '[' || a === 'O' ? await nextKey() : '';
+      if (b === 'B') at = Math.min(labels.length - 1, at + 1);
+      else if (b === 'A') at = Math.max(0, at - 1);
+      continue;
+    }
+    if (key === '\r') break;
+  }
+  dialogOpen = false;
+  keyQueue.length = 0;
+  fs.rmSync(path.join(cwd, '.fake-resume-choice'), { force: true });
+  fs.writeFileSync(path.join(cwd, '.fake-resumed'), ['summary', 'full', 'never-ask'][at]);
+  out('\x1b[6A\x1b[J');
+}
 prompt();
 
 async function otherAccountQuestion() {

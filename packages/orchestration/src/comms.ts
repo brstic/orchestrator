@@ -1004,6 +1004,18 @@ export class Comms {
           }
           break;
         }
+        // How a long conversation is continued: the owner's choice, picked on the screen.
+        if (q.kind === 'trust_prompt' && q.tool?.name === 'resume_choice' && /^resume/i.test(q.answer ?? '')) {
+          const full = /full/i.test(q.answer ?? '');
+          const keys = menuKeys(this.core.gateway.screens.get(session.id)?.lines ?? [], (l) => (full ? /^Resume full session/i : /^Resume from summary/i).test(l));
+          if (!keys) this.setStatus(q, 'failed', 'Could not read the question on screen; open the workstation and answer it in the terminal.');
+          else
+            await this.core.agents.rpc(session.hostId, { method: 'session.keys', params: { sessionId: session.id, keys } }).then(
+              () => this.setStatus(q, 'delivered', `Chose "${full ? 'Resume full session as-is' : 'Resume from summary'}" in the terminal (${keys.join(' ')})`),
+              (e) => this.setStatus(q, 'failed', (e as Error).message),
+            );
+          break;
+        }
         const copy = q.tool?.name === 'account_copy';
         if (q.kind === 'trust_prompt' && (copy ? /^copy/i : /^(trust|yes)/i).test(q.answer ?? '')) {
           try {

@@ -19,7 +19,7 @@ import type {
 import type { ServiceProvider } from '@orchestrator/contracts';
 import { AUTONOMY_LEVELS, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
 import { generateToken } from '@orchestrator/database';
-import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
+import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, dialogOnScreen, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
 import { pulseScreen, pulseStart } from './pulse.ts';
 import type { Engine } from './engine.ts';
@@ -2052,6 +2052,7 @@ export class SessionRegistry {
     this.bypassWarningOnScreen(sessionId, screen);
     this.externalImportsOnScreen(sessionId, screen);
     this.otherAccountOnScreen(sessionId, screen);
+    this.resumeChoiceOnScreen(sessionId, screen);
     this.limitMenuOnScreen(sessionId, screen);
     const s = this.core.sessions.get(sessionId);
     // Only the interactive CLI shows a trust prompt; an SDK-managed worker's pane is a transcript.
@@ -2284,6 +2285,71 @@ export class SessionRegistry {
         this.checkAccountTook(s.id);
       })
       .catch(() => this.accountConfirmed.delete(s.id));
+  }
+
+  /**
+   * A long conversation continued: Claude Code asks "Resume from summary (instant, recommended)" / "Resume full session
+   * as-is" / "Don't ask again", the first chosen (seen on the server, 2026-12-10: a session stood at it — the office no
+   * longer types into such a question, and before that its typing had chosen the summary by its Enter). The office
+   * answers what Claude Code recommends and what had been happening, under the same rule and switch as the other
+   * questions of the start, on the record (`resume_choice.auto_accepted`); never "Don't ask again", a standing setting
+   * of Claude Code's that is not the office's to change. Otherwise the owner chooses — the summary or the whole
+   * conversation (which uses much more of the account's limits).
+   */
+  private resumeAnswers = new Map<string, { at: number; tries: number }>();
+  private resumeChoiceOnScreen(sessionId: string, screen: TerminalScreen): void {
+    const s = this.core.sessions.get(sessionId);
+    if (!s || s.status !== 'running' || s.origin !== 'managed' || s.mode !== 'interactive_cli') return;
+    const shown = plainScreen(screen.lines);
+    while (shown.length && !shown[shown.length - 1]!.trim()) shown.pop();
+    if (!/Resume from summary/i.test(shown.slice(-20).join('\n')) || !dialogOnScreen(screen.lines)) return;
+    const keys = menuKeys(screen.lines, (l) => /^Resume from summary/i.test(l));
+    if (!keys) return;
+    const done = this.resumeAnswers.get(sessionId);
+    if (done && (Date.now() - done.at < 3000 || done.tries >= 3)) return;
+    if (this.core.questions.find((x) => x.sessionId === s.id && x.status === 'open' && x.tool?.name === 'resume_choice')) return;
+    const employee = this.core.employees.get(s.employeeId) ?? null;
+    const mayAnswer = !!employee && (this.core.settings.acceptStartPrompts !== false || employee.autonomy === 'auto' || employee.autonomy === 'unrestricted');
+    const said = plainScreen(screen.lines).find((l) => /This session is .+ old/i.test(l))?.trim() ?? null;
+    if (!employee || !mayAnswer || (done && done.tries >= 3)) {
+      this.resumeAnswers.set(sessionId, { at: Date.now(), tries: 3 });
+      this.setActivity(s, 'needs_approval', 'Claude Code asks whether to continue from a summary');
+      this.eng.comms.createQuestion({
+        kind: 'trust_prompt',
+        channel: 'terminal',
+        employee,
+        session: s,
+        text: `${employee?.name ?? 'This session'}'s conversation is long${said ? ` (${said.replace(/^This session is /i, '').replace(/\.$/, '')})` : ''}: Claude Code asks whether to continue from a summary of it or the whole of it.`,
+        context: 'Claude Code\'s own question when a long conversation is continued: "Resuming the full session uses a lot of your usage limits. Resuming from a summary uses less."',
+        why: 'The session waits at this question until it is answered.',
+        tool: { name: 'resume_choice', input: { said } },
+        options: [
+          { label: 'Resume from summary', description: 'Choose "Resume from summary"', consequence: 'Continues from a summary of the conversation: less of the limits, some detail lost.' },
+          { label: 'Resume full session as-is', description: 'Choose "Resume full session as-is"', consequence: 'Continues with the whole conversation: uses a lot more of the limits.' },
+          { label: 'Decide in the terminal', description: 'Leave the question for you to answer at the workstation' },
+        ],
+      });
+      return;
+    }
+    this.resumeAnswers.set(sessionId, { at: Date.now(), tries: (done?.tries ?? 0) + 1 });
+    void this.core.agents
+      .rpc(s.hostId, { method: 'session.keys', params: { sessionId: s.id, keys } })
+      .then(() => {
+        if ((done?.tries ?? 0) === 0) {
+          this.core.audit('system', 'resume_choice.auto_accepted', s.id, { employee: employee.name, said });
+          this.core.event({ type: 'session.started', source: 'server', summary: `${employee.name}'s conversation is long${said ? ` (${said.replace(/^This session is /i, '').replace(/\.$/, '')})` : ''}: it was continued from a summary, as Claude Code recommends, without asking you`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { resumeChoice: 'summary' } });
+        }
+        // Pressed before the question took keys: looked at again in a moment.
+        const t = setTimeout(async () => {
+          const now = this.core.sessions.get(s.id);
+          if (!now || now.status !== 'running') return;
+          const fresh = await this.core.agents.rpc(now.hostId, { method: 'term.history', params: { sessionId: now.id, lines: SESSION_ROWS } }).catch(() => null);
+          const text = fresh && typeof (fresh as { text?: unknown }).text === 'string' ? (fresh as { text: string }).text : null;
+          if (text) this.resumeChoiceOnScreen(now.id, { cols: SESSION_COLS, rows: SESSION_ROWS, cursor: { x: 0, y: 0, visible: false }, lines: text.replace(/\s+$/, '').split('\n').slice(-SESSION_ROWS), ts: nowIso(), hash: `again-${Date.now()}` });
+        }, Math.max(3100, (this.core.timings.terminalPromptMs ?? 5000) / 2));
+        t.unref?.();
+      })
+      .catch(() => this.resumeAnswers.delete(sessionId));
   }
 
   /** An answer pressed before the question takes keys is lost: looked at again, answered again — three times, then a person. */
@@ -2561,6 +2627,7 @@ export class SessionRegistry {
     this.accountAsked.delete(session.id);
     this.accountAnswers.delete(session.id);
     this.accountConfirmed.delete(session.id);
+    this.resumeAnswers.delete(session.id);
     if (resume) this.resumeProbes.set(session.id, session.lastEventAt);
     else this.resumeProbes.delete(session.id);
 
