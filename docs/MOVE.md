@@ -15,6 +15,8 @@ What the office keeps follows the employee by itself, because it is kept by thei
 
 **The old folder stays where it was**, as a copy to fall back on (the owner's choice); nothing on the old machine is deleted. A Codex employee's folder moves; its thread does not (Codex keeps threads with the session on the old machine), so it starts a new one.
 
+**A project others work in, and a folder of their own outside it** (their `workingDir` is not in the project's folder): their own folder goes, as for *their own folder* above; the project stays on the old machine and they are no longer on it on the new one (their open tasks of it go back on its board). Before 2026-12-11 such a move tried to take a copy of the project as a git bundle — and failed with "Need a repository to create a bundle" when the project's folder was no repository. A project others work in that has to go as a copy must be a git repository; the machine now says so in words when it is not.
+
 ## How it is done
 
 1. **Plan** (`POST /employees/:id/move/plan` `{ to }`): what would happen, or why it cannot be done. Nothing is changed. The profile shows it before anybody says yes.

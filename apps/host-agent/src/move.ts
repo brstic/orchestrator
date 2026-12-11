@@ -196,6 +196,7 @@ export async function pack(home: string, p: MovePackParams, claudeBase: string):
     if (p.kind === 'bundle') {
       const out = path.join(dir, 'repo.bundle');
       begin(p.moveId, 'git', 'Packing the repository with git, every branch');
+      if (!(await run('git', ['-C', p.path, 'rev-parse', '--is-inside-work-tree']).catch(() => '')).trim()) throw new Error(`${p.path} is not a git repository: a project others work in goes along as a copy of its repository, so it has to be one`);
       await run('git', ['-C', p.path, 'bundle', 'create', out, '--all']);
       if (fs.statSync(out).size > MOVE_LIMIT) throw new Error(`the repository is more than ${MOVE_LIMIT / 1024 ** 3} GB`);
       await checked('repo.bundle', out);

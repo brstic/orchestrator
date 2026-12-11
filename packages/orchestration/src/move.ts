@@ -33,6 +33,8 @@ export interface MovePlan {
   projectName: string | null;
   /** The project a copy goes back into (kind `back`). */
   backInto: string | null;
+  /** The project they leave behind, taking a folder of their own outside it (kind `own`). */
+  leaves?: string | null;
   /** Open tasks of theirs that go back on the board of the project they leave (kind `copy`). */
   released: Array<{ key: string; title: string }>;
   /** Their Claude conversation goes along (false: a Codex employee, or none on that machine yet). */
@@ -51,6 +53,12 @@ const PIECE = 2 * 1024 * 1024;
 export const MOVE_SHOWN_MS = 5000;
 const OPEN: Task['status'][] = ['BACKLOG', 'READY', 'BLOCKED'];
 const BUSY: Task['status'][] = ['IN_PROGRESS', 'REVIEW'];
+
+/** Whether `dir` is `root` or inside it. */
+const within = (dir: string, root: string): boolean => {
+  const rel = path.relative(path.resolve(root), path.resolve(dir));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+};
 
 export class Moves {
   private eng: Engine;
@@ -167,6 +175,15 @@ export class Moves {
       out.folder = project.repoPath;
       out.projectName = project.name;
       out.notes.push(`${project.name} moves with them: its tasks, its settings, its folder.`);
+    } else if (project && project.repoPath && e.workingDir && !within(e.workingDir, project.repoPath)) {
+      // A project others work in (or another's), and a folder of their own outside it: they take their folder, the
+      // project stays (2026-12-11: such a move made a git bundle of the shared folder, which was no repository).
+      out.kind = 'own';
+      out.folder = e.workingDir;
+      out.leaves = project.name;
+      out.released = this.core.tasks.filter((t) => t.assigneeId === e.id && t.projectId === project.id && OPEN.includes(t.status)).map((t) => ({ key: t.key, title: t.title }));
+      out.notes.push(`${project.name} stays on ${from.name}; ${e.name} takes their own folder and is no longer on ${project.name} there.`);
+      if (out.released.length) out.notes.push(`Their open tasks there go back on its board: ${out.released.map((t) => t.key).join(', ')}.`);
     } else if (project && project.repoPath) {
       out.kind = 'copy';
       out.folder = project.repoPath;
@@ -345,7 +362,10 @@ export class Moves {
             delete project.integration;
             core.put('project', project);
             this.rehome(e, { hostId: toId, projectId: project.id, workingDir: e.workingDir ? got.cwd : null, deskId }, got.cwd, packed.claudeFiles ? session : undefined, undo);
-          } else this.rehome(e, { hostId: toId, projectId: e.projectId, workingDir: got.cwd, deskId }, got.cwd, packed.claudeFiles ? session : undefined, undo);
+          } else {
+            if (plan.leaves && project) this.release(e, project, actor, to, undo);
+            this.rehome(e, { hostId: toId, projectId: plan.leaves ? null : e.projectId, workingDir: got.cwd, deskId }, got.cwd, packed.claudeFiles ? session : undefined, undo);
+          }
           this.done(e, from, to, actor, `${e.name} moved to ${to.name}, with their folder (${got.path}).`, plan.stopsSession);
         } else {
           const copy = await this.copyOf(project!, toId, got.path, e, actor);

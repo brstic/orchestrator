@@ -279,6 +279,33 @@ test('a project left on the other machine by a move that went half way (before m
   });
 });
 
+test('on a project others work in that is not a repository, working in a folder of their own: their folder goes, the project stays', async () => {
+  // (2026-12-11: such a move tried to make a git bundle of the shared folder — "Need a repository to create a bundle".)
+  const shared = path.join(a.root, 'everything');
+  fs.mkdirSync(path.join(shared, 'misc'), { recursive: true });
+  fs.writeFileSync(path.join(shared, 'misc', 'notes.md'), 'shared\n');
+  const everything = await h.project('Everything', shared, { hostId: a.hostId });
+  const own = path.join(a.root, 'pia-folder');
+  fs.mkdirSync(own);
+  fs.writeFileSync(path.join(own, 'CLAUDE.md'), 'Pia works here.\n');
+  await h.employee('Rex', 'backend', { hostId: a.hostId, projectId: everything.id });
+  const pia = await h.employee('Pia', 'frontend', { hostId: a.hostId, projectId: everything.id, workingDir: own });
+  const plan = await h.api('POST', `/employees/${pia.id}/move/plan`, { to: b.hostId });
+  assert.equal(plan.why, null, plan.why);
+  assert.equal(plan.kind, 'own');
+  assert.equal(plan.folder, own);
+  await h.api('POST', `/employees/${pia.id}/move`, { to: b.hostId, parent: b.root });
+  const now = await moved(pia);
+  assert.equal(now.hostId, b.hostId);
+  const dest = fs.realpathSync(path.join(b.root, 'pia-folder'));
+  assert.equal(now.workingDir, dest);
+  assert.equal(fs.readFileSync(path.join(dest, 'CLAUDE.md'), 'utf8'), 'Pia works here.\n');
+  assert.equal(now.projectId, null, 'the project stayed on the other machine: she is not on it there');
+  const stayed = (await h.state()).projects.find((p) => p.id === everything.id)!;
+  assert.equal(stayed.hostId, a.hostId);
+  assert.equal(stayed.repoPath, shared);
+});
+
 test('while it goes, the profile is told what is being done: the step, the file at hand, how far', async () => {
   const folder = path.join(a.root, 'atlas');
   for (let i = 0; i < 300; i++) {
