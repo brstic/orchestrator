@@ -85,7 +85,9 @@ function stagePayload(dest) {
   copy('README.md');
   copy('LICENSE');
   copy('NOTICE');
-  copy('docs');
+  // (Not docs/private: an office's own notes — its addresses, logins, what was copied from it — git-ignored, and never
+  // in a package, which is handed to anybody who downloads the app.)
+  fs.cpSync(path.join(root, 'docs'), path.join(dest, 'docs'), { recursive: true, filter: (f) => !path.relative(path.join(root, 'docs'), f).split(path.sep).includes('private') });
   copy('examples');
   fs.writeFileSync(path.join(dest, 'VERSION'), `${version}\n`);
 }

@@ -978,3 +978,50 @@
     animation: none;
   }
 }
+
+/* ── the desktop app for download (AppDownload.tsx, docs/DOWNLOADS.md) ── */
+.ent-download {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  max-width: 38em;
+}
+.ent-download-top {
+  margin-top: 22px;
+}
+.ent-download-end {
+  margin-top: 26px;
+}
+.ent-download-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: var(--gold-ink) !important;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+  box-shadow: 0 6px 22px rgba(255, 209, 102, 0.22);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.ent-download-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px rgba(255, 209, 102, 0.32);
+}
+.ent-download-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.ent-download-meta,
+.ent-download-note {
+  margin: 0 !important;
+  font-size: 13px !important;
+  color: var(--dim);
+}
+.ent-download-note b {
+  color: var(--text);
+}

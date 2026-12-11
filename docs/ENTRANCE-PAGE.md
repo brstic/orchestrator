@@ -33,6 +33,10 @@ The page **is the floor of a little office at night**. The text and the pictures
 
 **The figures are an illustration, and say so.** Nobody standing on the page is a session, the screens show coloured bars (as the office draws a screen from across the floor) and not terminal text, and the footer says it in words. What proves the product is the pictures.
 
+## The download
+
+*Download for macOS* (`AppDownload.tsx`) stands under the first paragraph and at the end, beside "Work here every day?" — only when the office offers an app (`GET /download`), never in the demo office. `DOWNLOADS.md`.
+
 ## The pictures
 
 Seven real captures of the real app, `apps/desktop/src/entrance/shots/*.webp` (1800 × 1125, about 1 MB together, loaded as they are reached). They are from a **made-up office** — *Paper Lantern Works*; people called Alex, Sarah, Mike, David, Emma, Ava, Rev, Noor, Zed, Juno, Pip, Odo; members Bea, Dan, Vik; projects *Customer Platform* and *Field notes* — whose employees are the scripted stand-in (`tests/fixtures/fake-claude.mjs`). The terminal picture therefore begins `FAKE CLAUDE — test fixture, not Claude Code`; its caption says so too. Nothing is drawn over them; the page adds a frame and a caption.

@@ -5,6 +5,7 @@ import { SystemInbox } from './system-inbox.ts';
 import { Door, inviteCode } from './door.ts';
 import { Guests, whoIs, type Who } from './guests.ts';
 import { Invites, inviteLink, invitePage } from './invites.ts';
+import { downloadPath, latestMac } from './downloads.ts';
 import { PHONE_MESSAGE, isPhone, phonePage } from './phone.ts';
 import { Logins, SESSION_DAYS } from './logins.ts';
 import { Knocks, type Admission } from './knocks.ts';
@@ -359,6 +360,24 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   }
 
   app.get('/healthz', async () => ({ ok: true, name: 'orchestrator', version: '0.1.0' }));
+  // The desktop app for download (docs/DOWNLOADS.md): open to anybody who reaches the office's address — it is the
+  // same program as the public repository. Only the newest image that `pnpm deploy:server` put there.
+  app.get('/download', async (_req, reply) => {
+    const mac = latestMac(opts.dataDir);
+    void reply.header('cache-control', 'no-store');
+    return { mac: mac ? { ...mac, url: `/download/${mac.file}` } : null };
+  });
+  app.get('/download/:file', async (req, reply) => {
+    const found = downloadPath(opts.dataDir, (req.params as { file: string }).file);
+    if (!found) return reply.code(404).send({ error: 'There is no such download. The newest one is listed at /download.' });
+    return reply
+      .header('content-type', 'application/x-apple-diskimage')
+      .header('content-length', String(found.download.bytes))
+      .header('content-disposition', `attachment; filename="${found.download.file}"`)
+      .header('x-content-type-options', 'nosniff')
+      .header('cache-control', 'no-cache')
+      .send(fs.createReadStream(found.path));
+  });
   // Pages employees made, shown as pages, in a sandbox of their own (page-view.ts).
   const pageViews = new PageViews();
   pageViews.register(app);

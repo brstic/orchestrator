@@ -46,10 +46,31 @@ case "${1:-}" in
 esac
 
 VERSION="$(node -p "require('./package.json').version")"
-# The tarball only (--no-app): the desktop app on this computer is not touched.
-node scripts/package.mjs --no-app >/dev/null
-TARBALL="release/orchestrator-$VERSION.tar.gz"
+# On a Mac the desktop app is built too, into a folder of its own (release-download/ — the app running from release/
+# is not touched), and its disk image goes to the office's downloads: what /download offers is always what was just
+# deployed (docs/DOWNLOADS.md). Elsewhere, or with ORCH_DEPLOY_NO_APP=1, the tarball only, as before.
+OUT=release
+DMG=""
+if [ "$(uname)" = Darwin ] && [ "${ORCH_DEPLOY_NO_APP:-}" != 1 ]; then
+  OUT=release-download
+  node scripts/package.mjs --out "$OUT" >/dev/null
+  DMG="$(ls "$OUT"/Orchestrator-"$VERSION"-*.dmg 2>/dev/null | head -1)"
+else
+  node scripts/package.mjs --no-app >/dev/null
+fi
+TARBALL="$OUT/orchestrator-$VERSION.tar.gz"
 BUILD="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)$(git diff --quiet 2>/dev/null || echo '+uncommitted') $(date -u +%Y-%m-%dT%H:%MZ)"
 echo "Deploying $TARBALL ($BUILD) to $HOST:~/$DIR"
 scp -q -o BatchMode=yes -P "$PORT" "$TARBALL" "$HOST:/tmp/orchestrator-office.tar.gz"
+if [ -n "$DMG" ]; then
+  NAME="$(basename "$DMG")"
+  SUM="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
+  ARCH="$(echo "$NAME" | sed -E 's/.*-([a-z0-9]+)\.dmg$/\1/')"
+  echo "Putting $NAME up for download"
+  D='~/.orchestrator-office/server/downloads'
+  remote "mkdir -p $D && chmod 700 $D"
+  scp -q -o BatchMode=yes -P "$PORT" "$DMG" "$HOST:.orchestrator-office/server/downloads/.incoming.dmg"
+  # The image first, then the note that names it; then older images go.
+  remote "set -e; cd $D; mv .incoming.dmg '$NAME'; printf '%s' '{\"mac\":{\"file\":\"$NAME\",\"version\":\"$VERSION\",\"build\":\"$BUILD\",\"arch\":\"$ARCH\",\"sha256\":\"$SUM\"}}' > latest.json.new; mv latest.json.new latest.json; for f in Orchestrator-*.dmg; do [ \"\$f\" = '$NAME' ] || rm -f \"\$f\"; done"
+fi
 remote "set -e; cd ~/$DIR; rm -rf app.new; mkdir app.new; tar xzf /tmp/orchestrator-office.tar.gz -C app.new --strip-components=1; echo '$BUILD' > app.new/BUILD; rm -rf app.old; mv app app.old; mv app.new app; rm -f /tmp/orchestrator-office.tar.gz; systemctl --user restart $UNIT; if systemctl --user is-enabled orchestrator-demo >/dev/null 2>&1; then systemctl --user restart orchestrator-demo; echo 'demo office restarted'; fi; $UP; $STATUS"

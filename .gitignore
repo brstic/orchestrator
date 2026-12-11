@@ -8,6 +8,7 @@ apps/desktop/release/
 coverage/
 release/
 release-next/
+release-download/
 .claude/worktrees/
 
 # Private: real server details, never published (the repository is public)

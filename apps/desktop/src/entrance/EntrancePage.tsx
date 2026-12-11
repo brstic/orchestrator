@@ -1,3 +1,4 @@
+import AppDownload from './AppDownload.tsx';
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Door } from './Door.tsx';
 import { SIN, laneOf, overscanOf, type Geo, type Slot } from './geometry.ts';
@@ -369,6 +370,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
               <p className="ent-lead">
                 Behind this door is a 3D office in which real Claude Code sessions sit at desks and work as employees. Each of them is a real <code>claude</code> process, in a real tmux session, in a real git worktree.
               </p>
+              {!showcase && <AppDownload where="top" />}
               <div className="ent-stickers" aria-hidden>
                 <span className="ent-sticker ent-sticker-pink">ZERO NPCS</span>
                 <span className="ent-sticker ent-sticker-gold">100% REAL TERMINALS</span>
@@ -563,6 +565,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
                   </li>
                 </ul>
               )}
+              {!showcase && <AppDownload where="end" />}
               <footer className="ent-footer">
                 <img src={logo} alt="" width={40} height={40} />
                 <p>

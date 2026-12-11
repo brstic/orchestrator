@@ -71,7 +71,7 @@ pnpm typecheck && pnpm test && pnpm test:e2e     # at least these; UI changes: p
 pnpm deploy:server                               # = sh scripts/deploy-server.sh
 ```
 
-What it does: builds the portable package **on your computer, from your working tree as it is** (`scripts/package.mjs --no-app`; the server never runs `git` or `pnpm`, so commit and push first — `app/BUILD` says `+uncommitted` otherwise), copies it over, unpacks it to `app.new`, moves the running `app` to `app.old`, swaps, restarts the service, and prints the status. It takes about half a minute.
+What it does: builds the portable package **on your computer, from your working tree as it is** (`scripts/package.mjs --no-app`; the server never runs `git` or `pnpm`, so commit and push first — `app/BUILD` says `+uncommitted` otherwise), copies it over, unpacks it to `app.new`, moves the running `app` to `app.old`, swaps, restarts the service, and prints the status. It takes about half a minute — **on a Mac, a few minutes more**: it also builds the desktop app (`scripts/package.mjs --out release-download`; the app in `release/` is not touched) and puts its disk image up for download on the server (`~/.orchestrator-office/server/downloads/`, the newest only; `DOWNLOADS.md`). `ORCH_DEPLOY_NO_APP=1` skips that.
 
 What happens to people: the office is unreachable for a few seconds. Shared Claude Code sessions keep running in tmux and are picked up again. Members' apps reconnect by themselves; their invitations and the door's certificate do not change. **To get a new UI they reload the window: View → Reload (Cmd/Ctrl+R).**
 

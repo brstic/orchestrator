@@ -130,6 +130,8 @@ The page in the app's window is the office's: it is served by a machine that is 
 
 ## Members, the door and personal hosts
 
+- **The desktop app is downloadable by anybody who reaches the address** (`GET /download`, `GET /download/<file>`, through the door, no sign-in; `DOWNLOADS.md`): it is the program of the public repository. Only the image `downloads/latest.json` names is served, and only a file name of the shape `Orchestrator-<version>-<arch>.dmg` inside that folder. Packages leave out `docs/private/` (since 2026-12-11: until then the server's tarball and the owner's own app carried those notes).
+
 Who may do what is specified in [ACCESS.md](ACCESS.md) and enforced in `apps/server/src/access.ts`; a route that is not listed there needs an owner.
 
 - **Credentials.** A member's credential is a random token (stored hashed), bound to a name and a role, revocable, replaceable. It is not what the owner sends: the owner sends an **invitation link** whose code the member's app exchanges for the credential once, at the door, within a week (`apps/server/src/invites.ts`; the code is stored hashed, twelve characters from an alphabet of 31, and wrong codes are limited to ten per address per ten minutes). A link that leaks after it was used opens nothing; one that leaks before lets whoever is first come in as that member — so it is still sent privately, and **Access** shows whether it is still waiting to be used. In an office with no address set, the invitation is the old long text, which carries the credential itself. The server's own owner token is a different kind of credential and is refused on any request that came through the door, so it cannot be used from the network even if it leaks.
