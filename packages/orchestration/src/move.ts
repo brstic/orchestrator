@@ -70,6 +70,20 @@ export class Moves {
    */
   heal(): number {
     let n = 0;
+    // A move is carried in memory (`run`): one under way when the office stopped has nobody to carry it on. Ended as
+    // failed (2026-12-11: it stood at "packing" for good after a restart, with neither Try again nor Dismiss). Nothing
+    // was changed in the records before the very end, so the employee is where they were; the files the old machine
+    // was packing are dropped there.
+    for (const e of this.core.employees.filter((x) => !!x.moving && x.moving.phase !== 'failed')) {
+      const m = e.moving!;
+      const error = 'the office restarted while they were being moved; nothing was changed — try again';
+      e.moving = { ...m, phase: 'failed', error };
+      this.core.put('employee', e);
+      this.core.event({ type: 'employee.move_failed', source: 'server', summary: `Moving ${e.name} failed: ${error}`, employeeId: e.id, hostId: m.fromHostId, data: { to: m.toHostId, error } });
+      // (Unpacked there already: taken away there, as a failed move does.)
+      const undo = m.phase === 'unpacking' ? this.core.agents.rpc(m.toHostId, { method: 'move.undo', params: { moveId: m.id } }, 120_000).catch(() => undefined) : Promise.resolve();
+      void undo.then(() => Promise.all([m.fromHostId, m.toHostId].map((h) => this.core.agents.rpc(h, { method: 'move.drop', params: { moveId: m.id } }, 30_000).catch(() => undefined))));
+    }
     for (const e of this.core.employees.filter((x) => !x.archived && x.moving?.phase === 'failed' && !!x.hostId && !!x.workingDir)) {
       const p = this.core.projects.get(e.projectId ?? '');
       if (!p || p.hostId === e.hostId || p.workspace !== 'in_place' || p.copiedFrom || (p.ownerEmployeeId && p.ownerEmployeeId !== e.id)) continue;
