@@ -25,6 +25,21 @@ So the download is always what was deployed last. `ORCH_DEPLOY_NO_APP=1 pnpm dep
 
 Both are open to anybody who reaches the address, through the door too (`door.ts`, `ALLOWED`): the app is the same program as the public repository. A phone is turned away from them, as from everything but the Rent portal (the app is for a Mac).
 
+## What the app brings along
+
+A member's room exists only while their own computer is in the office, and that needs **Node.js 22.18+ and tmux** on it. The app used to require them and, where they were missing, gave up quietly — the reason stood only in the member's own *My room* (2026-12-11: a member had joined, and had no room). The owner: "all of it must install by itself".
+
+So the Mac app carries both, in `Contents/Resources/app/vendor/bin/`:
+
+- **node** — nodejs.org's own build of Node.js 22 (signed by the Node.js Foundation), its checksum checked against nodejs.org's `SHASUMS256.txt` when it is fetched.
+- **tmux** — built from tmux's and libevent's release sources (their SHA-256 pinned in `scripts/mac-tools.mjs`), libevent linked in, ncurses from macOS itself: it links to nothing that is not on every Mac (checked when it is built).
+
+`scripts/mac-tools.mjs` makes them once into `.orchestrator-dev/mac-tools/<arch>/` and again only when a version in it changes; `scripts/package.mjs` copies them into every Mac app. At run time (`apps/desktop/electron/main.cjs`, `toolPath`, `findNode`) **what the Mac already has comes first**, the app's own tools only where it has none — a member's own tmux server is never talked to by another tmux version. The app's tools carry the downloaded image's quarantine mark; the person opened the app, so the app takes that mark off its own `vendor/bin` (and nothing else) before it uses them.
+
+Checked by `scripts/smoke-package.mjs`: the app is started with `PATH=/usr/bin:/bin:/usr/sbin:/sbin` and `ORCH_BARE_MAC=1` (no Homebrew folders, no Node.js, no tmux — and a tmux socket folder of its own) and must start its office with its machine online on the app's tmux 3.5a; with the tools taken out of the app both checks fail. **Not checked on a real Mac that never had either**, nor as a member joining an office on a server (the same two functions give that path its tools). The image grew from 122 to 156 MB.
+
+**Still needed on the member's Mac:** Claude Code itself (installed and signed in) for employees to work there, and Git (macOS offers to install it the first time it is used). The room appears without them.
+
 ## What is in the image
 
 The same app as the owner's: the desktop client, and the server and agent for running an office of one's own. **Not `docs/private/`** — an office's own notes, git-ignored — which `scripts/package.mjs` leaves out of every package since 2026-12-11 (until then it copied the whole `docs` folder, so the server's tarball and the owner's own app carried them; neither was offered to anybody).

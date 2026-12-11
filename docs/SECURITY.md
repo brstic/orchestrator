@@ -130,6 +130,7 @@ The page in the app's window is the office's: it is served by a machine that is 
 
 ## Members, the door and personal hosts
 
+- **The Mac app carries two programs of its own** (`vendor/bin`): Node.js from nodejs.org, checksum-checked, and tmux built from pinned-checksum sources (`scripts/mac-tools.mjs`). It uses them only where the Mac has none, and takes the download's quarantine mark off those two files only (the person opened the app itself).
 - **The desktop app is downloadable by anybody who reaches the address** (`GET /download`, `GET /download/<file>`, through the door, no sign-in; `DOWNLOADS.md`): it is the program of the public repository. Only the image `downloads/latest.json` names is served, and only a file name of the shape `Orchestrator-<version>-<arch>.dmg` inside that folder. Packages leave out `docs/private/` (since 2026-12-11: until then the server's tarball and the owner's own app carried those notes).
 
 Who may do what is specified in [ACCESS.md](ACCESS.md) and enforced in `apps/server/src/access.ts`; a route that is not listed there needs an owner.

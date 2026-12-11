@@ -11,7 +11,7 @@
  *
  * Nothing touches ~/.orchestrator, and no Claude session is started.
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -146,6 +146,37 @@ try {
       console.log(`  screenshot saved to ${shot}`);
     }
     await sleep(1500);
+
+    // A Mac with nothing installed: no Node.js, no tmux (docs/DOWNLOADS.md). The app brings both; its own office
+    // starts and its machine reports the app's tmux. (A tmux socket folder of its own: nobody's tmux is touched.)
+    const vendor = path.join(app, 'Contents/Resources/app/vendor/bin');
+    check('the app carries Node.js and tmux', ['node', 'tmux'].every((t) => fs.existsSync(path.join(vendor, t))), fs.existsSync(path.join(app, 'Contents/Resources/app/vendor/VERSIONS')) ? fs.readFileSync(path.join(app, 'Contents/Resources/app/vendor/VERSIONS'), 'utf8').trim() : 'no VERSIONS');
+    const barePng = path.join(tmp, 'bare.png');
+    const barePort = await freePort();
+    const tmuxDir = fs.mkdtempSync(path.join('/tmp', 'orch-bare-tmux-'));
+    const bare = spawn(path.join(app, 'Contents/MacOS/Electron'), [], {
+      env: { HOME: process.env.HOME, USER: process.env.USER, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMUX_TMPDIR: tmuxDir, ORCH_BARE_MAC: '1', ORCH_SERVER_HOME: path.join(tmp, 's3'), ORCH_AGENT_HOME: path.join(tmp, 'a3'), ORCH_PORT: String(barePort), ORCH_SMOKE_SCREENSHOT: barePng, ORCH_SMOKE_WAIT_MS: '8000' },
+      stdio: 'ignore',
+    });
+    let bareHost = null;
+    for (let i = 0; i < 160 && !bareHost; i++) {
+      await sleep(250);
+      try {
+        const tok = fs.readFileSync(path.join(tmp, 's3', 'owner-token'), 'utf8').trim();
+        const st = await (await fetch(`http://127.0.0.1:${barePort}/api/state`, { headers: { authorization: `Bearer ${tok}` } })).json();
+        bareHost = st.hosts.find((h) => h.status === 'online' && h.info?.tmuxVersion) ?? null;
+      } catch {
+        /* not up yet */
+      }
+    }
+    const bareCode = await new Promise((resolve) => {
+      bare.on('exit', resolve);
+      setTimeout(() => resolve('timeout'), 60000);
+    });
+    if (bareCode === 'timeout') await stop(bare);
+    check('on a Mac with neither Node.js nor tmux the app starts its office, and its machine runs the app\'s tmux', !!bareHost && /3\.5a/.test(bareHost.info.tmuxVersion ?? ''), bareHost ? `${bareHost.name}: tmux ${bareHost.info.tmuxVersion}` : 'no machine came online');
+    spawnSync(path.join(vendor, 'tmux'), ['kill-server'], { env: { PATH: '/usr/bin:/bin', TMUX_TMPDIR: tmuxDir }, stdio: 'ignore' });
+    fs.rmSync(tmuxDir, { recursive: true, force: true });
   } else console.log('- desktop app check skipped (macOS only, after `pnpm package`)');
 } catch (e) {
   check(`smoke test aborted: ${e.message}`, false);

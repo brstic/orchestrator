@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-11
+- **The Mac app brings Node.js and tmux along.** A member who opens it no longer has to install either for their computer to join the office and get its room; what their Mac already has is used first. `docs/DOWNLOADS.md`.
 - **Download the Mac app from the office's address.** The entrance page has *Download for macOS* (at the top and at the end), with the size, version and build day; every `pnpm deploy:server` from a Mac puts the newest app there. `docs/DOWNLOADS.md`.
 - **Packages no longer carry `docs/private/`** (the office's own git-ignored notes): the server's tarball and the desktop app copied the whole `docs` folder.
 

@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-11 — The Mac app brings Node.js and tmux ([DOWNLOADS.md](DOWNLOADS.md), "What the app brings along")
+
+A member joined and had no room: their Mac lacked Node.js 22.18+ or tmux, and the app gave up without telling the office. The owner: "all of it must install by itself, not like this".
+- **Carried in the app, not installed on the Mac.** Installing through Homebrew needs Homebrew (and its installer a password); installing system-wide changes a person's machine. Two files inside the app change nothing outside it, work offline and on the first start, and leave with the app.
+- **The Mac's own first.** Where the Mac has Node.js or tmux, those are used: a running tmux server of the person's is never spoken to by another tmux version.
+- **Node.js as nodejs.org builds it; tmux built here.** tmux has no official Mac binary, and Homebrew's links to Homebrew's libraries. Built from release sources with pinned checksums, libevent linked in, macOS's own ncurses — it runs on any Mac from 12. Not Electron as Node: it is Node 20 here, and the agent wants 22 (its WebSocket, among others).
+- **Rejected for now:** installing Claude Code from the app. It is the member's own subscription and sign-in; the room appears without it.
+
 ## 2026-12-08 — A client's goal on the Rent portal ([RENT.md](RENT.md), "A goal")
 
 The owner: a client should be able to set a goal, and the agent works until it is completely done. Decided while building it:

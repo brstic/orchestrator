@@ -314,6 +314,16 @@ fs.rmSync(path.join(resources, 'default_app.asar'), { force: true });
 const payload = path.join(resources, 'app');
 stagePayload(payload);
 fs.cpSync(path.join(root, 'apps/desktop/electron'), path.join(payload, 'apps/desktop/electron'), { recursive: true });
+// Node.js and tmux, for a Mac that has neither: a member installs nothing (scripts/mac-tools.mjs, docs/DOWNLOADS.md).
+{
+  const { macTools } = await import('./mac-tools.mjs');
+  const tools = await macTools({ log: () => undefined });
+  const bin = path.join(payload, 'vendor', 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  for (const t of ['node', 'tmux']) fs.copyFileSync(tools[t], path.join(bin, t));
+  for (const t of ['node', 'tmux']) fs.chmodSync(path.join(bin, t), 0o755);
+  fs.writeFileSync(path.join(payload, 'vendor', 'VERSIONS'), fs.readFileSync(path.join(tools.dir, 'VERSIONS')));
+}
 fs.writeFileSync(path.join(payload, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
 const plist = path.join(app, 'Contents/Info.plist');
 const set = (key, value) => {

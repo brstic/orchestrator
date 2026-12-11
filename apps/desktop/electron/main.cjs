@@ -29,8 +29,30 @@ let win = null;
 let connectWin = null;
 let connectContext = { url: '', reason: '' };
 
+/**
+ * Node.js and tmux the app brings along (scripts/mac-tools.mjs, docs/DOWNLOADS.md): what the Mac has is used first,
+ * these when it has none — a member who downloads the app installs nothing. Copied from a disk image a browser
+ * downloaded, they carry its quarantine mark, under which macOS may refuse to start a tool the app runs; the person
+ * opened the app itself, so the mark is taken off the app's own tools (only those), once.
+ */
+const VENDOR_BIN = path.join(root, 'vendor', 'bin');
+let vendorReady = false;
+function vendorBin() {
+  if (!fs.existsSync(VENDOR_BIN)) return null;
+  if (!vendorReady && process.platform === 'darwin') spawnSync('xattr', ['-dr', 'com.apple.quarantine', VENDOR_BIN], { stdio: 'ignore' });
+  vendorReady = true;
+  return VENDOR_BIN;
+}
+/** The PATH tools are looked for in: the Mac's own first, then the app's. */
+// (ORCH_BARE_MAC: for the package's smoke test only — act as on a Mac with nothing installed but what macOS has.)
+const BARE = !!process.env.ORCH_BARE_MAC;
+function toolPath() {
+  return [process.env.PATH, ...(BARE ? [] : ['/opt/homebrew/bin', '/usr/local/bin', path.join(require('node:os').homedir(), '.local/bin')]), vendorBin()].filter(Boolean).join(path.delimiter);
+}
+
 function findNode() {
-  const candidates = [process.env.ORCH_NODE, 'node', '/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node'].filter(Boolean);
+  const own = vendorBin() && path.join(VENDOR_BIN, 'node');
+  const candidates = [...(BARE ? [] : [process.env.ORCH_NODE, 'node', '/opt/homebrew/bin/node', '/usr/local/bin/node', '/usr/bin/node']), own].filter(Boolean);
   for (const bin of candidates) {
     const r = spawnSync(bin, ['-p', 'process.versions.node'], { encoding: 'utf8' });
     if (r.status !== 0) continue;
@@ -49,7 +71,7 @@ function startBackend() {
     const node = findNode();
     if (!node) return reject(new Error('Orchestrator needs Node.js 22.18 or newer on this machine (set ORCH_NODE to its path if it is not on PATH).'));
     // GUI apps on macOS start with a minimal PATH; make sure tmux, git and claude can be found.
-    const PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(require('node:os').homedir(), '.local/bin')].filter(Boolean).join(path.delimiter);
+    const PATH = toolPath();
     backend = spawn(node, [path.join(root, 'scripts', 'start-local.mjs'), '--json', '--port', process.env.ORCH_PORT || '4600'], {
       // Not the app's own folder: whatever this starts (the tmux server above all) outlives the app, and an
       // update replaces that folder.
@@ -225,7 +247,7 @@ function bringThisComputer(target) {
   leaveWithThisComputer();
   if (process.env.ORCH_NO_PERSONAL_HOST) return;
   const agentEntry = [path.join(root, 'apps/host-agent/dist/orchestrator-agent.mjs'), path.join(root, 'apps/host-agent/src/cli.ts')].find((p) => fs.existsSync(p));
-  const PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', path.join(require('node:os').homedir(), '.local/bin')].filter(Boolean).join(path.delimiter);
+  const PATH = toolPath();
   const forWindow = win;
   myServers = { office: new URL(target.address).host, forWindow, servers: memberServers({ office: target, file: path.join(app.getPath('userData'), 'servers.json'), agentBundle: agentEntry && /\.mjs$/.test(agentEntry) ? agentEntry : null }) };
   myHost = startPersonalHost({
