@@ -4,7 +4,7 @@ import { Button, Field, Progress } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';
-import { moveLine, movePercent } from '../../lib/move.ts';
+import { duration, moveLine, movePercent, moveSteps, stageDetail } from '../../lib/move.ts';
 import { act } from '../core.tsx';
 import { FolderField } from './folder-picker.tsx';
 import { DeskPicker } from './hire-where.tsx';
@@ -58,16 +58,7 @@ export function MoveSection({ e }: { e: Employee }) {
   if (!can.work(e.hostId) || e.archived || e.roleKey === 'lead' || e.selfDriven) return null;
   const toName = (id: string) => hosts[id]?.name ?? 'the other machine';
 
-  if (m && m.phase !== 'failed') {
-    return (
-      <div className="k-stack" data-move-progress>
-        <div className="k-label">Moving</div>
-        <div className="k-text">{moveLine(m, toName(m.toHostId))}</div>
-        <Progress value={movePercent(m) ?? 0} />
-        <div className="k-sub">Nothing is started for them meanwhile. When it is done they sit at their new place and go on where they were.</div>
-      </div>
-    );
-  }
+  if (m && m.phase !== 'failed') return <MoveUnderWay m={m} fromName={toName(m.fromHostId)} toName={toName(m.toHostId)} />;
 
   const choices = Object.values(hosts)
     .filter((h: Host) => h.id !== e.hostId && h.status !== 'revoked' && can.usable(h))
@@ -153,6 +144,52 @@ export function MoveSection({ e }: { e: Employee }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * A move under way, as it goes (`docs/MOVE.md`, "Seeing it go"): the three parts with the one at hand, what is being
+ * done in it right now and on which file, how much of how much, how fast, about how long is left, and how long the
+ * whole move has taken. The machines say it every 1.5 s; the times here go on by the second.
+ */
+function MoveUnderWay({ m, fromName, toName }: { m: NonNullable<Employee['moving']>; fromName: string; toName: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const s = m.stage;
+  const percent = movePercent(m) ?? 0;
+  return (
+    <div className="k-stack" data-move-progress>
+      <div className="k-label">Moving to {toName}</div>
+      <div className="k-move-bar">
+        <div className="k-move-bar-track">
+          <Progress value={percent} />
+        </div>
+        <span className="k-text k-num" data-move-percent>{percent} %</span>
+      </div>
+      <ol className="k-move-steps" data-move-steps>
+        {moveSteps(m, fromName, toName).map((step) => (
+          <li key={step.label} data-state={step.state}>
+            <span className="k-move-mark" aria-hidden>{step.state === 'done' ? '✓' : step.state === 'now' ? '●' : '○'}</span>
+            <span>{step.label}</span>
+          </li>
+        ))}
+      </ol>
+      {s ? (
+        <div className="k-move-stage" data-move-stage>
+          <div className="k-text">{s.step}</div>
+          {s.file && <div className="k-sub k-move-file" data-move-file title={s.file}>{s.file.length > 72 ? `…${s.file.slice(-71)}` : s.file}</div>}
+          <div className="k-sub k-num" data-move-detail>{stageDetail(s, now)}</div>
+        </div>
+      ) : (
+        <div className="k-text">{moveLine(m, toName)}</div>
+      )}
+      <div className="k-sub">
+        {duration(now - Date.parse(m.startedAt))} since it began. Nothing is started for them meanwhile. When it is done they sit at their new place and go on where they were.
+      </div>
     </div>
   );
 }

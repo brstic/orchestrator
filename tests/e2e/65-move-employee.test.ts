@@ -21,7 +21,7 @@ const claudeOf = (box: Box) => path.join(box.root, '.claude-home');
 const convoDir = (base: string, cwd: string) => path.join(base, 'projects', fs.realpathSync(cwd).replace(/[^a-zA-Z0-9]/g, '-'));
 
 before(async () => {
-  h = await createHarness();
+  h = await createHarness({ timings: { moveStatusMs: 50 } });
   a = await h.addHost('office-box', { claudeHome: path.join(h.tmp, 'a-claude') });
   b = await h.addHost('my-laptop', { claudeHome: path.join(h.tmp, 'b-claude') });
   fs.mkdirSync(a.cfg.claudeHome!, { recursive: true });
@@ -277,6 +277,33 @@ test('a project left on the other machine by a move that went half way (before m
     assert.deepEqual([healed.hostId, healed.repoPath], [a.hostId, folder]);
     assert.equal(engine.moves.heal(), 0, 'once');
   });
+});
+
+test('while it goes, the profile is told what is being done: the step, the file at hand, how far', async () => {
+  const folder = path.join(a.root, 'atlas');
+  for (let i = 0; i < 300; i++) {
+    fs.mkdirSync(path.join(folder, `tile-${String(i).padStart(3, '0')}`), { recursive: true });
+    fs.writeFileSync(path.join(folder, `tile-${String(i).padStart(3, '0')}`, 'map.bin'), Buffer.alloc(60_000, i));
+  }
+  const mo = await h.employee('Mo', 'backend', { hostId: a.hostId, workingDir: folder });
+  const seen: Array<{ phase: string; kind: string; step: string; file: string | null; done: number; of: number }> = [];
+  const watch = setInterval(() => {
+    const m = h.server.engine.core.employees.get(mo.id)?.moving;
+    if (m?.stage) seen.push({ phase: m.phase, kind: m.stage.kind, step: m.stage.step, file: m.stage.file ?? null, done: m.stage.done, of: m.stage.of });
+  }, 5);
+  try {
+    await h.api('POST', `/employees/${mo.id}/move`, { to: b.hostId, parent: b.root });
+    await moved(mo);
+  } finally {
+    clearInterval(watch);
+  }
+  const kinds = [...new Set(seen.map((x) => `${x.phase}:${x.kind}`))];
+  // (Stopping them and carrying 18 MB over loopback take a few milliseconds: not always caught here.)
+  assert.ok(seen.every((x) => x.phase !== 'sending' || x.kind === 'carry'), kinds.join(' '));
+  assert.ok(seen.some((x) => x.phase === 'packing' && ['list', 'pack', 'check'].includes(x.kind)), `the machine packing said what it does: ${kinds.join(' ')}`);
+  assert.ok(seen.some((x) => x.phase === 'unpacking' && ['check', 'unpack'].includes(x.kind)), `the machine unpacking said what it does: ${kinds.join(' ')}`);
+  const pack = seen.filter((x) => x.kind === 'pack');
+  if (pack.length) assert.ok(pack.every((x) => x.of === 300 * 60_000), 'packing counts the bytes of all there is');
 });
 
 test('it is refused while they work on a task, while a machine is away, and for whom it cannot be done', async () => {

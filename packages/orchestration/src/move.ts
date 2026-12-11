@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { AgentSession, Employee, EmployeeMoving, Host, MoveFile, MovePacked, MoveUnpacked, Project, Task } from '@orchestrator/contracts';
+import type { AgentSession, Employee, EmployeeMoving, Host, MoveFile, MovePacked, MoveStage, MoveUnpacked, Project, Task } from '@orchestrator/contracts';
 import { newId, nowIso, slugify } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
@@ -238,6 +238,36 @@ export class Moves {
   }
   private lastPut = new Map<string, number>();
 
+  /** A step the office itself does (stopping them, carrying the files over), for the profile. */
+  private stage(e: Employee, kind: MoveStage['kind'], step: string, part: Partial<MoveStage> = {}, every = 0): void {
+    this.progress(e, { stage: { kind, step, file: null, done: 0, of: 0, unit: 'bytes', since: nowIso(), ...part } }, every);
+  }
+
+  /**
+   * While a machine packs or unpacks (one long call), what it is doing is asked of it every 1.5 s (`move.status`) and
+   * put on the employee, so the profile shows the step, the file at hand and how far (`docs/MOVE.md`, "Seeing it go").
+   * A machine whose program is older does not answer; the step the office set before stays.
+   */
+  private async watching<T>(e: Employee, hostId: string, moveId: string, work: Promise<T>): Promise<T> {
+    // (An answer still on its way when the work is over is not put on: the next step has begun by then.)
+    let over = false;
+    const timer = setInterval(() => {
+      void this.core.agents
+        .rpc<{ stage: MoveStage | null }>(hostId, { method: 'move.status', params: { moveId } }, 5_000)
+        .then((r) => {
+          if (!over && r?.stage && e.moving?.id === moveId) this.progress(e, { stage: r.stage }, 1_000);
+        })
+        .catch(() => undefined);
+    }, this.core.timings.moveStatusMs ?? 1_500);
+    timer.unref?.();
+    try {
+      return await work;
+    } finally {
+      over = true;
+      clearInterval(timer);
+    }
+  }
+
   private async run(employeeId: string, moveId: string, plan: MovePlan, parent: string | null, actor: string, deskId: string | null): Promise<void> {
     const core = this.core;
     const e = core.employees.require(employeeId);
@@ -250,6 +280,7 @@ export class Moves {
     const undo: Array<() => void> = [];
     let madeThere = false;
     try {
+      this.stage(e, 'stop', 'Stopping their session, so nothing changes while it is packed');
       await this.stopAll(e, to);
       const project = core.projects.get(e.projectId ?? '');
       const session = this.lastSession(e);
@@ -258,13 +289,16 @@ export class Moves {
       if (plan.kind === 'copy' && project?.repoPath) {
         const wt = this.eng.tasks.worktreePaths(project.repoPath, e).employee;
         const st = await rpc<{ repoRoot: string | null; branch: string | null; dirty: boolean }>(fromId, { method: 'git.status', params: { cwd: wt } }, 30_000).catch(() => null);
+        if (st?.repoRoot && st.dirty && st.branch) this.stage(e, 'git', 'Committing their work in progress, so it goes along');
         if (st?.repoRoot && st.dirty && st.branch) await rpc(fromId, { method: 'git.wip', params: { cwd: wt, branch: st.branch, message: `Work in progress of ${e.name}, before moving to ${to.name}` } }, 120_000);
       }
       const oldStart = this.startCwd(e, project) ?? plan.folder!;
       const sessionIds = plan.conversation ? [...new Set(core.sessions.filter((s) => s.employeeId === e.id && s.hostId === fromId && s.origin === 'managed' && !!s.claudeSessionId).map((s) => s.claudeSessionId!))] : [];
-      const packed = await rpc<MovePacked>(fromId, { method: 'move.pack', params: { moveId, kind: plan.kind === 'own' ? 'folder' : 'bundle', path: plan.folder!, claude: sessionIds.length && session ? { configDir: e.claudeConfigDir ?? null, cwd: session.cwd, sessionIds } : null } }, 60 * 60_000);
+      this.stage(e, plan.kind === 'own' ? 'list' : 'git', `Packing on ${from.name}`);
+      const packed = await this.watching(e, fromId, moveId, rpc<MovePacked>(fromId, { method: 'move.pack', params: { moveId, kind: plan.kind === 'own' ? 'folder' : 'bundle', path: plan.folder!, claude: sessionIds.length && session ? { configDir: e.claudeConfigDir ?? null, cwd: session.cwd, sessionIds } : null } }, 60 * 60_000));
       const total = packed.files.reduce((n, f) => n + f.size, 0);
       this.progress(e, { phase: 'sending', total, sent: 0 });
+      const carrying = nowIso();
       let sent = 0;
       for (const f of packed.files) {
         for (let offset = 0; offset < f.size; ) {
@@ -274,10 +308,11 @@ export class Moves {
           if (!n) throw new Error(`${f.name} stopped arriving at ${offset} of ${f.size} bytes`);
           offset += n;
           sent += n;
-          this.progress(e, { sent }, 700);
+          this.progress(e, { sent, stage: { kind: 'carry', step: `Carrying it from ${from.name} to ${to.name}`, file: f.name, done: sent, of: total, unit: 'bytes', since: carrying } }, 700);
         }
       }
       this.progress(e, { phase: 'unpacking', sent: total });
+      this.stage(e, plan.kind === 'back' ? 'git' : 'unpack', `Unpacking on ${to.name}`);
       const started = Date.parse(e.moving?.startedAt ?? '') || Date.now();
       // Old paths in the conversation, and what they become there.
       const rewrite = [...new Set([plan.folder!, session?.cwd, oldStart].filter((x): x is string => !!x))].map((p) => ({ from: p, to: '' }));
@@ -288,17 +323,17 @@ export class Moves {
         const original = core.projects.require(project!.copiedFrom!.projectId);
         await showFor();
         madeThere = true;
-        const back = await rpc<{ branches: string[]; claudeFiles: number }>(toId, { method: 'move.fetchBack', params: { moveId, files: packed.files, repo: original.repoPath!, prefix: `moved/${slug}`, claude: packed.claudeFiles ? { configDir: null, cwd: original.repoPath!, rewrite: rewrite.map((r) => ({ from: r.from, to: original.repoPath! })) } : null } }, 60 * 60_000);
+        const back = await this.watching(e, toId, moveId, rpc<{ branches: string[]; claudeFiles: number }>(toId, { method: 'move.fetchBack', params: { moveId, files: packed.files, repo: original.repoPath!, prefix: `moved/${slug}`, claude: packed.claudeFiles ? { configDir: null, cwd: original.repoPath!, rewrite: rewrite.map((r) => ({ from: r.from, to: original.repoPath! })) } : null } }, 60 * 60_000));
         this.rehome(e, { hostId: toId, projectId: original.id, workingDir: null, deskId }, original.repoPath!, back.claudeFiles > 0 ? session : undefined, undo);
         this.done(e, from, to, actor, `${e.name} is back on ${to.name}, in ${original.name}: their branches are there as moved/${slug}/… (${back.branches.length}).`, plan.stopsSession);
       } else {
         const rel = plan.folder && oldStart.startsWith(plan.folder + path.sep) ? path.relative(plan.folder, oldStart) : '';
         madeThere = true;
-        const got = await rpc<MoveUnpacked>(
+        const got = await this.watching(e, toId, moveId, rpc<MoveUnpacked>(
           toId,
-          { method: 'move.unpack', params: { moveId, files: packed.files, kind: plan.kind === 'own' ? 'folder' : 'bundle', parent: parent!, name: plan.name!, branch: plan.kind === 'copy' ? `orch/${slug}/home` : null, claude: packed.claudeFiles ? { configDir: null, rel, rewrite: rewrite.map((r) => ({ from: r.from, to: r.from === oldStart || r.from === session?.cwd ? (rel ? `<dest>/${rel}` : '<dest>') : '<dest>' })) } : null } },
+          { method: 'move.unpack', params: { moveId, files: packed.files, kind: plan.kind === 'own' ? 'folder' : 'bundle', parent: parent!, name: plan.name!, branch: plan.kind === 'copy' ? `orch/${slug}/home` : null, entries: packed.entries ?? null, claude: packed.claudeFiles ? { configDir: null, rel, rewrite: rewrite.map((r) => ({ from: r.from, to: r.from === oldStart || r.from === session?.cwd ? (rel ? `<dest>/${rel}` : '<dest>') : '<dest>' })) } : null } },
           60 * 60_000,
-        );
+        ));
         await showFor();
         if (plan.kind === 'own') {
           if (project && project.repoPath === plan.folder) {

@@ -197,6 +197,24 @@ export interface EmployeeMoving {
   startedAt: ISODate;
   by: string;
   error: string | null;
+  /** What is being done right now, for the profile (`docs/MOVE.md`, "Seeing it go"); absent from a move begun before. */
+  stage?: MoveStage | null;
+}
+
+/**
+ * The step a move is at, as a machine reports it while it packs or unpacks and the office while it carries: what is
+ * being done in words, the file at hand, and how far that step is (`done` of `of`, in bytes or files; `of` 0: not known).
+ */
+export interface MoveStage {
+  /** Which step: `stop` their session, `list` what goes along, `pack` it, `check` a file, `conversation`, `carry` it over, `unpack`, `git` (a repository packed or taken in). */
+  kind: 'stop' | 'list' | 'pack' | 'check' | 'conversation' | 'carry' | 'unpack' | 'git';
+  step: string;
+  file?: string | null;
+  done: number;
+  of: number;
+  unit: 'bytes' | 'files';
+  /** When this step began (for its speed and what is left). */
+  since: ISODate;
 }
 
 export type ExecutionMode = 'interactive_cli' | 'managed_sdk' | 'codex_managed';

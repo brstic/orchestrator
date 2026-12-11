@@ -57,6 +57,8 @@ export interface Timings {
   /** How long a permission prompt must stand in a terminal, unasked, before the office asks about it itself. */
   terminalPromptMs?: number;
   /** How often sessions standing at the start are looked at (`Sessions.lookAtStarts`; 30 s). */
+  /** How often a machine packing or unpacking for a move is asked what it is doing (`Moves.watching`). */
+  moveStatusMs?: number;
   startLookMs?: number;
   /** How long a held question waits for its machine to come back still holding it: after the office starts or the machine is lost… */
   hookRejoinMs?: number;

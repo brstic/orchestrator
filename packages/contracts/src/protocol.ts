@@ -201,6 +201,8 @@ export type AgentRpc =
   /** The office could not finish the move: what `move.unpack`/`move.fetchBack` made on this machine is taken back. */
   | { method: 'move.undo'; params: { moveId: string } }
   | { method: 'move.drop'; params: { moveId: string } }
+  /** What this machine is doing for a move right now (packing, checking, unpacking), or null when nothing. */
+  | { method: 'move.status'; params: { moveId: string } }
   /** Make one new, empty folder inside an existing one of the allowed roots (for an employee about to be hired into it). */
   | { method: 'fs.mkdir'; params: { parent: string; name: string } }
   | { method: 'fs.docs.list'; params: { cwd: string } }
@@ -245,6 +247,8 @@ export interface MovePacked {
   skipped: string[];
   /** Files of the conversation taken along (0: none was found on this machine). */
   claudeFiles: number;
+  /** Files and folders in `folder.tgz` (for counting them as they are unpacked); absent from an older agent. */
+  entries?: number;
 }
 export interface MoveUnpackParams {
   moveId: string;
@@ -255,6 +259,8 @@ export interface MoveUnpackParams {
   name: string;
   /** A bundle: the branch to have checked out (theirs), if it is there. */
   branch?: string | null;
+  /** How many entries `folder.tgz` holds (`MovePacked.entries`), to say how far unpacking is. */
+  entries?: number | null;
   claude: {
     configDir: string | null;
     /** Where their session ran, relative to the new folder ('' : the folder itself). */

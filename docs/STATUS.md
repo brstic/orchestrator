@@ -4,6 +4,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**A move shows what it is doing** (2026-12-11, `MOVE.md` "Seeing it go"): step, file at hand, bytes/files of all, speed, time left, in the Session tab; machines report it through `move.status`. Tested: agent unit test (pack and unpack report and only go forward), `65-move-employee` 9/9 (the office passes the machines' steps on), desktop `move.test.ts`; looked at in Chrome on a dev office (`--show-move`), the detail line wrapping at 340 px. Needs the new agent on both machines for the packing/unpacking detail; a member's computer gets it with the app's next update.
+
 **A move under way when the office restarts is ended as failed at start** (2026-12-11, `MOVE.md` step 9): before, it stood at *packing* for good. Unit test `move-across-restart` (fails without the fix); `65-move-employee` 8/8. Moves are still not resumed across a restart, and a big folder is packed whole (git-ignored build output included) — see `MOVE.md`.
 
 **The Mac app brings its own Node.js 22 and tmux** (2026-12-11, `DOWNLOADS.md` "What the app brings along"): a member's computer joins the office without anything installed by hand (a member had joined and had no room: their Mac lacked one of the two, and the app gave up quietly). Checked by `smoke-package` (17/17) with the app started as on a bare Mac; failing with the tools taken out. Not tried on a real Mac that never had either. Claude Code itself is still the member's to install.

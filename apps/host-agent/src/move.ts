@@ -1,8 +1,8 @@
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { MoveFetchBackParams, MoveFile, MoveFileName, MovePacked, MovePackParams, MoveUnpacked, MoveUnpackParams } from '@orchestrator/contracts';
+import type { MoveFetchBackParams, MoveFile, MoveFileName, MovePacked, MovePackParams, MoveStage, MoveUnpacked, MoveUnpackParams } from '@orchestrator/contracts';
 
 /**
  * Moving an employee to another machine, the machine's half (`docs/MOVE.md`): the files of a move are made here
@@ -40,11 +40,68 @@ export function claudeProjectDir(base: string, cwd: string): string {
   return path.join(base, 'projects', real.replace(/[^a-zA-Z0-9]/g, '-'));
 }
 
-const sha256Of = (file: string): Promise<string> =>
+/**
+ * What each move is doing on this machine right now (`move.status`; the office asks while it waits, and the profile
+ * shows it — `docs/MOVE.md`, "Seeing it go"). A step begun replaces the one before; `advance` moves it on.
+ */
+const stages = new Map<string, MoveStage>();
+function begin(moveId: string, kind: MoveStage['kind'], step: string, part: Partial<MoveStage> = {}): MoveStage {
+  const s: MoveStage = { kind, step, file: null, done: 0, of: 0, unit: 'bytes', since: new Date().toISOString(), ...part };
+  stages.set(moveId, s);
+  return s;
+}
+export const status = (moveId: string): MoveStage | null => stages.get(moveId) ?? null;
+
+const sha256Of = (file: string, onBytes?: (n: number) => void): Promise<string> =>
   new Promise((resolve, reject) => {
     const h = crypto.createHash('sha256');
-    fs.createReadStream(file).on('data', (d) => h.update(d)).on('error', reject).on('end', () => resolve(h.digest('hex')));
+    let n = 0;
+    fs.createReadStream(file)
+      .on('data', (d) => {
+        h.update(d);
+        n += d.length;
+        onBytes?.(n);
+      })
+      .on('error', reject)
+      .on('end', () => resolve(h.digest('hex')));
   });
+
+/**
+ * tar with `-v`, each entry it has done counted as it goes: GNU tar names them on stdout (`./a/b`), bsdtar on stderr
+ * (`a ./a/b` packing, `x ./a/b` unpacking). `onEntry` is called with how many are done and the last one's name.
+ */
+export function tarCounted(args: string[], onEntry: (done: number, name: string) => void, timeoutMs = 60 * 60_000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('tar', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let done = 0;
+    let errors = '';
+    const take = (from: NodeJS.ReadableStream) => {
+      let rest = '';
+      from.setEncoding('utf8');
+      from.on('data', (chunk: string) => {
+        const lines = (rest + chunk).split('\n');
+        rest = lines.pop() ?? '';
+        for (const line of lines) {
+          const m = /^(?:[ax] )?(\.\/.*|\.)$/.exec(line);
+          if (m) onEntry(++done, m[1]!);
+          else if (line.trim()) errors = (errors + line + '\n').slice(-2000);
+        }
+      });
+    };
+    take(child.stdout!);
+    take(child.stderr!);
+    const timer = setTimeout(() => child.kill(), timeoutMs);
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      if (code === 0) resolve();
+      else reject(new Error(`tar ${args[0] ?? ''} failed: ${(errors.trim() || (signal ? `stopped (${signal})` : `exit ${code}`)).slice(0, 400)}`));
+    });
+  });
+}
 
 export const moveDir = (home: string, moveId: string): string => {
   if (!/^[a-zA-Z0-9_-]{6,64}$/.test(moveId)) throw new Error('not a move');
@@ -60,14 +117,17 @@ const fileOf = (home: string, moveId: string, name: string): string => {
  * What of a folder is taken along: every file, folder and link, without the folders that are made again
  * (`ALWAYS_REBUILT`, and `REBUILT_IF_IGNORED` where git ignores them). Paths relative to the folder, `./`-led.
  */
-export async function moveList(root: string): Promise<{ entries: string[]; skipped: string[]; bytes: number }> {
+export async function moveList(root: string, onProgress?: (entries: number, bytes: number) => void): Promise<{ entries: string[]; sizes: number[]; skipped: string[]; bytes: number }> {
   const git = fs.existsSync(path.join(root, '.git'));
   const candidates: string[] = [];
   const entries: string[] = [];
+  /** Each entry's size (0 for a folder or a link), in the order of `entries`. */
+  const sizes: number[] = [];
   const skipped: string[] = [];
   let bytes = 0;
-  const walk = (rel: string) => {
-    for (const d of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+  // (Read without holding the machine's program up: it answers the office meanwhile, `move.status` among it.)
+  const walk = async (rel: string): Promise<void> => {
+    for (const d of await fs.promises.readdir(path.join(root, rel), { withFileTypes: true })) {
       const r = rel ? `${rel}/${d.name}` : d.name;
       if (d.isDirectory()) {
         if (ALWAYS_REBUILT.has(d.name)) {
@@ -79,15 +139,19 @@ export async function moveList(root: string): Promise<{ entries: string[]; skipp
           continue;
         }
         entries.push(`./${r}`);
-        walk(r);
+        sizes.push(0);
+        await walk(r);
       } else if (d.isFile() || d.isSymbolicLink()) {
+        const n = d.isFile() ? (await fs.promises.stat(path.join(root, r))).size : 0;
         entries.push(`./${r}`);
-        if (d.isFile()) bytes += fs.statSync(path.join(root, r)).size;
+        sizes.push(n);
+        bytes += n;
+        if (entries.length % 200 === 0) onProgress?.(entries.length, bytes);
         if (bytes > MOVE_LIMIT) throw new Error(`the folder is more than ${MOVE_LIMIT / 1024 ** 3} GB even without what an install or a build makes again`);
       }
     }
   };
-  walk('');
+  await walk('');
   // (Asked of git in one go: which of these build-like folders it ignores.)
   if (candidates.length) {
     const ignored = await ignoredOf(root, candidates);
@@ -95,11 +159,12 @@ export async function moveList(root: string): Promise<{ entries: string[]; skipp
       if (ignored.has(c)) skipped.push(c);
       else {
         entries.push(`./${c}`);
-        walk(c);
+        sizes.push(0);
+        await walk(c);
       }
     }
   }
-  return { entries, skipped, bytes };
+  return { entries, sizes, skipped, bytes };
 }
 
 function ignoredOf(root: string, rels: string[]): Promise<Set<string>> {
@@ -121,21 +186,39 @@ export async function pack(home: string, p: MovePackParams, claudeBase: string):
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const files: MoveFile[] = [];
   let skipped: string[] = [];
+  let entries: number | undefined;
+  const checked = async (name: MoveFileName, out: string) => {
+    const size = fs.statSync(out).size;
+    const s = begin(p.moveId, 'check', `Checking ${name}`, { file: name, of: size });
+    files.push({ name, size, sha256: await sha256Of(out, (n) => (s.done = n)) });
+  };
   try {
     if (p.kind === 'bundle') {
       const out = path.join(dir, 'repo.bundle');
+      begin(p.moveId, 'git', 'Packing the repository with git, every branch');
       await run('git', ['-C', p.path, 'bundle', 'create', out, '--all']);
       if (fs.statSync(out).size > MOVE_LIMIT) throw new Error(`the repository is more than ${MOVE_LIMIT / 1024 ** 3} GB`);
-      files.push({ name: 'repo.bundle', size: fs.statSync(out).size, sha256: await sha256Of(out) });
+      await checked('repo.bundle', out);
     } else {
-      const listed = await moveList(p.path);
+      const looking = begin(p.moveId, 'list', 'Listing what goes along', { unit: 'files' });
+      const listed = await moveList(p.path, (n, bytes) => {
+        looking.done = n;
+        looking.file = `${n.toLocaleString('en-US')} files and folders, ${Math.round(bytes / 1024 ** 2).toLocaleString('en-US')} MB so far`;
+      });
       skipped = listed.skipped;
+      entries = listed.entries.length;
       const list = path.join(dir, 'list');
       fs.writeFileSync(list, listed.entries.join('\n') + '\n');
       const out = path.join(dir, 'folder.tgz');
+      // How far: the bytes of the entries tar has done, of all of them.
+      const packing = begin(p.moveId, 'pack', 'Packing the folder', { of: listed.bytes });
+      let done = 0;
       // (Each entry by itself: the folders that are left out are not taken in through their parent.)
-      await run('tar', ['-czf', out, '-C', p.path, '--no-recursion', '-T', list]);
-      files.push({ name: 'folder.tgz', size: fs.statSync(out).size, sha256: await sha256Of(out) });
+      await tarCounted(['-czvf', out, '-C', p.path, '--no-recursion', '-T', list], (n, name) => {
+        for (; done < n && done < listed.sizes.length; done++) packing.done += listed.sizes[done]!;
+        packing.file = name.replace(/^\.\//, '');
+      });
+      await checked('folder.tgz', out);
     }
     let claudeFiles = 0;
     if (p.claude && p.claude.sessionIds.length) {
@@ -156,17 +239,20 @@ export async function pack(home: string, p: MovePackParams, claudeBase: string):
       // Claude Code's own memory of this folder (its `memory/`), when it keeps one.
       take('memory');
       if (claudeFiles) {
+        begin(p.moveId, 'conversation', 'Packing their conversation and its memory');
         const out = path.join(dir, 'claude.tgz');
         await run('tar', ['-czf', out, '-C', path.dirname(stage), 'claude']);
-        files.push({ name: 'claude.tgz', size: fs.statSync(out).size, sha256: await sha256Of(out) });
+        await checked('claude.tgz', out);
       }
       fs.rmSync(path.dirname(stage), { recursive: true, force: true });
     }
     fs.rmSync(path.join(dir, 'list'), { force: true });
-    return { files, skipped, claudeFiles };
+    return { files, skipped, claudeFiles, ...(entries !== undefined ? { entries } : {}) };
   } catch (e) {
     fs.rmSync(dir, { recursive: true, force: true });
     throw e;
+  } finally {
+    stages.delete(p.moveId);
   }
 }
 
@@ -199,7 +285,8 @@ export function writePiece(home: string, p: { moveId: string; file: string; offs
 async function verified(home: string, moveId: string, files: MoveFile[]): Promise<void> {
   for (const f of files) {
     const file = fileOf(home, moveId, f.name);
-    if (!fs.existsSync(file) || fs.statSync(file).size !== f.size || (await sha256Of(file)) !== f.sha256) throw new Error(`${f.name} did not arrive whole`);
+    const s = begin(moveId, 'check', `Checking that ${f.name} arrived whole`, { file: f.name, of: f.size });
+    if (!fs.existsSync(file) || fs.statSync(file).size !== f.size || (await sha256Of(file, (n) => (s.done = n))) !== f.sha256) throw new Error(`${f.name} did not arrive whole`);
   }
 }
 
@@ -254,6 +341,13 @@ function placeConversation(home: string, moveId: string, claudeBase: string, cwd
 
 /** The new folder on this machine, and the conversation where Claude Code will find it. */
 export async function unpack(home: string, p: MoveUnpackParams, claudeBase: string): Promise<MoveUnpacked> {
+  try {
+    return await unpacked(home, p, claudeBase);
+  } finally {
+    stages.delete(p.moveId);
+  }
+}
+async function unpacked(home: string, p: MoveUnpackParams, claudeBase: string): Promise<MoveUnpacked> {
   await verified(home, p.moveId, p.files);
   if (!fs.statSync(p.parent, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${p.parent} is not a folder on this machine`);
   const dest = freeFolder(p.parent, p.name);
@@ -263,6 +357,7 @@ export async function unpack(home: string, p: MoveUnpackParams, claudeBase: stri
   try {
     if (p.kind === 'bundle') {
       const bundle = fileOf(home, p.moveId, 'repo.bundle');
+      begin(p.moveId, 'git', 'Taking the repository in with git', { file: dest });
       await run('git', ['init', '-q', dest]);
       await run('git', ['-C', dest, 'fetch', '-q', '--update-head-ok', bundle, '+refs/heads/*:refs/heads/*', '+refs/tags/*:refs/tags/*']);
       const branches = (await run('git', ['-C', dest, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'])).split('\n').filter(Boolean);
@@ -273,7 +368,11 @@ export async function unpack(home: string, p: MoveUnpackParams, claudeBase: stri
       const want = p.branch && branches.includes(p.branch) ? p.branch : headBranch && branches.includes(headBranch) ? headBranch : branches.includes('main') ? 'main' : branches[0];
       if (want) await run('git', ['-C', dest, 'checkout', '-q', '-f', want]);
     } else {
-      await run('tar', ['-xzf', fileOf(home, p.moveId, 'folder.tgz'), '-C', dest]);
+      const s = begin(p.moveId, 'unpack', `Unpacking the folder into ${dest}`, { unit: 'files', of: p.entries ?? 0 });
+      await tarCounted(['-xzvf', fileOf(home, p.moveId, 'folder.tgz'), '-C', dest], (n, name) => {
+        s.done = n;
+        s.file = name.replace(/^\.\//, '');
+      });
       // The office's worktrees of that repository stayed on the other machine.
       if (fs.existsSync(path.join(dest, '.git'))) await run('git', ['-C', dest, 'worktree', 'prune']).catch(() => '');
     }
@@ -282,6 +381,7 @@ export async function unpack(home: string, p: MoveUnpackParams, claudeBase: stri
     if (!fs.existsSync(cwd)) fs.mkdirSync(cwd, { recursive: true });
     let claudeFiles = 0;
     if (p.claude && p.files.some((f) => f.name === 'claude.tgz')) {
+      begin(p.moveId, 'conversation', 'Putting their conversation where Claude Code finds it');
       claudeFiles = placeConversation(home, p.moveId, claudeBase, cwd, p.claude.rewrite.map((r) => ({ from: r.from, to: r.to === '<dest>' ? real : r.to.replace(/^<dest>/, real) })));
     }
     return { path: real, cwd, claudeFiles };
@@ -294,6 +394,7 @@ export async function unpack(home: string, p: MoveUnpackParams, claudeBase: stri
 /** A moved copy's branches, brought into the repository it was copied from — as `<prefix>/<branch>`, nothing of its own overwritten. */
 export async function fetchBack(home: string, p: MoveFetchBackParams, claudeBase: string): Promise<{ branches: string[]; claudeFiles: number }> {
   await verified(home, p.moveId, p.files);
+  begin(p.moveId, 'git', `Bringing their branches back into ${p.repo}`);
   const prefix = p.prefix.replace(/[^a-zA-Z0-9/_.-]/g, '-').replace(/^\/+|\/+$/g, '') || 'moved';
   const bundle = fileOf(home, p.moveId, 'repo.bundle');
   const had = new Set((await run('git', ['-C', p.repo, 'for-each-ref', '--format=%(refname)', `refs/heads/${prefix}`])).split('\n').filter(Boolean));
@@ -327,6 +428,7 @@ export async function undo(home: string, moveId: string): Promise<{ undone: stri
 }
 
 export function drop(home: string, moveId: string): void {
+  stages.delete(moveId);
   fs.rmSync(moveDir(home, moveId), { recursive: true, force: true });
 }
 

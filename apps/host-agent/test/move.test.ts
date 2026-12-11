@@ -4,7 +4,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { claudeProjectDir, drop, fetchBack, moveList, pack, readPiece, unpack, writePiece, PIECE } from '../src/move.ts';
+import { claudeProjectDir, drop, fetchBack, moveList, pack, readPiece, status, unpack, writePiece, PIECE } from '../src/move.ts';
+import type { MoveStage } from '@orchestrator/contracts';
 import type { MoveFile } from '@orchestrator/contracts';
 
 /**
@@ -136,4 +137,41 @@ test('a piece out of order, a damaged file or a name that is not a move is refus
   writePiece(b.home, { moveId: 'move-four', file: 'folder.tgz', offset: 0, dataBase64: Buffer.from('broken').toString('base64') });
   await assert.rejects(unpack(b.home, { moveId: 'move-four', files: [{ name: 'folder.tgz', size: 6, sha256: '0'.repeat(64) }], kind: 'folder', parent: b.work, name: 'never', claude: null }, b.claude), /did not arrive whole/);
   assert.ok(!fs.existsSync(path.join(b.work, 'never')));
+});
+
+test('while a folder is packed and unpacked, the machine says what it is doing: the step, the file at hand, how far', async () => {
+  const src = path.join(a.work, 'big');
+  for (let i = 0; i < 400; i++) write(path.join(src, `part-${String(i).padStart(3, '0')}`, 'data.bin'), 'x'.repeat(20_000 + i));
+  const seen: MoveStage[] = [];
+  const watch = (id: string) => {
+    const t = setInterval(() => {
+      const s = status(id);
+      if (s) seen.push({ ...s });
+    }, 2);
+    return () => clearInterval(t);
+  };
+  let stop = watch('progress1');
+  const packed = await pack(a.home, { moveId: 'progress1', kind: 'folder', path: src, claude: null }, a.claude);
+  stop();
+  assert.equal(packed.entries, 800);
+  assert.equal(status('progress1'), null, 'nothing is reported once it is done');
+  const steps = [...new Set(seen.map((s) => s.step))];
+  assert.ok(steps.includes('Packing the folder'), steps.join(' | '));
+  const packing = seen.filter((s) => s.step === 'Packing the folder');
+  const total = 400 * 20_000 + (399 * 400) / 2;
+  assert.ok(packing.every((s) => s.of === total && s.unit === 'bytes'));
+  assert.ok(packing.some((s) => s.done > 0 && s.done < total && /^part-\d{3}/.test(s.file ?? '')), 'seen half way, with the file at hand');
+  assert.ok(packing.every((s, i) => i === 0 || s.done >= packing[i - 1]!.done), 'it only goes forward');
+
+  send(packed.files, 'progress1');
+  seen.length = 0;
+  stop = watch('progress1');
+  await unpack(b.home, { moveId: 'progress1', files: packed.files, kind: 'folder', parent: b.work, name: 'big', entries: packed.entries, claude: null }, b.claude);
+  stop();
+  const unpacking = seen.filter((s) => s.step.startsWith('Unpacking the folder'));
+  assert.ok(unpacking.length > 0, [...new Set(seen.map((s) => s.step))].join(' | '));
+  assert.ok(unpacking.every((s) => s.of === 800 && s.unit === 'files' && s.done <= 800));
+  assert.ok(fs.existsSync(path.join(b.work, 'big', 'part-399', 'data.bin')));
+  drop(a.home, 'progress1');
+  drop(b.home, 'progress1');
 });

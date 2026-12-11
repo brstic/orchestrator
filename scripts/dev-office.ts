@@ -21,6 +21,7 @@
  * their desktop app. `kill -USR1 <pid>` disconnects/reconnects all of these hosts, `kill -USR2 <pid>` only the
  * last one — to watch rooms disappear and come back. Each such member is a real member of this office, and the line
  * printed at the end gives the address that opens the office as them — to see what a member sees of their own things.
+ * `--show-move` plays a move of the first employee (the profile's Moving part, the box over their head), nothing moved.
  * `--visitor "<name>"` (may be repeated) adds a visitor and prints the address that opens the office as them.
  */
 import { execFileSync } from 'node:child_process';
@@ -164,6 +165,35 @@ const visitors: Array<{ name: string; url: string }> = [];
 for (const name of process.argv.flatMap((a, i) => (a === '--visitor' && process.argv[i + 1] ? [process.argv[i + 1]!] : []))) {
   const invited = await api('POST', '/guests', { name, role: 'visitor' });
   visitors.push({ name, url: `${server.url}/?token=${tokenOfInvite(invited.invite)}` });
+}
+
+// DEV ONLY: `--show-move` — the first employee is shown as being moved (to the first member's computer, or back to
+// this machine), the steps going on by themselves and over again, to look at the profile's Moving part (and the box
+// over their head) without moving gigabytes. Nothing is moved; it is the record of a move, played.
+if (process.argv.includes('--show-move')) {
+  const core = server.engine.core;
+  const e = core.employees.filter((x) => !x.archived && x.roleKey !== 'lead')[0];
+  if (e) {
+    const to = members[0]?.hostId ?? e.hostId!;
+    const begun = Date.now();
+    const of = 1.2 * 1024 ** 3;
+    const files = 12_538;
+    setInterval(() => {
+      const t = ((Date.now() - begun) / 1000) % 60;
+      const round = Date.now() - t * 1000;
+      const at = (s: number) => new Date(round + s * 1000).toISOString();
+      const stage =
+        t < 4 ? { kind: 'list' as const, step: 'Listing what goes along', file: `${Math.round((t / 4) * files).toLocaleString('en-US')} files and folders so far`, done: Math.round((t / 4) * files), of: 0, unit: 'files' as const, since: at(0) }
+        : t < 30 ? { kind: 'pack' as const, step: 'Packing the folder', file: `atlas/tiles/part-${String(Math.floor(t * 37) % 400).padStart(3, '0')}/mesh-lod${Math.floor(t) % 3}.bin`, done: Math.round(((t - 4) / 26) * of), of, unit: 'bytes' as const, since: at(4) }
+        : t < 34 ? { kind: 'check' as const, step: 'Checking folder.tgz', file: 'folder.tgz', done: Math.round(((t - 30) / 4) * of * 0.4), of: of * 0.4, unit: 'bytes' as const, since: at(30) }
+        : t < 50 ? { kind: 'carry' as const, step: 'Carrying it to the other machine', file: 'folder.tgz', done: Math.round(((t - 34) / 16) * of * 0.4), of: of * 0.4, unit: 'bytes' as const, since: at(34) }
+        : { kind: 'unpack' as const, step: 'Unpacking the folder into /Users/someone/Projects/atlas', file: `tiles/part-${String(Math.floor(t * 41) % 400).padStart(3, '0')}/mesh.bin`, done: Math.round(((t - 50) / 10) * files), of: files, unit: 'files' as const, since: at(50) };
+      const phase = t < 34 ? 'packing' : t < 50 ? 'sending' : 'unpacking';
+      const now = core.employees.require(e.id);
+      now.moving = { id: 'devshowmove01', fromHostId: e.hostId!, toHostId: to, phase, sent: phase === 'sending' ? stage.done : phase === 'unpacking' ? of * 0.4 : 0, total: phase === 'packing' ? 0 : of * 0.4, startedAt: at(0), by: 'dev', error: null, stage };
+      core.put('employee', now);
+    }, 1000).unref();
+  }
 }
 
 console.log(JSON.stringify({ url: `${server.url}/?token=${server.ownerToken}`, base, tmux: `tmux -L ${sock} attach`, pid: process.pid, members: members.map((m) => ({ name: m.name, hostId: m.hostId, url: m.url })), visitors }));
