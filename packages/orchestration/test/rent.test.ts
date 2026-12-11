@@ -36,7 +36,7 @@ function office() {
 }
 const never = () => false;
 
-test('a client rents employees on the office\'s own machines — one client at a time — and not a member\'s own', () => {
+test('a client rents employees on the office\'s own machines and on a member\'s own computer', () => {
   const { eng, kira, lea, own } = office();
   const c = eng.rent.create({ name: 'Ana', company: 'Acme', employeeIds: [kira.id, lea.id] }, 'owner', never);
   assert.deepEqual(eng.rent.agentsOf(c).map((e) => e.name), ['Kira', 'Lea']);
@@ -46,7 +46,8 @@ test('a client rents employees on the office\'s own machines — one client at a
   assert.deepEqual(eng.rent.rentalsOf(kira.id).map((r) => r.client.name), ['Ana', 'Other']);
   assert.throws(() => eng.rent.rent(other.id, kira.id, {}, 'owner'), /rented to Other already/);
   eng.rent.revoke(other.id, 'owner');
-  assert.throws(() => eng.rent.create({ name: 'Other', employeeIds: [own.id] }, 'owner', never), /Mila's own computer: only they can rent them out/);
+  // A member's own employee too: an owner rents anybody's (2026-12-11).
+  assert.deepEqual(eng.rent.agentsOf(eng.rent.create({ name: 'Third', employeeIds: [own.id] }, 'owner', never)).map((e) => e.name), ['Own']);
   assert.throws(() => eng.rent.create({ name: 'ana' }, 'owner', never), /taken/);
   assert.throws(() => eng.rent.create({ name: 'Somebody' }, 'owner', (n) => n === 'Somebody'), /taken/, 'a member has that name');
   // A name cannot carry what would make it something else in a prompt.
@@ -262,10 +263,10 @@ test('the client approves: what the employee asks permission for in the client\'
   assert.equal(ask('npm test').rentClientId, undefined);
 });
 
-test("an owner rents the employees on their own computer too — not somebody else's — when its app can fence them; while it is off, a client's words wait", async () => {
+test("an owner rents the employees on a member's computer — their own or anybody's — when its app can fence them; while it is off, a client's words wait", async () => {
   const { eng, own, bob } = office();
-  // Mila (the member whose computer it is) may; anybody else may not.
-  assert.match(eng.rent.rentable(own, 'someone-else')!, /only they can rent them out/);
+  // Mila (the member whose computer it is) may, and so may another owner (2026-12-11).
+  assert.equal(eng.rent.rentable(own, 'someone-else'), null);
   assert.equal(eng.rent.rentable(own, 'm-1'), null);
   // A computer whose app is from before Rent cannot keep them to their folders.
   eng.core.put('host', { ...mine, info: { hostname: 'mila-mac', platform: 'darwin', arch: 'arm64', agentVersion: '0.1.0', tmuxVersion: null, claudeVersion: null } as never });

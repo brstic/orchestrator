@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { Employee, OfficeLayout } from '@orchestrator/contracts';
+import { MEMBER_ROOM_LIMITS } from '@orchestrator/contracts';
 import { Avatar } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
+import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { Glyph } from '../glyph.tsx';
@@ -28,6 +30,7 @@ export function seatsAsTheyStand(desks: OfficeLayout['desks']): { columns: numbe
  * or onto "No desk" to stand them up. Only where people are shown changes — never their work.
  */
 export function Seating({ layout, arrange = true }: { layout: OfficeLayout; arrange?: boolean }) {
+  const can = useAccess();
   const employees = useOffice((s) => s.employees);
   const projects = useOffice((s) => s.projects);
   const [drag, setDrag] = useState<string | null>(null);
@@ -186,10 +189,11 @@ export function Seating({ layout, arrange = true }: { layout: OfficeLayout; arra
             {standing.length === 0 && <span className="small faint">Everyone has a seat.</span>}
           </div>
         </div>
-        {inRooms.length > 0 && (
+        {(inRooms.length > 0 || (can.owner && Object.values(hosts).some((h) => !!h.memberId && h.status !== 'revoked'))) && (
           <div className="seat-table" data-in-rooms>
             <div className="seat-head-title">In members' own rooms</div>
-            <div className="small faint">Their member arranges them (My room).</div>
+            <div className="small faint">Their member arranges them (My room){can.owner ? '; an owner can give a room more seats' : ''}.</div>
+            {can.owner && <RoomSeats />}
             <div className="row row-wrap" style={{ gap: 6 }}>
               {inRooms.map((e) => (
                 <span key={e.id} className="seat-chip" title={`${e.name} — on ${hosts[e.hostId ?? '']?.memberName ?? 'a member'}'s computer`}>
@@ -201,6 +205,43 @@ export function Seating({ layout, arrange = true }: { layout: OfficeLayout; arra
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Seats in the members' rooms, for an owner: each open room with how many seats it has, and two more (or two fewer,
+ * down to who sits there) — `PUT /members/:id/room/desks`. The rest of a room is its member's to arrange.
+ */
+function RoomSeats() {
+  const hosts = useOffice((s) => s.hosts);
+  const employees = useOffice((s) => s.employees);
+  const me = useOffice((s) => s.me);
+  const rooms = new Map<string, { name: string; desks: number; people: number }>();
+  for (const h of Object.values(hosts)) {
+    if (!h.memberId || h.status === 'revoked' || h.memberId === me?.id || h.room?.locked) continue;
+    const people = Object.values(employees).filter((e) => !e.archived && hosts[e.hostId ?? '']?.memberId === h.memberId).length;
+    const now = rooms.get(h.memberId);
+    const desks = Math.max(h.room?.desks ?? 0, Math.max(2, Math.ceil(people / 2) * 2));
+    rooms.set(h.memberId, { name: h.memberName ?? 'A member', desks: Math.max(now?.desks ?? 0, desks), people });
+  }
+  if (!rooms.size) return null;
+  const set = (id: string, desks: number) => void act(() => api('PUT', `/members/${encodeURIComponent(id)}/room/desks`, { desks }), 'Room changed');
+  return (
+    <div className="col" style={{ gap: 6 }} data-room-seats>
+      {[...rooms.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([id, r]) => (
+        <div key={id} className="row" style={{ gap: 8, alignItems: 'center' }} data-room-seats-of={r.name}>
+          <span className="grow small">
+            {r.name}'s room · <span className="k-num">{r.desks}</span> seats · {r.people} {r.people === 1 ? 'person' : 'people'}
+          </span>
+          <button type="button" className="btn btn-default btn-sm" disabled={r.desks - 2 < Math.max(2, r.people)} onClick={() => set(id, r.desks - 2)} title="Two seats fewer (not fewer than who sits there)" aria-label={`Two seats fewer in ${r.name}'s room`}>
+            −2
+          </button>
+          <button type="button" className="btn btn-default btn-sm" disabled={r.desks >= MEMBER_ROOM_LIMITS.desks} onClick={() => set(id, r.desks + 2)} title={`Two more seats (up to ${MEMBER_ROOM_LIMITS.desks})`} aria-label={`Two more seats in ${r.name}'s room`}>
+            +2
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

@@ -172,6 +172,17 @@ export class HostRegistry {
     return prefs;
   }
 
+  /**
+   * How many seats a member's room has at least, set by an owner (2026-12-11, the owner: "let me put new seats in
+   * others' rooms"): only that number changes, the rest of the room stays as its member made it. Not in a closed room.
+   */
+  setMemberRoomDesks(memberId: string, desks: number, actor: string): MemberRoomPrefs {
+    if (!this.ofMember(memberId).length) throw new EngineError('that member has no computer in the office, so no room');
+    const now = this.memberRoom(memberId) ?? {};
+    if (now.locked) throw new EngineError('their room is closed: only they arrange it until they open it again');
+    return this.setMemberRoom(memberId, { ...now, desks: Math.max(2, Math.min(MEMBER_ROOM_LIMITS.desks, Math.round(Number(desks) || 0))) }, actor);
+  }
+
   memberRoom(memberId: string): MemberRoomPrefs | null {
     return this.core.store.kvGet<Record<string, MemberRoomPrefs>>('memberRooms', {})[memberId] ?? null;
   }

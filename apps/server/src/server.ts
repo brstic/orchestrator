@@ -689,6 +689,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (who.id === 'owner') throw new EngineError('The office\'s own computer has no room of its own; rooms belong to members who connect.');
       return engine.hosts.setMemberRoom(who.id, body(req), `member:${who.name}`);
     });
+    // How many seats another member's room has: an owner's to add (only owners reach a route not in access.ts's list).
+    api.put('/members/:id/room/desks', async (req) => engine.hosts.setMemberRoomDesks(param(req, 'id'), Number(body(req).desks), actorOf(req)));
     /** Someone who may no longer have a computer in the office (revoked, or now a visitor): theirs are disconnected for good. */
     // Everything the member brought in: their own computers and the servers they linked, shared or not.
     const dropHostsOf = (memberId: string) => {

@@ -205,7 +205,7 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
   const projectsById = useOffice((s) => s.projects);
   const hosts = useMemo(() => Object.values(hostsById).filter((h) => h.status !== 'revoked').sort(byName), [hostsById]);
   // Work stays on the machine its project is on: only projects that live where this employee will.
-  const projects = useMemo(() => Object.values(projectsById).filter((p) => p.status !== 'archived' && (place.mine ? p.hostId === place.host.id : !hostsById[p.hostId ?? '']?.memberId)).sort(byName), [projectsById, place, hostsById]);
+  const projects = useMemo(() => Object.values(projectsById).filter((p) => p.status !== 'archived' && (place.room ? p.hostId === place.host.id : !hostsById[p.hostId ?? '']?.memberId)).sort(byName), [projectsById, place, hostsById]);
   const employeesNow = useOffice((st) => st.employees);
   const taken = new Set(Object.values(employeesNow).map((x) => x.name.toLowerCase()));
   // A name nobody here has yet, so the form can be submitted with just a folder.
@@ -335,7 +335,7 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
         </div>
       )}
       <div className="section-title" style={{ margin: 0 }}>
-        {self ? 'The folder to open' : `${first + 1} · Their folder`} {place.mine && !place.host.ownerId ? 'on your computer' : `on ${place.host.name}`}
+        {self ? 'The folder to open' : `${first + 1} · Their folder`} {place.mine && !place.host.ownerId ? 'on your computer' : place.whose && !place.host.ownerId ? `on ${place.whose}'s computer` : `on ${place.host.name}`}
       </div>
       <Field label={self ? 'Claude Code starts in this folder' : 'Folder they live in'} hint={projectId ? `They join the shared project "${project?.name}", so they get their own worktree instead of a folder.` : undefined} wide>
         <FolderField value={workingDir} onChange={setWorkingDir} host={host} disabled={!!projectId} />
@@ -344,10 +344,10 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
       {self ? null : (
         <>
           <div className="section-title" style={{ margin: 0 }}>
-            {first + 2} · Their desk {place.mine ? 'in your room' : 'in the office'}
+            {first + 2} · Their desk {place.mine ? 'in your room' : place.whose ? `in ${place.whose}'s room` : 'in the office'}
           </div>
           {/* Automatic unless one is picked: the tables are there for whoever wants to choose (open when a desk is already chosen). */}
-          <More summary={deskId ? 'A desk you picked' : place.mine ? 'Automatic: a free seat in your room — or pick one' : "Automatic: a free desk near their project's people — or pick one"} startOpen={!!deskId}>
+          <More summary={deskId ? 'A desk you picked' : place.room ? `Automatic: a free seat in ${place.whose ? `${place.whose}'s` : 'your'} room — or pick one` : "Automatic: a free desk near their project's people — or pick one"} startOpen={!!deskId}>
             <DeskPicker place={place} value={deskId} onChange={setDeskId} />
           </More>
         </>
@@ -356,7 +356,7 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
       <div className="small muted">
         {self ? (
           <>
-            {!hasCwd ? 'Choose the folder first.' : canStart ? 'The session starts now and its terminal opens with the keyboard in your hands.' : `${host?.name ?? 'That machine'} is offline: the session starts when it is back.`} It uses {place.mine ? 'your own' : "the server's"} Claude account.
+            {!hasCwd ? 'Choose the folder first.' : canStart ? 'The session starts now and its terminal opens with the keyboard in your hands.' : `${host?.name ?? 'That machine'} is offline: the session starts when it is back.`} It uses {place.mine ? 'your own' : place.whose ? `${place.whose}'s` : "the server's"} Claude account.
             The office gives it no work; you can still hand it a task yourself.{' '}
           </>
         ) : (
@@ -450,9 +450,10 @@ function TeamPanel({ arg, onClose }: PanelProps) {
   const { places: allPlaces } = useHirePlaces();
   // A desk decides the place: a seat in my room is on my computer, a desk in the office is on a shared machine.
   const seatHost = memberSeatOf(atDesk)?.hostId;
-  const only = atDesk ? (seatHost ? 'mine' : 'shared') : undefined;
-  // (A seat in my room goes with the computer it is named after, or with any server of mine: who works there sits in my room too.)
-  const places = only ? allPlaces.filter((p) => (only === 'mine' ? p.mine && (p.host.id === seatHost || !!p.host.ownerId) : !p.mine)) : allPlaces;
+  const only = atDesk ? (seatHost ? 'room' : 'shared') : undefined;
+  // (A seat in a room goes with the computer it is named after, or with any server of that member's: who works there sits in that room too.)
+  const seatMember = seatHost ? allPlaces.find((p) => p.host.id === seatHost)?.host.memberId : undefined;
+  const places = only ? allPlaces.filter((p) => (only === 'room' ? p.room && (p.host.id === seatHost || (!!p.host.ownerId && !!seatMember && p.host.memberId === seatMember)) : !p.room)) : allPlaces;
   const [where, setWhere] = useState('');
   const place = places.find((p) => p.host.id === where) ?? (places.length === 1 ? places[0] : undefined);
   // Sitting down oneself: once the session exists, open its terminal and take the keyboard.
@@ -517,12 +518,12 @@ function TeamPanel({ arg, onClose }: PanelProps) {
           </>
         ) : (
           <div className="small muted" style={{ marginBottom: 12 }}>
-            {place.mine ? (place.host.ownerId ? `On your server ${place.host.name}, in your room.` : `On your computer (${place.host.name}), in your room.`) : `In the shared office, on ${place.host.name}.`}
+            {place.mine ? (place.host.ownerId ? `On your server ${place.host.name}, in your room.` : `On your computer (${place.host.name}), in your room.`) : place.whose ? `On ${place.host.ownerId ? place.host.name : `${place.whose}'s computer${place.host.name === `${place.whose}'s computer` ? '' : ` (${place.host.name})`}`}, in ${place.whose}'s room.` : `In the shared office, on ${place.host.name}.`}
           </div>
         )}
         {!place ? (
           places.length > 0 && <div className="card small muted">{self ? 'Choose the machine first.' : 'Choose where they work first: in the shared office on the server, or in your own room on your computer. The folder and the desk follow from that.'}</div>
-        ) : place.problem && !place.mine ? (
+        ) : place.problem && !place.room ? (
           <div className="card small bad">{place.problem}. {self ? 'The session starts when it is back.' : 'They can be hired now and started when it is back.'}</div>
         ) : null}
         {place &&

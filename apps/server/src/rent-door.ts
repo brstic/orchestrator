@@ -99,7 +99,7 @@ export class RentDoor {
         const emp = e.core.employees.get(r.employeeId);
         // (Also rented to others: they work under the widest switches of their clients — RENT.md.)
         const others = emp ? e.rent.rentalsOf(emp.id).filter((x) => x.client.id !== c.id).map((x) => x.client.name) : [];
-        return { ...r, others, name: emp?.name ?? '(gone)', title: emp?.title ?? '', appearance: emp?.appearance ?? null, workingDir: emp?.workingDir ?? null, state: emp ? e.rent.agentView(emp, r).state : 'away', mine: !!emp && !!e.hosts.memberOfHost(emp.hostId), online: !!emp?.hostId && e.core.agents.isOnline(emp.hostId) };
+        return { ...r, others, name: emp?.name ?? '(gone)', title: emp?.title ?? '', appearance: emp?.appearance ?? null, workingDir: emp?.workingDir ?? null, state: emp ? e.rent.agentView(emp, r).state : 'away', mine: !!emp && !!e.hosts.memberOfHost(emp.hostId), computer: emp ? this.computerOf(emp.hostId, null) : null, online: !!emp?.hostId && e.core.agents.isOnline(emp.hostId) };
       }),
     };
   }
@@ -292,6 +292,14 @@ export class RentDoor {
 
   // ───────────── the owner's side (under /api, owners only) ─────────────
 
+  /** Whose computer an employee is on, in words ("your computer", "Mila's computer"); null on the office's own machines. */
+  private computerOf(hostId: string | null | undefined, me: string | null): string | null {
+    const member = this.engine.hosts.memberOfHost(hostId ?? null);
+    if (!member) return null;
+    if (me && member === me) return 'your computer';
+    return `${this.engine.core.hosts.get(hostId ?? '')?.memberName ?? 'a member'}'s computer`;
+  }
+
   ownerRoutes(api: FastifyInstance, actorOf: (req: FastifyRequest) => string, memberOf: (req: FastifyRequest) => string): void {
     const engine = this.engine;
     const body = (req: FastifyRequest) => (req.body ?? {}) as Record<string, unknown>;
@@ -301,10 +309,10 @@ export class RentDoor {
       return {
         address: this.deps.address(),
         clients: engine.rent.list().map((c) => this.view(c)),
-        // Whom this owner can rent out: those who do the work on the office's own machines, and on this owner's own
+        // Whom an owner can rent out: those who do the work, on the office's own machines and on any member's own
         // computer (they work while it is connected).
         employees: engine.core.employees
-          .filter((e) => !e.archived && e.roleKey !== LEAD_ROLE && !e.selfDriven && (!engine.hosts.memberOfHost(e.hostId) || engine.hosts.memberOfHost(e.hostId) === me))
+          .filter((e) => !e.archived && e.roleKey !== LEAD_ROLE && !e.selfDriven)
           .map((e) => ({
             id: e.id,
             name: e.name,
@@ -315,6 +323,7 @@ export class RentDoor {
             rentedTo: engine.rent.clientNames(e.id) || null,
             clients: engine.rent.rentalsOf(e.id).map((r) => r.client.id),
             mine: !!engine.hosts.memberOfHost(e.hostId),
+            computer: this.computerOf(e.hostId, me),
             online: !!e.hostId && engine.core.agents.isOnline(e.hostId),
             cannot: engine.rent.rentable(e, me),
             // (Put on a website, docs/EMBED.md: only somebody nobody rents.)

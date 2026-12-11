@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-11 — An owner rents anybody's employees, hires into others' rooms and gives them seats
+
+The owner: "for Rent, let me put anybody's agents, and let me hire new agents and put new seats in others' rooms".
+- **Rent:** an owner may rent out an employee on any member's own computer, not only their own (`Rent.rentable`). The fence still has to be there (the member's app new enough); a closed room stays closed (the employee is still listed, but the room's privacy is the member's).
+- **Hiring:** an owner is offered every other member's open room as a place to hire (`useHirePlaces`), with its seats; the server already let an owner hire there (access: owners work on members' things unless the room is closed). The new employee uses that member's folders and Claude account.
+- **Seats:** an owner sets how many seats another member's room has at least (`PUT /members/:id/room/desks`, `Hosts.setMemberRoomDesks`, in *Floor plan → Who sits where*); the rest of the room — name, colour, furniture, closing it — stays the member's. Not in a closed room.
+
 ## 2026-12-11 — The Mac app brings Node.js and tmux ([DOWNLOADS.md](DOWNLOADS.md), "What the app brings along")
 
 A member joined and had no room: their Mac lacked Node.js 22.18+ or tmux, and the app gave up without telling the office. The owner: "all of it must install by itself, not like this".

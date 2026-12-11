@@ -6,17 +6,23 @@ import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';
 import { memberRoomHosts } from '../../lib/views.ts';
 
-/** A place a new employee can live: a machine everyone shares, or the hiring person's own computer (their room). */
+/** A place a new employee can live: a machine everyone shares, a member's room — the hiring person's own, or (for an owner) another member's. */
 export interface HirePlace {
   host: Host;
+  /** In my own room. */
   mine: boolean;
+  /** In a member's room (mine, or another member's): a seat there, that member's folders and Claude account. */
+  room: boolean;
+  /** Whose room, when it is another member's (their name); null for mine and for the shared office. */
+  whose: string | null;
   /** Why nobody can be started there right now, if so. */
   problem: string | null;
 }
 
 /**
  * Where someone can be hired: the office's shared machines, and — for a member whose computer is in the office —
- * their own room. Another member's computer is not offered: what runs there is theirs to set up.
+ * their own room. An owner is offered every other member's room too (2026-12-11, the owner: "let me hire new agents
+ * in others' rooms"), except a room its member has closed.
  */
 export function useHirePlaces(): { places: HirePlace[]; myRoomUnavailable: string | null } {
   const can = useAccess();
@@ -27,12 +33,25 @@ export function useHirePlaces(): { places: HirePlace[]; myRoomUnavailable: strin
     const shared = all.filter((h) => !h.memberId && can.usable(h)).sort((a, b) => Number(b.local) - Number(a.local) || a.name.localeCompare(b.name));
     const own = all.filter((h) => !!can.me?.id && h.memberId === can.me.id).sort((a, b) => Number(b.id === myHost.hostId) - Number(a.id === myHost.hostId) || Number(b.status === 'online') - Number(a.status === 'online'));
     const places: HirePlace[] = [
-      ...shared.map((host) => ({ host, mine: false, problem: host.status === 'online' ? null : `${host.name} is offline right now` })),
+      ...shared.map((host) => ({ host, mine: false, room: false, whose: null, problem: host.status === 'online' ? null : `${host.name} is offline right now` })),
       // One room, and every machine of mine that someone in it can work on: the computer this window is on (else
       // whichever of mine is connected), and each server I brought in and keep to myself.
-      ...own.filter((h) => !h.ownerId).slice(0, 1).map((host) => ({ host, mine: true, problem: host.status === 'online' ? null : 'Your computer is not connected to the office right now' })),
-      ...own.filter((h) => !!h.ownerId).sort((a, b) => a.name.localeCompare(b.name)).map((host) => ({ host, mine: true, problem: host.status === 'online' ? null : `${host.name} is not connected to the office right now` })),
+      ...own.filter((h) => !h.ownerId).slice(0, 1).map((host) => ({ host, mine: true, room: true, whose: null, problem: host.status === 'online' ? null : 'Your computer is not connected to the office right now' })),
+      ...own.filter((h) => !!h.ownerId).sort((a, b) => a.name.localeCompare(b.name)).map((host) => ({ host, mine: true, room: true, whose: null, problem: host.status === 'online' ? null : `${host.name} is not connected to the office right now` })),
     ];
+    // An owner: every other member's room that is open — their computer (the connected one first), and each server
+    // they keep to themselves.
+    if (can.owner) {
+      const others = new Map<string, Host[]>();
+      for (const h of all) if (h.memberId && h.memberId !== can.me?.id && !h.room?.locked) others.set(h.memberId, [...(others.get(h.memberId) ?? []), h]);
+      for (const hs of [...others.values()].sort((a, b) => (a[0]!.memberName ?? '').localeCompare(b[0]!.memberName ?? ''))) {
+        const whose = hs[0]!.memberName ?? 'a member';
+        const computer = hs.filter((h) => !h.ownerId).sort((a, b) => Number(b.status === 'online') - Number(a.status === 'online'))[0];
+        for (const host of [...(computer ? [computer] : []), ...hs.filter((h) => !!h.ownerId).sort((a, b) => a.name.localeCompare(b.name))]) {
+          places.push({ host, mine: false, room: true, whose, problem: host.status === 'online' ? null : `${host.ownerId ? host.name : `${whose}'s computer`} is not connected to the office right now` });
+        }
+      }
+    }
     // Why there is no "my room" to offer, when there could be one.
     const myRoomUnavailable = own.length || can.root || can.visitor ? null : myHost.state === 'unavailable' ? myHost.reason : myHost.state === 'starting' ? 'Your computer is still connecting to the office…' : 'Open this office with the Orchestrator desktop app to have a room of your own here.';
     return { places, myRoomUnavailable };
@@ -40,26 +59,28 @@ export function useHirePlaces(): { places: HirePlace[]; myRoomUnavailable: strin
 }
 
 /** Step one of hiring: the shared office, or my own room. Nothing is chosen for the person. */
-export function WherePicker({ value, onChange, only }: { value: string; onChange: (hostId: string) => void; only?: 'shared' | 'mine' }) {
+export function WherePicker({ value, onChange, only }: { value: string; onChange: (hostId: string) => void; only?: 'shared' | 'room' }) {
   const { places: all, myRoomUnavailable } = useHirePlaces();
   const { visitor } = useAccess();
-  const places = only ? all.filter((p) => (only === 'mine' ? p.mine : !p.mine)) : all;
+  const places = only ? all.filter((p) => (only === 'room' ? p.room : !p.room)) : all;
   // More than one shared machine: each is named, or the choices would read the same.
-  const severalShared = places.filter((p) => !p.mine).length > 1;
+  const severalShared = places.filter((p) => !p.room).length > 1;
   const severalMine = places.filter((p) => p.mine).length > 1;
   const employees = useOffice((s) => s.employees);
   const count = (hostId: string) => Object.values(employees).filter((e) => !e.archived && e.hostId === hostId).length;
   return (
     <div className="col" style={{ gap: 8 }}>
       <div className="hire-where" role="radiogroup" aria-label="Where they work">
-        {places.map(({ host, mine, problem }) => (
-          <button key={host.id} type="button" role="radio" aria-checked={value === host.id} className={`hire-place${value === host.id ? ' on' : ''}`} onClick={() => onChange(host.id)} data-place={mine ? 'mine' : 'shared'}>
+        {places.map(({ host, mine, whose, problem }) => (
+          <button key={host.id} type="button" role="radio" aria-checked={value === host.id} className={`hire-place${value === host.id ? ' on' : ''}`} onClick={() => onChange(host.id)} data-place={mine ? 'mine' : whose ? 'member' : 'shared'}>
             <span className="row" style={{ gap: 8 }}>
-              <span className="strong grow">{mine ? (host.ownerId ? `In my room · on my server ${host.name}` : severalMine ? 'In my room · on this computer' : 'In my room') : severalShared ? `In the shared office · ${host.name}` : 'In the shared office'}</span>
+              <span className="strong grow">{mine ? (host.ownerId ? `In my room · on my server ${host.name}` : severalMine ? 'In my room · on this computer' : 'In my room') : whose ? (host.ownerId ? `In ${whose}'s room · on their server ${host.name}` : `In ${whose}'s room`) : severalShared ? `In the shared office · ${host.name}` : 'In the shared office'}</span>
               <Badge tone={problem ? 'warn' : 'good'}>{problem ? 'offline' : 'online'}</Badge>
             </span>
             <span className="small muted">
-              {mine && host.ownerId
+              {whose
+                ? `On ${host.ownerId ? `${host.name}, a server ${whose} brought in` : `${whose}'s computer${host.name === `${whose}'s computer` ? '' : ` (${host.name})`}`}. Theirs: their folders and their Claude account. They sit in ${whose}'s room; ${whose} and the owners can work with them.`
+                : mine && host.ownerId
                 ? `On ${host.name}, a server you brought in. Yours: its folders and the Claude account there. They sit in your room; only you and the owners can work with them, and they keep working when your computer is off.`
                 : mine
                 ? `On this computer (${host.name}). Yours: your folders and your Claude account. Others see them in your room; only you and the owners can work with them.`
@@ -84,7 +105,7 @@ const tableOf = (deskId: string): string => deskId.replace(/-[a-z]$/, '');
  * Which desk they get. In the shared office: any free desk, shown table by table as they stand. In one's own room:
  * a seat there (the room grows to hold it). "Automatic" is always there: next to their project's people, or the next free seat.
  */
-export function DeskPicker({ place, value, onChange, room = 'your room' }: { place: HirePlace; value: string | null; onChange: (deskId: string | null) => void; room?: string }) {
+export function DeskPicker({ place, value, onChange, room = place.whose ? `${place.whose}'s room` : 'your room' }: { place: HirePlace; value: string | null; onChange: (deskId: string | null) => void; room?: string }) {
   const layout = useOffice((s) => s.layout);
   const employees = useOffice((s) => s.employees);
   const active = useMemo(() => Object.values(employees).filter((e) => !e.archived), [employees]);
@@ -97,7 +118,7 @@ export function DeskPicker({ place, value, onChange, room = 'your room' }: { pla
   );
 
   const hosts = useOffice((s) => s.hosts);
-  if (place.mine) {
+  if (place.room) {
     // The room is the member's, whichever of their machines the new employee works on: its seats are named after the
     // machine the room stands for, and everyone on any of those machines sits in it.
     const mine = Object.values(hosts).filter((h) => h.memberId === place.host.memberId && h.status !== 'revoked');

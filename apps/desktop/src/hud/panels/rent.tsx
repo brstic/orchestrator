@@ -31,6 +31,8 @@ interface Agent {
   state: string;
   /** On the owner's own computer: they work while it is connected. */
   mine?: boolean;
+  /** Whose computer they are on ("your computer", "Mila's computer"); null on the office's own machines. */
+  computer?: string | null;
   online?: boolean;
   /** Other clients who rent the same employee. */
   others?: string[];
@@ -62,6 +64,8 @@ interface Rentable {
   rentedTo: string | null;
   clients?: string[];
   mine?: boolean;
+  /** Whose computer they are on ("your computer", "Mila's computer"); null on the office's own machines. */
+  computer?: string | null;
   online?: boolean;
   /** Why this owner cannot rent them out (another member's, or a computer whose app is too old). */
   cannot?: string | null;
@@ -183,7 +187,7 @@ function NewClient({ view, onMade, onClose }: { view: RentView; onMade: (m: Made
           onChange={setIds}
           add="Add an employee"
           none="Nobody yet — you can add them later"
-          options={view.employees.map((e) => ({ id: e.id, label: e.name, hint: [e.mine ? `${e.title} · your computer${e.online ? '' : ' (off now)'}` : e.title, e.rentedTo ? `also rented to ${e.rentedTo}` : ''].filter(Boolean).join(' · '), lead: <Avatar appearance={e.appearance} size={18} />, also: e.title, warn: e.cannot ?? undefined }))}
+          options={view.employees.map((e) => ({ id: e.id, label: e.name, hint: [e.mine ? `${e.title} · ${e.computer ?? 'a member\'s computer'}${e.online ? '' : ' (off now)'}` : e.title, e.rentedTo ? `also rented to ${e.rentedTo}` : ''].filter(Boolean).join(' · '), lead: <Avatar appearance={e.appearance} size={18} />, also: e.title, warn: e.cannot ?? undefined }))}
         />
         <span className="field-hint">
           {free.length ? 'One employee may be rented to several clients at once: each has their own conversation, and the employee is told to keep each client\'s words to that client. While rented they work in their folder, with their colleagues of the same client. Those on your own computer answer while it is connected; when it is off, what the client writes waits for them.' : 'Nobody here can be rented out yet: hire someone first.'}
@@ -256,7 +260,7 @@ function ClientRow({ c, view, open, onToggle, reload, onLink, focus }: { c: Clie
                           {a.name} <span className="k-title-note">{a.title}</span>
                         </div>
                         <div className="k-sub">
-                          {a.mine ? (a.online ? 'on your computer · ' : 'on your computer, which is off now · ') : ''}
+                          {a.mine ? (a.online ? `on ${a.computer ?? 'a member\'s computer'} · ` : `on ${a.computer ?? 'a member\'s computer'}, which is off now · `) : ''}
                           {a.others?.length ? `also works for ${a.others.join(', ')} — under the widest switches of their clients · ` : ''}
                           {a.state} · since {day(a.since)}
                           {a.workingDir ? ` · works in ${a.workingDir}` : ' · no folder of their own'}
@@ -293,7 +297,7 @@ function ClientRow({ c, view, open, onToggle, reload, onLink, focus }: { c: Clie
                   {free.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name} — {e.title}
-                      {e.mine ? ' (your computer)' : ''}
+                      {e.mine ? ` (${e.computer ?? 'a member\'s computer'})` : ''}
                       {e.rentedTo ? ` (also rented to ${e.rentedTo})` : ''}
                     </option>
                   ))}

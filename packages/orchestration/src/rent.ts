@@ -283,16 +283,16 @@ export class Rent {
   }
 
   /**
-   * Can this employee be rented by this person (`by`: the member's id, 'owner' for the office's own owner): someone who
-   * does the work, on one of the office's machines — or on that person's own computer, where they work while it is
-   * connected. Another member's own employees are that member's to rent, not anybody else's.
+   * Can this employee be rented (`by`: the renting owner's member id, 'owner' for the office's own owner): someone who
+   * does the work, on one of the office's machines or on any member's own computer, where they work while it is
+   * connected. Only owners rent (`RentDoor.ownerRoutes`); since 2026-12-11 an owner rents anybody's employees, a
+   * member's own included (the owner: "let me put anybody's agents on Rent").
    */
   rentable(e: Employee, by: string | null, clientId: string | null = null, site = false): string | null {
     if (e.archived) return `${e.name} is archived.`;
     if (e.executionMode === 'codex_managed' || this.core.runningSessionOf(e.id)?.mode === 'codex_managed') return `${e.name} runs Codex and cannot be rented.`;
     if (e.roleKey === LEAD_ROLE) return `${e.name} is a member's team lead.`;
     const member = this.eng.hosts.memberOfHost(e.hostId);
-    if (member && member !== by) return `${e.name} works on ${this.core.hosts.get(e.hostId ?? '')?.memberName ?? 'a member'}'s own computer: only they can rent them out.`;
     // Their machine must be able to keep them to their folders; one that says nothing is an agent from before Rent.
     const info = this.core.hosts.get(e.hostId ?? '')?.info;
     if (member && info && !info.rentFence) return `${e.name}'s computer runs an Orchestrator too old to keep a rented employee to their folders: update the app there first.`;

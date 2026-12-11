@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-11
+- **An owner rents anybody's employees, hires into another member's room and gives it more seats.** Rent lists every member's employees with whose computer they are on; *Hire* offers "In Mila's room"; *Floor plan → Who sits where* has ±2 seats per member room. A closed room stays its member's. `docs/RENT.md`, `docs/DECISIONS.md`.
 - **Moving an employee of a shared project who works in a folder of their own** takes their folder and leaves the project, instead of failing on a git bundle of a project folder that was no repository. `docs/MOVE.md`.
 - **A move shows what it is doing.** The profile's Session tab shows the three parts of a move, the step at hand in words, the file being packed or unpacked, how much of how much, speed and time left — not "Packing… 0 %" for minutes. The percent over their head now moves while packing too. `docs/MOVE.md`, "Seeing it go".
 - **A move cut off by a restart of the office ends as failed**, with *Try again*, instead of standing at "packing, 0 %" for good (it happened with a deploy two minutes into a move). `docs/MOVE.md`, step 9.

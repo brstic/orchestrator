@@ -123,7 +123,7 @@ export function MoveSection({ e }: { e: Employee }) {
               {target && (
                 <Field label={target.memberId ? `Their seat in ${target.memberName ?? 'that member'}'s room` : 'Their desk in the office'} hint="Where they sit down when they get there. Automatic: a free seat of the room, or a free desk near their project's people — never none.">
                   <div data-move-desk>
-                    <DeskPicker place={{ host: target, mine: !!target.memberId, problem: null }} value={deskId} onChange={setDeskId} room={target.memberId && target.memberId !== can.me?.id ? `${target.memberName ?? 'that member'}'s room` : 'your room'} />
+                    <DeskPicker place={{ host: target, mine: !!target.memberId && target.memberId === can.me?.id, room: !!target.memberId, whose: target.memberId && target.memberId !== can.me?.id ? target.memberName ?? 'that member' : null, problem: null }} value={deskId} onChange={setDeskId} room={target.memberId && target.memberId !== can.me?.id ? `${target.memberName ?? 'that member'}'s room` : 'your room'} />
                   </div>
                 </Field>
               )}

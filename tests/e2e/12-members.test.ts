@@ -352,6 +352,31 @@ test('a member arranges their own room; it is kept by the office and shown on th
   assert.ok(audit.some((x) => x.action === 'member.room_changed' && x.actor === 'member:Jovan'));
 });
 
+test("an owner gives another member's room more seats and hires someone into it; a colleague cannot; a closed room is its member's", async () => {
+  // (2026-12-11, the owner: "let me hire new agents in others' rooms and put new seats there".)
+  const jovanId = (await h.state()).hosts.find((x) => x.id === jovanHost.hostId)!.memberId!;
+  const vera = invites.Vera!.t;
+  const before = (await door(invites.Jovan!.t, 'GET', '/api/me/room')).body;
+  const more = await door(vera, 'PUT', `/api/members/${jovanId}/room/desks`, { desks: (before.desks ?? 2) + 2 });
+  assert.equal(more.status, 200, JSON.stringify(more.body));
+  assert.equal(more.body.desks, (before.desks ?? 2) + 2);
+  assert.equal(more.body.title, before.title, 'the rest of the room stays as he made it');
+  assert.equal((await h.state()).hosts.find((x) => x.id === jovanHost.hostId)!.room!.desks, (before.desks ?? 2) + 2, 'everyone sees it');
+  assert.equal((await door(invites.Ana!.t, 'PUT', `/api/members/${jovanId}/room/desks`, { desks: 20 })).status, 403, 'a colleague cannot');
+  // Hired into his room, at a seat of it, by the owner.
+  const seatN = (before.desks ?? 2) + 1;
+  fs.mkdirSync(path.join(jovanHost.root, 'vera-placed'), { recursive: true });
+  const hired = await door(vera, 'POST', '/api/employees', { name: 'Placed By Vera', roleKey: 'qa', hostId: jovanHost.hostId, workingDir: path.join(jovanHost.root, 'vera-placed'), deskId: `m:${jovanHost.hostId}:${seatN}` });
+  assert.equal(hired.status, 200, JSON.stringify(hired.body).slice(0, 300));
+  assert.equal(hired.body.hostId, jovanHost.hostId);
+  assert.equal(hired.body.deskId, `m:${jovanHost.hostId}:${seatN}`);
+  // Closed: his alone, the owners' seats included.
+  await door(invites.Jovan!.t, 'PUT', '/api/me/room', { ...before, locked: true });
+  assert.notEqual((await door(vera, 'PUT', `/api/members/${jovanId}/room/desks`, { desks: 20 })).status, 200);
+  await door(invites.Jovan!.t, 'PUT', '/api/me/room', before);
+  await h.api('DELETE', `/employees/${hired.body.id}`).catch(() => undefined);
+});
+
 test('another colleague sees that she is there and nothing more; an owner can work with her', async () => {
   const ana = invites.Ana!.t;
   const state = (await door(ana, 'GET', '/api/state')).body;
