@@ -4,6 +4,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Windows sets up WSL by itself** (2026-12-11, `DOWNLOADS.md` "Windows: what the app sets up"): Node.js + static tmux carried in the zip and copied into WSL, Claude Code installed by its official installer, a **Set up WSL** button when WSL2 is missing. `wsl-host.test.ts` 6/6; real tools and installer checked in a bare Ubuntu 24.04 container. Never run on a Windows PC.
+
 **Windows download** (2026-12-11, `DOWNLOADS.md` "Windows"): the front page offers the Windows zip (x64, ARM) beside macOS; `downloads.test.ts` 5/5; the deploy script's remote part simulated locally; the zips checked to hold no `docs/private`. The packaged Windows app has still never been started on Windows — the page says so.
 
 **Owners and members' rooms** (2026-12-11): an owner rents anybody's employees (Rent), hires into another member's open room, and gives it more seats (Who sits where, ±2). Tested: `rent.test.ts` 14/14, `60-rent` 15/15, `12-members` 20/20 (new: an owner's seats and hire in Jovan's room, a colleague refused, a closed room refused); looked at in Chrome on a dev office with a member room.

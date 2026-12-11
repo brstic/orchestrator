@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-11
+- **Windows: WSL is set up by the app.** The Windows zip carries Node.js and a static tmux for Linux; on the first start the app copies them into WSL and installs Claude Code with its official installer; when WSL2 is missing, My room offers **Set up WSL** and **Try again**. Not yet run on a Windows PC. `docs/DOWNLOADS.md`, "Windows: what the app sets up".
 - **Download for Windows** on the office's front page, beside macOS: the 64-bit zip (ARM as a link), put up by every deploy from a Mac. Marked on the page as not yet tried on a Windows PC. `docs/DOWNLOADS.md`, "Windows".
 - **An owner rents anybody's employees, hires into another member's room and gives it more seats.** Rent lists every member's employees with whose computer they are on; *Hire* offers "In Mila's room"; *Floor plan → Who sits where* has ±2 seats per member room. A closed room stays its member's. `docs/RENT.md`, `docs/DECISIONS.md`.
 - **Moving an employee of a shared project who works in a folder of their own** takes their folder and leaves the project, instead of failing on a git bundle of a project folder that was no repository. `docs/MOVE.md`.

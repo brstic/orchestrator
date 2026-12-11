@@ -28,6 +28,10 @@ contextBridge.exposeInMainWorld(
     /** This computer's own host in an office someone else runs: { state: none|starting|online|unavailable|stopped, reason, hostId }. */
     myHost: Object.freeze({
       get: () => ipcRenderer.invoke('orch:my-host'),
+      /** Windows: WSL2 is not there (state.fix === 'wsl') — set it up, in a window of Windows' own. */
+      installWsl: () => ipcRenderer.invoke('orch:my-host-install-wsl'),
+      /** Try to bring this computer in again (after setting something up). */
+      retry: () => ipcRenderer.invoke('orch:my-host-retry'),
       onState: (cb) => {
         const fn = (_e, state) => cb(state);
         ipcRenderer.on('orch:my-host-state', fn);

@@ -153,7 +153,7 @@ export interface OfficeState {
   /** Claude accounts the employees run on and how much of each is used (owner only; empty for guests). */
   accounts: AccountUsage[];
   /** This computer's own host in an office someone else runs (from the desktop app); `none` in one's own office or a browser. */
-  myHost: { state: 'none' | 'starting' | 'online' | 'unavailable' | 'stopped'; reason: string | null; hostId: string | null };
+  myHost: { state: 'none' | 'starting' | 'online' | 'unavailable' | 'stopped'; reason: string | null; hostId: string | null; fix?: 'wsl' | null };
   /** Members' computers for which the shared floor has no wall left to attach a room to (set by the scene's owner, `App`). */
   roomless: string[];
   /** What people said to each other, most recent last. */

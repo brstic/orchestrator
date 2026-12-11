@@ -243,8 +243,10 @@ function leaveWithThisComputer() {
   myServers = null;
 }
 
+let myHostTarget = null;
 function bringThisComputer(target) {
   leaveWithThisComputer();
+  myHostTarget = target;
   if (process.env.ORCH_NO_PERSONAL_HOST) return;
   const agentEntry = [path.join(root, 'apps/host-agent/dist/orchestrator-agent.mjs'), path.join(root, 'apps/host-agent/src/cli.ts')].find((p) => fs.existsSync(p));
   const PATH = toolPath();
@@ -264,6 +266,13 @@ function bringThisComputer(target) {
   });
 }
 ipcMain.handle('orch:my-host', () => myHostState);
+// On Windows: set WSL2 up (only on the person's press, in My room), and try this computer again afterwards.
+ipcMain.handle('orch:my-host-install-wsl', () => (myHostState.fix === 'wsl' ? require('./wsl-host.cjs').installWsl() : false));
+ipcMain.handle('orch:my-host-retry', () => {
+  if (!myHostTarget || myHostState.state === 'online' || myHostState.state === 'starting') return false;
+  bringThisComputer(myHostTarget);
+  return true;
+});
 
 // ───────────── what the office's page is handed when it starts ─────────────
 const { staysInOffice, externalUrl, pageMay, tvPartition } = require('./guards.cjs');

@@ -29,7 +29,19 @@ Both are open to anybody who reaches the address, through the door too (`door.ts
 
 Since 2026-12-11 the page offers the Windows app too (the owner: "put a download link for Windows as well"): **Download for Windows** beside the macOS button (first for a visitor whose browser says Windows), the 64-bit zip, with the ARM one as a small link. It is what `package.mjs --windows` makes — Electron's official Windows build, its checksum checked, with `Orchestrator.exe` branded — and the deploy puts both zips beside the disk image and names them in `latest.json` (`"windows": [ … ]`, x64 first); `GET /download` lists them, `GET /download/<zip>` serves only those names (`application/zip`).
 
-**Said on the page, because it is so:** the packaged Windows app **has not been run on a Windows PC** (the same program from the repository was, on Windows 11, up to a computer online in a test office — `INSTALL.md`); it is not signed (SmartScreen: *More info → Run anyway*); and a room of one's own on Windows needs WSL2 with Node.js, tmux and Claude Code in it — the Mac app brings its tools along, the Windows one does not yet.
+**Said on the page, because it is so:** the packaged Windows app **has not been run on a Windows PC** (the same program from the repository was, on Windows 11, up to a computer online in a test office — `INSTALL.md`); it is not signed (SmartScreen: *More info → Run anyway*); and a room of one's own on Windows runs inside WSL2 (below).
+
+## Windows: what the app sets up
+
+Since 2026-12-11 (the owner: "can you make all of that install by itself on Windows") a member installs nothing inside WSL by hand. Each Windows zip carries `resources/app/vendor/linux/` — **Node.js** (nodejs.org's Linux build, checksum checked) and **tmux 3.5a** built from source as one static file (musl, libevent, ncurses, in an `alpine:3.20` container; `scripts/linux-tools.mjs`, needs Docker on the Mac that packages — `colima start`). When the app brings the computer into an office, the script it sends into WSL (`electron/wsl-host.cjs`, `bootstrap`):
+
+1. copies `node` and `tmux` into `~/.orchestrator/tools/` the first time and again only when their version changes — only if they are for the distribution's processor; no password, nothing system-wide; a Node.js 22.18+ or a tmux the person already has comes first;
+2. installs **Claude Code** with its official installer (`curl -fsSL https://claude.ai/install.sh | bash`, into `~/.local/bin`) if there is none; what it printed stays in `~/.orchestrator/desktop-host/claude-install.log`. Signing in to Claude stays the person's own step, as everywhere;
+3. says what it is doing ("Setting up Node.js and tmux in WSL…", "Installing Claude Code in WSL…"), shown in **My room**, and in words what failed (no curl, no network, a full disk).
+
+**WSL2 itself** needs Windows' permission, so it is the one step left to the person: when `wsl.exe` does not start, My room shows **Set up WSL**, which opens `wsl --install` in a window of Windows' own (UAC, then a Linux name and password, then a restart); **Try again** brings the computer in once it is there, and the app does it by itself when opened after the restart.
+
+**Checked:** `apps/desktop/test/wsl-host.test.ts` (a distribution with nothing in it gets all three; nothing is copied or installed on the next start; tools for another processor are not copied; a failed install is said in words); and by hand, the real tools and the real installer in a bare `ubuntu:24.04` container (x64, as a non-root user): Node 22.23.5, tmux 3.5a from `~/.orchestrator/tools`, Claude Code installed into `~/.local/bin`, a tmux session started. **Not checked:** any of it on a real Windows PC — `wsl --install` from the button, the copy from `/mnt/c/…`, the restart.
 
 ## What the app brings along
 

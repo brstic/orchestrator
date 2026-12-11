@@ -103,6 +103,9 @@ function RoomEditor({ current, minDesks, memberName }: { current: MemberRoomPref
  */
 type RoomTab = 'people' | 'room' | 'servers';
 
+/** The desktop app's hand on this computer's host (preload.cjs); none in a browser tab. */
+const hostBridge = () => (window as unknown as { orchestrator?: { myHost?: { installWsl?: () => Promise<boolean>; retry?: () => Promise<boolean> } } }).orchestrator?.myHost;
+
 function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void }) {
   const me = useOffice((s) => s.me);
   const hosts = useOffice((s) => s.hosts);
@@ -173,7 +176,22 @@ function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void
       <div className="k-body" data-my-room={tab}>
         <div hidden={tab !== 'people'}>
           <div className="k-stack">
-            {!online && myHost.state === 'unavailable' && <div className="k-note">{myHost.reason}</div>}
+            {!online && myHost.state === 'starting' && myHost.reason && <div className="k-note">{myHost.reason}</div>}
+            {!online && myHost.state === 'unavailable' && (
+              <div className="k-note" data-my-host-unavailable>
+                {myHost.reason}
+                <div style={{ display: 'flex', flexWrap: 'wrap', marginTop: 8, gap: 8 }}>
+                  {myHost.fix === 'wsl' && (
+                    <Button small variant="primary" data-install-wsl onClick={() => void hostBridge()?.installWsl?.()}>
+                      Set up WSL
+                    </Button>
+                  )}
+                  <Button small data-my-host-retry onClick={() => void hostBridge()?.retry?.()}>
+                    Try again
+                  </Button>
+                </div>
+              </div>
+            )}
             {!online && myHost.state === 'none' && <div className="k-note">Open this office with the Orchestrator desktop app to bring your computer in: a browser tab cannot run sessions.</div>}
             {host && roomless.includes(host.id) && (
               <div className="k-note">

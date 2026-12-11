@@ -244,9 +244,16 @@ if (args.has('--linux') || args.has('--windows')) {
       fs.renameSync(path.join(dir, 'electron.exe'), path.join(dir, 'Orchestrator.exe'));
       // The program's own icon (Explorer, the Start menu, a shortcut) and its name in the file's details.
       await brandWindowsExe(path.join(dir, 'Orchestrator.exe'), version);
+      // Node.js and tmux for Linux, which the app copies into the person's WSL: they install nothing there by hand
+      // (scripts/linux-tools.mjs, electron/wsl-host.cjs, docs/DOWNLOADS.md "Windows: what the app sets up").
+      const { linuxTools } = await import('./linux-tools.mjs');
+      const lt = await linuxTools({ arch, log: () => undefined });
+      const into = path.join(appDir, 'vendor', 'linux');
+      fs.mkdirSync(into, { recursive: true });
+      for (const f of ['node', 'tmux', 'VERSIONS']) fs.copyFileSync(path.join(lt.dir, f), path.join(into, f));
       fs.writeFileSync(
         path.join(dir, 'README-WINDOWS.txt'),
-        `Orchestrator ${version} — Windows desktop app (${arch})\r\n\r\nNOT TESTED: this bundle was assembled on macOS from Electron's official Windows build and has\r\nnever been started on Windows.\r\n\r\nRun Orchestrator.exe. It shows a connect screen: enter the address of an Orchestrator server and\r\nits owner token.\r\n\r\n  - Server in WSL2 on this PC:  http://localhost:4600   (run the server and agent inside WSL2;\r\n    see docs/INSTALL.md in resources\\app\\docs)\r\n  - Server on another machine:  https://office.example.com\r\n\r\nClaude Code workers need tmux, so employees never run natively on Windows.\r\n`,
+        `Orchestrator ${version} — Windows desktop app (${arch})\r\n\r\nNOT TESTED: this bundle was assembled on macOS from Electron's official Windows build and has\r\nnever been started on Windows.\r\n\r\nRun Orchestrator.exe and open the invitation link you were given. For a room of your own the app\r\nsets up Node.js, tmux and Claude Code inside WSL2 by itself; WSL2 itself is the one step that needs\r\nWindows' permission (the app offers it).\r\n\r\n  - Server in WSL2 on this PC:  http://localhost:4600   (run the server and agent inside WSL2;\r\n    see docs/INSTALL.md in resources\\app\\docs)\r\n  - Server on another machine:  https://office.example.com\r\n\r\nClaude Code workers need tmux, so employees never run natively on Windows.\r\n`,
       );
       const outZip = path.join(release, `${dirName}.zip`);
       fs.rmSync(outZip, { force: true });

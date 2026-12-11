@@ -102,7 +102,7 @@ export default function AppDownload({ where }: { where: 'top' | 'end' }) {
           )}
           {win && (
             <p className="ent-download-note">
-              <b>Windows:</b> unzip it and run <b>Orchestrator.exe</b>. It is not signed yet: if Windows warns, choose <b>More info → Run anyway</b>. Then use the invitation link you were given. A room of your own needs WSL2 with Node.js, tmux and Claude Code in it (on a Mac the app brings what it needs; on Windows not yet). This build has not been tried on a Windows PC yet.
+              <b>Windows:</b> unzip it and run <b>Orchestrator.exe</b>. It is not signed yet: if Windows warns, choose <b>More info → Run anyway</b>. Then use the invitation link you were given. For a room of your own the app sets up Node.js, tmux and Claude Code inside WSL2 by itself; if WSL2 is not on the PC yet, the app offers to set it up (Windows asks your permission and wants a restart). This build has not been tried on a Windows PC yet.
             </p>
           )}
         </>

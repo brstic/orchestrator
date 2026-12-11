@@ -107,3 +107,84 @@ test('without a Node.js that is new enough the host says so in words, and nothin
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+/** A WSL distribution with nothing in it: only the plain tools a fresh Ubuntu has (no Node.js, tmux or Claude Code). */
+function bareDistribution(home: string, extra: Record<string, string> = {}): string {
+  const bin = path.join(home, 'sysbin');
+  fs.mkdirSync(bin);
+  for (const tool of ['mkdir', 'chmod', 'cat', 'dirname', 'printf', 'cp', 'mv', 'uname', 'bash', 'rm']) {
+    const found = spawnSync('bash', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim();
+    if (found.startsWith('/')) fs.symlinkSync(found, path.join(bin, tool));
+  }
+  for (const [name, text] of Object.entries(extra)) fs.writeFileSync(path.join(bin, name), text, { mode: 0o755 });
+  return bin;
+}
+/** The app's vendor/linux folder, for this machine's processor (or another one). */
+function appTools(home: string, arch: string): string {
+  const dir = path.join(home, 'app', 'vendor', 'linux');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'node'), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'tmux'), '#!/bin/sh\necho "tmux 3.5a"\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'VERSIONS'), `node 22.23.5, tmux 3.5a (static), linux-${arch}\n`);
+  return dir;
+}
+const thisArch = () => (['x86_64', 'x64'].includes(spawnSync('uname', ['-m'], { encoding: 'utf8' }).stdout.trim()) ? 'x64' : 'arm64');
+/** Stands in for the host: says which Node.js runs it and which tmux and claude it would start. */
+const reportingHost = "const { execSync } = require('node:child_process'); const w = (c) => { try { return execSync('command -v ' + c, { shell: '/bin/sh' }).toString().trim(); } catch { return null; } }; console.log(JSON.stringify({ node: process.execPath, tmux: w('tmux'), claude: w('claude'), terminfo: process.env.TERMINFO_DIRS })); process.exit(0);\n";
+
+async function runBootstrap(home: string, bin: string, tools: string | null) {
+  const child = spawn(bashPath, ['-s'], { env: { HOME: home, PATH: bin }, stdio: ['pipe', 'pipe', 'pipe'] });
+  let out = '';
+  let err = '';
+  child.stdout.on('data', (d) => (out += d));
+  child.stderr.on('data', (d) => (err += d));
+  child.stdin.write(bootstrap({ 'personal-host-cli.cjs': reportingHost }, { tools } as never));
+  child.stdin.end('{}\n');
+  const code = await new Promise((resolve) => child.on('exit', resolve));
+  return { code, err, lines: out.trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)) };
+}
+
+test('on a WSL with nothing in it the app puts in Node.js, tmux and Claude Code by itself, for this person only', { skip: !hasBash }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-wslhost-'));
+  try {
+    // curl hands out an installer that puts claude in ~/.local/bin, as claude.ai/install.sh does.
+    const bin = bareDistribution(home, { curl: '#!/bin/sh\nprintf \'%s\\n\' \'mkdir -p "$HOME/.local/bin"; printf "#!/bin/sh\\n" > "$HOME/.local/bin/claude"; chmod 755 "$HOME/.local/bin/claude"\'\n' });
+    const tools = appTools(home, thisArch());
+    const first = await runBootstrap(home, bin, tools);
+    assert.equal(first.code, 0, first.err);
+    const said = first.lines.map((l) => l.reason).filter(Boolean);
+    assert.ok(said.some((r) => /Setting up Node\.js and tmux/.test(r)), 'it says what it is doing');
+    assert.ok(said.some((r) => /Installing Claude Code/.test(r)));
+    const host = first.lines.pop();
+    const own = path.join(home, '.orchestrator', 'tools');
+    assert.equal(host.tmux, path.join(own, 'tmux'), 'the app\'s tmux, from the copy in the home folder (not from the Windows drive)');
+    assert.equal(host.claude, path.join(home, '.local', 'bin', 'claude'));
+    assert.match(host.terminfo, /\/usr\/share\/terminfo/);
+    assert.equal(fs.readFileSync(path.join(own, 'VERSIONS'), 'utf8'), fs.readFileSync(path.join(tools, 'VERSIONS'), 'utf8'));
+    // The next start copies nothing and installs nothing: it goes straight to the host.
+    const again = await runBootstrap(home, bin, tools);
+    assert.equal(again.lines.length, 1, JSON.stringify(again.lines));
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('tools for another processor are not copied, and a Claude Code that will not install is said in words', { skip: !hasBash }, async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-wslhost-'));
+  try {
+    const wrong = appTools(home, thisArch() === 'x64' ? 'arm64' : 'x64');
+    const none = await runBootstrap(home, bareDistribution(home), wrong);
+    assert.equal(none.lines.pop().state, 'unavailable');
+    assert.ok(!fs.existsSync(path.join(home, '.orchestrator', 'tools', 'node')));
+    fs.rmSync(path.join(home, 'sysbin'), { recursive: true });
+    fs.rmSync(path.join(home, 'app'), { recursive: true });
+    // Node.js and tmux come; the installer fails (no network).
+    const bin = bareDistribution(home, { curl: '#!/bin/sh\necho "curl: (6) Could not resolve host" >&2\nexit 6\n' });
+    const failed = await runBootstrap(home, bin, appTools(home, thisArch()));
+    const last = failed.lines.pop();
+    assert.equal(last.state, 'unavailable');
+    assert.match(last.reason, /Claude Code could not be installed/);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
