@@ -12,7 +12,7 @@ import path from 'node:path';
  * files, finds Node.js and hands the rest of its input to the host. bash is the same on every machine the suite runs on.
  */
 const require = createRequire(import.meta.url);
-const { toWslPath, windowsRoots, bootstrap } = require('../electron/wsl-host.cjs') as { toWslPath: (p: string) => string | null; windowsRoots: () => string[]; bootstrap: (files: Record<string, string>) => string };
+const { toWslPath, windowsRoots, bootstrap, wslInstallCommand } = require('../electron/wsl-host.cjs') as { wslInstallCommand: () => { file: string; args: string[] }; toWslPath: (p: string) => string | null; windowsRoots: () => string[]; bootstrap: (files: Record<string, string>) => string };
 
 test('Windows folders as WSL sees them', () => {
   assert.equal(toWslPath('D:\\Work'), '/mnt/d/Work');
@@ -187,4 +187,12 @@ test('tools for another processor are not copied, and a Claude Code that will no
   } finally {
     fs.rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('Set up WSL starts wsl --install with nothing for cmd.exe to misread (it said "Windows cannot find \'up\'")', () => {
+  const { file, args } = wslInstallCommand();
+  // Node quotes an argument with a space as \"…\", which cmd.exe's start reads as words of their own.
+  for (const a of [file, ...args]) assert.doesNotMatch(a, /[\s"]/, `no space or quote in ${JSON.stringify(a)}`);
+  assert.ok(args.includes('wsl.exe') || file === 'wsl.exe');
+  assert.ok(args.includes('--install'));
 });

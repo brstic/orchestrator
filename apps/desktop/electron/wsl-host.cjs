@@ -237,8 +237,15 @@ function startPersonalHostInWsl({ address, token, fingerprint, agentEntry, onSta
  */
 function installWsl() {
   if (process.platform !== 'win32') return false;
-  spawn('cmd.exe', ['/d', '/c', 'start', '"Set up WSL for Orchestrator"', 'wsl.exe', '--install'], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+  const { file, args } = wslInstallCommand();
+  // Detached, a console program gets a console window of its own (no `start`, whose quoted title Node's quoting broke).
+  spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: false }).unref();
   return true;
 }
 
-module.exports = { startPersonalHostInWsl, toWslPath, windowsRoots, bootstrap, installWsl };
+/** `cmd /k wsl.exe --install`: the window stays open afterwards, so what Windows said (e.g. "restart") can be read. No word needs quoting. */
+function wslInstallCommand() {
+  return { file: 'cmd.exe', args: ['/d', '/k', 'wsl.exe', '--install'] };
+}
+
+module.exports = { startPersonalHostInWsl, toWslPath, windowsRoots, bootstrap, installWsl, wslInstallCommand };
