@@ -51,10 +51,12 @@ VERSION="$(node -p "require('./package.json').version")"
 # deployed (docs/DOWNLOADS.md). Elsewhere, or with ORCH_DEPLOY_NO_APP=1, the tarball only, as before.
 OUT=release
 DMG=""
+WINZIPS=""
 if [ "$(uname)" = Darwin ] && [ "${ORCH_DEPLOY_NO_APP:-}" != 1 ]; then
   OUT=release-download
-  node scripts/package.mjs --out "$OUT" >/dev/null
+  node scripts/package.mjs --out "$OUT" --windows >/dev/null
   DMG="$(ls "$OUT"/Orchestrator-"$VERSION"-*.dmg 2>/dev/null | head -1)"
+  WINZIPS="$(ls "$OUT"/orchestrator-desktop-"$VERSION"-windows-*.zip 2>/dev/null)"
 else
   node scripts/package.mjs --no-app >/dev/null
 fi
@@ -70,7 +72,20 @@ if [ -n "$DMG" ]; then
   D='~/.orchestrator-office/server/downloads'
   remote "mkdir -p $D && chmod 700 $D"
   scp -q -o BatchMode=yes -P "$PORT" "$DMG" "$HOST:.orchestrator-office/server/downloads/.incoming.dmg"
-  # The image first, then the note that names it; then older images go.
-  remote "set -e; cd $D; mv .incoming.dmg '$NAME'; printf '%s' '{\"mac\":{\"file\":\"$NAME\",\"version\":\"$VERSION\",\"build\":\"$BUILD\",\"arch\":\"$ARCH\",\"sha256\":\"$SUM\"}}' > latest.json.new; mv latest.json.new latest.json; for f in Orchestrator-*.dmg; do [ \"\$f\" = '$NAME' ] || rm -f \"\$f\"; done"
+  # The Windows zips beside it (docs/DOWNLOADS.md): x64 first.
+  WINJSON=""
+  WINNAMES=""
+  for Z in $(echo "$WINZIPS" | sort -r); do
+    ZN="$(basename "$Z")"
+    ZS="$(shasum -a 256 "$Z" | cut -d' ' -f1)"
+    ZA="$(echo "$ZN" | sed -E 's/.*-windows-([a-z0-9]+)\.zip$/\1/')"
+    echo "Putting $ZN up for download"
+    scp -q -o BatchMode=yes -P "$PORT" "$Z" "$HOST:.orchestrator-office/server/downloads/.incoming-$ZA.zip"
+    remote "cd $D && mv .incoming-$ZA.zip '$ZN'"
+    WINJSON="$WINJSON${WINJSON:+,}{\"file\":\"$ZN\",\"version\":\"$VERSION\",\"build\":\"$BUILD\",\"arch\":\"$ZA\",\"sha256\":\"$ZS\"}"
+    WINNAMES="$WINNAMES $ZN"
+  done
+  # The images first, then the note that names them; then older ones go.
+  remote "set -e; cd $D; mv .incoming.dmg '$NAME'; printf '%s' '{\"mac\":{\"file\":\"$NAME\",\"version\":\"$VERSION\",\"build\":\"$BUILD\",\"arch\":\"$ARCH\",\"sha256\":\"$SUM\"},\"windows\":[$WINJSON]}' > latest.json.new; mv latest.json.new latest.json; for f in Orchestrator-*.dmg; do [ \"\$f\" = '$NAME' ] || rm -f \"\$f\"; done; for f in orchestrator-desktop-*-windows-*.zip; do [ -e \"\$f\" ] || continue; case ' $WINNAMES ' in *\" \$f \"*) ;; *) rm -f \"\$f\";; esac; done"
 fi
 remote "set -e; cd ~/$DIR; rm -rf app.new; mkdir app.new; tar xzf /tmp/orchestrator-office.tar.gz -C app.new --strip-components=1; echo '$BUILD' > app.new/BUILD; rm -rf app.old; mv app app.old; mv app.new app; rm -f /tmp/orchestrator-office.tar.gz; systemctl --user restart $UNIT; if systemctl --user is-enabled orchestrator-demo >/dev/null 2>&1; then systemctl --user restart orchestrator-demo; echo 'demo office restarted'; fi; $UP; $STATUS"

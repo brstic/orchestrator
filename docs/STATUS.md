@@ -4,6 +4,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Windows download** (2026-12-11, `DOWNLOADS.md` "Windows"): the front page offers the Windows zip (x64, ARM) beside macOS; `downloads.test.ts` 5/5; the deploy script's remote part simulated locally; the zips checked to hold no `docs/private`. The packaged Windows app has still never been started on Windows — the page says so.
+
 **Owners and members' rooms** (2026-12-11): an owner rents anybody's employees (Rent), hires into another member's open room, and gives it more seats (Who sits where, ±2). Tested: `rent.test.ts` 14/14, `60-rent` 15/15, `12-members` 20/20 (new: an owner's seats and hire in Jovan's room, a colleague refused, a closed room refused); looked at in Chrome on a dev office with a member room.
 
 **A move shows what it is doing** (2026-12-11, `MOVE.md` "Seeing it go"): step, file at hand, bytes/files of all, speed, time left, in the Session tab; machines report it through `move.status`. Tested: agent unit test (pack and unpack report and only go forward), `65-move-employee` 9/9 (the office passes the machines' steps on), desktop `move.test.ts`; looked at in Chrome on a dev office (`--show-move`), the detail line wrapping at 340 px. Needs the new agent on both machines for the packing/unpacking detail; a member's computer gets it with the app's next update.

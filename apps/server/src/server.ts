@@ -5,7 +5,7 @@ import { SystemInbox } from './system-inbox.ts';
 import { Door, inviteCode } from './door.ts';
 import { Guests, whoIs, type Who } from './guests.ts';
 import { Invites, inviteLink, invitePage } from './invites.ts';
-import { downloadPath, latestMac } from './downloads.ts';
+import { downloadPath, latest } from './downloads.ts';
 import { PHONE_MESSAGE, isPhone, phonePage } from './phone.ts';
 import { Logins, SESSION_DAYS } from './logins.ts';
 import { Knocks, type Admission } from './knocks.ts';
@@ -363,15 +363,15 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   // The desktop app for download (docs/DOWNLOADS.md): open to anybody who reaches the office's address — it is the
   // same program as the public repository. Only the newest image that `pnpm deploy:server` put there.
   app.get('/download', async (_req, reply) => {
-    const mac = latestMac(opts.dataDir);
+    const { mac, windows } = latest(opts.dataDir);
     void reply.header('cache-control', 'no-store');
-    return { mac: mac ? { ...mac, url: `/download/${mac.file}` } : null };
+    return { mac: mac ? { ...mac, url: `/download/${mac.file}` } : null, windows: windows.map((w) => ({ ...w, url: `/download/${w.file}` })) };
   });
   app.get('/download/:file', async (req, reply) => {
     const found = downloadPath(opts.dataDir, (req.params as { file: string }).file);
     if (!found) return reply.code(404).send({ error: 'There is no such download. The newest one is listed at /download.' });
     return reply
-      .header('content-type', 'application/x-apple-diskimage')
+      .header('content-type', found.kind === 'mac' ? 'application/x-apple-diskimage' : 'application/zip')
       .header('content-length', String(found.download.bytes))
       .header('content-disposition', `attachment; filename="${found.download.file}"`)
       .header('x-content-type-options', 'nosniff')

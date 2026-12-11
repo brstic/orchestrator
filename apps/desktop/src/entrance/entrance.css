@@ -983,8 +983,8 @@
 .ent-download {
   display: grid;
   justify-items: start;
-  gap: 8px;
-  max-width: 38em;
+  gap: 10px;
+  max-width: 46em;
 }
 .ent-download-top {
   margin-top: 22px;
@@ -1023,5 +1023,19 @@
   color: var(--dim);
 }
 .ent-download-note b {
+  color: var(--text);
+}
+.ent-download-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 28px;
+}
+.ent-download-one {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+.ent-download-meta a {
   color: var(--text);
 }

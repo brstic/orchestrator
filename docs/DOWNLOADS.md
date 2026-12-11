@@ -25,6 +25,12 @@ So the download is always what was deployed last. `ORCH_DEPLOY_NO_APP=1 pnpm dep
 
 Both are open to anybody who reaches the address, through the door too (`door.ts`, `ALLOWED`): the app is the same program as the public repository. A phone is turned away from them, as from everything but the Rent portal (the app is for a Mac).
 
+## Windows
+
+Since 2026-12-11 the page offers the Windows app too (the owner: "put a download link for Windows as well"): **Download for Windows** beside the macOS button (first for a visitor whose browser says Windows), the 64-bit zip, with the ARM one as a small link. It is what `package.mjs --windows` makes — Electron's official Windows build, its checksum checked, with `Orchestrator.exe` branded — and the deploy puts both zips beside the disk image and names them in `latest.json` (`"windows": [ … ]`, x64 first); `GET /download` lists them, `GET /download/<zip>` serves only those names (`application/zip`).
+
+**Said on the page, because it is so:** the packaged Windows app **has not been run on a Windows PC** (the same program from the repository was, on Windows 11, up to a computer online in a test office — `INSTALL.md`); it is not signed (SmartScreen: *More info → Run anyway*); and a room of one's own on Windows needs WSL2 with Node.js, tmux and Claude Code in it — the Mac app brings its tools along, the Windows one does not yet.
+
 ## What the app brings along
 
 A member's room exists only while their own computer is in the office, and that needs **Node.js 22.18+ and tmux** on it. The app used to require them and, where they were missing, gave up quietly — the reason stood only in the member's own *My room* (2026-12-11: a member had joined, and had no room). The owner: "all of it must install by itself".
