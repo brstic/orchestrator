@@ -57,3 +57,18 @@ test('two coming the same way: each steps aside, to opposite sides; nobody ahead
   assert.equal(sidestep(me, new Map([['o', { x: 0, z: -0.6 }]]), 'me'), 0, 'behind me');
   assert.equal(sidestep(me, new Map([['o', { x: 0, z: 3 }]]), 'me'), 0, 'far ahead');
 });
+
+test('a gesture is answered in kind — not always; a listener reacts to glad news; a little dance to the music now and then', async () => {
+  const { answerTo, listenerTakes, dancesNow, DANCE_TURN_MS } = await import('../src/alive.ts');
+  assert.equal(answerTo('wave', 0), 'wave');
+  assert.equal(answerTo('dance', 1), 'dance');
+  assert.ok(['clap', 'cheer'].includes(answerTo('cheer', 1)!));
+  assert.equal(answerTo('wave', 3), null, 'one in four not at all');
+  assert.equal(answerTo('whip', 0), null);
+  assert.ok(['clap', 'thumbsUp'].includes(listenerTakes('Login je gotovo, super!', 1)!));
+  assert.equal(listenerTakes('Radim na izveštaju.', 1), null);
+  const turns = Array.from({ length: 300 }, (_, k) => dancesNow(7, k * DANCE_TURN_MS));
+  const n = turns.filter(Boolean).length;
+  assert.ok(n > 60 && n < 140, String(n));
+  assert.equal(dancesNow(7, 5), dancesNow(7, DANCE_TURN_MS - 1), 'the same for the whole turn');
+});

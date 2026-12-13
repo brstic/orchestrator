@@ -16,7 +16,7 @@ import { PodLabels as PodLabelsPart } from './PodLabels.tsx';
 import { SeatMarkers } from './Seats.tsx';
 import { TV as TVPart, type TvFrames, type TvView } from './TV.tsx';
 import { Building as BuildingPart, Desks as DesksPart, Lights as LightsPart, Near, Rooms as RoomsPart, Zones as ZonesPart, sceneProbe } from './Environment.tsx';
-import { People as PeoplePart } from './People.tsx';
+import { People as PeoplePart, type Gesture } from './People.tsx';
 import { Rig as RigPart, type Keymap } from './Rig.tsx';
 import type { AwardView, UsageClockView, BoardView, CameraMode, CeoView, HostView, NearbyTarget, PersonView, Quality, RadioView, ScreenSubscribe, WalkRequest, WallView, WhiteboardView, ZoneView, WalkerView } from './types.ts';
 import { buildWorld } from './world.ts';
@@ -137,6 +137,10 @@ export interface OfficeSceneProps {
   onBreakPair?: (a: string, b: string) => void;
   /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
   calls?: Record<string, { x: number; z: number }>;
+  /** The newest gesture somebody made in the office (the wheel), and where: employees standing near answer it. */
+  lastGesture?: Gesture | null;
+  /** The office's hi-fi is playing. */
+  music?: boolean;
 }
 
 /** Soft image-based lighting generated in code, so nothing is fetched at runtime. */
@@ -284,7 +288,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       <Rooms world={world} board={props.board} wall={props.wall} ceo={props.ceo} hosts={props.hosts} subscribe={props.subscribeScreen} unlocked={unlocked} whiteboard={props.whiteboard} onOpenMeeting={props.onOpenMeeting} onOpenArcade={props.onOpenArcade} award={props.award ?? null} onOpenAward={props.onOpenAward} player={player} overview={overview} />
       <SceneProbe zones={props.zones} surroundings={surroundings} />
       {props.talkMarks && props.talkMarks.length > 0 && props.cameraMode !== 'workstation' && <TalkMarks marks={props.talkMarks} positions={positions} onOpen={props.onOpenTalk ?? (() => undefined)} />}
-      <People people={props.people} whips={props.whips} world={world} walks={props.walks} player={player} selectedId={props.selectedId} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} onBreakPair={props.onBreakPair} calls={props.calls} />
+      <People people={props.people} whips={props.whips} world={world} walks={props.walks} player={player} selectedId={props.selectedId} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} onBreakPair={props.onBreakPair} calls={props.calls} lastGesture={props.lastGesture} music={props.music} />
       {(props.leads ?? []).map((lead) => (
         <Walker key={lead.id} walker={lead} people={props.people} world={world} selected={props.selectedId === lead.id} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} />
       ))}

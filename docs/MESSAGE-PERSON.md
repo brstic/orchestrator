@@ -16,7 +16,7 @@ Read this before touching `message_person` in `packages/orchestration/src/mcp-to
 | a person's name, whole or the first name alone if only one person has it | that owner or colleague only |
 | a visitor, somebody revoked or whose time is up, an employee, nobody | refused, with the list of people one can write to (`the boss, Ana, Vera`) — nothing is sent |
 
-- **On a member's own computer** what is said stays with that member (as everywhere else): an employee there writes to that member only — "the boss" there is them — and anything else is refused.
+- **On a member's own computer** "the boss" is that member; since 2026-12-13 it reaches **anyone else by name, and every owner as `"owners"`**, as an employee on the office's machines does (the owner: "agents should be able to talk with anyone, anywhere — and always reach any owner"; an employee on a member's computer asked by an owner to tell another owner something had refused). Before, it could write to that member only.
 - **The people** are the server's to know (members are kept by `Guests` in `apps/server/src/guests.ts`); it gives the office `comms.people()`: the root owner (`'owner'`, by the office's owner name) and every owner and colleague who is in now.
 - **At most 20 in an hour** per employee (`tooMany`, "message to a person"): an employee that something it read steered is otherwise a way to flood somebody's Inbox and phone.
 - Given to every employee, a team lead (`LEAD_ALSO`) and a rented employee too (`RENT_TOOLS` — it waits for nothing, so also on a rental that never waits for the office).

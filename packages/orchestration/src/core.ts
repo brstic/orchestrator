@@ -202,7 +202,7 @@ const DEFAULT_SETTINGS: OwnerSettings = {
   autoAsksHighRisk: true,
   projectZones: false,
   approachZoom: false,
-  sleepAfterMinutes: 30,
+  sleepAfterMinutes: 60,
   tv: {
     home: 'https://www.youtube.com/',
     bookmarks: [

@@ -56,6 +56,8 @@ export interface PersonView {
   facesYou?: boolean;
   /** When it last cracked the whip at a person who did not answer it (ms). */
   swingAt?: number;
+  /** Waiting for a person (an answer, a permission) since (ms): after a while they get up and walk about rather than sit and wait. */
+  waitingSince?: number | null;
 }
 
 /** What is written on the meeting-room whiteboard: the meeting that is running, or the last decision. */

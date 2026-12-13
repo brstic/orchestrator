@@ -105,6 +105,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       level: e.level,
       meetingSeat: live ? (meetingSeats.get(e.id) ?? null) : null,
       idleSince: live && activity === 'idle' ? Date.parse(session!.activitySince) : null,
+      waitingSince: live && attention && (attention === 'question' || attention === 'approval') ? Date.parse(session!.activitySince) || null : null,
       dimmed: !!filtered,
       taskKey: task?.key ?? null,
       progress: task?.progress.percent ?? null,

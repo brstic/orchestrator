@@ -289,9 +289,9 @@ test('what a repeating check finds is put on the board once, and waits for the o
 test('a session with no work for long enough is put to sleep — and only when nothing can be lost by it', async () => {
   const dee = eng.core.employees.require(id.Dee!);
   let s = await atDesk('Dee');
-  assert.equal(eng.core.settings.sleepAfterMinutes, 30);
-  const later = () => Date.now() + 31 * MIN;
-  assert.equal(eng.sleeper.keptAwake(dee, s, Date.now() + 29 * MIN), 'it has not been idle long enough');
+  assert.equal(eng.core.settings.sleepAfterMinutes, 60);
+  const later = () => Date.now() + 61 * MIN;
+  assert.equal(eng.sleeper.keptAwake(dee, s, Date.now() + 59 * MIN), 'it has not been idle long enough');
   assert.equal(eng.sleeper.keptAwake(dee, s, later()), null);
 
   // Every reason to leave it running.
@@ -319,7 +319,7 @@ test('a session with no work for long enough is put to sleep — and only when n
   await keeps(/a question of theirs is open/, () => undefined, () => eng.comms.supersede(q.id, 'test'));
   const task = eng.tasks.createTask({ projectId: id.shop!, title: 'Something in hand', assigneeId: dee.id, released: false });
   await keeps(/a task in hand/, () => eng.core.put('task', { ...task, status: 'IN_PROGRESS' }), () => eng.core.put('task', { ...task, status: 'BACKLOG' }));
-  await keeps(/sleep is switched off/, () => eng.core.updateSettings({ sleepAfterMinutes: 0 }), () => eng.core.updateSettings({ sleepAfterMinutes: 30 }));
+  await keeps(/sleep is switched off/, () => eng.core.updateSettings({ sleepAfterMinutes: 0 }), () => eng.core.updateSettings({ sleepAfterMinutes: 60 }));
   s = eng.core.runningSessionOf(dee.id)!;
   await keeps(/did not start this session/, () => eng.core.put('session', { ...s, origin: 'attached' }), () => eng.core.put('session', { ...s, origin: 'managed' }));
   s = eng.core.runningSessionOf(dee.id)!;
@@ -331,17 +331,17 @@ test('a session with no work for long enough is put to sleep — and only when n
   assert.equal(kills().length, k + 1);
   assert.equal(kills().at(-1)!.params.sessionId, s.id, 'the same stop as "Stop session": the process and its tmux session end');
   s = eng.core.sessions.require(s.id);
-  assert.deepEqual([s.status, s.exitReason, s.activity], ['exited', 'asleep after 30 min without work', 'offline']);
+  assert.deepEqual([s.status, s.exitReason, s.activity], ['exited', 'asleep after 60 min without work', 'offline']);
   assert.ok(s.asleepSince && s.claudeSessionId && s.lastEventAt, 'what is needed to continue the conversation is kept');
   assert.equal(eng.core.runningSessionOf(dee.id), undefined);
   assert.equal(eng.sessions.asleep(dee.id), true);
   assert.equal(eng.sessions.present(dee.id), true, 'asleep is not absent');
   assert.equal(eng.core.company.sessionsLost, lost, 'not counted as a lost session');
   assert.ok(!eng.core.notifications.find((n) => n.kind === 'session_lost' && n.employeeId === dee.id && !n.resolvedAt), 'and nobody is told that she "went offline"');
-  assert.ok(eng.core.store.queryEvents({ types: ['session.asleep'] as any }).some((e) => e.employeeId === dee.id && /Dee is asleep after 30 min without work/.test(e.summary)));
+  assert.ok(eng.core.store.queryEvents({ types: ['session.asleep'] as any }).some((e) => e.employeeId === dee.id && /Dee is asleep after 60 min without work/.test(e.summary)));
   // The machine confirming that the session ended changes nothing about why.
   eng.sessions.onHostReportedGone(id.host!, s.id, 'the tmux session ended', s.launchId);
-  assert.equal(eng.core.sessions.require(s.id).exitReason, 'asleep after 30 min without work');
+  assert.equal(eng.core.sessions.require(s.id).exitReason, 'asleep after 60 min without work');
   assert.equal(eng.core.company.sessionsLost, lost);
 });
 
@@ -349,7 +349,7 @@ test("on a member's own computer too (the owner, 2026-11-20); and a second sessi
   const eli = eng.employees.create({ name: 'Eli', roleKey: 'backend', hostId: 'pc', workingDir: '/work/eli' } as any);
   const s = rested(await eng.sessions.start(eli.id));
   assert.equal(s.hostId, 'pc');
-  const later = Date.now() + 31 * MIN;
+  const later = Date.now() + 61 * MIN;
   assert.equal(eng.sleeper.keptAwake(eli, s, later), null, "a member's computer is no reason to keep it running any more");
   // A second session of theirs the office holds as running (one started while the first could not be seen): it goes now.
   const second = eng.core.put('session', rested({ ...s, id: `${s.id}-second`, tmuxSession: 'orch-second', startedAt: new Date(Date.now() - 86_400_000).toISOString() }));
@@ -425,12 +425,12 @@ test('a conversation that cannot be continued is said so, and the next start is 
   s.activitySince = new Date(Date.now() - 1000).toISOString();
   eng.core.put('session', s);
   // What was handed to her a moment ago is still waiting to be acknowledged: not the moment to stop the session.
-  if (eng.comms.pending(dee.id)) assert.equal(eng.sleeper.keptAwake(dee, s, Date.now() + 31 * MIN), 'something is on its way to them');
+  if (eng.comms.pending(dee.id)) assert.equal(eng.sleeper.keptAwake(dee, s, Date.now() + 61 * MIN), 'something is on its way to them');
   await sleep(80);
   await eng.comms.pump(dee.id);
   await sleep(80);
-  assert.equal(eng.sleeper.keptAwake(dee, s, Date.now() + 31 * MIN), null);
-  assert.ok((await eng.sleeper.tick(Date.now() + 31 * MIN)) >= 1);
+  assert.equal(eng.sleeper.keptAwake(dee, s, Date.now() + 61 * MIN), null);
+  assert.ok((await eng.sleeper.tick(Date.now() + 61 * MIN)) >= 1);
   assert.equal(eng.sessions.asleep(dee.id), true);
   const conversation = eng.core.sessions.require(s.id).claudeSessionId;
   const n = starts().length;
@@ -465,5 +465,5 @@ test('the sleep setting: minutes, off at zero, never less than five', () => {
   assert.equal(eng.core.updateSettings({ sleepAfterMinutes: 3 }).sleepAfterMinutes, 5);
   assert.equal(eng.core.updateSettings({ companyName: 'Acme' }).sleepAfterMinutes, 5, 'other changes leave it alone');
   assert.equal(eng.core.updateSettings({ sleepAfterMinutes: 30 }).sleepAfterMinutes, 30);
-  assert.equal(new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined }).core.settings.sleepAfterMinutes, 30, 'on by default: half an hour');
+  assert.equal(new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined }).core.settings.sleepAfterMinutes, 60, 'on by default: an hour (the owner, 2026-12-13)');
 });

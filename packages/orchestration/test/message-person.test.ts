@@ -66,13 +66,17 @@ test('nobody of that name, or an employee: refused, with whom one can write to',
   assert.equal(messages().length, before);
 });
 
-test("on a member's own computer: to that member only, whatever it is called", async () => {
+test("on a member's own computer: \"the boss\" is that member — and anyone else is reached by name, every owner as \"owners\" (2026-12-13)", async () => {
   const toBoss = await call('Mil', { to: 'boss', message: 'Done with the import.' });
   assert.equal(toBoss.isError, false, toBoss.text);
   assert.deepEqual(messages().at(-1)!.for, ['g-ana'], '"the boss" there is the member whose computer it is');
-  const toVera = await call('Mil', { to: 'Vera', message: 'psst' });
-  assert.equal(toVera.isError, true);
-  assert.match(toVera.text, /You work on Ana Petrović's own computer: what you write goes to Ana Petrović only/);
+  // (The owner, 2026-12-13: an employee on a member's computer was asked to tell another owner something, and could not.)
+  const toVera = await call('Mil', { to: 'Vera', message: 'The boss says you are waited for.' });
+  assert.equal(toVera.isError, false, toVera.text);
+  assert.deepEqual(messages().at(-1)!.for, ['g-vera']);
+  const toOwners = await call('Mil', { to: 'owners', message: 'For every owner.' });
+  assert.equal(toOwners.isError, false, toOwners.text);
+  assert.deepEqual(messages().at(-1)!.for, [FOR_OWNERS]);
 });
 
 test('twenty in an hour, then no more', async () => {

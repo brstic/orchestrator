@@ -330,6 +330,12 @@ export function App() {
     useOffice.setState({ roomless: roomless ? roomless.split(',') : [] });
   }, [roomless]);
   const people = useMemo(() => personViews(s, office), [s.employees, s.sessions, s.tasks, s.questions, s.meetings, s.projects, s.filter, s.control, s.chat, s.employeeSwings, s.me, office]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The newest gesture somebody made (mine where I stand, or another person's): employees standing near answer it.
+  const lastGesture = useMemo(() => {
+    const all = [...(s.emote ? [{ ...s.emote, x: ownerPosition.x, z: ownerPosition.z }] : []), ...s.people.filter((p) => p.id !== s.clientId && s.peopleEmotes[p.id]).map((p) => ({ ...s.peopleEmotes[p.id]!, x: p.x, z: p.z }))];
+    return all.sort((a, b) => b.at - a.at)[0] ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.emote, s.peopleEmotes]);
   // Employees on their way to a person of the office (docs/OFFICE-CHAT.md, "Coming to you"): where that person stands, to the metre.
   const calls = useMemo(() => {
     const out: Record<string, { x: number; z: number }> = {};
@@ -437,6 +443,8 @@ export function App() {
         <OfficeScene
           onBreakPair={s.me?.role === 'visitor' ? undefined : breakPair}
           calls={calls}
+          lastGesture={lastGesture}
+          music={s.radio.status === 'playing'}
           selfLook={selfLook}
           layout={office?.layout ?? s.layout}
           unlocked={unlocked}

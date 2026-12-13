@@ -47,12 +47,12 @@ beforeEach(async () => {
   eng.officeChat.onSaid = (l) => said.push(l);
 });
 
-test('who_is_here: who of the people is in the office now — on a member\'s computer, that member only', async () => {
+test('who_is_here: who of the people is in the office now — from anywhere, everyone', async () => {
   const r = await call('Ava', 'who_is_here');
   assert.match(r.text, /In the office now: Root \(the boss\), Ana \(a colleague\)\./);
   assert.match(r.text, /Not in now: Vera Owner \(an owner\)\./);
   const m = await call('Mil', 'who_is_here');
-  assert.match(m.text, /In the office now: Ana \(a colleague\)\.\nNot in now: nobody\./);
+  assert.match(m.text, /In the office now: Root \(the boss\), Ana \(your boss: this is their computer\)\.\nNot in now: Vera Owner \(an owner\)\./);
 });
 
 test('in person: it walks over, says it in the chat, and an answer near it ends the call', async (t) => {
@@ -66,6 +66,13 @@ test('in person: it walks over, says it in the chat, and an answer near it ends 
   assert.deepEqual(said.map((l) => [l.name, l.text]), [['Ava', 'Root, The release is ready to go.']]);
   eng.officeChat.heard({ id: 'owner', name: 'Root', owner: true, boss: true }, 'Ship it.', [id.Ava!]);
   assert.equal(calling('Ava'), null);
+});
+
+test('from a member\'s computer, over in person to another owner who is here', async () => {
+  here.add('g-vera');
+  const r = await call('Mil', 'message_person', { to: 'Vera Owner', message: 'Lazar waits for you.', how: 'in_person' });
+  assert.match(r.text, /^On your way to Vera Owner/);
+  assert.equal(calling('Mil')?.personId, 'g-vera');
 });
 
 test('no answer: the whip every two minutes, three times, then it is left in the Inbox and the call is over', async () => {

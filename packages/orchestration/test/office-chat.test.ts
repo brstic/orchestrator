@@ -65,11 +65,11 @@ test('NO_REPLY, an employee without a session, and too much at once: nothing is 
   assert.equal(n, 12, 'at most twelve lines in ten minutes to one employee');
 });
 
-test('two on a break talk by turns, each line handed to the other, and the talk ends after six lines', () => {
+test('two on a break talk by turns, each line handed to the other, and the talk ends after eight lines', () => {
   assert.equal(eng.officeChat.breakChat(id.Ava!, id.Bo!), true);
   let m = office('Ava').at(-1)!;
   assert.equal(m.kind, 'system');
-  assert.match(messagePrompt(m, undefined), /standing next to Bo \(frontend\)\. Say something to them out loud/);
+  assert.match(messagePrompt(m, undefined), /standing next to Bo \(frontend\)\. Talk with them out loud, as colleagues do over coffee: this is where you learn from each other.*\n\(If your colleague told you something you did not know.*record_lesson/);
   const order = ['Ava', 'Bo'];
   for (let i = 0; i < BREAK_LINES; i++) {
     const who = order[i % 2]!;

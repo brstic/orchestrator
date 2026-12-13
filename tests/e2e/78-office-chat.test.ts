@@ -56,9 +56,9 @@ test('two on a break: they talk to each other in the chat, by turns, and stop', 
   me.send({ t: 'breakChat', a: ava.id, b: bo.id });
   // (The stand-in answers every prompt with "Done.": enough to see the turns go back and forth.)
   await waitFor(() => saidBy(me.messages, ava.id).length >= 1 && saidBy(me.messages, bo.id).length >= 1, { label: 'both said something', timeout: 60_000 });
-  await waitFor(() => saidBy(me.messages, ava.id).length + saidBy(me.messages, bo.id).length >= 6, { label: 'six lines', timeout: 90_000 });
+  await waitFor(() => saidBy(me.messages, ava.id).length + saidBy(me.messages, bo.id).length >= 8, { label: 'eight lines', timeout: 90_000 });
   await new Promise((r) => setTimeout(r, 3000));
-  assert.equal(saidBy(me.messages, ava.id).length + saidBy(me.messages, bo.id).length, 6, 'the talk ends after six lines');
+  assert.equal(saidBy(me.messages, ava.id).length + saidBy(me.messages, bo.id).length, 8, 'the talk ends after eight lines');
   // Asked again at once: the same two do not talk again so soon.
   me.send({ t: 'breakChat', a: bo.id, b: ava.id });
   await new Promise((r) => setTimeout(r, 2000));

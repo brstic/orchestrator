@@ -268,22 +268,23 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const plain = (x: string) => x.normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase();
       const want = plain(String(a.to ?? '')).replace(/^@/, '');
       const people = eng.comms.people();
-      // On a member's own computer what is said stays with that member: they are the only one to write to.
+      // An employee reaches anyone in the office, from wherever it works (the owner, 2026-12-13: "agents should be able
+      // to talk with anyone, anywhere — and always reach any owner"). On a member's own computer "the boss" is that member;
+      // "owners" is every owner of the office, from anywhere.
       const member = eng.hosts.memberOfHost(employee.hostId);
+      const them = member ? people.find((p) => p.id === member) : undefined;
       let to: { for: string[]; name: string } | null = null;
-      if (member) {
-        const them = people.find((p) => p.id === member);
-        if (!them) return err('The member whose computer you work on is not in the office now. Nothing was sent.');
-        if (['boss', 'the boss', 'owner', 'owners', plain(them.name), plain(them.name).split(' ')[0]].includes(want)) to = { for: [them.id], name: them.name };
-        else return err(`You work on ${them.name}'s own computer: what you write goes to ${them.name} only. Write to "${them.name}". Nothing was sent.`);
-      } else if (['boss', 'the boss', 'owner', 'owners'].includes(want)) {
+      if (member && ['boss', 'the boss', 'my boss'].includes(want)) {
+        if (!them) return err('The member whose computer you work on is not one of the office\'s people now. Write to "owners", or to someone by name. Nothing was sent.');
+        to = { for: [them.id], name: them.name };
+      } else if (['boss', 'the boss', 'owner', 'owners', 'the owners', 'all owners'].includes(want)) {
         to = { for: [FOR_OWNERS], name: 'the boss' };
       } else {
         const exact = people.filter((p) => plain(p.name) === want);
         const first = exact.length ? exact : people.filter((p) => plain(p.name).split(' ')[0] === want);
         if (first.length === 1) to = { for: [first[0]!.id], name: first[0]!.name };
         else {
-          const names = ['the boss', ...people.filter((p) => p.id !== 'owner').map((p) => p.name)];
+          const names = [member ? `the boss (${them?.name ?? 'the member whose computer this is'})` : 'the boss', ...(member ? ['owners'] : []), ...people.filter((p) => p.id !== 'owner').map((p) => p.name)];
           return err(`${first.length > 1 ? `More than one person is called "${a.to}"; write the whole name.` : `Nobody in the office is called "${a.to}" (an employee? use send_message).`} You can write to: ${names.join(', ')}. Nothing was sent.`);
         }
       }
@@ -321,10 +322,10 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     },
 
     who_is_here: async (_a, { employee }) => {
-      // On a member's own computer: that member is the only person there is.
+      // Everyone, from wherever the employee works: it may write to any of them.
       const member = eng.hosts.memberOfHost(employee.hostId);
-      const people = eng.comms.people().filter((p) => !member || p.id === member);
-      const tag = (p: { id: string; name: string; owner: boolean }) => `${p.name} (${p.owner ? (p.id === 'owner' ? 'the boss' : 'an owner') : 'a colleague'})`;
+      const people = eng.comms.people();
+      const tag = (p: { id: string; name: string; owner: boolean }) => `${p.name} (${p.id === member ? 'your boss: this is their computer' : p.owner ? (p.id === 'owner' ? 'the boss' : 'an owner') : 'a colleague'})`;
       const here = people.filter((p) => eng.callOn.here(p.id));
       const away = people.filter((p) => !eng.callOn.here(p.id));
       return [`In the office now: ${here.length ? here.map(tag).join(', ') : 'nobody'}.`, `Not in now: ${away.length ? away.map(tag).join(', ') : 'nobody'}.`, here.length ? 'To tell one of them something face to face: message_person with how: "in_person".' : 'message_person still reaches them in their Inbox (and on Telegram).'].join('\n');

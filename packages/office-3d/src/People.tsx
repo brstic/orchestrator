@@ -14,6 +14,16 @@ import { CHAT_WORDS, breakPlan, markInUse, type BreakAct } from './break-room.ts
 const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string> } = { positions: null, places: new Map() };
 /** Places away from a desk where somebody passing by may talk to an employee (docs/OFFICE-CHAT.md). */
 const AWAY = new Set(['break', 'lobby', 'callon', 'visit']);
+/** A gesture somebody made (the wheel), where they stood, and when (ms). */
+export interface Gesture {
+  name: string;
+  at: number;
+  x: number;
+  z: number;
+}
+/** What each employee said last, and when (ms): a listener next to them takes it in (`listenerTakes`). */
+const lastSaid = new Map<string, { text: string; at: number }>();
+
 /** Within this many metres, an employee talking with the boss turns to them. */
 const FACE_REACH = 8;
 
@@ -33,7 +43,7 @@ export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
 }
 import { coffeeAt, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
-import { GLANCE_REACH, GREET_REACH, NOTICE_REACH, gestureFor, greetNow, sidestep, visitWhom, walkPace } from './alive.ts';
+import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
 import type { EmotePose } from './character/motion.ts';
 
@@ -162,9 +172,15 @@ const Person = memo(function Person({
   onSelect,
   onContext,
   positions,
+  lastGesture,
+  music,
 }: {
   v: PersonView;
   whippedAt: number;
+  /** The newest gesture somebody made in the office (the wheel), and where: those standing near answer it. */
+  lastGesture: Gesture | null;
+  /** The office's hi-fi is playing. */
+  music: boolean;
   world: World;
   dest: Dest;
   player: THREE.Vector3;
@@ -179,6 +195,13 @@ const Person = memo(function Person({
   const { camera } = useThree();
   const rt = useRef({ x: dest.x, z: dest.z, rot: dest.rot, v: 0, path: [] as Array<[number, number]>, key: dest.key, tx: dest.x, tz: dest.z, trot: dest.rot, arrived: true });
   const [moving, setMoving] = useState(false);
+  // Come up to somebody — a colleague at their desk, the one to talk with on a break, the boss: a wave as they get there.
+  const wasMoving = useRef(false);
+  useEffect(() => {
+    if (wasMoving.current && !moving && v.live && (dest.place === 'visit' || dest.place === 'callon' || (dest.place === 'break' && dest.act === 'chat'))) setGesture({ name: 'wave', at: Date.now() });
+    wasMoving.current = moving;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moving]);
   const [far, setFar] = useState(false);
   const look = useRef(0);
   const saysParts = useRef<{ text: string; parts: string[] }>({ text: '', parts: [] });
@@ -189,6 +212,22 @@ const Person = memo(function Person({
   const greet = useRef({ near: false, at: 0 });
   /** Who is next to them on a break, to look at. */
   const mate = useRef<string | null>(null);
+  const tookIn = useRef(0);
+  const danced = useRef(-1);
+  // Somebody near made a gesture: answered in kind, a moment later (standing, not at work).
+  const answered = useRef(0);
+  useEffect(() => {
+    const g = lastGesture;
+    if (!g || g.at === answered.current || Date.now() - g.at > 2000) return;
+    answered.current = g.at;
+    const r = rt.current;
+    if (!v.live || dest.sit || !r.arrived || Math.hypot(g.x - r.x, g.z - r.z) > ANSWER_REACH) return;
+    const reply = answerTo(g.name, hash(`${v.id}:${g.at}`));
+    if (!reply) return;
+    const t = window.setTimeout(() => setGesture({ name: reply, at: Date.now() }), 350 + (hash(v.id) % 700));
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastGesture]);
   /** How far aside they step to let somebody pass (metres, to their left when negative). */
   const side = useRef(0);
   const sideWant = useRef(0);
@@ -377,6 +416,21 @@ const Person = memo(function Person({
       }
       greet.current.near = toBoss <= GREET_REACH + 0.8;
     } else greet.current.near = false;
+    if (away && v.live && frame.current % 20 === 0) {
+      const t = Date.now();
+      // Listening: what the one next to them has just said is taken in — a clap, a thumbs up, a shrug, mostly nothing.
+      const heard = mate.current ? lastSaid.get(mate.current) : undefined;
+      if (heard && t - heard.at < 2500 && heard.at !== tookIn.current) {
+        tookIn.current = heard.at;
+        const g = listenerTakes(heard.text, hash(`${v.id}:${heard.at}`));
+        if (g) setGesture({ name: g, at: t + 600 });
+      }
+      // The hi-fi plays, they stand about on a break: a little dance now and then.
+      if (music && dest.place === 'break' && dest.act !== 'chat' && !v.chatting && (!gesture || t - gesture.at > 30_000) && dancesNow(hash(v.id), t) && Math.floor(t / 40_000) !== danced.current) {
+        danced.current = Math.floor(t / 40_000);
+        setGesture({ name: 'dance', at: t });
+      }
+    }
     // Someone who needs the boss, or is talking with them, or has just noticed them, looks toward the boss.
     if (v.attention === 'question' || v.attention === 'approval' || v.facesYou || notices) {
       let a = Math.atan2(player.x - r.x, player.z - r.z) - r.rot;
@@ -451,6 +505,7 @@ const Person = memo(function Person({
     // (A few words at a time, as subtitles: the whole line is in the chat.)
     if (v.says && saysParts.current.text !== v.says.text) {
       saysParts.current = { text: v.says.text, parts: bubbleParts(v.says.text) };
+      lastSaid.set(v.id, { text: v.says.text, at: v.says.at });
       // Something new said: with a gesture that goes with it, now and then (standing, and only while it is fresh).
       const g = Date.now() - v.says.at < 4000 && !dest.sit ? gestureFor(v.says.text, hash(v.says.text)) : null;
       if (g) setGesture({ name: g, at: Date.now() });
@@ -635,6 +690,8 @@ export function People({
   positions,
   onBreakPair,
   calls,
+  lastGesture,
+  music,
 }: {
   people: PersonView[];
   /** Who the owner last cracked the whip at, and when (ms). A visual gag: nothing about their work changes. */
@@ -653,6 +710,10 @@ export function People({
   onBreakPair?: (a: string, b: string) => void;
   /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
   calls?: Record<string, { x: number; z: number }>;
+  /** The newest gesture somebody made in the office, and where (docs/OFFICE-CHAT.md, "Living people"). */
+  lastGesture?: Gesture | null;
+  /** The office's hi-fi is playing: a little dance on a break now and then. */
+  music?: boolean;
 }) {
   // Re-evaluate idle time (for break-room visits) on a slow clock, not every frame.
   const [now, setNow] = useState(() => Date.now());
@@ -711,9 +772,11 @@ export function People({
         if (!v.live || !world.breakSpots.length || (v.moving && v.moving.phase !== 'failed')) return false;
         // In the middle of a conversation (they think about their answer): they stay where they are.
         if (v.chatting && awayNow.places.get(v.id) === 'break') return true;
-        if (v.activity !== 'idle' || !v.idleSince) return false;
         if (walks.some((w) => w.fromId === v.id) || v.meetingSeat != null || v.atBoard) return false;
         const h = hash(v.id);
+        // Waiting for somebody's answer for a while: up and about rather than sitting and waiting (the mark over their head goes with them).
+        if (v.waitingSince && now - v.waitingSince > 45_000 + (h % 30) * 1000) return true;
+        if (v.activity !== 'idle' || !v.idleSince) return false;
         return now - v.idleSince > 70_000 + (h % 60) * 1000 && h % 5 < 3;
       })
       .map((v) => v.id)
@@ -818,7 +881,7 @@ export function People({
   return (
     <group>
       {people.map((v) => (
-        <Person key={v.id} v={v} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} />
+        <Person key={v.id} v={v} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} lastGesture={lastGesture ?? null} music={!!music} />
       ))}
       <Lineup />
     </group>

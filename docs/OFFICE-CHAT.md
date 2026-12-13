@@ -34,6 +34,16 @@ These are the window's own: nothing is sent, nothing is spent.
 - **On a break, a word at a colleague's desk**: now and then (one 45-second turn in four) an employee on a break goes over to a colleague who is working at their desk instead of the break room, stands beside their chair and "talks" (the break room's made-up words); the one at the desk looks up at them (`visitWhom`).
 - **Giving way**: two walking towards each other each step aside while passing — up to 45 cm, drawn only, the route is the same (`sidestep`).
 
+- **Waiting, they walk about**: an employee waiting for a person (a question, a permission) for 45–75 s gets up and goes on a break — the break room, a colleague's desk — rather than sit with a raised hand; the mark over its head goes with it, and the boss in the office is also come to (below).
+- **Waving as they get there**: coming up to a colleague's desk, to the one to talk with on a break, or to the boss.
+- **Answering your gestures**: a gesture from the wheel (yours or another person's) within 4.5 m of employees standing about is answered in kind a moment later — a wave with a wave, a dance with a dance, a cheer with a clap — now and then not at all (`answerTo`).
+- **Listening**: the one next to someone who has just spoken takes it in — a clap or a thumbs up for glad news, a shrug now and then, mostly nothing (`listenerTakes`).
+- **Music**: while the office's hi-fi plays, those standing about on a break dance a little now and then (one 40-second turn in three, each their own).
+
+## What a break chat is for
+
+The owner, the same day: "the point of their chat among themselves is that they learn new things through it, exchange experience, and generally talk". The first one is told who the other is and what the other has lately been working on, and asked to share something real from its own recent work (a trick that worked, a mistake to avoid, how something really works), to ask what the other learned, or just to chat. Both are told (`BREAK_LEARN`): something the colleague said that will help their own work is kept with `record_lesson` (the rule, when it applies, that it came from that colleague) before they answer — it goes into their playbook and comes back on later tasks. A talk is up to 8 lines (was 6).
+
 ## Coming to you
 
 The owner, the same day: "they should have new tools… send messages straight to owners, to the Inbox, or come over to them and say it in the chat… if the owner does not answer, they whip him… a tool to check which owners are in the office right now". `packages/orchestration/src/call-on.ts`:

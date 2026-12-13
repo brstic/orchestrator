@@ -19,7 +19,13 @@ import type { Engine } from './engine.ts';
  */
 
 /** Lines in one break chat, both of them together; then the break is over. */
-export const BREAK_LINES = 6;
+export const BREAK_LINES = 8;
+/**
+ * What a break chat is for (the owner, 2026-12-13: "the point of their chat among themselves is that they learn new
+ * things through it, exchange experience, and generally talk"): what is worth keeping, they keep.
+ */
+export const BREAK_LEARN =
+  '(If your colleague told you something you did not know and that will help your own work, keep it: call record_lesson first (the rule, when it applies, and that it came from them), then end your turn with what you say to them. Only what is really useful; small talk is just small talk.)';
 /** The same two talk again after this long at the earliest. */
 export const PAIR_REST_MS = 20 * 60_000;
 /** At most this many break chats begin in the office in an hour. */
@@ -146,17 +152,29 @@ export class OfficeChat {
     this.chatsAt.push(now);
     const c = this.begin([a.id, b.id], now);
     const role = (e: Employee) => (e.roleKey ? ` (${e.roleKey})` : '');
+    const lately = this.lately(b);
     this.eng.comms.sendMessage({
       from: { kind: 'system', id: null, name: 'the office' },
       kind: 'system',
       toEmployeeId: a.id,
       channel: 'office',
       chat: c.id,
-      body: `You are on a break in the office's break room, standing next to ${b.name}${role(b)}. Say something to them out loud: small talk, or a word about what you have been working on — one or two short sentences.`,
+      body:
+        `You are on a break in the office's break room, standing next to ${b.name}${role(b)}${lately ? `, who has lately been working on "${lately}"` : ''}. ` +
+        `Talk with them out loud, as colleagues do over coffee: this is where you learn from each other. Share something real from your own recent work — a trick that worked, a mistake to avoid, how something in a project really works — or ask what they have learned; or just chat. One or two short sentences a turn.\n` +
+        `${BREAK_LEARN}`,
     });
     this.lastIn.set(a.id, now);
     this.lastIn.set(b.id, now);
     return true;
+  }
+
+  /** What this employee has been working on lately: its task now, or the one it touched last. */
+  private lately(e: Employee): string | null {
+    const now = this.eng.tasks.currentTask(e.id);
+    if (now) return now.title.slice(0, 120);
+    const last = this.eng.core.tasks.filter((t) => t.assigneeId === e.id).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
+    return last ? last.title.slice(0, 120) : null;
   }
 
   private memberOf(e: Employee): string | null {
@@ -199,7 +217,7 @@ export class OfficeChat {
       channel: 'office',
       chat: c.id,
       said: line,
-      body: line + (last2 ? '\n(The break is nearly over: this is your last line in this talk.)' : ''),
+      body: line + (last2 ? `\n(The break is nearly over: this is your last line in this talk. ${BREAK_LEARN})` : ''),
     });
     this.lastIn.set(other, now);
   }

@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-13 — An employee on a member's computer writes to anyone
+
+Before, what an employee on a member's own computer wrote went to that member only ("what is said there stays with that member"). The owner asked an employee on a member's computer to tell another owner something; it refused. The owner: "agents should be able to talk with anyone, anywhere — and always reach any owner, send a message to any owner". Now "the boss" there is still that member, and anyone else is reached by name, every owner as "owners". What still stops a message: a member's room they closed themselves, and a rented employee and the office not reaching each other — both switches people set on purpose. Sleep: 60 minutes by default (was 30), on the owner's word.
+
 ## 2026-12-13 — The app updates itself from its office, on close
 
 The owner asked for every installed app to follow the office's changes. From the office the app is in — not a public update server: each office deploys its own builds, and the app already trusts that office (its certificate, its UI). Put in place when the app closes, not in the middle of work, with a Restart for now; nothing is asked, as the owner wanted it automatic. Rejected: electron-updater / Squirrel — they need signed builds and a feed of their own; the office's `/download` with a sha256 is already there.

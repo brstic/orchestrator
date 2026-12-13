@@ -385,7 +385,9 @@ export class ClientHub {
     engine.officeChat.onSaid = (l) => {
       const line = { from: { id: `employee:${l.employeeId}`, name: l.name, role: 'colleague' as const, hue: hueOf(l.employeeId), employeeId: l.employeeId }, text: l.text, ts: l.ts };
       this.remember(line);
-      for (const c of this.clients.values()) if (this.hearsEmployee(c.who, l.employeeId)) this.send(c.id, { t: 'said', ...line });
+      // (And the person it came over to, whoever's employee it is: it is talking to them.)
+      const to = engine.core.employees.get(l.employeeId)?.callingOn?.personId;
+      for (const c of this.clients.values()) if (this.hearsEmployee(c.who, l.employeeId) || c.who.id === to) this.send(c.id, { t: 'said', ...line });
     };
     // Employees coming over to people (call-on.ts): who is in the office, and the whip when they do not answer.
     engine.callOn.here = (personId) => this.isHere(personId);

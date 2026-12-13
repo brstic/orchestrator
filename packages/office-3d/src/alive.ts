@@ -83,3 +83,49 @@ function seedOf(s: string): number {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
 }
+
+/** Within this many metres of somebody who makes a gesture (the wheel), those standing about answer it. */
+export const ANSWER_REACH = 4.5;
+
+/**
+ * How someone standing near answers a person's gesture: a wave with a wave, a dance with a dance, a cheer with a clap
+ * or a cheer, a bow with a bow… and now and then not at all (one in four). `seed` varies it from one to the next.
+ */
+export function answerTo(gesture: string, seed: number): EmotePose | null {
+  if (seed % 4 === 3) return null;
+  switch (gesture) {
+    case 'wave':
+      return 'wave';
+    case 'dance':
+      return 'dance';
+    case 'cheer':
+      return seed % 2 ? 'clap' : 'cheer';
+    case 'clap':
+      return seed % 2 ? 'clap' : 'thumbsUp';
+    case 'bow':
+      return 'bow';
+    case 'thumbsUp':
+      return 'thumbsUp';
+    case 'shrug':
+      return 'shrug';
+    case 'point':
+      return seed % 2 ? 'shrug' : null;
+    default:
+      return null;
+  }
+}
+
+/** How a listener takes what the other just said: glad news → a clap or a thumbs up, a question → a shrug now and then, mostly nothing. */
+export function listenerTakes(text: string, seed: number): EmotePose | null {
+  const g = gestureFor(text, seed);
+  if (g === 'cheer' || g === 'thumbsUp') return seed % 2 ? 'clap' : 'thumbsUp';
+  if (g === 'wave') return 'wave';
+  if (g === 'shrug') return seed % 3 === 0 ? 'shrug' : null;
+  return seed % 5 === 0 ? 'thumbsUp' : null;
+}
+
+/** The hi-fi plays and they are standing about on a break: now and then (one 40-second turn in three, each their own) a little dance. */
+export const DANCE_TURN_MS = 40_000;
+export function dancesNow(seed: number, now: number): boolean {
+  return seedOf(`${seed}:${Math.floor(now / DANCE_TURN_MS)}`) % 3 === 0;
+}
