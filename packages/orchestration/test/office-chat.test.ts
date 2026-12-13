@@ -79,7 +79,7 @@ test('two on a break talk by turns, each line handed to the other, and the talk 
     if (i < BREAK_LINES - 1) {
       const next = office(other).at(-1)!;
       assert.equal(next.said ?? next.body.split('\n')[0], `line ${i + 1} from ${who}`);
-      assert.match(messagePrompt(next, undefined), new RegExp(`On your break, ${who} says to you out loud`));
+      assert.match(messagePrompt(next, undefined), new RegExp(`${who}, standing next to you, says to you out loud`));
       if (i === BREAK_LINES - 2) assert.match(next.body, /last line/);
     }
   }

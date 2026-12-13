@@ -388,6 +388,13 @@ export interface Employee {
    * `whips`: how many times it cracked the whip at them for not answering. `questionId`: it came about that question.
    */
   callingOn?: { personId: string; name: string; text: string; since: ISODate; whips: number; questionId?: string } | null;
+  /**
+   * Where the employee decided to go on its own free time (`go` tool, mind.ts; docs/ALIVE.md): the break room, a
+   * colleague's desk, a person, or back to its desk. Over after a few minutes; null/absent: the picture places it.
+   */
+  doing?: { kind: 'break' | 'visit' | 'person' | 'desk'; targetId?: string; targetName?: string; since: ISODate } | null;
+  /** A gesture it decided to make (`gesture` tool): every window plays it once on its character. */
+  gesture?: { name: string; at: ISODate } | null;
 }
 
 /**
@@ -2253,6 +2260,12 @@ export interface OwnerSettings {
    * (docs/OFFICE-CHAT.md, "Coming to you"). Absent: on.
    */
   comeToYou?: boolean;
+  /**
+   * Free time: an employee with nothing to do for a while, while somebody is in the office, is asked by its own model
+   * what it does with it — where it goes, whom it talks to, what it says — and reacts as it likes when a person walks
+   * up to it (docs/ALIVE.md, the owner of 2026-12-13). Each is a turn of its own Claude, within limits. Absent: on.
+   */
+  freeTime?: boolean;
   /**
    * A Project Manager gives the boss's verdict on work it put on the board, and hands it to the boss when unsure
    * (`Task.approverId`). Absent or true: on. False: every such verdict is the boss's, as before.

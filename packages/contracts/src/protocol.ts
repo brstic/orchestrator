@@ -405,6 +405,8 @@ export type ClientToServer =
   | { t: 'say'; text: string; near?: string[] }
   /** This window draws two employees on a break standing to talk: let them talk in the chat (docs/OFFICE-CHAT.md). */
   | { t: 'breakChat'; a: string; b: string }
+  /** This person walked up to an employee standing away from its desk (mind.ts: it reacts as it likes). */
+  | { t: 'approach'; employeeId: string }
   /**
    * Cracking the whip: at an employee, or at another person standing next to one (`personId`: their window).
    * Everyone in the office sees it. At an employee who is waiting for a permission it also approves that request —

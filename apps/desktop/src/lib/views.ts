@@ -122,6 +122,9 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       // Come over to me (docs/OFFICE-CHAT.md, "Coming to you"): it faces me.
       ...(e.callingOn && s.me?.id && e.callingOn.personId === s.me.id ? { facesYou: true } : {}),
       swingAt: s.employeeSwings[e.id],
+      // What it decided itself (mind.ts): where it went, a gesture.
+      doing: live && e.doing && e.doing.kind !== 'person' ? { kind: e.doing.kind, targetId: e.doing.targetId } : null,
+      gestureAt: e.gesture ? { name: e.gesture.name, at: Date.parse(e.gesture.at) || 0 } : null,
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));

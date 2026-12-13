@@ -331,6 +331,26 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       return [`In the office now: ${here.length ? here.map(tag).join(', ') : 'nobody'}.`, `Not in now: ${away.length ? away.map(tag).join(', ') : 'nobody'}.`, here.length ? 'To tell one of them something face to face: message_person with how: "in_person".' : 'message_person still reaches them in their Inbox (and on Telegram).'].join('\n');
     },
 
+    go: async (a, { employee }) => {
+      const many = tooMany(employee, 'walk', 30);
+      if (many) return err(many);
+      try {
+        return eng.mind.go(employee, String(a.where ?? ''));
+      } catch (e) {
+        return err((e as Error).message);
+      }
+    },
+
+    gesture: async (a, { employee }) => {
+      const many = tooMany(employee, 'gesture', 40);
+      if (many) return err(many);
+      try {
+        return eng.mind.gesture(employee, String(a.name ?? ''));
+      } catch (e) {
+        return err((e as Error).message);
+      }
+    },
+
     message_client: async (a, { employee }) => {
       const many = tooMany(employee, 'message to a client', 20);
       if (many) return err(many);
@@ -791,7 +811,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const leadTools = new Set(LEAD_TOOLS.map((t) => t.name));
   // What a lead is shown besides its own tools: how it asks its boss and hears back, and how colleagues reach it. Nothing
   // about tasks of its own — it has none — so that its every turn carries as little as possible.
-  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'check_messages', 'respond_to_request', 'get_task_files']);
+  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'go', 'gesture', 'check_messages', 'respond_to_request', 'get_task_files']);
   const boardTools = new Set(BOARD_TOOLS.map((t) => t.name));
   const memoryTools = new Set(MEMORY_TOOLS.map((t) => t.name));
   return {

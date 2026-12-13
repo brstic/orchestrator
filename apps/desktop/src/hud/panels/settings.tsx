@@ -956,12 +956,16 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     It approves whatever they asked: look at the request first.
                   </Toggle>
                   <Toggle checked={settings.breakChat !== false} onChange={(breakChat) => void save({ breakChat })} title="Employees talk on their breaks">
-                    Two employees on a break together in the break room talk to each other in the office chat — a few lines, by turns. <b>Every line is a turn of that employee's own Claude</b>, so it uses their Claude usage: at most six
+                    Two employees on a break together in the break room talk to each other in the office chat — a few lines, by turns. <b>Every line is a turn of that employee's own Claude</b>, so it uses their Claude usage: at most eight
                     lines a talk, the same two not again within twenty minutes, at most six talks an hour in the office. Off: they only seem to talk. What you say near an employee away from their desk is answered either way.
                   </Toggle>
                   <Toggle checked={settings.comeToYou !== false} onChange={(comeToYou) => void save({ comeToYou })} title="Employees come to you">
                     An employee can come over to you in the office to tell you something out loud (asked to, or when its question has waited a minute and a half for an owner who is here), and cracks the whip at you every two minutes if you do not
                     answer — three times at most, then it leaves it in your Inbox. Off: they write to your Inbox only.
+                  </Toggle>
+                  <Toggle checked={settings.freeTime !== false} onChange={(freeTime) => void save({ freeTime })} title="Free time: employees decide what to do">
+                    An employee with nothing to do for a few minutes, while someone is in the office, decides itself what to do with its free time — the break room, a word with a colleague at their desk (who answers, if free), walking up to
+                    you, a gesture — and reacts as it likes when you walk up to it. <b>Each is a turn of that employee's own Claude</b>: at most once in twenty minutes each, twelve an hour in the office. Off: they only move as the picture places them.
                   </Toggle>
                   <div className="set-group-head">
                     <Glyph name="bolt" size={15} />

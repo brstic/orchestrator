@@ -339,7 +339,7 @@ function messageText(msg: Message, collab: CollabRequest | undefined): string {
   if (msg.channel === 'rent') return `${correlationMarker('MSG', msg.id)} ${msg.body}`;
   // Out loud in the office, near them (office-chat.ts): a person, a colleague on the same break, or the office asking them to talk.
   if (msg.channel === 'office') {
-    const said = msg.kind === 'system' ? msg.body : msg.from.kind === 'employee' ? `On your break, ${from} says to you out loud: "${msg.body}"` : `Out loud in the office, ${from} says to you (you are away from your desk, near them): "${msg.body}"`;
+    const said = msg.kind === 'system' ? msg.body : msg.from.kind === 'employee' ? `${from}, standing next to you, says to you out loud: "${msg.body}"` : `Out loud in the office, ${from} says to you (you are near them): "${msg.body}"`;
     return `${correlationMarker('MSG', msg.id)} ${said}\n${OFFICE_REPLY}`;
   }
   // From Telegram: a group's text says where it is and how to answer; a private chat is said to be one.

@@ -41,7 +41,7 @@ export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
     .sort((a, b) => a.d - b.d)
     .map((p) => p.id);
 }
-import { coffeeAt, sipping } from './character/motion.ts';
+import { coffeeAt, isEmotePose, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
@@ -209,6 +209,12 @@ const Person = memo(function Person({
   const pace = useMemo(() => walkPace(hash(`${v.id}:pace`)), [v.id]);
   const [gesture, setGesture] = useState<{ name: EmotePose; at: number } | null>(null);
   const acts = useActs({ emote: gesture, whipAt: v.swingAt });
+  // A gesture it decided to make itself (mind.ts): played once, if it is fresh.
+  useEffect(() => {
+    const g = v.gestureAt;
+    if (g && isEmotePose(g.name) && Date.now() - g.at < 20_000) setGesture({ name: g.name, at: Date.now() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.gestureAt?.at]);
   const greet = useRef({ near: false, at: 0 });
   /** Who is next to them on a break, to look at. */
   const mate = useRef<string | null>(null);
@@ -709,7 +715,7 @@ export function People({
   /** Two employees stand to talk in the break room (docs/OFFICE-CHAT.md). */
   onBreakPair?: (a: string, b: string) => void;
   /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
-  calls?: Record<string, { x: number; z: number }>;
+  calls?: Record<string, { x: number; z: number; walk?: boolean }>;
   /** The newest gesture somebody made in the office, and where (docs/OFFICE-CHAT.md, "Living people"). */
   lastGesture?: Gesture | null;
   /** The office's hi-fi is playing: a little dance on a break now and then. */
@@ -773,6 +779,9 @@ export function People({
         // In the middle of a conversation (they think about their answer): they stay where they are.
         if (v.chatting && awayNow.places.get(v.id) === 'break') return true;
         if (walks.some((w) => w.fromId === v.id) || v.meetingSeat != null || v.atBoard) return false;
+        // What it decided itself (mind.ts): the break room, or its own desk.
+        if (v.doing?.kind === 'break') return true;
+        if (v.doing) return false;
         const h = hash(v.id);
         // Waiting for somebody's answer for a while: up and about rather than sitting and waiting (the mark over their head goes with them).
         if (v.waitingSince && now - v.waitingSince > 45_000 + (h % 30) * 1000) return true;
@@ -813,7 +822,12 @@ export function People({
         const d = Math.hypot(from.x - call.x, from.z - call.z) || 1;
         const x = call.x + ((from.x - call.x) / d) * 1.2;
         const z = call.z + ((from.z - call.z) / d) * 1.2;
-        dest = { x, z, rot: Math.atan2(call.x - x, call.z - z), sit: false, place: 'callon', run: true, key: `callon:${call.x}:${call.z}` };
+        dest = { x, z, rot: Math.atan2(call.x - x, call.z - z), sit: false, place: 'callon', run: !call.walk, key: `callon:${call.x}:${call.z}` };
+      } else if (v.doing?.kind === 'visit' && v.live && desks.has(people.find((p) => p.id === v.doing!.targetId)?.deskId ?? '')) {
+        // Gone over to a colleague's desk, as it decided itself (mind.ts): standing beside their chair, facing them.
+        const seat = deskSeat(desks.get(people.find((p) => p.id === v.doing!.targetId)!.deskId!)!);
+        const side = { x: seat.x + Math.cos(seat.rot) * 0.95 - Math.sin(seat.rot) * 0.35, z: seat.z - Math.sin(seat.rot) * 0.95 - Math.cos(seat.rot) * 0.35 };
+        dest = { x: side.x, z: side.z, rot: Math.atan2(seat.x - side.x, seat.z - side.z), sit: false, act: 'chat', place: 'visit', key: `mind:${v.doing.targetId}` };
       } else if (walk && targetDesk) {
         // Stand beside the colleague's chair, facing them.
         const seat = deskSeat(targetDesk);

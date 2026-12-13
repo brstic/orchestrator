@@ -44,8 +44,10 @@ export interface SaidLine {
 
 interface Conversation {
   id: string;
-  /** A break chat: the two of them, in the order they began. Null: a person spoke to them. */
+  /** A break chat: the two of them, in the order they began. Null: a person spoke to them, or it is the employee's own free time. */
   pair: [string, string] | null;
+  /** The employee's own free time (mind.ts): what it says, said where it went — to the colleague it went to, if free. */
+  mind?: string;
   lines: number;
   at: number;
 }
@@ -189,6 +191,17 @@ export class OfficeChat {
     return c;
   }
 
+  /**
+   * The employee's own free time, or something it is told that it reacts to as it likes (mind.ts): `body` is what the
+   * office tells it; the words its turn ends with are said out loud where it is.
+   */
+  tell(e: Employee, body: string, now = Date.now()): void {
+    const c = this.begin(null, now);
+    c.mind = e.id;
+    this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: e.id, channel: 'office', chat: c.id, body });
+    this.lastIn.set(e.id, now);
+  }
+
   /** The employee says this out loud (it came over to somebody: `call-on.ts`). */
   say(e: Employee, text: string, now = Date.now()): void {
     const line = chatLineOf(text);
@@ -205,6 +218,14 @@ export class OfficeChat {
     if (!e || !line) return;
     this.lastIn.set(e.id, now);
     this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString() });
+    // Said on its own free time, standing at a colleague's desk: the colleague hears it — and, if free, they talk.
+    if (c && !c.pair && c.mind === e.id && e.doing?.kind === 'visit' && e.doing.targetId) {
+      const b = this.live(e.doing.targetId);
+      if (b && this.breaksOn && this.eng.core.runningSessionOf(b.id)?.activity === 'idle' && this.memberOf(b) === this.memberOf(e)) {
+        c.pair = [e.id, b.id];
+        c.lines = 0;
+      }
+    }
     if (!c?.pair) return;
     c.lines++;
     c.at = now;

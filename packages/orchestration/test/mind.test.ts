@@ -1,0 +1,118 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Host, Message } from '@orchestrator/contracts';
+import { Store } from '@orchestrator/database';
+import { handleMcpPost } from '@orchestrator/integrations';
+import { Engine, type AgentLink } from '../src/index.ts';
+import { FREE_AFTER_MS, FREE_EVERY_MS, DOING_MS } from '../src/mind.ts';
+import type { SaidLine } from '../src/office-chat.ts';
+
+/**
+ * Employees decide for themselves what to do with their free time, with their own model as the mind (docs/ALIVE.md; the
+ * owner, 2026-12-13: "really use their LLM as a brain — owners must have the impression the agents are alive").
+ */
+const link: AgentLink = { rpc: async () => ({ ok: true }) as any, isOnline: () => true, respondHook: () => false, disconnect: () => undefined };
+let eng: Engine;
+let here: Set<string>;
+let said: SaidLine[];
+const id: Record<string, string> = {};
+const T0 = Date.parse('2026-12-13T12:00:00Z');
+
+const session = (who: string, activity = 'idle', since = T0 - 10 * 60_000) =>
+  eng.core.put('session', { id: `s-${who}`, employeeId: id[who], hostId: eng.core.employees.require(id[who]!).hostId, status: 'running', activity, activitySince: new Date(since).toISOString(), runtime: 'interactive_cli', startedAt: new Date(since).toISOString() } as any);
+const office = (to: string) => eng.core.messages.filter((m) => m.toEmployeeId === id[to] && m.channel === 'office');
+const emp = (who: string) => eng.core.employees.require(id[who]!);
+const tool = async (who: string, name: string, args: Record<string, unknown> = {}) => {
+  const employee = emp(who);
+  const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, eng.mcp, { employee, session: { id: `s-${who}`, employeeId: employee.id, hostId: employee.hostId } as any });
+  return { text: String(res.body.result?.content?.[0]?.text ?? JSON.stringify(res.body)), isError: res.body.result?.isError === true };
+};
+const ends = (who: string, m: Message, words: string) => eng.core.bus.emit('event', { type: 'agent.turn_finished', employeeId: id[who], data: { turnParty: eng.comms.partyOfMessage(m), lastMessage: words } } as any);
+
+beforeEach(() => {
+  eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
+  const host: Host = { id: 'box', name: 'box', status: 'online', info: null, resources: null, enrolledAt: new Date().toISOString(), lastSeenAt: null, revokedAt: null, local: true };
+  eng.core.put('host', host);
+  eng.core.put('host', { ...host, id: 'pc', name: "Ana's computer", local: false, memberId: 'g-ana', memberName: 'Ana' } as Host);
+  id.Ava = eng.employees.create({ name: 'Ava', roleKey: 'backend', hostId: 'box', workingDir: '/tmp/ava' }).id;
+  id.Bo = eng.employees.create({ name: 'Bo', roleKey: 'frontend', hostId: 'box', workingDir: '/tmp/bo' }).id;
+  id.Mil = eng.employees.create({ name: 'Mil', roleKey: 'backend', hostId: 'pc', workingDir: '/tmp/mil' }).id;
+  for (const n of ['Ava', 'Bo', 'Mil']) session(n);
+  eng.comms.people = () => [
+    { id: 'owner', name: 'Root', owner: true },
+    { id: 'g-ana', name: 'Ana', owner: true },
+  ];
+  here = new Set(['owner']);
+  said = [];
+  eng.callOn.here = (p) => here.has(p);
+  eng.officeChat.onSaid = (l) => said.push(l);
+});
+
+test('free time: an employee idle for a while, while somebody is in, is asked what it does — once in a while, not when nobody sees it', () => {
+  const asked = eng.mind.tick(T0);
+  assert.deepEqual(asked.sort(), [id.Ava, id.Bo].sort(), 'Mil works on Ana\'s computer, and Ana is not in');
+  assert.match(office('Ava').at(-1)!.body, /this is your free time in the office/);
+  assert.match(office('Ava').at(-1)!.body, /Bo \(frontend\) — free/);
+  assert.deepEqual(eng.mind.tick(T0 + 60_000), [], 'not again so soon');
+  here.clear();
+  assert.deepEqual(eng.mind.tick(T0 + FREE_EVERY_MS + 1), [], 'nobody in the office to see it');
+  here.add('g-ana');
+  assert.ok(eng.mind.tick(T0 + FREE_EVERY_MS + 2).includes(id.Mil!), 'Ana is in now: her own employee has its free time');
+});
+
+test('free time: not while working, not idle long enough, not when switched off', () => {
+  session('Ava', 'working');
+  session('Bo', 'idle', T0 - FREE_AFTER_MS + 30_000);
+  assert.deepEqual(eng.mind.tick(T0), []);
+  session('Ava');
+  eng.core.updateSettings({ freeTime: false } as any);
+  assert.deepEqual(eng.mind.tick(T0), []);
+});
+
+test('go: where it decides — the break room, a colleague, a person who is in, back to its desk; not into another member\'s room', async () => {
+  assert.match((await tool('Ava', 'go', { where: 'break room' })).text, /You go to the break room/);
+  assert.equal(emp('Ava').doing?.kind, 'break');
+  assert.match((await tool('Ava', 'go', { where: 'Bo' })).text, /They are free/);
+  assert.deepEqual([emp('Ava').doing?.kind, emp('Ava').doing?.targetId], ['visit', id.Bo]);
+  assert.match((await tool('Ava', 'go', { where: 'Root' })).text, /You walk up to Root/);
+  assert.equal(emp('Ava').doing?.kind, 'person');
+  const away = await tool('Ava', 'go', { where: 'Ana' });
+  assert.equal(away.isError, true);
+  assert.match(away.text, /Ana is not in the office now/);
+  const other = await tool('Ava', 'go', { where: 'Mil' });
+  assert.equal(other.isError, true);
+  assert.match(other.text, /another member's room/);
+  assert.match((await tool('Ava', 'go', { where: 'desk' })).text, /back to your desk/);
+  assert.equal((await tool('Ava', 'go', { where: 'the moon' })).isError, true);
+});
+
+test('gone over to a free colleague, what it says starts a real talk between the two', async () => {
+  eng.mind.tick(T0);
+  await tool('Ava', 'go', { where: 'Bo' });
+  ends('Ava', office('Ava').at(-1)!, 'Hey Bo — that retry trick you used on the importer saved me an hour.');
+  assert.equal(said.at(-1)!.text, 'Hey Bo — that retry trick you used on the importer saved me an hour.');
+  const toBo = office('Bo').at(-1)!;
+  assert.equal(toBo.from.kind, 'employee');
+  assert.match(toBo.body, /retry trick/);
+  ends('Bo', toBo, 'Glad it helped! Back off exponentially, never in a tight loop.');
+  assert.match(office('Ava').at(-1)!.body, /Back off exponentially/, 'and Ava hears the answer');
+});
+
+test('a gesture it decides is put on it for every window; what it went to do is over after a while', async () => {
+  assert.match((await tool('Ava', 'gesture', { name: 'wave' })).text, /You wave/);
+  assert.equal(emp('Ava').gesture?.name, 'wave');
+  assert.equal((await tool('Ava', 'gesture', { name: 'moonwalk' })).isError, true);
+  await tool('Ava', 'go', { where: 'break room' });
+  eng.mind.tick(Date.now() + DOING_MS + 1000);
+  assert.equal(emp('Ava').doing, null);
+});
+
+test('a person walks up to an employee: it is told who, and reacts as it likes — not twice in a row, not when switched off', () => {
+  assert.equal(eng.mind.approached({ id: 'owner', name: 'Root', owner: true, boss: true }, id.Ava!, T0), true);
+  assert.match(office('Ava').at(-1)!.body, /The boss just walked up to you/);
+  assert.equal(eng.mind.approached({ id: 'owner', name: 'Root', owner: true, boss: true }, id.Ava!, T0 + 60_000), false);
+  session('Bo', 'working');
+  assert.equal(eng.mind.approached({ id: 'owner', name: 'Root', owner: true, boss: true }, id.Bo!, T0), false, 'busy working: no');
+  eng.core.updateSettings({ freeTime: false } as any);
+  assert.equal(eng.mind.approached({ id: 'g-ana', name: 'Ana', owner: true, boss: false }, id.Ava!, T0), false);
+});

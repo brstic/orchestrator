@@ -704,6 +704,13 @@ export class ClientHub {
             if (may(msg.a) && may(msg.b)) this.engine.officeChat.breakChat(msg.a, msg.b);
             break;
           }
+          case 'approach': {
+            // A person walked up to an employee away from its desk: it may react (a turn of its own Claude — not for a visitor).
+            if (who.role === 'visitor' || typeof msg.employeeId !== 'string') break;
+            if (!mayCall(this.engine, who, 'POST', `/employees/${encodeURIComponent(msg.employeeId)}/message`, {}).ok) break;
+            this.engine.mind.approached({ id: who.id, name: who.name, owner: who.kind === 'owner', boss: who.id === 'owner' }, msg.employeeId);
+            break;
+          }
           case 'whip': {
             // A gag everyone sees: the person swings, whoever it was meant for yelps. One crack has to land before the next.
             const now = Date.now();

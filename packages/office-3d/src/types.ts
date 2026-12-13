@@ -58,6 +58,10 @@ export interface PersonView {
   swingAt?: number;
   /** Waiting for a person (an answer, a permission) since (ms): after a while they get up and walk about rather than sit and wait. */
   waitingSince?: number | null;
+  /** Where it decided to go on its own free time (docs/ALIVE.md): the break room, a colleague's desk, or back to its desk. */
+  doing?: { kind: 'break' | 'visit' | 'person' | 'desk'; targetId?: string } | null;
+  /** A gesture it decided to make (ms): played once when it is new. */
+  gestureAt?: { name: string; at: number } | null;
 }
 
 /** What is written on the meeting-room whiteboard: the meeting that is running, or the last decision. */

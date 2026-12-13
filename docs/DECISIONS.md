@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-13 — Free time is the employee's own model deciding, and it costs usage
+
+To look alive the employees had a body (the picture) but no mind: the break room and the visits were the picture's dice. The owner wanted them to "really use their LLM as a brain". So an idle employee is asked, in its own session, what it does with its free time, and acts through tools (`go`, `gesture`); a person walking up to it is told to it. Rejected: a separate cheap model playing all of them (not their own memory and work, so not them), and scripted lines (mocked; the repository's rule). Because every decision is a turn of the employee's own Claude, it happens only while somebody who would see it is in the office, at most once in 20 minutes each and 12 an hour in the office, and a switch turns it off (`docs/ALIVE.md`).
+
 ## 2026-12-13 — An employee on a member's computer writes to anyone
 
 Before, what an employee on a member's own computer wrote went to that member only ("what is said there stays with that member"). The owner asked an employee on a member's computer to tell another owner something; it refused. The owner: "agents should be able to talk with anyone, anywhere — and always reach any owner, send a message to any owner". Now "the boss" there is still that member, and anyone else is reached by name, every owner as "owners". What still stops a message: a member's room they closed themselves, and a rented employee and the office not reaching each other — both switches people set on purpose. Sleep: 60 minutes by default (was 30), on the owner's word.

@@ -24,6 +24,7 @@ import { Waits } from './waits.ts';
 import { Background } from './background.ts';
 import { Goals } from './goals.ts';
 import { Rent } from './rent.ts';
+import { Mind } from './mind.ts';
 import { CallOn } from './call-on.ts';
 import { OfficeChat } from './office-chat.ts';
 import { Moves } from './move.ts';
@@ -71,6 +72,7 @@ export class Engine {
   /** Employees in the office chat: answering out loud, and talking on their breaks (office-chat.ts, `docs/OFFICE-CHAT.md`). */
   readonly officeChat: OfficeChat;
   readonly callOn: CallOn;
+  readonly mind: Mind;
   readonly release: Release;
   readonly followUp: FollowUp;
   /** What every employee always knows (context.ts, `docs/CONTEXT.md`). */
@@ -106,6 +108,7 @@ export class Engine {
     this.rent = new Rent(this);
     this.officeChat = new OfficeChat(this);
     this.callOn = new CallOn(this);
+    this.mind = new Mind(this);
     this.release = new Release(this);
     this.followUp = new FollowUp(this);
     this.context = new CentralContext(this);

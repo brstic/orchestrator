@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { surroundingsOf, unlockedUpgrades, type OutsideAt } from '@orchestrator/contracts';
-import { defaultLook, OfficeScene, ownerOutside, ownerPosition, paceView } from '@orchestrator/office-3d';
+import { defaultLook, employeesAwayNear, OfficeScene, ownerOutside, ownerPosition, paceView } from '@orchestrator/office-3d';
 import { PeopleActs, myPlace, personInReach } from './hud/people-acts.tsx';
 import { Button } from '@orchestrator/ui';
 import { api, connection, serverBase, setToken } from './lib/api.ts';
@@ -322,6 +322,21 @@ export function App() {
   const unlocked = useMemo(() => unlockedUpgrades(s.milestones), [s.milestones]);
   // Two employees standing to talk on a break: the office decides whether they really talk (docs/OFFICE-CHAT.md).
   const breakPair = useCallback((a: string, b: string) => connection.send({ t: 'breakChat', a, b }), []);
+  // Walking up to an employee who stands away from its desk: it is told, and reacts as it likes (docs/ALIVE.md). Once
+  // when you come within reach and stop — not again until you have stepped away.
+  useEffect(() => {
+    if (s.me?.role === 'visitor') return;
+    let near = new Set<string>();
+    const t = setInterval(() => {
+      if (document.hidden) return;
+      const at = myPlace();
+      const now = new Set(employeesAwayNear(at.x, at.z, 1.9));
+      for (const id of now) if (!near.has(id)) connection.send({ t: 'approach', employeeId: id });
+      // (Stepped away: a little further than the reach, so standing on its edge does not count twice.)
+      near = new Set([...near].filter((id) => employeesAwayNear(at.x, at.z, 3).includes(id)).concat([...now]));
+    }, 1200);
+    return () => clearInterval(t);
+  }, [s.me?.role]);
   // The office as it is drawn: the stored layout plus a room for each member whose own computer is connected.
   const office = useMemo(() => officeWithRooms(s, unlocked), [s.layout, s.hosts, s.employees, unlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   // The My room panel tells a member when the shared floor had no place left for their room.
@@ -338,11 +353,14 @@ export function App() {
   }, [s.emote, s.peopleEmotes]);
   // Employees on their way to a person of the office (docs/OFFICE-CHAT.md, "Coming to you"): where that person stands, to the metre.
   const calls = useMemo(() => {
-    const out: Record<string, { x: number; z: number }> = {};
+    const out: Record<string, { x: number; z: number; walk?: boolean }> = {};
     for (const e of Object.values(s.employees)) {
       const c = e.callingOn;
       const p = c ? s.people.find((x) => x.memberId === c.personId && !x.out) : undefined;
       if (p) out[e.id] = { x: Math.round(p.x), z: Math.round(p.z) };
+      // Gone over to a person on its own free time (mind.ts): at a walk, not hurrying.
+      const d = !p && e.doing?.kind === 'person' ? s.people.find((x) => x.memberId === e.doing!.targetId && !x.out) : undefined;
+      if (d) out[e.id] = { x: Math.round(d.x), z: Math.round(d.z), walk: true };
     }
     return out;
   }, [s.employees, s.people]);

@@ -8,6 +8,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 **Room online with the app closed** (2026-12-13, `MY-ROOM-BACKGROUND.md`): asked on leaving; a background process until the app takes it back. Tested with a stand-in; the real handover not watched yet; not on Windows.
 
+**Employees decide for themselves** (2026-12-13, `ALIVE.md`): free time decided by their own model (`go`, `gesture`, talking to a free colleague, walking up to a person), reacting when a person walks up to them; limits and a switch (Settings → Employees → Free time). Unit tests pass; not run with the real `claude`, not seen in a window.
+
 **Employees come to you** (2026-12-13, `OFFICE-CHAT.md` "Coming to you"): `who_is_here`, `message_person` in person, questions that wait bring the employee over, the whip when not answered, then the Inbox. Unit and e2e tests pass; the walk and the whip not seen in a window yet.
 
 **Employees in the office chat** (2026-12-13, `OFFICE-CHAT.md`): answer what is said near them away from their desks; two on a break talk by turns (≤ 6 lines, limits, a switch in Settings → Employees). Unit tests (orchestration 5, break room, `chatOf`) and `tests/e2e/78-office-chat.test.ts` pass with the scripted Claude. Not seen in a window with a real pair on a break, not run with the real `claude`.

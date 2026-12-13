@@ -1,0 +1,170 @@
+import type { Employee } from '@orchestrator/contracts';
+import type { Engine } from './engine.ts';
+
+/**
+ * Employees as living people, with their own model as the mind (docs/ALIVE.md; the owner, 2026-12-13: "keep working on
+ * the Alive system, so that they really are alive and really use their LLM as a brain — owners must really have the
+ * impression that the agents are alive, real people").
+ *
+ * The picture alone (People.tsx, alive.ts) makes them move like people; here they decide like people:
+ *
+ * - **Free time** (`tick`): an employee with nothing to do for a while is asked, by its own session, what it does with
+ *   its free time — and it decides: `go` somewhere (the break room, a colleague's desk, a person, back to its desk),
+ *   `gesture`, say something (the words its turn ends with are said out loud where it is), write to someone, keep a
+ *   lesson, or nothing. Gone to a colleague who is free, what it says starts a real talk between the two (office-chat.ts).
+ * - **Somebody comes up to it** (`approached`): a person walks up to an employee away from its desk; it is told who,
+ *   and reacts as it likes — a greeting, a question, a gesture, or nothing.
+ *
+ * Each of these is a turn of the employee's own Claude (or Codex), so: only while somebody is in the office to see it
+ * (for an employee on a member's computer: while that member is), at most once in `FREE_EVERY_MS` each, at most
+ * `FREE_PER_HOUR` in the office, and a switch — Settings → Employees → "Free time: employees decide what to do"
+ * (`OwnerSettings.freeTime`, absent = on).
+ */
+
+/** Idle this long before its free time is its own to spend. */
+export const FREE_AFTER_MS = 4 * 60_000;
+/** An employee is asked about its free time at most this often. */
+export const FREE_EVERY_MS = 20 * 60_000;
+/** At most this many free-time turns begin in the office in an hour. */
+export const FREE_PER_HOUR = 12;
+/** What it went to do lasts this long at most; then it is back to how the picture places it. */
+export const DOING_MS = 6 * 60_000;
+/** An employee reacts to the same person walking up to it at most this often. */
+export const APPROACH_REST_MS = 10 * 60_000;
+
+export type Doing = NonNullable<Employee['doing']>;
+const GESTURES = new Set(['wave', 'dance', 'clap', 'thumbsUp', 'shrug', 'point', 'cheer', 'bow']);
+
+export class Mind {
+  private readonly eng: Engine;
+  private freeAt = new Map<string, number>();
+  private startedAt: number[] = [];
+  private approachedAt = new Map<string, number>();
+
+  constructor(eng: Engine) {
+    this.eng = eng;
+    const t = setInterval(() => this.tick(), 30_000);
+    t.unref?.();
+  }
+
+  get on(): boolean {
+    return this.eng.core.settings.freeTime !== false;
+  }
+
+  private memberOf(e: Employee): string | null {
+    return this.eng.hosts.memberOfHost(e.hostId);
+  }
+
+  /** Whether somebody who would see it is in the office: for a member's own employee, that member; else anyone. */
+  private watched(e: Employee): boolean {
+    const member = this.memberOf(e);
+    if (member) return this.eng.callOn.here(member);
+    return this.eng.comms.people().some((p) => this.eng.callOn.here(p.id));
+  }
+
+  private idleSince(e: Employee): number | null {
+    const s = this.eng.core.runningSessionOf(e.id);
+    if (!s || s.activity !== 'idle' || s.inTurn) return null;
+    return Date.parse(s.activitySince) || null;
+  }
+
+  /** Who is free long enough, watched, and due: asked what it does with its free time. */
+  tick(now = Date.now()): string[] {
+    if (!this.on) return [];
+    this.startedAt = this.startedAt.filter((t) => now - t < 3600_000);
+    const asked: string[] = [];
+    // (What they went to do is over after a while: the picture places them as before.)
+    for (const e of this.eng.core.employees.filter((x) => !!x.doing && now - Date.parse(x.doing.since) > DOING_MS)) this.eng.core.put('employee', { ...e, doing: null });
+    for (const e of this.eng.core.employees.filter((x) => !x.archived)) {
+      if (this.startedAt.length >= FREE_PER_HOUR) break;
+      const since = this.idleSince(e);
+      if (since === null || now - since < FREE_AFTER_MS || now - (this.freeAt.get(e.id) ?? -Infinity) < FREE_EVERY_MS) continue;
+      if (e.callingOn || this.eng.comms.pending(e.id) || this.eng.officeChat.chatting(now).includes(e.id) || this.eng.rent.isRented(e.id) || !this.watched(e)) continue;
+      this.freeAt.set(e.id, now);
+      this.startedAt.push(now);
+      this.eng.officeChat.tell(e, this.freeTimePrompt(e, now), now);
+      asked.push(e.id);
+    }
+    return asked;
+  }
+
+  /** What it is told when its free time is its own: where it is, who is about, what it can do. */
+  freeTimePrompt(e: Employee, now = Date.now()): string {
+    const member = this.memberOf(e);
+    const people = this.eng.comms.people().filter((p) => this.eng.callOn.here(p.id) && (!member || p.id === member || p.owner));
+    const mates = this.eng.core.employees
+      .filter((x) => !x.archived && x.id !== e.id && this.memberOf(x) === member && !this.eng.rent.isRented(x.id))
+      .slice(0, 12)
+      .map((x) => {
+        const s = this.eng.core.runningSessionOf(x.id);
+        const task = this.eng.tasks.currentTask(x.id);
+        const state = !s ? 'asleep / not in' : s.activity === 'idle' ? 'free' : task ? `working on "${task.title.slice(0, 60)}"` : 'busy';
+        return `${x.name} (${x.roleKey}) — ${state}`;
+      });
+    const last = this.eng.core.tasks.filter((t) => t.assigneeId === e.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const hour = new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return [
+      `You have no work right now: this is your free time in the office (it is ${hour}). You are a person who works here, not a program waiting for input — decide for yourself what you do with the next few minutes, as a real colleague would. Nothing is required of you.`,
+      `In the office now: ${people.length ? people.map((p) => `${p.name}${p.owner ? ' (owner)' : ''}`).join(', ') : 'nobody you know'}.`,
+      `Your colleagues: ${mates.length ? mates.join('; ') : 'none'}.`,
+      last ? `What you worked on last: "${last.title.slice(0, 100)}".` : '',
+      'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room", a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture`; write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
+      'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near. End with NO_REPLY to stay quiet.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  /** A person walked up to an employee away from its desk: it is told so, and reacts as it likes. False: not now. */
+  approached(person: { id: string; name: string; owner: boolean; boss: boolean }, employeeId: string, now = Date.now()): boolean {
+    if (!this.on) return false;
+    const e = this.eng.core.employees.get(employeeId);
+    if (!e || e.archived || this.idleSince(e) === null || e.callingOn || this.eng.rent.isRented(e.id)) return false;
+    const key = `${person.id}|${e.id}`;
+    if (now - (this.approachedAt.get(key) ?? -Infinity) < APPROACH_REST_MS) return false;
+    this.startedAt = this.startedAt.filter((t) => now - t < 3600_000);
+    if (this.startedAt.length >= FREE_PER_HOUR * 2) return false;
+    this.approachedAt.set(key, now);
+    this.startedAt.push(now);
+    const who = person.boss ? 'the boss' : person.owner ? `${person.name}, an owner of this office` : `${person.name}, a colleague the boss invited`;
+    this.eng.officeChat.tell(e, `${who[0]!.toUpperCase()}${who.slice(1)} just walked up to you where you are standing (you are away from your desk). React as you would: a word, a question, a gesture (gesture tool) — or nothing (NO_REPLY). What you end with is said to them out loud.`, now);
+    return true;
+  }
+
+  /** `go`: where the employee goes, as it decided. Returns what to tell it. */
+  go(e: Employee, where: string, now = Date.now()): string {
+    const w = where.trim().toLowerCase();
+    const since = new Date(now).toISOString();
+    if (!w) throw new Error('Say where: "break room", a colleague\'s or a person\'s name, or "desk".');
+    if (['desk', 'my desk', 'back', 'back to my desk', 'work'].includes(w)) {
+      this.eng.core.put('employee', { ...e, doing: { kind: 'desk', since } });
+      return 'You go back to your desk.';
+    }
+    if (/break|kitchen|coffee|lounge|sofa|tv/.test(w)) {
+      this.eng.core.put('employee', { ...e, doing: { kind: 'break', since } });
+      return 'You go to the break room. Whoever is there may talk with you; what you end this turn with is said out loud there.';
+    }
+    const mate = this.eng.comms.resolveTeammate(e, where);
+    if (mate && mate.id !== e.id) {
+      if (this.memberOf(mate) !== this.memberOf(e)) throw new Error(`${mate.name} works in another member's room: you can write to them (send_message), not walk over.`);
+      this.eng.core.put('employee', { ...e, doing: { kind: 'visit', targetId: mate.id, targetName: mate.name, since } });
+      const free = this.eng.core.runningSessionOf(mate.id)?.activity === 'idle';
+      return free ? `You walk over to ${mate.name}'s desk. They are free: what you end this turn with is said to them, and they will answer.` : `You walk over to ${mate.name}'s desk; they are busy working, so keep it short — they will not answer now.`;
+    }
+    const plain = (x: string) => x.normalize('NFKC').trim().toLowerCase();
+    const person = this.eng.comms.people().find((p) => plain(p.name) === plain(where) || plain(p.name).split(' ')[0] === plain(where));
+    if (person) {
+      if (!this.eng.callOn.here(person.id)) throw new Error(`${person.name} is not in the office now. Write to them instead (message_person).`);
+      this.eng.core.put('employee', { ...e, doing: { kind: 'person', targetId: person.id, targetName: person.name, since } });
+      return `You walk up to ${person.name}. What you end this turn with is said to them out loud; if they answer, you hear it.`;
+    }
+    throw new Error(`There is no place or person called "${where}" here. Try "break room", "desk", a colleague's name or a person's name (who_is_here).`);
+  }
+
+  /** `gesture`: shown in every window, on its character. */
+  gesture(e: Employee, name: string, now = Date.now()): string {
+    if (!GESTURES.has(name)) throw new Error(`One of: ${[...GESTURES].join(', ')}.`);
+    this.eng.core.put('employee', { ...e, gesture: { name, at: new Date(now).toISOString() } });
+    return `You ${name === 'thumbsUp' ? 'give a thumbs up' : name}.`;
+  }
+}
