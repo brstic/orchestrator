@@ -68,9 +68,10 @@ _The owner, 2026-12-13: "make an update system, so that when we make these chang
 
 `apps/desktop/electron/updater.cjs`, started by `main.cjs` whenever the app opens an office (`keepUpdated`):
 - **Which build it is**: `package.mjs` writes the commit (`git rev-parse --short HEAD`, `+uncommitted` when the tree was dirty) into the packaged app's `package.json` as `build` — the same word `deploy-server.sh` puts first in `latest.json`'s `build`. An app run from the repository has none and never updates.
-- **Asking**: on opening the office and every 30 minutes, `GET <office>/download` over a checked connection (the certificate the invitation names, or one the system trusts for that name; plain http only to this computer). It takes the entry for this system and processor (the macOS image for arm64; the Windows zip for x64 or arm64), and only when its build is another one and it carries a sha256.
+- **Every release is a version**: `deploy-server.sh` numbers each one by its time, `year.monthday.hourminute` UTC (`2026.1213.1042`), and `package.mjs` builds with it (`ORCH_VERSION`) — the image's and the zip's names, the app's version, Windows' file details. (Before 2026-12-13 every release was `0.1.0`.)
+- **Asking**: each time the window is connected to its office (`ready` — after a deploy the office restarts and every app comes back to it at once, so they all ask within seconds), and every 30 minutes, `GET <office>/download` over a checked connection (the certificate the invitation names, or one the system trusts for that name; plain http only to this computer). It takes the entry for this system and processor (the macOS image for arm64; the Windows zip for x64 or arm64), and only when its build is another one and it carries a sha256.
 - **Downloading**: in the background, into `<app data>/updates/` (`~/Library/Application Support/Orchestrator/updates` on a Mac), checked against the sha256 the office gave; a file that is not what was said is deleted. Older downloads there go.
-- **Putting it in place**: when the app closes — by itself — or at once with **Update ready · Restart** in the top bar. A script of its own (`apply-update.sh` / `apply-update.ps1` beside the download) waits for the app to be gone, then:
+- **Putting it in place** — not optional: when the app closes; or, when nobody has touched the computer for ten minutes (`powerMonitor.getSystemIdleTime`), by a restart that comes straight back to the office (and takes the room back); or at once with **Update ready · Restart** in the top bar. A script of its own (`apply-update.sh` / `apply-update.ps1` beside the download) waits for the app to be gone, then:
   - **macOS**: mounts the image, copies the new `Orchestrator.app` beside the old one, swaps them, removes the old one and the image (tested for real with `hdiutil`, `apps/desktop/test/updater.test.ts`); opens it again only for *Restart*.
   - **Windows**: unpacks the zip and copies it over the app's folder (`robocopy /E`: nothing else in the folder is deleted); starts `Orchestrator.exe` again only for *Restart*. **Never run on Windows.**
   - What it did is in `updates/update.log`.
@@ -79,7 +80,7 @@ _The owner, 2026-12-13: "make an update system, so that when we make these chang
 
 ## Not done / not verified
 
-- **Updating by itself**: tested in parts (which build, the download and its check, the macOS swap for real); the whole round — an older installed app finding a newer one on its office, downloading it and coming back as it — has not been watched yet, and the Windows script has never run.
+- **Updating by itself**: the whole round was watched on the owner's Mac on 2026-12-13 — the installed app (61f7118) opened, found 64a4605 on its office, downloaded it (sha256 as the office gave it), and at a restart came back as 64a4605 (`update.log`: "in place"). **The Windows script has never run**, and the restart after ten idle minutes has not been watched.
 
 - **Apple silicon only.** `package.mjs` builds for the Mac it runs on; an Intel image would need an x64 Electron and a build of its own.
 - **Not notarized** (ad-hoc signed): macOS asks the first time; the page says how to open it.

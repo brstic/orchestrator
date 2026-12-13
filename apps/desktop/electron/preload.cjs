@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld(
     updates: Object.freeze({
       get: () => ipcRenderer.invoke('orch:update'),
       restart: () => ipcRenderer.invoke('orch:update-restart'),
+      /** Ask the office for a newer app now (the page calls it each time it is connected to the office). */
+      check: () => ipcRenderer.invoke('orch:update-check'),
       onState: (cb) => {
         const fn = (_e, state) => cb(state);
         ipcRenderer.on('orch:update', fn);

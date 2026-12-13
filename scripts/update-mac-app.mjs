@@ -6,6 +6,7 @@
  *   node scripts/package.mjs --out release-next && node scripts/smoke-package.mjs --out release-next
  *   node scripts/update-mac-app.mjs            # close → swap → open (only if it was running)
  *   node scripts/update-mac-app.mjs --no-open  # close → swap
+ *   node scripts/update-mac-app.mjs --restart  # close → (the app's own update goes in place, if one waits) → open
  *
  * The app is closed the way a person closes it, never killed: first by the signal a build since 2026-11-12 answers
  * without asking (SIGUSR2, see `apps/desktop/electron/main.cjs`), then — for an older build — by asking it to quit,
@@ -43,7 +44,9 @@ async function gone(ms) {
 }
 
 if (process.platform !== 'darwin') throw new Error('this replaces the macOS app; on other systems unpack the new bundle over the old one');
-if (!fs.existsSync(path.join(next, 'Contents', 'MacOS'))) throw new Error(`no build waits in ${next} — package one first: node scripts/package.mjs --out release-next`);
+// --restart: nothing from release-next; the app puts in place what it downloaded from its office (updater.cjs) as it closes.
+const restartOnly = process.argv.includes('--restart');
+if (!restartOnly && !fs.existsSync(path.join(next, 'Contents', 'MacOS'))) throw new Error(`no build waits in ${next} — package one first: node scripts/package.mjs --out release-next`);
 
 let pids = running();
 // (Opened again only if it was running: an app the owner had closed stays closed — their word of 2026-11-27.)
@@ -70,6 +73,19 @@ if (pids.length) {
   await sleep(1500);
 }
 if (running().length) throw new Error('the app started again while it was being replaced; nothing was changed');
+if (restartOnly) {
+  // The app's own updater swaps it in place after it is gone (apply-update.sh): wait for that to finish first.
+  // (Only the script itself, run by bash from the app's folder — not some other command line that names it.)
+  const swapping = () => (spawnSync('ps', ['-Ao', 'command='], { encoding: 'utf8' }).stdout ?? '').split('\n').some((l) => /^\/bin\/bash .*\/Orchestrator\/updates\/apply-update\.sh$/.test(l.trim()));
+  for (let i = 0; i < 240 && swapping(); i++) await sleep(500);
+  const log = path.join(process.env.HOME ?? '', 'Library/Application Support/Orchestrator/updates/update.log');
+  if (fs.existsSync(log)) say(`Its own update: ${fs.readFileSync(log, 'utf8').trim().split('\n').slice(-1)[0]}`);
+  if (wasRunning) {
+    execFileSync('open', [current]);
+    say('Opened again.');
+  } else say('It was not running: left closed.');
+  process.exit(0);
+}
 
 const stamp = new Date().toISOString().slice(11, 16).replace(':', '');
 // (The time of day repeats from one day to the next: a copy kept at the same minute yesterday is not overwritten.)

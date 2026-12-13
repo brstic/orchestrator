@@ -287,7 +287,10 @@ function keepUpdated(target, forWindow) {
   });
 }
 ipcMain.handle('orch:update', () => (updates ? updates.state : { state: 'none' }));
-ipcMain.handle('orch:update-restart', () => {
+// The page is (again) connected to its office — after a deploy the office restarts and every app comes back at once:
+// ask it now rather than within the half hour.
+ipcMain.handle('orch:update-check', () => void (updates && updates.check()));
+function restartIntoUpdate() {
   if (!updates || updates.state.state !== 'ready') return false;
   restartForUpdate = true;
   app.isQuitting = 'confirmed';
@@ -296,7 +299,22 @@ ipcMain.handle('orch:update-restart', () => {
   if (win && !win.isDestroyed()) win.forceClose = true;
   app.quit();
   return true;
-});
+}
+ipcMain.handle('orch:update-restart', () => restartIntoUpdate());
+// Updates are not optional (the owner, 2026-12-13: "the others must update automatically too"): one that is ready goes
+// in place when the app closes — or, if the person has not touched this computer for ten minutes, by a restart that
+// comes straight back (the office, and the room, are taken up again as they were).
+const UPDATE_WHEN_IDLE_S = 600;
+setInterval(() => {
+  try {
+    if (updates && updates.state.state === 'ready' && require('electron').powerMonitor.getSystemIdleTime() >= UPDATE_WHEN_IDLE_S) {
+      console.log('[update] nobody at the computer: restarting into the new app');
+      restartIntoUpdate();
+    }
+  } catch {
+    /* before the app is ready */
+  }
+}, 60_000).unref?.();
 
 let myHostTarget = null;
 function bringThisComputer(target) {

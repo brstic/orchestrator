@@ -25,7 +25,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
-const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+// The version: the release's own when a deploy gives one (ORCH_VERSION, deploy-server.sh), else the repository's.
+const version = /^\d+\.\d+\.\d+$/.test(process.env.ORCH_VERSION ?? '') ? process.env.ORCH_VERSION : JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 // Which commit this is (the same words `deploy-server.sh` puts in latest.json's "build"): the app compares it with what
 // its office offers, to update itself (apps/desktop/electron/updater.cjs, docs/DOWNLOADS.md "Updating by itself").
 const buildOf = () => {

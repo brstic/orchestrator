@@ -621,7 +621,7 @@ function UpdatePill() {
       </span>
     );
   return (
-    <button className="pill pill-alert" data-top="update" title={`A newer Orchestrator (${u.build ?? u.version ?? ''}) is downloaded. It goes in place by itself when you close the app; Restart puts it in place now.`} onClick={() => void updatesBridge()?.restart()}>
+    <button className="pill pill-alert" data-top="update" title={`A newer Orchestrator (${u.build ?? u.version ?? ''}) is downloaded. It goes in place by itself when you close the app, or after ten minutes nobody is at this computer; Restart puts it in place now.`} onClick={() => void updatesBridge()?.restart()}>
       <Glyph name="sparkle" /> Update ready · Restart
     </button>
   );

@@ -682,6 +682,8 @@ function handle(msg: ServerToClient): void {
   switch (msg.t) {
     case 'ready':
       applyFull(msg.state, msg.clientId);
+      // Connected to the office (again — after a deploy every app comes back at once): the desktop app asks it for a newer app now.
+      void (window as unknown as { orchestrator?: { updates?: { check?: () => Promise<void> } } }).orchestrator?.updates?.check?.();
       // Answers that came while this window was away (a reload, a lost connection).
       for (const ev of msg.state.events ?? []) if (ev.employeeId && Date.parse(ev.ts) > (useOffice.getState().asks[ev.employeeId]?.at ?? Infinity)) noteReply(ev);
       useOffice.setState({ me: msg.me ?? { kind: 'owner', role: 'owner', name: msg.state.settings.ownerName }, clientId: msg.clientId, people: [], knocks: [], showcase: !!msg.showcase });

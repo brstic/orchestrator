@@ -45,7 +45,10 @@ case "${1:-}" in
     ;;
 esac
 
-VERSION="$(node -p "require('./package.json').version")"
+# Every deploy is a version of its own (the owner, 2026-12-13: "every time we release changes, we make new versions"):
+# year.monthday.hourminute (UTC) — 2026.1213.1042 — numbers Windows takes as they are, rising with every release.
+VERSION="$(date -u +%Y).$(( 10#$(date -u +%m) * 100 + 10#$(date -u +%d) )).$(( 10#$(date -u +%H) * 100 + 10#$(date -u +%M) ))"
+export ORCH_VERSION="$VERSION"
 # On a Mac the desktop app is built too, into a folder of its own (release-download/ — the app running from release/
 # is not touched), and its disk image goes to the office's downloads: what /download offers is always what was just
 # deployed (docs/DOWNLOADS.md). Elsewhere, or with ORCH_DEPLOY_NO_APP=1, the tarball only, as before.

@@ -120,7 +120,7 @@ Closing the app leaves their own Claude Code sessions running in tmux; they are 
 Orchestrator", with what does not work there until it is updated (the release gate and the central context, moving
 employees, a rented employee's fence, the high-risk switches) — once per machine, gone when it connects updated
 (`hostLacks` in `packages/contracts`, `Registry.olderApp`); the machine's *Agent* line in the machines window says it too.
-Every build reports version 0.1.0, so this is read from what the machine's agent says it can do.
+Builds before 2026-12-13 all report version 0.1.0 (since then each release has its own, `2026.1213.1042`), so this is read from what the machine's agent says it can do.
 
 **How the work went** (tickets, checks, reviews, times — read-only): `node --no-warnings scripts/measure-work.mjs
 ~/.orchestrator-office/server/orchestrator.db --days 14 [--project <name>]` on the server (its Node has `node:sqlite`).
