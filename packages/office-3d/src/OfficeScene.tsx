@@ -135,6 +135,8 @@ export interface OfficeSceneProps {
   onLeaveWorkstation: () => void;
   /** Two employees stand to talk in the break room: let them talk in the office chat (docs/OFFICE-CHAT.md). */
   onBreakPair?: (a: string, b: string) => void;
+  /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
+  calls?: Record<string, { x: number; z: number }>;
 }
 
 /** Soft image-based lighting generated in code, so nothing is fetched at runtime. */
@@ -282,7 +284,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       <Rooms world={world} board={props.board} wall={props.wall} ceo={props.ceo} hosts={props.hosts} subscribe={props.subscribeScreen} unlocked={unlocked} whiteboard={props.whiteboard} onOpenMeeting={props.onOpenMeeting} onOpenArcade={props.onOpenArcade} award={props.award ?? null} onOpenAward={props.onOpenAward} player={player} overview={overview} />
       <SceneProbe zones={props.zones} surroundings={surroundings} />
       {props.talkMarks && props.talkMarks.length > 0 && props.cameraMode !== 'workstation' && <TalkMarks marks={props.talkMarks} positions={positions} onOpen={props.onOpenTalk ?? (() => undefined)} />}
-      <People people={props.people} whips={props.whips} world={world} walks={props.walks} player={player} selectedId={props.selectedId} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} onBreakPair={props.onBreakPair} />
+      <People people={props.people} whips={props.whips} world={world} walks={props.walks} player={player} selectedId={props.selectedId} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} onBreakPair={props.onBreakPair} calls={props.calls} />
       {(props.leads ?? []).map((lead) => (
         <Walker key={lead.id} walker={lead} people={props.people} world={world} selected={props.selectedId === lead.id} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} />
       ))}

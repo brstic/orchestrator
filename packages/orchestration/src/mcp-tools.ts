@@ -290,6 +290,15 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const many = tooMany(employee, 'message to a person', 20);
       if (many) return err(many);
       const urgent = a.urgent === true;
+      // In person: walk over and say it out loud (call-on.ts) — to whom of them is here; otherwise it goes to the Inbox.
+      let notHere = '';
+      if (a.how === 'in_person') {
+        const person = to.for.includes(FOR_OWNERS) ? eng.callOn.ownersHere()[0] : people.find((p) => p.id === to!.for[0] && eng.callOn.here(p.id));
+        if (person && eng.callOn.start(eng.core.employees.require(employee.id), person, text)) {
+          return `On your way to ${person.name}: in a few seconds you say it to them out loud in the office chat. If they answer, it comes to you as a message (answer it out loud the same way). If they do not answer, you crack the whip at them every two minutes, up to three times; then it is left in their Inbox and you go back to your desk. Carry on meanwhile.`;
+        }
+        notHere = !eng.callOn.on ? ' (The office has employees coming over to people switched off: it went to the Inbox instead.)' : employee.callingOn ? ' (You are already on your way to somebody: this went to the Inbox.)' : ` (${to.name === 'the boss' ? 'No owner is' : `${to.name} is not`} in the office now: it went to the Inbox instead.)`;
+      }
       const task = eng.tasks.currentTask(employee.id);
       const firstLine = text.split('\n').find((l) => l.trim())!.trim();
       const note = eng.comms.notify({
@@ -308,7 +317,17 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const asks = to.for.includes(FOR_OWNERS) && /\?\s*$/m.test(text);
       const manager = asks && task ? eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' }) : null;
       const hint = asks ? ` It reads as a question: for one, use ask_boss (or comment_on_task with ask: true) next time — the answer then comes back to you as its answer${manager ? `, and ${manager.name}, who runs this work, answers it first` : ''}.` : '';
-      return `Sent to ${to.name}: it is in their Inbox${urgent ? ', marked urgent' : ''}, and on Telegram if they talk to you there. If they answer, it comes to you as a message — carry on meanwhile.${hint}`;
+      return `Sent to ${to.name}: it is in their Inbox${urgent ? ', marked urgent' : ''}, and on Telegram if they talk to you there. If they answer, it comes to you as a message — carry on meanwhile.${notHere}${hint}`;
+    },
+
+    who_is_here: async (_a, { employee }) => {
+      // On a member's own computer: that member is the only person there is.
+      const member = eng.hosts.memberOfHost(employee.hostId);
+      const people = eng.comms.people().filter((p) => !member || p.id === member);
+      const tag = (p: { id: string; name: string; owner: boolean }) => `${p.name} (${p.owner ? (p.id === 'owner' ? 'the boss' : 'an owner') : 'a colleague'})`;
+      const here = people.filter((p) => eng.callOn.here(p.id));
+      const away = people.filter((p) => !eng.callOn.here(p.id));
+      return [`In the office now: ${here.length ? here.map(tag).join(', ') : 'nobody'}.`, `Not in now: ${away.length ? away.map(tag).join(', ') : 'nobody'}.`, here.length ? 'To tell one of them something face to face: message_person with how: "in_person".' : 'message_person still reaches them in their Inbox (and on Telegram).'].join('\n');
     },
 
     message_client: async (a, { employee }) => {
@@ -771,7 +790,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const leadTools = new Set(LEAD_TOOLS.map((t) => t.name));
   // What a lead is shown besides its own tools: how it asks its boss and hears back, and how colleagues reach it. Nothing
   // about tasks of its own — it has none — so that its every turn carries as little as possible.
-  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'check_messages', 'respond_to_request', 'get_task_files']);
+  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'check_messages', 'respond_to_request', 'get_task_files']);
   const boardTools = new Set(BOARD_TOOLS.map((t) => t.name));
   const memoryTools = new Set(MEMORY_TOOLS.map((t) => t.name));
   return {

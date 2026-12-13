@@ -6,6 +6,8 @@ Every employee has the tool **`message_person { to, message, urgent? }`**: it wr
 
 Read this before touching `message_person` in `packages/orchestration/src/mcp-tools.ts`, `Notification.for` / `notificationFor` in `packages/contracts/src/entities.ts`, the notification filters in `apps/server/src/access.ts` (`stateFor`) and `hubs.ts` (`heardBy`, `broadcast`), the notification routes in `server.ts`, or `personMessage` in `apps/server/src/telegram.ts`.
 
+**In person** (2026-12-13): `how: "in_person"` — the employee walks over to the person in the office and says it out loud in the office chat, and cracks the whip at them if they do not answer; **`who_is_here`** says who of the people is in the office now. See `docs/OFFICE-CHAT.md`, "Coming to you".
+
 ## Whom an employee may write to
 
 | `to` | goes to |

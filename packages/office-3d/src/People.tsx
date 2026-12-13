@@ -13,7 +13,7 @@ import { CHAT_WORDS, breakPlan, markInUse, type BreakAct } from './break-room.ts
 /** Where they are right now: the places People gave them and where they stand (for `employeesAwayNear`). */
 const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string> } = { positions: null, places: new Map() };
 /** Places away from a desk where somebody passing by may talk to an employee (docs/OFFICE-CHAT.md). */
-const AWAY = new Set(['break', 'lobby']);
+const AWAY = new Set(['break', 'lobby', 'callon', 'visit']);
 /** Within this many metres, an employee talking with the boss turns to them. */
 const FACE_REACH = 8;
 
@@ -33,7 +33,7 @@ export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
 }
 import { coffeeAt, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
-import { GLANCE_REACH, GREET_REACH, NOTICE_REACH, gestureFor, greetNow, walkPace } from './alive.ts';
+import { GLANCE_REACH, GREET_REACH, NOTICE_REACH, gestureFor, greetNow, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
 import type { EmotePose } from './character/motion.ts';
 
@@ -43,7 +43,7 @@ interface Dest {
   z: number;
   rot: number;
   sit: boolean;
-  place: 'desk' | 'meeting' | 'break' | 'visit' | 'lobby' | 'board' | 'pack';
+  place: 'desk' | 'meeting' | 'break' | 'visit' | 'lobby' | 'board' | 'pack' | 'callon';
   /** In the break room: what they do at this place (`break-room.ts`). */
   act?: BreakAct;
   /** Sent back with the whip: at a run. */
@@ -185,10 +185,13 @@ const Person = memo(function Person({
   // As a living person (alive.ts): their own pace, a wave when the boss comes near, a gesture with what they say.
   const pace = useMemo(() => walkPace(hash(`${v.id}:pace`)), [v.id]);
   const [gesture, setGesture] = useState<{ name: EmotePose; at: number } | null>(null);
-  const acts = useActs({ emote: gesture });
+  const acts = useActs({ emote: gesture, whipAt: v.swingAt });
   const greet = useRef({ near: false, at: 0 });
   /** Who is next to them on a break, to look at. */
   const mate = useRef<string | null>(null);
+  /** How far aside they step to let somebody pass (metres, to their left when negative). */
+  const side = useRef(0);
+  const sideWant = useRef(0);
   const tag = useRef<HTMLDivElement>(null);
   const phase = useMemo(() => (hash(v.id) % 628) / 100, [v.id]);
   const frame = useRef(0);
@@ -351,14 +354,20 @@ const Person = memo(function Person({
       while (d < -Math.PI) d += Math.PI * 2;
       if (Math.abs(d) > 0.02) turnToward(r, want, Math.min(rawDt, 0.05));
     }
-    g.position.set(r.x, 0, r.z);
+    // Two coming the same way give each other room: a step aside while passing (drawn only; the route is the same).
+    if (!r.arrived && frame.current % 3 === 0) sideWant.current = sidestep(r, positions, v.id);
+    else if (r.arrived) sideWant.current = 0;
+    side.current += (sideWant.current - side.current) * Math.min(1, rawDt * 4);
+    g.position.set(r.x + Math.cos(r.rot) * side.current, 0, r.z - Math.sin(r.rot) * side.current);
     g.rotation.y = r.rot;
     let p = positions.get(v.id);
     if (!p) positions.set(v.id, (p = new THREE.Vector3()));
     p.set(r.x, 0, r.z);
     // The boss near: standing away from the desk, they look at them and greet them as they come; at the desk, a glance up.
     const toBoss = Math.hypot(player.x - r.x, player.z - r.z);
-    const away = r.arrived && !dest.sit && (dest.place === 'break' || dest.place === 'lobby');
+    const away = r.arrived && !dest.sit && (dest.place === 'break' || dest.place === 'lobby' || dest.place === 'callon' || dest.place === 'visit');
+    // At the desk, somebody come over to them (a colleague for a word, see `visitWhom`): they look up at them.
+    const visited = r.arrived && dest.place === 'desk';
     const notices = v.live && ((away && toBoss < NOTICE_REACH) || (r.arrived && dest.place === 'desk' && toBoss < GLANCE_REACH));
     if (away && v.live) {
       const t = Date.now();
@@ -374,13 +383,13 @@ const Person = memo(function Person({
       while (a > Math.PI) a -= Math.PI * 2;
       while (a < -Math.PI) a += Math.PI * 2;
       look.current += (THREE.MathUtils.clamp(a, -1.1, 1.1) - look.current) * Math.min(1, rawDt * 4);
-    } else if (away) {
+    } else if (away || visited) {
       // On a break: they look at whoever is next to them — the one they talk with, the one at the machine beside them.
       if (frame.current % 15 === 0) {
         let best: string | null = null;
-        let bestD = 2.6;
+        let bestD = away ? 2.6 : 1.5;
         for (const [id, q] of positions) {
-          if (id === v.id) continue;
+          if (id === v.id || (visited && awayNow.places.get(id) !== 'visit')) continue;
           const d = Math.hypot(q.x - r.x, q.z - r.z);
           if (d < bestD) {
             bestD = d;
@@ -450,8 +459,8 @@ const Person = memo(function Person({
     if (real) {
       if (real !== said) setSaid(real);
       if (!speaking) setSpeaking(true);
-      if (dest.place === 'break' && dest.act && r.arrived) markInUse(dest.act);
-    } else if (dest.place === 'break' && dest.act && r.arrived) {
+      if ((dest.place === 'break' || dest.place === 'visit') && dest.act && r.arrived) markInUse(dest.act);
+    } else if ((dest.place === 'break' || dest.place === 'visit') && dest.act && r.arrived) {
       markInUse(dest.act);
       if (v.chatting) {
         // Listening, or thinking of an answer: no made-up words in between real ones.
@@ -478,7 +487,7 @@ const Person = memo(function Person({
   // At something in the break room (`break-room.ts`): standing at the counter, the fridge, or talking; or on the sofa.
   const act = dest.place === 'break' && !moving ? dest.act : undefined;
   const usual: PoseName = moving ? 'walk' : dest.sit ? (act === 'tv' ? 'watching' : seatedPose(v, dest.place)) : v.live || carrying || packing ? 'stand' : 'doze';
-  const pose: PoseName = ouch && !moving ? 'ouch' : acts.pose && !moving && !dest.sit && v.live ? acts.pose : usual;
+  const pose: PoseName = ouch && !moving ? 'ouch' : acts.pose && !moving && (!dest.sit || acts.pose === 'whip') && v.live ? acts.pose : usual;
   const cls = STATE_CLASS[v.activity] ?? 'unknown';
   const labelY = moving || !dest.sit ? 1.95 : 1.62;
 
@@ -497,7 +506,7 @@ const Person = memo(function Person({
         onPointerOver={() => (document.body.style.cursor = 'pointer')}
         onPointerOut={() => (document.body.style.cursor = '')}
       >
-        <Character appearance={v.appearance} pose={pose} cue={acts.cue ?? whippedAt} offline={!v.live && !packing && !carrying} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} speaking={speaking} />
+        <Character appearance={v.appearance} pose={pose} cue={acts.cue ?? whippedAt} whip={acts.whipping} offline={!v.live && !packing && !carrying} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} speaking={speaking} />
       </group>
       {(atBox || (carrying && (closing || moving || !dest.sit))) && (
         // One box: on the desk in front of them, open and filling, then closed there; then in both hands in front of the chest.
@@ -625,6 +634,7 @@ export function People({
   onContext,
   positions,
   onBreakPair,
+  calls,
 }: {
   people: PersonView[];
   /** Who the owner last cracked the whip at, and when (ms). A visual gag: nothing about their work changes. */
@@ -641,6 +651,8 @@ export function People({
   positions: Map<string, THREE.Vector3>;
   /** Two employees stand to talk in the break room (docs/OFFICE-CHAT.md). */
   onBreakPair?: (a: string, b: string) => void;
+  /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
+  calls?: Record<string, { x: number; z: number }>;
 }) {
   // Re-evaluate idle time (for break-room visits) on a slow clock, not every frame.
   const [now, setNow] = useState(() => Date.now());
@@ -731,7 +743,15 @@ export function People({
       const walk = walks.find((w) => w.fromId === v.id);
       const target = walk ? people.find((p) => p.id === walk.toId) : undefined;
       const targetDesk = target?.deskId ? desks.get(target.deskId) : undefined;
-      if (walk && targetDesk) {
+      const call = calls?.[v.id];
+      if (call && v.live) {
+        // On the way to a person to tell them something: hurrying over, stopping a step short, facing them.
+        const from = positions.get(v.id) ?? { x: home.x, z: home.z };
+        const d = Math.hypot(from.x - call.x, from.z - call.z) || 1;
+        const x = call.x + ((from.x - call.x) / d) * 1.2;
+        const z = call.z + ((from.z - call.z) / d) * 1.2;
+        dest = { x, z, rot: Math.atan2(call.x - x, call.z - z), sit: false, place: 'callon', run: true, key: `callon:${call.x}:${call.z}` };
+      } else if (walk && targetDesk) {
         // Stand beside the colleague's chair, facing them.
         const seat = deskSeat(targetDesk);
         const side = { x: seat.x + Math.cos(seat.rot) * 0.95 - Math.sin(seat.rot) * 0.35, z: seat.z - Math.sin(seat.rot) * 0.95 - Math.cos(seat.rot) * 0.35 };
@@ -750,16 +770,24 @@ export function People({
         const spot = world.breakSpots[i]!;
         breakTaken.add(i);
         dest = { x: spot.x, z: spot.z, rot: spot.rot, sit: spot.sit, act: spot.act, place: 'break', key: `break:${i}` };
+        // Now and then, instead, over to a colleague at their desk for a word (`alive.ts`).
+        const mate = spot.act !== 'chat' && !v.chatting ? visitWhom(v.id, people.filter((p) => p.id !== v.id && p.live && p.deskId && desks.has(p.deskId) && !onBreak.includes(p.id) && p.meetingSeat == null).map((p) => p.id), now) : null;
+        const mateDesk = mate ? desks.get(people.find((p) => p.id === mate)!.deskId!) : undefined;
+        if (mate && mateDesk) {
+          const seat = deskSeat(mateDesk);
+          const side = { x: seat.x + Math.cos(seat.rot) * 0.95 - Math.sin(seat.rot) * 0.35, z: seat.z - Math.sin(seat.rot) * 0.95 - Math.cos(seat.rot) * 0.35 };
+          dest = { x: side.x, z: side.z, rot: Math.atan2(seat.x - side.x, seat.z - side.z), sit: false, act: 'chat', place: 'visit', key: `bvisit:${mate}` };
+        }
       }
       // Away from the chair for something that can wait — a break, the board, a word with a colleague.
-      const away = !!desk && dest !== home && dest.place !== 'meeting';
+      const away = !!desk && dest !== home && dest.place !== 'meeting' && dest.place !== 'callon';
       awayRef.current.set(v.id, away || (sentBack(told.get(v.id), t) && !!desk));
       if (away && sentBack(told.get(v.id), t)) dest = { ...home, run: true };
       out.set(v.id, dest);
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [people, world, walks, now, boardTick, backTick]);
+  }, [people, world, walks, now, boardTick, backTick, calls, positions]);
 
   // For the UI tests (see `window.__orchScene`): where each person is meant to be, and where they are right now.
   useEffect(() => {

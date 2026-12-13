@@ -382,6 +382,12 @@ export interface Employee {
   goal?: EmployeeGoal | null;
   /** Being moved to another machine, with their folder and conversation (`docs/MOVE.md`); kept with `error` when it failed. */
   moving?: EmployeeMoving | null;
+  /**
+   * On its way to a person of the office, to tell them something out loud (docs/OFFICE-CHAT.md, "Coming to you"):
+   * every window draws it walking over and facing them. `personId`: the member's id ("owner" for the root owner).
+   * `whips`: how many times it cracked the whip at them for not answering. `questionId`: it came about that question.
+   */
+  callingOn?: { personId: string; name: string; text: string; since: ISODate; whips: number; questionId?: string } | null;
 }
 
 /**
@@ -2241,6 +2247,12 @@ export interface OwnerSettings {
    * (What a person says near an employee is answered either way.)
    */
   breakChat?: boolean;
+  /**
+   * Employees come over to a person in the office to tell them something — asked to (`message_person` in person), or
+   * when their question waits for an owner who is here — and crack the whip at them when they do not answer
+   * (docs/OFFICE-CHAT.md, "Coming to you"). Absent: on.
+   */
+  comeToYou?: boolean;
   /**
    * A Project Manager gives the boss's verdict on work it put on the board, and hands it to the boss when unsure
    * (`Task.approverId`). Absent or true: on. False: every such verdict is the boss's, as before.

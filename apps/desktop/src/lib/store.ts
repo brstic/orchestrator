@@ -176,6 +176,8 @@ export interface OfficeState {
   knocks: KnockView[];
   /** When each other person in the office last cracked the whip (by their window id): their character swings. */
   peopleWhips: Record<string, number>;
+  /** When each employee last cracked the whip at a person who did not answer it (docs/OFFICE-CHAT.md, "Coming to you"). */
+  employeeSwings: Record<string, number>;
   /** When a whip lands on another person (by their window id): their character flinches. `ouchAt` is the same for this window's own. */
   peopleOuch: Record<string, number>;
   ouchAt: number;
@@ -459,6 +461,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
   roomless: [],
   chat: [],
   peopleWhips: {},
+  employeeSwings: {},
   knocks: [],
   ...loadWaiting(),
   asked: (employeeId, messageId) => {
@@ -745,7 +748,8 @@ function handle(msg: ServerToClient): void {
           useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), line] }));
           break;
         }
-        useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), line], peopleWhips: { ...s.peopleWhips, [msg.from.id]: now }, ...(atMe ? { ouchAt: now + 230 } : { peopleOuch: { ...s.peopleOuch, [personId]: now + 230 } }) }));
+        const swing = msg.from.employeeId ? { employeeSwings: { ...useOffice.getState().employeeSwings, [msg.from.employeeId]: now } } : { peopleWhips: { ...useOffice.getState().peopleWhips, [msg.from.id]: now } };
+        useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), line], ...swing, ...(atMe ? { ouchAt: now + 230 } : { peopleOuch: { ...s.peopleOuch, [personId]: now + 230 } }) }));
         // Heard from where it cracks: loud beside it, faint from the other end of the floor.
         const loud = crackHeard(st.people, msg.from.id, personId);
         if (loud > 0.02) {

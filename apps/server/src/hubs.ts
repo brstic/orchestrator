@@ -387,6 +387,19 @@ export class ClientHub {
       this.remember(line);
       for (const c of this.clients.values()) if (this.hearsEmployee(c.who, l.employeeId)) this.send(c.id, { t: 'said', ...line });
     };
+    // Employees coming over to people (call-on.ts): who is in the office, and the whip when they do not answer.
+    engine.callOn.here = (personId) => this.isHere(personId);
+    engine.callOn.whip = (employeeId, personId) => {
+      const e = engine.core.employees.get(employeeId);
+      // At the window they are in the office with (the one used last).
+      const victim = [...this.clients.values()].filter((c) => c.who.id === personId && !c.dropped && c.presence).sort((a, b) => (b.hereAt ?? 0) - (a.hereAt ?? 0))[0];
+      if (!e || !victim) return false;
+      const from = { id: `employee:${e.id}`, name: e.name, role: 'colleague' as const, hue: hueOf(e.id), employeeId: e.id };
+      const ts = new Date().toISOString();
+      this.remember({ from, text: `cracks the whip at ${victim.who.name}`, ts, emote: true });
+      for (const c of this.clients.values()) if (c.id === victim.id || this.hearsEmployee(c.who, e.id)) this.send(c.id, { t: 'whipped', from, personId: victim.id, ts });
+      return true;
+    };
   }
 
   /** Whether this person hears what that employee says out loud: whoever may read a message to it (a member's own: that member and the owners). */
@@ -676,7 +689,7 @@ export class ClientHub {
             // Employees this person is standing near, away from their desks, hear it too — those the person may write to
             // (a visitor makes nobody talk: every answer is a turn of the employee's Claude).
             const near = Array.isArray(msg.near) && who.role !== 'visitor' ? msg.near.filter((e): e is string => typeof e === 'string' && mayCall(this.engine, who, 'POST', `/employees/${encodeURIComponent(e)}/message`, {}).ok) : [];
-            const heard = near.length ? this.engine.officeChat.heard({ name: who.name, owner: who.kind === 'owner', boss: who.id === 'owner' }, text, near, now) : [];
+            const heard = near.length ? this.engine.officeChat.heard({ id: who.id, name: who.name, owner: who.kind === 'owner', boss: who.id === 'owner' }, text, near, now) : [];
             const line = { from: { id, name: who.name, role: who.role, hue: hueOf(who.id) }, text, ts: new Date(now).toISOString() };
             this.remember(line);
             this.broadcast({ t: 'said', ...line, ...(heard.length ? { heard } : {}) });

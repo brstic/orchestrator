@@ -101,7 +101,7 @@ export class OfficeChat {
    * A person said `text` out loud and these employees heard it (they are near, away from their desks). Each is told
    * it as a message of the office chat; its answer comes back in the chat. Returns who was told.
    */
-  heard(from: { name: string; owner: boolean; boss: boolean }, text: string, employeeIds: string[], now = Date.now()): string[] {
+  heard(from: { id?: string; name: string; owner: boolean; boss: boolean }, text: string, employeeIds: string[], now = Date.now()): string[] {
     const said = text.trim().slice(0, 300);
     if (!said) return [];
     const told: string[] = [];
@@ -117,6 +117,8 @@ export class OfficeChat {
       this.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: who }, fromOwner: from.owner, toEmployeeId: e.id, channel: 'office', chat: c.id, said, body: said });
       this.lastIn.set(e.id, now);
       told.push(e.id);
+      // It came over to tell this person something: they answered.
+      if (from.id) this.eng.callOn.answeredBy(from.id, e.id);
     }
     return told;
   }
@@ -167,6 +169,14 @@ export class OfficeChat {
     const c: Conversation = { id: `c${now.toString(36)}${(++this.n).toString(36)}`, pair, lines: 0, at: now };
     this.conversations.set(c.id, c);
     return c;
+  }
+
+  /** The employee says this out loud (it came over to somebody: `call-on.ts`). */
+  say(e: Employee, text: string, now = Date.now()): void {
+    const line = chatLineOf(text);
+    if (!line) return;
+    this.lastIn.set(e.id, now);
+    this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString() });
   }
 
   /** A turn of the office chat ended: what it ended with is said out loud — and, in a break chat, handed to the other. */

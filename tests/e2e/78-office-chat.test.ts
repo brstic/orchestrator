@@ -6,6 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ServerToClient } from '@orchestrator/contracts';
+import { handleMcpPost } from '@orchestrator/integrations';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 let h: Harness;
@@ -62,5 +63,33 @@ test('two on a break: they talk to each other in the chat, by turns, and stop', 
   me.send({ t: 'breakChat', a: bo.id, b: ava.id });
   await new Promise((r) => setTimeout(r, 2000));
   assert.equal((await h.state()).messages.filter((m) => m.channel === 'office' && m.kind === 'system').length, 1);
+  me.close();
+});
+
+test('coming to the boss: who_is_here, then over in person — said in the chat, and the whip when not answered', async () => {
+  const eng = h.server.engine;
+  const tool = async (name: string, args: Record<string, unknown> = {}) => {
+    const employee = eng.core.employees.require(ava.id);
+    const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, eng.mcp, { employee, session: eng.core.sessionOf(employee.id) ?? ({ id: 'none', employeeId: employee.id, hostId: employee.hostId } as any) });
+    return String(res.body.result?.content?.[0]?.text ?? '');
+  };
+  assert.match(await tool('who_is_here'), /In the office now: nobody\./);
+  const me = await h.client();
+  await me.opened();
+  me.send({ t: 'presence', x: 1, z: 2, rot: 0, moving: false });
+  me.send({ t: 'here', active: true });
+  await waitFor(async () => /In the office now: .*\(the boss\)/.test(await tool('who_is_here')), { label: 'the boss is here' });
+  assert.match(await tool('message_person', { to: 'boss', message: 'The build is green.', how: 'in_person' }), /^On your way to /);
+  await waitFor(async () => (await h.state()).employees.find((e) => e.id === ava.id)?.callingOn?.personId === 'owner', { label: 'on its way, in the state' });
+  const line = await waitFor(() => saidBy(me.messages, ava.id).find((m) => /The build is green\./.test(m.text)), { label: 'said out loud', timeout: 15_000 });
+  assert.ok(line);
+  // No answer: the time is up (moved on here rather than waited for) — the whip, at this window.
+  const c = eng.core.employees.require(ava.id).callingOn!;
+  eng.callOn.tick(Date.parse(c.since) + 5000 + 2 * 60_000 + 1);
+  const crack = await waitFor(() => me.messages.find((m): m is Extract<ServerToClient, { t: 'whipped' }> => m.t === 'whipped' && m.from.employeeId === ava.id), { label: 'the whip' });
+  assert.equal(crack.personId, me.clientId);
+  // Answered out loud near it: over.
+  me.send({ t: 'say', text: 'Thanks, Ava.', near: [ava.id] });
+  await waitFor(async () => !(await h.state()).employees.find((e) => e.id === ava.id)?.callingOn, { label: 'answered' });
   me.close();
 });

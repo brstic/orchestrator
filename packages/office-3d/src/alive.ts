@@ -37,3 +37,49 @@ export function gestureFor(text: string, seed: number): EmotePose | null {
   if (/\b(sorry|izvini|ne znam|don't know|dunno|nisam siguran|not sure)\b/.test(t)) return 'shrug';
   return null;
 }
+
+/** How long a break's visit to a colleague's desk lasts at most: a new choice every this long. */
+export const VISIT_TURN_MS = 45_000;
+
+/**
+ * On a break, now and then (one turn in four), over to a colleague who is at their desk for a word, instead of the
+ * break room; the same colleague for the whole turn. Null: not this turn, or nobody to go to.
+ */
+export function visitWhom(id: string, colleagues: string[], now: number): string | null {
+  if (!colleagues.length) return null;
+  const turn = Math.floor(now / VISIT_TURN_MS);
+  const h = seedOf(`${id}:${turn}`);
+  if (h % 4 !== 0) return null;
+  return [...colleagues].sort()[(h >> 3) % colleagues.length]!;
+}
+
+/** Closer than this to somebody ahead, a walker steps aside. */
+export const PASS_REACH = 1.1;
+
+/**
+ * How far aside to step, walking at `me` (heading `rot`), for the others about: away from whoever is ahead and close,
+ * the more the closer (at most 0.45 m). Along (cos rot, -sin rot), the way it is drawn.
+ */
+export function sidestep(me: { x: number; z: number; rot: number }, others: Map<string, { x: number; z: number }>, selfId: string): number {
+  const fx = Math.sin(me.rot);
+  const fz = Math.cos(me.rot);
+  let push = 0;
+  for (const [id, q] of others) {
+    if (id === selfId) continue;
+    const dx = q.x - me.x;
+    const dz = q.z - me.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.01 || d > PASS_REACH) continue;
+    if ((dx * fx + dz * fz) / d < 0.2) continue;
+    // Which side of my way they are on, along (cos rot, -sin rot): step the other way.
+    const lateral = dx * Math.cos(me.rot) - dz * Math.sin(me.rot);
+    push += (lateral > 0 ? -1 : 1) * (1 - d / PASS_REACH);
+  }
+  return Math.max(-0.45, Math.min(0.45, push * 0.45));
+}
+
+function seedOf(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}

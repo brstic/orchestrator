@@ -31,6 +31,21 @@ The owner, the same day: "work on the movement, on how they interact with each o
 
 These are the window's own: nothing is sent, nothing is spent.
 
+- **On a break, a word at a colleague's desk**: now and then (one 45-second turn in four) an employee on a break goes over to a colleague who is working at their desk instead of the break room, stands beside their chair and "talks" (the break room's made-up words); the one at the desk looks up at them (`visitWhom`).
+- **Giving way**: two walking towards each other each step aside while passing — up to 45 cm, drawn only, the route is the same (`sidestep`).
+
+## Coming to you
+
+The owner, the same day: "they should have new tools… send messages straight to owners, to the Inbox, or come over to them and say it in the chat… if the owner does not answer, they whip him… a tool to check which owners are in the office right now". `packages/orchestration/src/call-on.ts`:
+- **`who_is_here`** (every employee, a lead too; not while rented): who of the people (owners, colleagues) is in the office now — a window open, in front and used lately (`Hubs.isHere`, the same as keeps Telegram quiet) — and who is not. On a member's own computer: that member only.
+- **`message_person { …, how: "in_person" }`**: instead of the Inbox, the employee goes over to the person (for "boss": the root owner if here, else an owner who is) — `Employee.callingOn` is set, so every window draws it hurrying over, stopping a step short and facing them; the person's own window turns it to face them. Five seconds later it says it in the office chat ("Root, the build is green"). Not here, switched off, or already on its way to somebody: the Inbox as before, and the tool says why.
+- **On its own**: a question, decision or permission request of an employee that has waited 90 s (`QUESTION_COME_AFTER_MS`) for an owner who is in the office — not one a project manager answers first — sends the employee over to say so ("I need your OK to go on — it is in your Inbox"). Once a question.
+- **Answered** when the person speaks near it (the chat's `near`), writes to it (Talk, Telegram), or answers the question.
+- **Not answered**: every 2 minutes it cracks the whip at them — the same gag as people's whip, from the employee's character, the person flinches (`whipped` with `from.employeeId`) — at most 3 times; then it gives up, what it came to say is left in their Inbox ("Ava came by to tell you: …"), and it goes back. The person leaving the office ends it the same way at once.
+- **Settings → Employees → "Employees come to you"** (`OwnerSettings.comeToYou`, absent = on): off, everything goes to the Inbox.
+
+Tests: `packages/orchestration/test/call-on.test.ts` (who_is_here, in person and answered, three cracks then the Inbox, nobody here / switched off / the person left, a question that waits), `tests/e2e/78-office-chat.test.ts` (through the server: a window in the office, the tool, the line in the chat, the whip at that window, answered near it), `packages/office-3d/test/alive.test.ts` (visits, giving way). **Not seen** in a window: the walk over to a person, the whip swung by an employee, the desk visits and giving way — the development office had no break at the time.
+
 ## Limits
 
 | | |

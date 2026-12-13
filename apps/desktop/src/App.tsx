@@ -329,7 +329,17 @@ export function App() {
   useEffect(() => {
     useOffice.setState({ roomless: roomless ? roomless.split(',') : [] });
   }, [roomless]);
-  const people = useMemo(() => personViews(s, office), [s.employees, s.sessions, s.tasks, s.questions, s.meetings, s.projects, s.filter, s.control, s.chat, office]); // eslint-disable-line react-hooks/exhaustive-deps
+  const people = useMemo(() => personViews(s, office), [s.employees, s.sessions, s.tasks, s.questions, s.meetings, s.projects, s.filter, s.control, s.chat, s.employeeSwings, s.me, office]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Employees on their way to a person of the office (docs/OFFICE-CHAT.md, "Coming to you"): where that person stands, to the metre.
+  const calls = useMemo(() => {
+    const out: Record<string, { x: number; z: number }> = {};
+    for (const e of Object.values(s.employees)) {
+      const c = e.callingOn;
+      const p = c ? s.people.find((x) => x.memberId === c.personId && !x.out) : undefined;
+      if (p) out[e.id] = { x: Math.round(p.x), z: Math.round(p.z) };
+    }
+    return out;
+  }, [s.employees, s.people]);
   const walks = useMemo(() => walkRequests(s, Date.now()), [s.events, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Members' team leads have no desk: they walk, each among its own team.
   const leadsNow = leadViews(s, office, Date.now());
@@ -426,6 +436,7 @@ export function App() {
       <div className="scene">
         <OfficeScene
           onBreakPair={s.me?.role === 'visitor' ? undefined : breakPair}
+          calls={calls}
           selfLook={selfLook}
           layout={office?.layout ?? s.layout}
           unlocked={unlocked}

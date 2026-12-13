@@ -456,6 +456,7 @@ export class Core {
       ...(patch.unrestrictedAsksHighRisk === undefined ? {} : { unrestrictedAsksHighRisk: patch.unrestrictedAsksHighRisk !== false }),
       ...(patch.acceptStartPrompts === undefined ? {} : { acceptStartPrompts: patch.acceptStartPrompts !== false }),
       ...(patch.breakChat === undefined ? {} : { breakChat: patch.breakChat !== false }),
+      ...(patch.comeToYou === undefined ? {} : { comeToYou: patch.comeToYou !== false }),
       ...(patch.managersApprove === undefined ? {} : { managersApprove: patch.managersApprove !== false }),
       ...(patch.managersAsBoss === undefined ? {} : { managersAsBoss: patch.managersAsBoss === true }),
       // Only the kinds of risk there are, each once.

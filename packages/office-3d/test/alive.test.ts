@@ -27,3 +27,33 @@ test('a gesture goes with some words, and with most none', () => {
   const asked = [0, 1, 2, 3].map((s) => gestureFor('Hoćeš kafu?', s));
   assert.ok(asked.includes('shrug') && asked.includes(null), 'a question: sometimes a shrug, sometimes nothing');
 });
+
+test('on a break, now and then over to a colleague at their desk — the same one for a while, and not every time', async () => {
+  const { visitWhom, VISIT_TURN_MS } = await import('../src/alive.ts');
+  const mates = ['b', 'c', 'd'];
+  let went = 0;
+  for (let k = 0; k < 200; k++) {
+    const t = k * VISIT_TURN_MS;
+    const w = visitWhom('a', mates, t);
+    if (w) {
+      went++;
+      assert.ok(mates.includes(w));
+      assert.equal(visitWhom('a', mates, t + VISIT_TURN_MS - 1), w, 'the same colleague for the whole turn');
+    }
+  }
+  assert.ok(went > 20 && went < 90, String(went));
+  assert.equal(visitWhom('a', [], 0), null);
+});
+
+test('two coming the same way: each steps aside, to opposite sides; nobody ahead, nobody steps', async () => {
+  const { sidestep } = await import('../src/alive.ts');
+  // Walking along +z (rot 0): somebody 0.6 m ahead, a little to one side.
+  const me = { x: 0, z: 0, rot: 0 };
+  const a = sidestep(me, new Map([['o', { x: 0.2, z: 0.6 }]]), 'me');
+  const b = sidestep(me, new Map([['o', { x: -0.2, z: 0.6 }]]), 'me');
+  assert.ok(a !== 0 && b !== 0 && Math.sign(a) !== Math.sign(b));
+  // The step moves me away from them: drawn at (cos rot, -sin rot) * step = (step, 0).
+  assert.ok(Math.sign(a) !== Math.sign(0.2));
+  assert.equal(sidestep(me, new Map([['o', { x: 0, z: -0.6 }]]), 'me'), 0, 'behind me');
+  assert.equal(sidestep(me, new Map([['o', { x: 0, z: 3 }]]), 'me'), 0, 'far ahead');
+});

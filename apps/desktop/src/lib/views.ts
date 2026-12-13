@@ -118,6 +118,9 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       goal: e.goal?.status === 'active' ? e.goal.condition : null,
       moving: e.moving ? { percent: movePercent(e.moving) ?? 0, phase: e.moving.phase } : null,
       ...chatOf(s.chat, e.id, s.clientId),
+      // Come over to me (docs/OFFICE-CHAT.md, "Coming to you"): it faces me.
+      ...(e.callingOn && s.me?.id && e.callingOn.personId === s.me.id ? { facesYou: true } : {}),
+      swingAt: s.employeeSwings[e.id],
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));

@@ -324,16 +324,22 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'message_person',
     description:
-      'Write straight to a person of the office — the boss, or a colleague (a person, not an employee) by name — when something needs their attention now, or when you were asked to tell them something. It lands in their Inbox, and on Telegram where they talk to you there. It does not wait for an answer: if they answer, it comes to you as a message. For a decision you cannot go on without, use ask_boss; for an employee, send_message. Use it sparingly: every one interrupts a person.',
+      'Write straight to a person of the office — the boss, or a colleague (a person, not an employee) by name — when something needs their attention now, or when you were asked to tell them something. By default it lands in their Inbox, and on Telegram where they talk to you there. With how: "in_person" you walk over to them in the office and say it out loud in the office chat — only when they are in the office now (who_is_here tells you); if they do not answer you crack the whip at them a few times, then it is left in their Inbox. It does not wait for an answer: if they answer, it comes to you as a message. For a decision you cannot go on without, use ask_boss; for an employee, send_message. Use it sparingly: every one interrupts a person.',
     inputSchema: {
       type: 'object',
       properties: {
         to: str('"boss" (every owner of the office), or the name of a person, e.g. "Ana"'),
         message: str('What they should know or do — whole, so that it can be read without your terminal'),
         urgent: { type: 'boolean', description: 'Only when it cannot wait: it is marked as needing their attention' },
+        how: { type: 'string', enum: ['inbox', 'in_person'], description: '"inbox" (the default), or "in_person": walk over and say it out loud in the office chat (they must be in the office now)' },
       },
       required: ['to', 'message'],
     },
+  },
+  {
+    name: 'who_is_here',
+    description: 'Which people of the office (the owners, and colleagues the boss invited) are in the office right now — with a window of the office open and in use — and which are not. Before going over to somebody (message_person with how: "in_person"), or to know whether the boss is around.',
+    inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'message_client',

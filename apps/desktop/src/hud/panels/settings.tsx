@@ -959,6 +959,10 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     Two employees on a break together in the break room talk to each other in the office chat — a few lines, by turns. <b>Every line is a turn of that employee's own Claude</b>, so it uses their Claude usage: at most six
                     lines a talk, the same two not again within twenty minutes, at most six talks an hour in the office. Off: they only seem to talk. What you say near an employee away from their desk is answered either way.
                   </Toggle>
+                  <Toggle checked={settings.comeToYou !== false} onChange={(comeToYou) => void save({ comeToYou })} title="Employees come to you">
+                    An employee can come over to you in the office to tell you something out loud (asked to, or when its question has waited a minute and a half for an owner who is here), and cracks the whip at you every two minutes if you do not
+                    answer — three times at most, then it leaves it in your Inbox. Off: they write to your Inbox only.
+                  </Toggle>
                   <div className="set-group-head">
                     <Glyph name="bolt" size={15} />
                     <span className="set-group-title">What they work with</span>

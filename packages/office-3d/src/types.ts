@@ -54,6 +54,8 @@ export interface PersonView {
   chatting?: boolean;
   /** Talking with the person at this window (they spoke to it lately): it turns to face them. */
   facesYou?: boolean;
+  /** When it last cracked the whip at a person who did not answer it (ms). */
+  swingAt?: number;
 }
 
 /** What is written on the meeting-room whiteboard: the meeting that is running, or the last decision. */
