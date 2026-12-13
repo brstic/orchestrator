@@ -321,7 +321,7 @@ export const ROUTINE_GUIDE = [
 /** How a reply to a message from Telegram is to be written: it is sent there as a chat message. */
 /** How an answer in the office chat is to be written: it is said out loud, in the chat (office-chat.ts). */
 export const OFFICE_REPLY =
-  '(This is the office chat: the words you end this turn with are said out loud — heard by whoever is near and shown in the chat under your name. One to three short sentences, as people talk: no lists, no headings, no file paths. Nothing to say: end with NO_REPLY. If you are asked to do something, you may — then say in a sentence what you did.)';
+  '(This is the office chat: the words you end this turn with are said out loud — heard by whoever is near and shown in the chat under your name. One or two short sentences — under 30 words — as people talk out loud: no lists, no headings, no file paths, no code. Nothing to say: end with NO_REPLY. If you are asked to do something, you may — then say in a sentence what you did.)';
 
 export const TELEGRAM_REPLY = '(Your reply is sent back to Telegram as a chat message: plain and short, as people write there — no tables or headings. Messages without "On Telegram" come from the office, as usual.)';
 

@@ -52,6 +52,8 @@ export interface PersonView {
   says?: { text: string; at: number } | null;
   /** In a conversation of the office chat right now: they stay on their break while it goes on. */
   chatting?: boolean;
+  /** Talking with the person at this window (they spoke to it lately): it turns to face them. */
+  facesYou?: boolean;
 }
 
 /** What is written on the meeting-room whiteboard: the meeting that is running, or the last decision. */

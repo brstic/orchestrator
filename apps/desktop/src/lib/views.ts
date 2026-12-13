@@ -117,7 +117,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       background: live && session?.background?.length ? { count: session.background.length, what: session.background[0]!.what } : null,
       goal: e.goal?.status === 'active' ? e.goal.condition : null,
       moving: e.moving ? { percent: movePercent(e.moving) ?? 0, phase: e.moving.phase } : null,
-      ...chatOf(s.chat, e.id),
+      ...chatOf(s.chat, e.id, s.clientId),
     });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));

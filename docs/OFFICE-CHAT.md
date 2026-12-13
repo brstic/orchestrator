@@ -18,7 +18,18 @@ Read this before touching `packages/orchestration/src/office-chat.ts`, the `say`
 3. **The employee is told as a message of its own kind**: `Message.channel = 'office'`, `chat` = the conversation. The prompt (`prompts.ts`, `OFFICE_REPLY`) says who said what out loud, and that the words the turn ends with are said out loud: one to three short sentences, no formatting; `NO_REPLY` for nothing. A person's message is answered in their language, as in Talk. A break chat begins with a message from the office ("You are on a break … standing next to Bo. Say something to them out loud"); each line after that is handed to the other as "On your break, Ava says to you out loud: …"; the one before the last says the break is nearly over.
 4. **Its turn is that conversation's** (`Comms.partyOfMessage` → `office:<conversation>`, as for Telegram and the Rent portal): only that turn's last words go to the chat. `OfficeChat` listens for `agent.turn_finished` with that party, makes one plain line of it (`chatLineOf`: formatting out, at most 300 characters), and gives it to the server (`onSaid`), which keeps it in the chat's last hour and sends it as `said` with `from.employeeId`.
 5. **Who hears an employee's line**: whoever may read a message to that employee (`hearsEmployee` → `mayReadMessage`): everybody for the office's own employees; for a member's own, that member and the owners. Lines from people are heard by everybody, as before; a line that an employee heard carries `heard: [ids]`.
-6. **In the picture** (`chatOf`): an employee's line stays over its head for nine seconds (`says`); an employee that said or heard something in the last 90 seconds is `chatting` — it stays on its break while it thinks of its answer (it would otherwise walk back to its desk as soon as it is busy), the two of a break chat take the talking places (`breakPlan(…, talking)`), and the made-up words the break room shows otherwise are not shown in between real ones.
+6. **In the picture** (`chatOf`): an employee's line goes over its head **a few words at a time, as subtitles** (`bubble.ts`: by sentence, a long sentence by words, at most 64 characters a bubble, each shown long enough to read; the bubble is at most 220 px wide) — never a paragraph across the screen; the whole line is in the chat (`says`). An employee the person at this window spoke to lately (`facesYou`) turns to face them while standing (within 8 m) and looks at them, and turns back when the talk is over; an employee that said or heard something in the last 90 seconds is `chatting` — it stays on its break while it thinks of its answer (it would otherwise walk back to its desk as soon as it is busy), the two of a break chat take the talking places (`breakPlan(…, talking)`), and the made-up words the break room shows otherwise are not shown in between real ones.
+
+## Living people
+
+The owner, the same day: "work on the movement, on how they interact with each other and with us, so they look more like real living beings". The rules are in `packages/office-3d/src/alive.ts` (tested in `test/alive.test.ts`), played in `People.tsx`:
+- **Their own pace**: each walks up to a tenth quicker or slower than the usual, always the same for them.
+- **Noticing the boss**: standing away from their desk, they look at the boss within 3.2 m; at their desk, they glance up as the boss passes within 1.8 m.
+- **A greeting**: coming within 2.6 m of someone away from their desk, they wave — once, and not again for three minutes.
+- **Each other**: on a break they look at whoever is next to them (the one they talk with, the one at the machine beside them).
+- **Gestures with words**: something said out loud may come with a gesture that goes with it — a wave for a greeting, a thumbs up or a cheer for glad news, a shrug for "I don't know" and sometimes for a question, a point for "this/there"; mostly none. Standing only.
+
+These are the window's own: nothing is sent, nothing is spent.
 
 ## Limits
 

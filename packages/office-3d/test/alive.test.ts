@@ -1,0 +1,29 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GREET_REST_MS, gestureFor, greetNow, walkPace } from '../src/alive.ts';
+
+/** Employees as living people (alive.ts): their own pace, a greeting when the boss comes near, a gesture with words. */
+test('everyone walks at their own pace, within a tenth of the usual, always the same for them', () => {
+  const paces = Array.from({ length: 50 }, (_, i) => walkPace(i * 7919));
+  for (const p of paces) assert.ok(p >= 0.9 && p <= 1.1, String(p));
+  assert.ok(new Set(paces).size > 10);
+  assert.equal(walkPace(12345), walkPace(12345));
+});
+
+test('a greeting when the boss comes near — once, not while they stay, and not again soon', () => {
+  const t = 10_000_000;
+  assert.equal(greetNow(2, false, 0, t), true);
+  assert.equal(greetNow(2, true, 0, t), false, 'still near: no second greeting');
+  assert.equal(greetNow(5, false, 0, t), false, 'too far');
+  assert.equal(greetNow(2, false, t - 60_000, t), false, 'greeted a minute ago');
+  assert.equal(greetNow(2, false, t - GREET_REST_MS - 1, t), true);
+});
+
+test('a gesture goes with some words, and with most none', () => {
+  assert.equal(gestureFor('Zdravo šefe!', 0), 'wave');
+  assert.ok(['cheer', 'thumbsUp'].includes(gestureFor('Login je gotovo, super.', 1)!));
+  assert.equal(gestureFor('Ne znam još, izvini.', 0), 'shrug');
+  assert.equal(gestureFor('Radim na izveštaju za prodaju.', 0), null);
+  const asked = [0, 1, 2, 3].map((s) => gestureFor('Hoćeš kafu?', s));
+  assert.ok(asked.includes('shrug') && asked.includes(null), 'a question: sometimes a shrug, sometimes nothing');
+});

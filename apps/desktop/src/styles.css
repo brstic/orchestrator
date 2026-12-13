@@ -4233,8 +4233,14 @@ button.ops-row:hover {
   background: #ffffff;
   color: #1c2230;
   font-weight: 700;
-  font-size: 14px;
-  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.25;
+  /* What an employee says comes a few words at a time (office-3d bubble.ts); a made-up word stays on one line. */
+  width: max-content;
+  max-width: 220px;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   animation: chat-pop 0.25s ease-out;
 }

@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-13
+- **Employees more alive.** What they say goes over their heads a few words at a time, not as a paragraph; one you speak to turns to face you; away from their desks they look at you and wave as you come, at their desks they glance up as you pass; on a break they look at each other; they gesture with what they say; each walks at their own pace. `docs/OFFICE-CHAT.md`, "Living people".
 - **Employees in the office chat.** Say something near an employee who is away from their desk and it answers in the chat (and a bubble over its head); two on a break talk to each other, up to six lines. Each line is the employee's own Claude turn: limited, and Settings → Employees can switch the break talk off. `docs/OFFICE-CHAT.md`.
 - **There is always a place for a member's room.** When the walls are full, a corridor runs out from the last place to a wing where every further member gets a room (before, a member could get no room at all). `docs/DECISIONS.md`, 2026-12-13; `ARCHITECTURE.md`, member rooms.
 
