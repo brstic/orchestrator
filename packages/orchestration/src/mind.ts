@@ -62,10 +62,20 @@ export class Mind {
     return this.eng.comms.people().some((p) => this.eng.callOn.here(p.id));
   }
 
+  /**
+   * Since when it has had nothing to do. Real Claude Code rests at its prompt as `waiting_input` (the turn ended): that
+   * is free too — unless it waits on someone (`waitingOn`) or has a task going.
+   */
+  /** It has nothing to do now (its session is up and resting, with no task going and nobody it waits on). */
+  isFree(e: Employee): boolean {
+    return this.idleSince(e) !== null;
+  }
+
   private idleSince(e: Employee): number | null {
     const s = this.eng.core.runningSessionOf(e.id);
-    if (!s || s.activity !== 'idle' || s.inTurn) return null;
-    return Date.parse(s.activitySince) || null;
+    if (!s || s.inTurn) return null;
+    const free = s.activity === 'idle' || s.activity === 'task_complete' || (s.activity === 'waiting_input' && !s.waitingOn && !this.eng.tasks.currentTask(e.id));
+    return free ? Date.parse(s.activitySince) || null : null;
   }
 
   /** Who is free long enough, watched, and due: asked what it does with its free time. */
@@ -98,7 +108,7 @@ export class Mind {
       .map((x) => {
         const s = this.eng.core.runningSessionOf(x.id);
         const task = this.eng.tasks.currentTask(x.id);
-        const state = !s ? 'asleep / not in' : s.activity === 'idle' ? 'free' : task ? `working on "${task.title.slice(0, 60)}"` : 'busy';
+        const state = !s ? 'asleep / not in' : this.isFree(x) ? 'free' : task ? `working on "${task.title.slice(0, 60)}"` : 'busy';
         return `${x.name} (${x.roleKey}) — ${state}`;
       });
     const last = this.eng.core.tasks.filter((t) => t.assigneeId === e.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
@@ -148,7 +158,7 @@ export class Mind {
     if (mate && mate.id !== e.id) {
       if (this.memberOf(mate) !== this.memberOf(e)) throw new Error(`${mate.name} works in another member's room: you can write to them (send_message), not walk over.`);
       this.eng.core.put('employee', { ...e, doing: { kind: 'visit', targetId: mate.id, targetName: mate.name, since } });
-      const free = this.eng.core.runningSessionOf(mate.id)?.activity === 'idle';
+      const free = this.isFree(mate);
       return free ? `You walk over to ${mate.name}'s desk. They are free: what you end this turn with is said to them, and they will answer.` : `You walk over to ${mate.name}'s desk; they are busy working, so keep it short — they will not answer now.`;
     }
     const plain = (x: string) => x.normalize('NFKC').trim().toLowerCase();

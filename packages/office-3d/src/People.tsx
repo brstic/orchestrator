@@ -785,7 +785,7 @@ export function People({
         const h = hash(v.id);
         // Waiting for somebody's answer for a while: up and about rather than sitting and waiting (the mark over their head goes with them).
         if (v.waitingSince && now - v.waitingSince > 45_000 + (h % 30) * 1000) return true;
-        if (v.activity !== 'idle' || !v.idleSince) return false;
+        if (!v.idleSince) return false;
         return now - v.idleSince > 70_000 + (h % 60) * 1000 && h % 5 < 3;
       })
       .map((v) => v.id)

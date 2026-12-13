@@ -9,7 +9,7 @@ There are two halves:
 
 ## Free time
 
-An employee whose session has been idle for **4 minutes** (`FREE_AFTER_MS`), **while somebody is in the office to see it**, is told — as a message of the office chat, from "the office" — that this is its free time:
+An employee whose session has had nothing to do for **4 minutes** (`FREE_AFTER_MS`; idle — or, as real Claude Code rests, at its prompt with the turn over, no task going and waiting on nobody: `Mind.isFree`), **while somebody is in the office to see it**, is told — as a message of the office chat, from "the office" — that this is its free time:
 
 - the hour;
 - who of the people is in;
@@ -66,6 +66,14 @@ It is never done for:
 - a rented employee.
 
 **Settings → Employees → "Free time: employees decide what to do"** (`OwnerSettings.freeTime`, absent = on) switches the whole mind off. They then move only as the picture places them.
+
+## Seen in the live office
+
+On the day it shipped:
+
+- The break talks were already running with real `claude`. Two employees on a break swapped a speed fix and a server-time tip ("the containers run on UTC") and agreed to warn each other before restarting a shared server.
+- The free time itself did not start at first. Real Claude Code rests as `waiting_input`, not `idle`, so nobody counted as free. That was fixed the same day.
+- The same fix lets the picture send such employees on breaks too. Before it, an employee resting at its prompt never left its desk.
 
 ## What was checked
 

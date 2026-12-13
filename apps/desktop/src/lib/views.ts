@@ -104,7 +104,8 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       projectColor: project?.color ?? null,
       level: e.level,
       meetingSeat: live ? (meetingSeats.get(e.id) ?? null) : null,
-      idleSince: live && activity === 'idle' ? Date.parse(session!.activitySince) : null,
+      // Resting: idle, or — real Claude Code — at its prompt with the turn over, waiting on nobody (they walk about too).
+      idleSince: live && (activity === 'idle' || (activity === 'waiting_input' && !session!.waitingOn)) ? Date.parse(session!.activitySince) || null : null,
       waitingSince: live && attention && (attention === 'question' || attention === 'approval') ? Date.parse(session!.activitySince) || null : null,
       dimmed: !!filtered,
       taskKey: task?.key ?? null,

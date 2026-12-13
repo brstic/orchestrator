@@ -60,6 +60,13 @@ test('free time: an employee idle for a while, while somebody is in, is asked wh
   assert.ok(eng.mind.tick(T0 + FREE_EVERY_MS + 2).includes(id.Mil!), 'Ana is in now: her own employee has its free time');
 });
 
+test('free time: real Claude Code rests at its prompt as waiting_input — free too, unless it waits on someone or has a task going', () => {
+  session('Ava', 'waiting_input');
+  session('Bo', 'waiting_input');
+  eng.core.put('session', { ...eng.core.sessions.get('s-Bo')!, waitingOn: { kind: 'answer' } } as any);
+  assert.deepEqual(eng.mind.tick(T0), [id.Ava]);
+});
+
 test('free time: not while working, not idle long enough, not when switched off', () => {
   session('Ava', 'working');
   session('Bo', 'idle', T0 - FREE_AFTER_MS + 30_000);

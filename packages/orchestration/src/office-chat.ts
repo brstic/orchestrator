@@ -221,7 +221,7 @@ export class OfficeChat {
     // Said on its own free time, standing at a colleague's desk: the colleague hears it — and, if free, they talk.
     if (c && !c.pair && c.mind === e.id && e.doing?.kind === 'visit' && e.doing.targetId) {
       const b = this.live(e.doing.targetId);
-      if (b && this.breaksOn && this.eng.core.runningSessionOf(b.id)?.activity === 'idle' && this.memberOf(b) === this.memberOf(e)) {
+      if (b && this.breaksOn && this.eng.mind.isFree(b) && this.memberOf(b) === this.memberOf(e)) {
         c.pair = [e.id, b.id];
         c.lines = 0;
       }
