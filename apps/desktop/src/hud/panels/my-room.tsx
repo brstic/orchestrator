@@ -104,7 +104,37 @@ function RoomEditor({ current, minDesks, memberName }: { current: MemberRoomPref
 type RoomTab = 'people' | 'room' | 'servers';
 
 /** The desktop app's hand on this computer's host (preload.cjs); none in a browser tab. */
-const hostBridge = () => (window as unknown as { orchestrator?: { myHost?: { installWsl?: () => Promise<boolean>; retry?: () => Promise<boolean> } } }).orchestrator?.myHost;
+type OnLeave = 'ask' | 'keep' | 'stop';
+const hostBridge = () =>
+  (window as unknown as { orchestrator?: { myHost?: { installWsl?: () => Promise<boolean>; retry?: () => Promise<boolean>; roomChoice?: () => Promise<OnLeave | null>; setRoomChoice?: (c: OnLeave) => Promise<boolean> } } }).orchestrator?.myHost;
+
+/** What is done with this computer's room when the app is closed (docs/MY-ROOM-BACKGROUND.md). Only in the desktop app, not on Windows yet. */
+function RoomOnLeave() {
+  const [choice, setChoice] = useState<OnLeave | null>(null);
+  useEffect(() => {
+    void hostBridge()?.roomChoice?.().then(setChoice, () => undefined);
+  }, []);
+  if (!choice) return null;
+  return (
+    <div className="k-note" data-room-on-leave>
+      <div style={{ marginBottom: 6 }}>When you close Orchestrator, your room:</div>
+      <Toggles
+        name="room-on-leave"
+        options={[
+          { id: 'ask', label: 'Ask me', note: 'Asked each time you leave the office' },
+          { id: 'keep', label: 'Stays online', note: 'Your employees here go on working and the office can reach them while the app is closed' },
+          { id: 'stop', label: 'Goes offline', note: 'Nobody can reach your employees here until you open the office again' },
+        ]}
+        value={[choice]}
+        onChange={(ids) => {
+          const next = (ids.find((x) => x !== choice) ?? choice) as OnLeave;
+          setChoice(next);
+          void hostBridge()?.setRoomChoice?.(next);
+        }}
+      />
+    </div>
+  );
+}
 
 function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void }) {
   const me = useOffice((s) => s.me);
@@ -192,6 +222,7 @@ function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void
                 </div>
               </div>
             )}
+            {online && <RoomOnLeave />}
             {!online && myHost.state === 'none' && <div className="k-note">Open this office with the Orchestrator desktop app to bring your computer in: a browser tab cannot run sessions.</div>}
             {host && roomless.includes(host.id) && (
               <div className="k-note">

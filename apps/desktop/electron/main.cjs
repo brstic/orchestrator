@@ -234,9 +234,28 @@ const ICONS = path.join(__dirname, 'icons');
 const WINDOW_ICON = process.platform === 'win32' ? path.join(ICONS, 'icon.ico') : process.platform === 'darwin' ? undefined : path.join(ICONS, 'icon.png');
 let myHost = null;
 let myHostState = { state: 'none', reason: null, hostId: null };
+// The room kept online after the app closes (room-background.cjs, docs/MY-ROOM-BACKGROUND.md). Not on Windows yet:
+// there the room runs inside WSL, through the app's own pipes (wsl-host.cjs).
+const room = require('./room-background.cjs');
+const ROOM_DIR = () => app.getPath('userData');
+const ROOM_BACKGROUND = process.platform !== 'win32';
+/** What the room in the background is started with: the same as the app's own (set when this computer comes in). */
+let myHostSpec = null;
+/** Said "keep my room online" on leaving: the room goes on in a process of its own once the app lets go of it. */
+let keepRoomOnLeave = false;
+const roomUp = () => ROOM_BACKGROUND && !!myHost && !!myHostSpec && (myHostState.state === 'online' || myHostState.state === 'starting');
 
 function leaveWithThisComputer() {
+  const handOver = keepRoomOnLeave && roomUp() ? myHostSpec : null;
+  keepRoomOnLeave = false;
   if (myHost) myHost.stop();
+  if (handOver) {
+    try {
+      room.startBackground({ dir: ROOM_DIR(), ...handOver });
+    } catch (e) {
+      console.error(`[room] could not keep the room online: ${e.message}`);
+    }
+  }
   myHost = null;
   myHostState = { state: 'none', reason: null, hostId: null };
   // Servers this person brought into that office stay in it; only the means to look after them go with the window.
@@ -251,14 +270,27 @@ function bringThisComputer(target) {
   const agentEntry = [path.join(root, 'apps/host-agent/dist/orchestrator-agent.mjs'), path.join(root, 'apps/host-agent/src/cli.ts')].find((p) => fs.existsSync(p));
   const PATH = toolPath();
   const forWindow = win;
+  // A room of this computer left running in the background when the app last closed: the app takes it back.
+  if (ROOM_BACKGROUND) room.stopBackground(ROOM_DIR());
   myServers = { office: new URL(target.address).host, forWindow, servers: memberServers({ office: target, file: path.join(app.getPath('userData'), 'servers.json'), agentBundle: agentEntry && /\.mjs$/.test(agentEntry) ? agentEntry : null }) };
+  const node = findNode();
+  const allowedRoots = process.platform === 'darwin' && !process.env.ORCH_ALLOW_ROOT ? macRoots() : undefined;
+  myHostSpec =
+    node && agentEntry
+      ? {
+          node,
+          cli: path.join(__dirname, 'personal-host-cli.cjs'),
+          opts: { address: target.address, token: target.token, fingerprint: target.fingerprint, agentEntry, ...(allowedRoots ? { allowedRoots } : {}) },
+          env: { ...process.env, PATH, ELECTRON_RUN_AS_NODE: '' },
+        }
+      : null;
   myHost = startPersonalHost({
     ...target,
-    node: findNode(),
+    node,
     agentEntry,
     PATH,
     // (On a Mac: the home and the person's own disks — a project on an external disk was refused.)
-    ...(process.platform === 'darwin' && !process.env.ORCH_ALLOW_ROOT ? { allowedRoots: macRoots() } : {}),
+    ...(allowedRoots ? { allowedRoots } : {}),
     onState: (state) => {
       myHostState = state;
       if (forWindow && !forWindow.isDestroyed()) forWindow.webContents.send('orch:my-host-state', state);
@@ -266,6 +298,13 @@ function bringThisComputer(target) {
   });
 }
 ipcMain.handle('orch:my-host', () => myHostState);
+// What is done with the room on leaving (My room): 'ask', 'keep' or 'stop'; null where it cannot be kept (Windows).
+ipcMain.handle('orch:room-choice', () => (ROOM_BACKGROUND ? room.roomChoice(ROOM_DIR()) : null));
+ipcMain.handle('orch:room-choice-set', (_e, onLeave) => {
+  if (!ROOM_BACKGROUND || !['ask', 'keep', 'stop'].includes(onLeave)) return false;
+  room.setRoomChoice(ROOM_DIR(), onLeave);
+  return true;
+});
 // On Windows: set WSL2 up (only on the person's press, in My room), and try this computer again afterwards.
 ipcMain.handle('orch:my-host-install-wsl', () => (myHostState.fix === 'wsl' ? require('./wsl-host.cjs').installWsl() : false));
 ipcMain.handle('orch:my-host-retry', () => {
@@ -808,14 +847,36 @@ async function openOffice(target) {
     if (next.forceClose || app.isQuitting === 'confirmed' || !closeNeedsConfirming()) return;
     e.preventDefault();
     const own = !target.pin;
+    // This computer's room in the office: keep it online after the app closes, or take it offline (asked, or as chosen).
+    if (!own && roomUp()) {
+      const chosen = room.roomChoice(ROOM_DIR());
+      if (chosen !== 'ask') keepRoomOnLeave = chosen === 'keep';
+      else {
+        const r = dialog.showMessageBoxSync(next, {
+              type: 'question',
+              buttons: ['Keep my room online', 'Take my room offline', 'Cancel'],
+              defaultId: 0,
+              cancelId: 2,
+              message: 'Leave this office — and your room?',
+              detail: 'Keep your room online: your employees on this computer go on working, and the office can reach them and give them tasks while Orchestrator is closed. It is taken back when you open the office again. Take it offline: they stop being reachable until you come back (their tmux sessions stay).',
+            });
+        if (r === 2) return;
+        keepRoomOnLeave = r === 0;
+        next.forceClose = true;
+        app.isQuitting = 'confirmed';
+        next.close();
+        return;
+      }
+    }
     const choice = dialog.showMessageBoxSync(next, {
       type: 'question',
       buttons: [own ? 'Close the office' : 'Leave', 'Cancel'],
       defaultId: 1,
       cancelId: 1,
       message: own ? 'Close the office?' : 'Leave this office?',
-      detail: own ? 'Your employees keep working in their tmux sessions, but nobody watches them, answers their questions or hands them tasks until you open the office again.' : 'You can come back with the same invitation.',
+      detail: own ? 'Your employees keep working in their tmux sessions, but nobody watches them, answers their questions or hands them tasks until you open the office again.' : `You can come back with the same invitation.${roomUp() ? (keepRoomOnLeave ? ' Your room stays online (My room → when you leave).' : ' Your room goes offline (My room → when you leave).') : ''}`,
     });
+    if (choice !== 0) keepRoomOnLeave = false;
     if (choice === 0) {
       next.forceClose = true;
       app.isQuitting = 'confirmed';
@@ -1083,6 +1144,8 @@ app.on('window-all-closed', () => app.quit());
 if (process.platform !== 'win32') {
   process.on('SIGUSR2', () => {
     app.isQuitting = 'confirmed';
+    // (Nobody at a question: the room is kept online only for someone who chose that for every time.)
+    keepRoomOnLeave = ROOM_BACKGROUND && room.roomChoice(ROOM_DIR()) === 'keep';
     if (win && !win.isDestroyed()) win.forceClose = true;
     app.quit();
   });

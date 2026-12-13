@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-13
+- **Keep your room online with the app closed** (macOS, Linux): leaving the office asks; kept, the room runs in a process of its own until the app takes it back. My room → "When you close Orchestrator, your room". `docs/MY-ROOM-BACKGROUND.md`.
 - **Employees come to you.** New tool `who_is_here`; `message_person` with `how: "in_person"` walks over and says it in the office chat; a question that waits for an owner who is in the office brings its employee over; no answer → the whip every two minutes, three times, then the Inbox. Switch: Settings → Employees → "Employees come to you". On breaks, a word at a colleague's desk now and then; walkers give way to each other. `docs/OFFICE-CHAT.md`.
 - **Employees more alive.** What they say goes over their heads a few words at a time, not as a paragraph; one you speak to turns to face you; away from their desks they look at you and wave as you come, at their desks they glance up as you pass; on a break they look at each other; they gesture with what they say; each walks at their own pace. `docs/OFFICE-CHAT.md`, "Living people".
 - **Employees in the office chat.** Say something near an employee who is away from their desk and it answers in the chat (and a bubble over its head); two on a break talk to each other, up to six lines. Each line is the employee's own Claude turn: limited, and Settings → Employees can switch the break talk off. `docs/OFFICE-CHAT.md`.
