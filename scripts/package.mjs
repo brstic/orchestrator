@@ -26,6 +26,23 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = new Set(process.argv.slice(2));
 const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+// Which commit this is (the same words `deploy-server.sh` puts in latest.json's "build"): the app compares it with what
+// its office offers, to update itself (apps/desktop/electron/updater.cjs, docs/DOWNLOADS.md "Updating by itself").
+const buildOf = () => {
+  try {
+    const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    let dirty = '';
+    try {
+      execFileSync('git', ['diff', '--quiet'], { cwd: root });
+    } catch {
+      dirty = '+uncommitted';
+    }
+    return head + dirty;
+  } catch {
+    return 'unknown';
+  }
+};
+const build = buildOf();
 // --out <dir>: build somewhere else (e.g. a fresh app next to one that is running and cannot be replaced).
 const outAt = process.argv.indexOf('--out');
 const release = outAt > 0 && process.argv[outAt + 1] ? path.resolve(process.argv[outAt + 1]) : path.join(root, 'release');
@@ -237,7 +254,7 @@ if (args.has('--linux') || args.has('--windows')) {
     const appDir = path.join(dir, 'resources', 'app');
     stagePayload(appDir);
     fs.cpSync(path.join(root, 'apps/desktop/electron'), path.join(appDir, 'apps/desktop/electron'), { recursive: true });
-    fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
+    fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
     if (platform === 'win32') {
       // Windows: the app is a client. Workers need tmux, so the office itself runs in WSL2 or on
       // another machine, and the app's connect screen points at it. Built here, never run here.
@@ -331,7 +348,7 @@ fs.cpSync(path.join(root, 'apps/desktop/electron'), path.join(payload, 'apps/des
   for (const t of ['node', 'tmux']) fs.chmodSync(path.join(bin, t), 0o755);
   fs.writeFileSync(path.join(payload, 'vendor', 'VERSIONS'), fs.readFileSync(path.join(tools.dir, 'VERSIONS')));
 }
-fs.writeFileSync(path.join(payload, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
+fs.writeFileSync(path.join(payload, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
 const plist = path.join(app, 'Contents/Info.plist');
 const set = (key, value) => {
   try {

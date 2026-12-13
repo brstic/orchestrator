@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-13 — The app updates itself from its office, on close
+
+The owner asked for every installed app to follow the office's changes. From the office the app is in — not a public update server: each office deploys its own builds, and the app already trusts that office (its certificate, its UI). Put in place when the app closes, not in the middle of work, with a Restart for now; nothing is asked, as the owner wanted it automatic. Rejected: electron-updater / Squirrel — they need signed builds and a feed of their own; the office's `/download` with a sha256 is already there.
+
 ## 2026-12-13 — Employees come over, and whip the owner who does not answer ([OFFICE-CHAT.md](OFFICE-CHAT.md), "Coming to you")
 
 The owner asked for it, the whip included. Kept from being a nuisance: only to somebody who is in the office now, one call at a time per employee, three cracks at most two minutes apart, then the Inbox (nothing is lost); a question brings its employee over once; a switch turns all of it off. The call is on the employee's record (`callingOn`) rather than sent as a passing message, so every window draws the same and a window that comes in later sees it too. "Answered" is any word from a person to it — not only from the one it came to — because telling apart who wrote a Talk message is not on the message.

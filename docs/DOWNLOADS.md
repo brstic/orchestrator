@@ -62,7 +62,24 @@ Checked by `scripts/smoke-package.mjs`: the app is started with `PATH=/usr/bin:/
 
 The same app as the owner's: the desktop client, and the server and agent for running an office of one's own. **Not `docs/private/`** — an office's own notes, git-ignored — which `scripts/package.mjs` leaves out of every package since 2026-12-11 (until then it copied the whole `docs` folder, so the server's tarball and the owner's own app carried them; neither was offered to anybody).
 
+## Updating by itself
+
+_The owner, 2026-12-13: "make an update system, so that when we make these changes, all the other apps installed at other people's update automatically — Windows or Mac alike."_
+
+`apps/desktop/electron/updater.cjs`, started by `main.cjs` whenever the app opens an office (`keepUpdated`):
+- **Which build it is**: `package.mjs` writes the commit (`git rev-parse --short HEAD`, `+uncommitted` when the tree was dirty) into the packaged app's `package.json` as `build` — the same word `deploy-server.sh` puts first in `latest.json`'s `build`. An app run from the repository has none and never updates.
+- **Asking**: on opening the office and every 30 minutes, `GET <office>/download` over a checked connection (the certificate the invitation names, or one the system trusts for that name; plain http only to this computer). It takes the entry for this system and processor (the macOS image for arm64; the Windows zip for x64 or arm64), and only when its build is another one and it carries a sha256.
+- **Downloading**: in the background, into `<app data>/updates/` (`~/Library/Application Support/Orchestrator/updates` on a Mac), checked against the sha256 the office gave; a file that is not what was said is deleted. Older downloads there go.
+- **Putting it in place**: when the app closes — by itself — or at once with **Update ready · Restart** in the top bar. A script of its own (`apply-update.sh` / `apply-update.ps1` beside the download) waits for the app to be gone, then:
+  - **macOS**: mounts the image, copies the new `Orchestrator.app` beside the old one, swaps them, removes the old one and the image (tested for real with `hdiutil`, `apps/desktop/test/updater.test.ts`); opens it again only for *Restart*.
+  - **Windows**: unpacks the zip and copies it over the app's folder (`robocopy /E`: nothing else in the folder is deleted); starts `Orchestrator.exe` again only for *Restart*. **Never run on Windows.**
+  - What it did is in `updates/update.log`.
+- **Where it cannot write** its own place (an app in a folder this user may not change): it does not download, and the top bar says *Newer app out* (with where to get it).
+- `ORCH_NO_UPDATES=1` switches it off.
+
 ## Not done / not verified
+
+- **Updating by itself**: tested in parts (which build, the download and its check, the macOS swap for real); the whole round — an older installed app finding a newer one on its office, downloading it and coming back as it — has not been watched yet, and the Windows script has never run.
 
 - **Apple silicon only.** `package.mjs` builds for the Mac it runs on; an Intel image would need an x64 Electron and a build of its own.
 - **Not notarized** (ad-hoc signed): macOS asks the first time; the page says how to open it.

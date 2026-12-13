@@ -262,6 +262,42 @@ function leaveWithThisComputer() {
   myServers = null;
 }
 
+// Updating by itself from the office it is in (updater.cjs, docs/DOWNLOADS.md "Updating by itself").
+const { startUpdates } = require('./updater.cjs');
+let updates = null;
+let restartForUpdate = false;
+/** The commit this app was built from (package.mjs writes it); absent when run from the repository: no updates then. */
+function ownBuild() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8')).build || null;
+  } catch {
+    return null;
+  }
+}
+function keepUpdated(target, forWindow) {
+  if (updates) updates.stop();
+  const build = ownBuild();
+  updates = startUpdates({
+    office: { url: target.url, pin: target.pin || null },
+    ownBuild: build,
+    dir: path.join(app.getPath('userData'), 'updates'),
+    packaged: !!build && !process.env.ORCH_NO_UPDATES,
+    log: (line) => console.log(`[update] ${line}`),
+    onState: (s) => forWindow && !forWindow.isDestroyed() && forWindow.webContents.send('orch:update', s),
+  });
+}
+ipcMain.handle('orch:update', () => (updates ? updates.state : { state: 'none' }));
+ipcMain.handle('orch:update-restart', () => {
+  if (!updates || updates.state.state !== 'ready') return false;
+  restartForUpdate = true;
+  app.isQuitting = 'confirmed';
+  // (Back in a moment: the room is kept online meanwhile only for someone who chose that for every time.)
+  keepRoomOnLeave = ROOM_BACKGROUND && room.roomChoice(ROOM_DIR()) === 'keep';
+  if (win && !win.isDestroyed()) win.forceClose = true;
+  app.quit();
+  return true;
+});
+
 let myHostTarget = null;
 function bringThisComputer(target) {
   leaveWithThisComputer();
@@ -907,6 +943,7 @@ async function openOffice(target) {
   boots.set(wcId, { serverUrl: target.url, token: target.token, tvPartition: tvPartition(target.url, target.pin), inOffice });
   next.webContents.once('destroyed', () => boots.delete(wcId));
   setupTv(next, target);
+  keepUpdated(target, next);
   await win.loadURL(process.env.ORCH_UI_DEV_URL || `${target.url}/`);
 
   // Self-check used by the repository's smoke tests: render, save a screenshot, quit.
@@ -1134,6 +1171,8 @@ app.on('before-quit', (e) => {
   // Stops the server and agent. Employees' tmux sessions keep running.
   leaveWithThisComputer();
   stopBackend();
+  // A newer app downloaded meanwhile: put in place once this one is gone (opened again only for "Restart").
+  if (updates && updates.applyOnQuit(restartForUpdate)) console.log('[update] the new app goes in place as this one closes');
 });
 app.on('window-all-closed', () => app.quit());
 

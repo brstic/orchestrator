@@ -217,6 +217,7 @@ export function TopBar() {
       )}
       {/* Who is here, who works, what needs you, and telling the office what to do: one bar, a picture before each. */}
       <div className="glass pillbar topbar-status">
+        <UpdatePill />
         {(s.me?.kind === 'guest' || s.people.length > 1) && (
           <button className="pill" data-top="here" onClick={() => s.openPanel('people')} title={s.me?.kind === 'guest' ? `You are here as a ${s.me.role}. Click to see what that lets you do, and who else is here.` : 'Other people are in your office. Click to see who.'}>
             <Glyph name="users" className="faint" />
@@ -594,6 +595,35 @@ export function ChatBox({ open, onOpen, onClose, quiet, tab = true }: { open: bo
           )
         ))}
     </div>
+  );
+}
+
+type UpdateState = { state: 'none' | 'downloading' | 'ready' | 'error'; version: string | null; build: string | null; reason: string | null };
+const updatesBridge = () => (window as unknown as { orchestrator?: { updates?: { get: () => Promise<UpdateState>; restart: () => Promise<boolean>; onState: (cb: (s: UpdateState) => void) => () => void } } }).orchestrator?.updates;
+
+/**
+ * A newer app downloaded from the office (electron/updater.cjs): it goes in place by itself when the app closes; this
+ * puts it in place now. Shown only once it is ready (or cannot be), in the desktop app only — quietly, in the top bar.
+ */
+function UpdatePill() {
+  const [u, setU] = useState<UpdateState | null>(null);
+  useEffect(() => {
+    const b = updatesBridge();
+    if (!b) return;
+    void b.get().then(setU, () => undefined);
+    return b.onState(setU);
+  }, []);
+  if (!u || (u.state !== 'ready' && u.state !== 'error')) return null;
+  if (u.state === 'error')
+    return (
+      <span className="pill" data-top="update" title={u.reason ?? ''}>
+        <Glyph name="sparkle" className="faint" /> Newer app out
+      </span>
+    );
+  return (
+    <button className="pill pill-alert" data-top="update" title={`A newer Orchestrator (${u.build ?? u.version ?? ''}) is downloaded. It goes in place by itself when you close the app; Restart puts it in place now.`} onClick={() => void updatesBridge()?.restart()}>
+      <Glyph name="sparkle" /> Update ready · Restart
+    </button>
   );
 }
 

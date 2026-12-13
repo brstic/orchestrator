@@ -4,6 +4,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**The app updates itself** (2026-12-13, `DOWNLOADS.md` "Updating by itself"): from its office, on close or Restart. Parts tested (macOS swap for real); the whole round not watched yet; Windows never run. Apps built before this one do not have it: they need one manual install.
+
 **Room online with the app closed** (2026-12-13, `MY-ROOM-BACKGROUND.md`): asked on leaving; a background process until the app takes it back. Tested with a stand-in; the real handover not watched yet; not on Windows.
 
 **Employees come to you** (2026-12-13, `OFFICE-CHAT.md` "Coming to you"): `who_is_here`, `message_person` in person, questions that wait bring the employee over, the whip when not answered, then the Inbox. Unit and e2e tests pass; the walk and the whip not seen in a window yet.

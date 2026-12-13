@@ -26,6 +26,16 @@ contextBridge.exposeInMainWorld(
       set: (prefs) => ipcRenderer.invoke('orch:prefs-set', prefs),
     }),
     /** This computer's own host in an office someone else runs: { state: none|starting|online|unavailable|stopped, reason, hostId }. */
+    /** A newer app from the office (updater.cjs): { state: none|downloading|ready|error, version, build, reason }; restart() puts it in place now. */
+    updates: Object.freeze({
+      get: () => ipcRenderer.invoke('orch:update'),
+      restart: () => ipcRenderer.invoke('orch:update-restart'),
+      onState: (cb) => {
+        const fn = (_e, state) => cb(state);
+        ipcRenderer.on('orch:update', fn);
+        return () => ipcRenderer.removeListener('orch:update', fn);
+      },
+    }),
     myHost: Object.freeze({
       get: () => ipcRenderer.invoke('orch:my-host'),
       /** Windows: WSL2 is not there (state.fix === 'wsl') — set it up, in a window of Windows' own. */
