@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-13
+- **There is always a place for a member's room.** When the walls are full, a corridor runs out from the last place to a wing where every further member gets a room (before, a member could get no room at all). `docs/DECISIONS.md`, 2026-12-13; `ARCHITECTURE.md`, member rooms.
+
 ## 2026-12-11
 - **Fix: Set up WSL said "Windows cannot find 'up'"** (first try on a Windows PC): the window title given to `start` was quoted by Node and split by cmd.exe. Now `cmd /k wsl.exe --install` in a console of its own, which stays open so Windows' last words (restart) can be read.
 - **Windows: WSL is set up by the app.** The Windows zip carries Node.js and a static tmux for Linux; on the first start the app copies them into WSL and installs Claude Code with its official installer; when WSL2 is missing, My room offers **Set up WSL** and **Try again**. Not yet run on a Windows PC. `docs/DOWNLOADS.md`, "Windows: what the app sets up".

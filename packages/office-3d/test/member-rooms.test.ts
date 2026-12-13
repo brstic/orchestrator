@@ -71,13 +71,16 @@ test('rooms stand outside the building, against it, and never overlap each other
     const b = boxOf(r);
     assert.ok(!overlap(b, building), `${r.roomId} overlaps the building`);
     const touches = r.side === 'e' ? Math.abs(b.minX - building.maxX) : r.side === 'w' ? Math.abs(b.maxX - building.minX) : Math.abs(b.maxZ - building.minZ);
-    assert.ok(touches < 1e-6, `${r.roomId} is not attached to the ${r.side} wall`);
+    // (Nine members, four places: the first three are on the walls, the rest in the wing beyond — see below.)
+    if (i < 3) assert.ok(touches < 1e-6, `${r.roomId} is not attached to the ${r.side} wall`);
+    else assert.ok(touches > 2, `${r.roomId} is in the wing, out beyond the walls`);
     for (const o of office.rooms.slice(i + 1)) assert.ok(!overlap(b, boxOf(o)), `${r.roomId} overlaps ${o.roomId}`);
   }
 });
 
 test('the door is on the wall shared with the building, inside the room\'s width, and can be walked through', () => {
-  const office = withMemberRooms(layout, hosts([3, 6, 0, 2, 2, 2, 2]));
+  // (As many as the default office has places on its walls: four. Beyond that is the wing, tested below.)
+  const office = withMemberRooms(layout, hosts([3, 6, 0, 2]));
   const world = buildWorld(office.layout, none);
   const reach = world.nav.reach(world.spawn.x, world.spawn.z);
   for (const r of office.rooms) {
@@ -155,7 +158,13 @@ test('a room keeps its place and its width when its member hires: it grows away 
 test('the boundary: a room hangs off the shared part of the office only — never behind a closed room', () => {
   const office = withMemberRooms(layout, hosts(Array.from({ length: 30 }, () => 1)));
   assert.ok(office.rooms.length >= 4, `only ${office.rooms.length} rooms could be attached`);
-  for (const r of office.rooms) {
+  // (The rooms of the wing open into its corridor; the corridor's own door is checked like a room's.)
+  const stem = office.halls[0]!;
+  const doors = [
+    ...office.rooms.filter((r) => !office.halls.some((h) => r.door.x >= h.x - 0.01 && r.door.x <= h.x + h.w + 0.01 && r.door.z >= h.z - 0.01 && r.door.z <= h.z + h.d + 0.01)),
+    { roomId: stem.id, side: stem.x + stem.w <= building.minX + 1e-6 ? 'w' : stem.x >= building.maxX - 1e-6 ? 'e' : 'n', door: { x: stem.x + stem.w / 2, z: stem.z + stem.d / 2 } },
+  ].map((r) => ({ ...r, door: r.roomId === stem.id ? (r.side === 'w' ? { x: building.minX, z: r.door.z } : r.side === 'e' ? { x: building.maxX, z: r.door.z } : { x: r.door.x, z: building.minZ }) : r.door }));
+  for (const r of doors) {
     // A step into the building from the door: that floor belongs to no closed room (meeting, server, break, CEO…).
     const x = r.door.x + (r.side === 'e' ? -0.9 : r.side === 'w' ? 0.9 : 0);
     const z = r.door.z + (r.side === 'n' ? 0.9 : 0);
@@ -164,8 +173,8 @@ test('the boundary: a room hangs off the shared part of the office only — neve
   }
   // In the default office the whole north wall is closed rooms, so nothing is attached there.
   assert.ok(!office.rooms.some((r) => r.side === 'n'));
-  // Those who do not fit are reported; nobody is put behind a closed room to make them fit.
-  assert.equal(office.rooms.length + office.unplaced.length, 30);
+  // Nobody is put behind a closed room to make them fit: the rest go to the wing.
+  assert.equal(office.rooms.length, 30);
 });
 
 test('the same input gives the same rooms, whatever was asked before', () => {
@@ -181,11 +190,41 @@ test('the same input gives the same rooms, whatever was asked before', () => {
   assert.deepEqual(fewer.rooms, first.rooms.slice(0, 2));
 });
 
-test('hosts beyond the places the walls offer are reported, not squeezed in', () => {
-  const many = withMemberRooms(layout, hosts(Array.from({ length: 30 }, () => 1)));
-  assert.ok(many.unplaced.length > 0);
-  assert.equal(many.rooms.length + many.unplaced.length, 30);
-  for (const id of many.unplaced) assert.ok(!many.rooms.some((r) => r.hostId === id));
+test('there is always a place for one more room: when the walls are full, a corridor leads to a wing of rooms', () => {
+  const count = (i: number) => (i % 3) + 1;
+  const walls = withMemberRooms(layout, hosts([0, 1, 2, 3].map(count)));
+  assert.equal(walls.rooms.length, 4, 'the default office has four places on its walls');
+  assert.equal(walls.halls.length, 0, 'no corridor while the walls have room');
+  for (const n of [5, 6, 9, 14]) {
+    const office = withMemberRooms(layout, hosts(Array.from({ length: n }, (_x, i) => count(i))));
+    assert.equal(office.unplaced.length, 0, `${n} members: nobody without a room`);
+    assert.equal(office.rooms.length, n);
+    // Those before the last place on the walls keep theirs.
+    assert.deepEqual(office.rooms.slice(0, 3), walls.rooms.slice(0, 3));
+    assert.equal(office.halls.length, 2);
+    // Nothing overlaps: rooms, the corridor, the building.
+    const boxes: Array<[string, Box]> = [...office.rooms.map((r) => [r.roomId, { minX: r.x, maxX: r.x + r.w, minZ: r.z, maxZ: r.z + r.d }] as [string, Box]), ...office.halls.map((h) => [h.id, { minX: h.x, maxX: h.x + h.w, minZ: h.z, maxZ: h.z + h.d }] as [string, Box]), ['building', building]];
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const [a, p] = boxes[i]!;
+      const [b, q] = boxes[j]!;
+      assert.ok(!(p.minX < q.maxX - 1e-6 && p.maxX > q.minX + 1e-6 && p.minZ < q.maxZ - 1e-6 && p.maxZ > q.minZ + 1e-6), `${n} members: ${a} overlaps ${b}`);
+    }
+    // Every seat in every room, the wing's too, is walked to from the entrance — through the corridor.
+    const world = buildWorld(office.layout, none);
+    const reach = world.nav.reach(world.spawn.x, world.spawn.z);
+    for (const r of office.rooms) for (const id of r.desks) {
+      const seat = deskSeat(world.layout.desks.find((d) => d.id === id)!);
+      assert.ok(reach(seat.x, seat.z), `${n} members: seat ${id} cannot be reached`);
+    }
+    // One can stand in the corridor, half-way down it.
+    const stem = office.halls[0]!;
+    const mid: [number, number] = [stem.x + stem.w / 2, stem.z + stem.d / 2];
+    assert.deepEqual(moveWithCollision(world, mid[0], mid[1], 0, 0), mid);
+  }
+  // A room on the corridor's wall that grows deeper pushes the wing out, and it stays clear of it.
+  const deep = withMemberRooms(layout, [...hosts([1, 1, 1, 1, 1])].map((h, i) => (i === 0 ? { ...h, prefs: { desks: 20, extraDepth: 12 } } : h)));
+  const first = deep.rooms[0]!;
+  for (const r of deep.rooms.slice(3)) assert.ok(r.x + r.w <= first.x + 1e-6 || r.x >= first.x + first.w - 1e-6 || r.z + r.d <= first.z + 1e-6 || r.z >= first.z + first.d - 1e-6, `${r.roomId} overlaps the deep room`);
 });
 
 test('doors avoid what hangs on the walls and what stands against them', () => {

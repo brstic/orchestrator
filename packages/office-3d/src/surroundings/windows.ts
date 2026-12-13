@@ -15,7 +15,7 @@ const REACH = 0.8;
  * does the world itself: this is only what is drawn (a glass wall is as solid to walk into as any other).
  */
 export function glazed(world: World): Wall[] {
-  const blockers: Box[] = [...wallFixtures(world), ...world.solids, ...world.memberRooms.map((r) => ({ minX: r.x, maxX: r.x + r.w, minZ: r.z, maxZ: r.z + r.d }))];
+  const blockers: Box[] = [...wallFixtures(world), ...world.solids, ...[...world.memberRooms, ...world.memberHalls].map((r) => ({ minX: r.x, maxX: r.x + r.w, minZ: r.z, maxZ: r.z + r.d }))];
   const out: Wall[] = [];
   for (const w of world.walls) {
     if (!w.outer || w.glass) {

@@ -76,10 +76,29 @@ export interface MemberRoom {
   reach: Box;
 }
 
+/**
+ * A stretch of the corridor that leads to the rooms of the wing (see `withMemberRooms`): a closed room of the shared
+ * floor, walls round it and doors where it meets the building, the rest of the corridor and the rooms off it.
+ */
+export interface MemberHall {
+  /** Id of the stretch in the effective layout: `m:hall:<n>`. */
+  id: string;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  /** Ceiling light panels (their middles). */
+  lights: Array<[number, number]>;
+  /** Where one may stand: its floor, and a little beyond its ends (the doorways). */
+  reach: Box;
+}
+
 /** The stored layout with the member rooms added. `base` is the stored layout itself, untouched. */
 export interface EffectiveLayout extends OfficeLayout {
   base: OfficeLayout;
   memberRooms: MemberRoom[];
+  /** The corridor to the wing, when there are more rooms than walls to put them on; empty otherwise. */
+  memberHalls: MemberHall[];
 }
 
 export interface MemberOffice {
@@ -88,7 +107,9 @@ export interface MemberOffice {
   rooms: MemberRoom[];
   /** Personal employee → their desk in their member's room. */
   deskOf: Map<string, string>;
-  /** Hosts for which there was no wall left to attach a room to. */
+  /** The corridor to the wing (see `withMemberRooms`); empty while every room has a place on a wall. */
+  halls: MemberHall[];
+  /** Hosts for which there was no place at all: only in an office without a single wall a room may hang off. */
   unplaced: string[];
 }
 
@@ -267,8 +288,13 @@ function slotsOf(layout: OfficeLayout, unlocked: Set<string>): { core: World; sl
   return hit;
 }
 
-function buildRoom(core: Box, slot: Slot, host: MemberHost): { room: MemberRoom; def: RoomDef; desks: Desk[]; decorations: OfficeLayout['decorations'] } {
-  const at = frame(core, slot.side);
+/**
+ * A room built at `slot`; `v0` is how far out from the building its door wall stands (0: on the building's wall; in
+ * the wing: on the far wall of the corridor).
+ */
+function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: MemberRoom; def: RoomDef; desks: Desk[]; decorations: OfficeLayout['decorations'] } {
+  const onWall = frame(core, slot.side);
+  const at = (a: number, v: number): [number, number] => onWall(a, v + v0);
   const prefs = host.prefs ?? {};
   // Room for every employee, for as many desks as the member asked for, and for the furthest seat anyone chose.
   const count = memberDeskCount(host.employeeIds.length, Math.max(prefs.desks ?? 0, ...Object.values(host.seats ?? {})));
@@ -377,20 +403,29 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost): { room: MemberRoom;
  */
 export function withMemberRooms(layout: OfficeLayout, hosts: MemberHost[], unlocked: Set<string> = new Set()): MemberOffice {
   const deskOf = new Map<string, string>();
-  if (!hosts.length) return { layout, rooms: [], deskOf, unplaced: [] };
+  if (!hosts.length) return { layout, rooms: [], deskOf, halls: [], unplaced: [] };
   const { core, slots: places } = slotsOf(layout, unlocked);
   const rooms: MemberRoom[] = [];
   const defs: RoomDef[] = [];
   const desks: Desk[] = [];
   const decorations: OfficeLayout['decorations'] = [];
   const unplaced: string[] = [];
+  // More members than places on the walls: the last place becomes the mouth of a corridor, and everyone from there on
+  // has a room in the wing at its end (see `wing`). Everyone before keeps the place they always had.
+  const overflow = hosts.length > places.length && places.length > 0;
+  const onWalls = overflow ? places.length - 1 : places.length;
+  const wingHosts = overflow ? hosts.slice(onWalls) : [];
+  const wingAt = overflow ? wing(core.bounds, places[onWalls]!, hosts.slice(0, onWalls).map((h, i) => ({ slot: places[i]!, host: h })), wingHosts.length) : null;
+  const halls = wingAt?.halls ?? [];
+  defs.push(...(wingAt?.defs ?? []));
   hosts.forEach((host, i) => {
-    const slot = places[i];
+    const inWing = wingAt && i >= onWalls ? wingAt.rooms[i - onWalls]! : null;
+    const slot = inWing ? inWing.slot : i < onWalls ? places[i] : undefined;
     if (!slot) {
       unplaced.push(host.hostId);
       return;
     }
-    const built = buildRoom(core.bounds, slot, host);
+    const built = buildRoom(core.bounds, slot, host, inWing ? inWing.v0 : 0);
     rooms.push(built.room);
     defs.push(built.def);
     desks.push(...built.desks);
@@ -412,9 +447,67 @@ export function withMemberRooms(layout: OfficeLayout, hosts: MemberHost[], unloc
       taken.set(next, id);
     }
   });
-  if (!rooms.length) return { layout, rooms, deskOf, unplaced };
-  const effective: EffectiveLayout = { ...layout, rooms: [...layout.rooms, ...defs], desks: [...layout.desks, ...desks], decorations: [...layout.decorations, ...decorations], base: layout, memberRooms: rooms };
-  return { layout: effective, rooms, deskOf, unplaced };
+  if (!rooms.length) return { layout, rooms, deskOf, halls: [], unplaced };
+  const effective: EffectiveLayout = { ...layout, rooms: [...layout.rooms, ...defs], desks: [...layout.desks, ...desks], decorations: [...layout.decorations, ...decorations], base: layout, memberRooms: rooms, memberHalls: halls };
+  return { layout: effective, rooms, deskOf, halls, unplaced };
+}
+
+/** How wide the corridor to the wing is, wall to wall. */
+const HALL_WIDE = 2.4;
+
+/**
+ * The wing: there is always a place for one more room.
+ *
+ * When the walls are full, the last place on them (`mouth`) is not given to a room: a door is cut there as for a room,
+ * and a corridor runs straight out from it (the stem), past the furthest room on that wall, to a corridor across its end
+ * (the bar), parallel to the building. The rooms of the wing hang off the far side of the bar, side by side, the first
+ * one facing the stem and the rest taking turns to either side of it — as many as there are members, so the bar is as
+ * long as they need. Every room of the wing is the same room as on a wall (desks, door, plaque), only further out.
+ *
+ * Nothing hangs off the near side of the bar, and the bar stands beyond every room on that wall, so the wing never
+ * meets a room on the walls; it stands outside the building's own line too, so not one on another wall either. It
+ * moves out when a room on its wall grows deeper (its door and the rooms keep their order).
+ */
+function wing(core: Box, mouth: Slot, onWall: Array<{ slot: Slot; host: MemberHost }>, count: number): { halls: MemberHall[]; defs: RoomDef[]; rooms: Array<{ slot: Slot; v0: number }> } {
+  const at = frame(core, mouth.side);
+  const depthOf = (h: MemberHost) => memberRoomDepth(memberDeskCount(h.employeeIds.length, Math.max(h.prefs?.desks ?? 0, ...Object.values(h.seats ?? {})))) + Math.max(0, Math.min(MEMBER_ROOM_LIMITS.extraDepth, h.prefs?.extraDepth ?? 0));
+  const deepest = Math.max(0, ...onWall.filter((p) => p.slot.side === mouth.side).map((p) => depthOf(p.host)));
+  // Out to a metre and a half past the deepest room on this wall (and never shorter than a room's own depth: the stem reads as a corridor).
+  const stem = round(Math.max(memberRoomDepth(2), deepest + 1.5));
+  const v0 = round(stem + HALL_WIDE);
+  // Room k of the wing: 0 faces the stem, then one to either side in turn.
+  const rooms = Array.from({ length: count }, (_, k) => {
+    const step = Math.ceil(k / 2) * (k % 2 ? 1 : -1);
+    const start = round(mouth.door - ROOM_ALONG / 2 + step * ROOM_ALONG);
+    return { slot: { side: mouth.side, start, door: round(start + ROOM_ALONG / 2), plaqueDir: 1 as const, quality: SHARED_FLOOR as 0, squeezed: false }, v0 };
+  });
+  const a0 = Math.min(...rooms.map((r) => r.slot.start));
+  const a1 = Math.max(...rooms.map((r) => r.slot.start + ROOM_ALONG));
+  const toBuilding = mouth.side === 'e' ? 'w' : mouth.side === 'w' ? 'e' : 's';
+  const away = mouth.side === 'e' ? 'e' : mouth.side === 'w' ? 'w' : 'n';
+  const rectOf = (b0: number, b1: number, v1: number, v2: number) => boxOf(at(b0, v1), at(b1, v2));
+  const hall = (id: string, box: Box, lightAt: Array<[number, number]>): MemberHall => ({
+    id,
+    x: round(box.minX),
+    z: round(box.minZ),
+    w: round(box.maxX - box.minX),
+    d: round(box.maxZ - box.minZ),
+    lights: lightAt.map(([a, v]) => at(a, v).map(round) as [number, number]),
+    reach: { minX: box.minX - 0.6, maxX: box.maxX + 0.6, minZ: box.minZ - 0.6, maxZ: box.maxZ + 0.6 },
+  });
+  const stemBox = rectOf(mouth.door - HALL_WIDE / 2, mouth.door + HALL_WIDE / 2, 0, stem);
+  const barBox = rectOf(a0, a1, stem, v0);
+  const stemLights: Array<[number, number]> = [];
+  for (let v = 2; v < stem - 0.5; v += 4) stemLights.push([mouth.door, v]);
+  const barLights: Array<[number, number]> = rooms.map((r) => [r.slot.door, stem + HALL_WIDE / 2]);
+  const halls = [hall('m:hall:0', stemBox, stemLights), hall('m:hall:1', barBox, barLights)];
+  const defs: RoomDef[] = [
+    // The stem: a door into the building where the mouth's room would have had its own, and one into the bar at the far end.
+    { id: halls[0]!.id, name: 'Corridor to the wing', kind: 'hall', x: halls[0]!.x, z: halls[0]!.z, w: halls[0]!.w, d: halls[0]!.d, doors: [{ side: toBuilding, at: 0.5, width: DOOR_WIDTH }, { side: away, at: 0.5, width: HALL_WIDE - 0.4 }] },
+    // The bar: the rooms' doors are cut by the rooms themselves (they share its far wall).
+    { id: halls[1]!.id, name: 'Wing corridor', kind: 'hall', x: halls[1]!.x, z: halls[1]!.z, w: halls[1]!.w, d: halls[1]!.d, doors: [] },
+  ];
+  return { halls, defs, rooms };
 }
 
 /** What is written on a member's room. */

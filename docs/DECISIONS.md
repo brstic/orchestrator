@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-13 — There is always a place for a member's room: the wing
+
+A fourth member joined an office whose walls had three places, and got no room (the owner: "make a system so there is always room for a new room"). Now, when there are more members than places on the walls, **the last place on the walls becomes the mouth of a corridor**: it runs straight out past the deepest room on that wall and ends in a corridor across, parallel to the building, and every member from that place on has a room off the far side of that corridor — the first opposite the stem, the rest taking turns to either side, as many as there are (`member-rooms.ts`, `wing`).
+- **Why the last place:** a corridor needs a door that opens into the shared floor, as a room does ("Members' rooms: only off the shared floor"), and only the places on the walls have that. The member who held that place moves into the wing; everyone before keeps theirs. Squeezed places are last, so the mouth is usually the least good place.
+- **Why past the deepest room and only off the far side:** the wing can then never meet a room on that wall, nor one on another wall (it is outside the building's line). It moves out when a room on its wall gets deeper.
+- **Rejected:** a second row of rooms behind the first (doors through someone else's room); doors into closed rooms (the old boundary); rooms narrower than 6.8 m (the desk pods need it); a corridor that is always there (a long walk for nothing in an office with free walls).
+
 ## 2026-12-11 — An owner rents anybody's employees, hires into others' rooms and gives them seats
 
 The owner: "for Rent, let me put anybody's agents, and let me hire new agents and put new seats in others' rooms".

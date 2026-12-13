@@ -4,6 +4,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Member rooms: a wing when the walls are full** (2026-12-13, DECISIONS): a member who came after the walls' places got no room; now the last place opens into a corridor and the wing beyond takes everyone. `member-rooms.test.ts` 17/17 (nobody without a room up to 14 members, nothing overlaps, every seat reached); the live office's layout computed offline (all four rooms, every seat reachable); looked at in a development office with six members. The member who held the last place on the walls moves into the wing.
+
 **Windows sets up WSL by itself** (2026-12-11, `DOWNLOADS.md` "Windows: what the app sets up"): Node.js + static tmux carried in the zip and copied into WSL, Claude Code installed by its official installer, a **Set up WSL** button when WSL2 is missing. `wsl-host.test.ts` 6/6; real tools and installer checked in a bare Ubuntu 24.04 container. Never run on a Windows PC.
 
 **Windows download** (2026-12-11, `DOWNLOADS.md` "Windows"): the front page offers the Windows zip (x64, ARM) beside macOS; `downloads.test.ts` 5/5; the deploy script's remote part simulated locally; the zips checked to hold no `docs/private`. The packaged Windows app has still never been started on Windows — the page says so.

@@ -288,13 +288,47 @@ export function Building({ world, cutaway, quality, memberClocks, surroundings =
     },
     [annex],
   );
+  // The corridor to the wing (when the walls are full): a plain grey carpet and a ceiling with a light every few metres.
+  const hallKey = world.memberHalls.map((h) => `${h.id}:${h.x}:${h.z}:${h.w}:${h.d}`).join('|');
+  const halls = useMemo(
+    () =>
+      world.memberHalls.map((h) => {
+        const { material: floor, texture: tex } = carpetMaterial('#5c6370', h.w, h.d);
+        const k = 40;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(h.w * k);
+        canvas.height = Math.round(h.d * k);
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#fff7e8';
+        for (const [x, z] of h.lights) ctx.fillRect((x - h.x - 0.5) * k, (h.z + h.d - z - 0.5) * k, 1 * k, 1 * k);
+        const glow = new THREE.CanvasTexture(canvas);
+        glow.colorSpace = THREE.SRGBColorSpace;
+        const tiles = ceilingTexture(h.w, h.d);
+        const ceil = new THREE.MeshStandardMaterial({ color: '#ffffff', map: tiles, roughness: 0.95, transparent: true, opacity: ceilingMat.opacity, emissive: '#ffffff', emissiveIntensity: 2.4, emissiveMap: glow });
+        return { hall: h, floor, ceil, textures: [tex, glow, tiles] };
+      }),
+    [hallKey], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  useEffect(
+    () => () => {
+      for (const h of halls) {
+        h.floor.dispose();
+        h.ceil.dispose();
+        for (const t of h.textures) t.dispose();
+      }
+    },
+    [halls],
+  );
   const annexRef = useRef(annex);
   annexRef.current = annex;
   // For the UI tests: which member rooms stand, and where.
   useEffect(() => {
     sceneProbe().memberClocks = Object.fromEntries(Object.entries(memberClocks ?? {}).map(([hostId, list]) => [hostId, list.map((c) => ({ name: c.name, week: c.week, five: c.five }))]));
     sceneProbe().memberRooms = world.memberRooms.map((r) => ({ hostId: r.hostId, memberName: r.memberName, desks: r.desks, side: r.side, x: r.x, z: r.z, w: r.w, d: r.d, door: { x: r.door.x, z: r.door.z } }));
-  }, [world.memberRooms, memberClocks]);
+    sceneProbe().memberHalls = world.memberHalls.map((h) => ({ id: h.id, x: h.x, z: h.z, w: h.w, d: h.d }));
+  }, [world.memberRooms, world.memberHalls, memberClocks]);
 
   // Walls drop to a cut-away height for overhead cameras and rise for first-person views.
   useFrame((_s, dt) => {
@@ -341,7 +375,22 @@ export function Building({ world, cutaway, quality, memberClocks, surroundings =
             <planeGeometry args={[r.w, r.d]} />
           </mesh>
         ))}
+        {halls.map(({ hall: h, ceil }) => (
+          <mesh key={h.id} position={[h.x + h.w / 2, 2.97, h.z + h.d / 2]} rotation={[Math.PI / 2, 0, 0]} material={ceil}>
+            <planeGeometry args={[h.w, h.d]} />
+          </mesh>
+        ))}
       </group>
+      {halls.map(({ hall: h, floor }) => (
+        <group key={h.id}>
+          <mesh position={[h.x + h.w / 2, -0.09, h.z + h.d / 2]} receiveShadow material={slabMat}>
+            <boxGeometry args={[h.w + 0.6, 0.1, h.d + 0.6]} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[h.x + h.w / 2, 0.004, h.z + h.d / 2]} receiveShadow material={floor}>
+            <planeGeometry args={[h.w, h.d]} />
+          </mesh>
+        </group>
+      ))}
       {annex.map(({ room: r, floor, accent }) => {
         const alongZ = r.side !== 'n';
         return (

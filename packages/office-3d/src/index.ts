@@ -3,7 +3,7 @@ export * from './OfficeScene.tsx';
 export type { DocsView } from './Documents.tsx';
 export { buildWorld, deskPods, type Box, type DeskPod, type World } from './world.ts';
 export * from './layout-edit.ts';
-export { withMemberRooms, memberRoomTitle, memberDeskCount, MEMBER_DESK_CAP, type EffectiveLayout, type MemberHost, type MemberOffice, type MemberRoom } from './member-rooms.ts';
+export { withMemberRooms, memberRoomTitle, memberDeskCount, MEMBER_DESK_CAP, type EffectiveLayout, type MemberHost, type MemberOffice, type MemberRoom, type MemberHall } from './member-rooms.ts';
 export { ownerPosition } from './Rig.tsx';
 export { ownerOutside } from './city/together.ts';
 export { HIFI_FAR, HIFI_FLOOR, HIFI_NEAR, hifiFalloff, hifiLoudnessAt, hifiPosition } from './hifi-sound.ts';

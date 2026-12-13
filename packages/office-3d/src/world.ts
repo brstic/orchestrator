@@ -1,6 +1,6 @@
 import type { Desk, OfficeLayout, RoomDef } from '@orchestrator/contracts';
 import { DESK_SIZE, decorationBox, decorationKind, deskSeat } from '@orchestrator/contracts';
-import type { EffectiveLayout, MemberRoom } from './member-rooms.ts';
+import type { EffectiveLayout, MemberHall, MemberRoom } from './member-rooms.ts';
 import type { BreakPlace } from './break-room.ts';
 
 /**
@@ -69,6 +69,8 @@ export interface World {
   base: World;
   /** Rooms of the members who are in the office right now (see `member-rooms.ts`); empty in an office without any. */
   memberRooms: MemberRoom[];
+  /** The corridor to the wing of member rooms, when the walls are full (see `member-rooms.ts`, `wing`); empty otherwise. */
+  memberHalls: MemberHall[];
   /** The desks that stand in member rooms. */
   memberDesks: Desk[];
   meeting: { x: number; z: number; w: number; d: number; seats: Spot[] } | null;
@@ -412,6 +414,7 @@ export function moveWithCollision(world: World, x: number, z: number, dx: number
     if (px < core.minX + radius || px > core.maxX - radius || pz < core.minZ + radius || pz > core.maxZ + 6) {
       let inRoom = !!outdoor && px > outdoor.minX + radius && px < outdoor.maxX - radius && pz > outdoor.minZ + radius && pz < outdoor.maxZ - radius;
       for (const r of world.memberRooms) if (!r.locked && !r.closed && px > r.reach.minX && px < r.reach.maxX && pz > r.reach.minZ && pz < r.reach.maxZ) inRoom = true;
+      for (const h of world.memberHalls) if (px > h.reach.minX && px < h.reach.maxX && pz > h.reach.minZ && pz < h.reach.maxZ) inRoom = true;
       if (!inRoom) return true;
     }
     for (const o of world.obstacles) {
@@ -430,6 +433,7 @@ const wallBox = (w: Wall): Box => ({ minX: Math.min(w.x1, w.x2) - WALL_T / 2, ma
 
 const NO_ROOMS: MemberRoom[] = [];
 const NO_DESKS: Desk[] = [];
+const NO_HALLS: MemberHall[] = [];
 
 /**
  * The world of a layout. A layout that carries member rooms (see `withMemberRooms`) gives the stored office,
@@ -444,7 +448,8 @@ export function buildWorld(layout: OfficeLayout, unlocked: Set<string>, base?: W
 
 /** The stored office with the member rooms attached: new walls (the outer wall now has their doors), a wider floor to walk on, the same everything else. */
 function extendWorld(core: World, layout: EffectiveLayout): World {
-  const extra = new Set(layout.memberRooms.map((r) => r.roomId));
+  const halls = layout.memberHalls ?? NO_HALLS;
+  const extra = new Set([...layout.memberRooms.map((r) => r.roomId), ...halls.map((h) => h.id)]);
   const rooms = [...core.rooms, ...layout.rooms.filter((r) => extra.has(r.id))];
   // The outer walls still stand where the building ends; a member room is a closed room on the other side of one, with its door in it.
   const walls = buildWalls(rooms, core.bounds);
@@ -460,13 +465,13 @@ function extendWorld(core: World, layout: EffectiveLayout): World {
   // The navigation grid starts at the lowest corner: it grows there by whole cells, so every cell of the existing office stays where it was.
   const cell = 0.4;
   const b = { ...core.bounds };
-  for (const r of layout.memberRooms) {
+  for (const r of [...layout.memberRooms, ...halls]) {
     b.minX = Math.min(b.minX, core.bounds.minX - Math.ceil((core.bounds.minX - r.x) / cell - 1e-6) * cell);
     b.minZ = Math.min(b.minZ, core.bounds.minZ - Math.ceil((core.bounds.minZ - r.z) / cell - 1e-6) * cell);
     b.maxX = Math.max(b.maxX, r.x + r.w);
     b.maxZ = Math.max(b.maxZ, r.z + r.d);
   }
-  return { ...core, layout, rooms, walls, obstacles, solids, bounds: b, base: core, memberRooms: layout.memberRooms, memberDesks, nav: new NavGrid(b, obstacles) };
+  return { ...core, layout, rooms, walls, obstacles, solids, bounds: b, base: core, memberRooms: layout.memberRooms, memberHalls: halls, memberDesks, nav: new NavGrid(b, obstacles) };
 }
 
 function buildCore(layout: OfficeLayout, unlocked: Set<string>): World {
@@ -683,7 +688,7 @@ function buildCore(layout: OfficeLayout, unlocked: Set<string>): World {
   const spawn = rr ? { x: rr.x + rr.w / 2, z: rr.z + rr.d - 1.6, rot: Math.PI } : { x: 0, z: bounds.maxZ - 2, rot: Math.PI };
   const solids = obstacles;
   const all = [...wallBoxes, ...solids];
-  const world = { layout, rooms, walls, obstacles: all, solids, bounds, memberRooms: NO_ROOMS, memberDesks: NO_DESKS, meeting, breakSpots, breakProps, ceoDesk, hifi, tv, reception, board, boardSpots, whiteboard, opsWall, racks, vault, team, interactables, seats: places, spawn, nav: new NavGrid(bounds, all), room } as unknown as World;
+  const world = { layout, rooms, walls, obstacles: all, solids, bounds, memberRooms: NO_ROOMS, memberHalls: NO_HALLS, memberDesks: NO_DESKS, meeting, breakSpots, breakProps, ceoDesk, hifi, tv, reception, board, boardSpots, whiteboard, opsWall, racks, vault, team, interactables, seats: places, spawn, nav: new NavGrid(bounds, all), room } as unknown as World;
   world.base = world;
   return world;
 }
