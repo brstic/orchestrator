@@ -398,8 +398,13 @@ export type ClientToServer =
   | { t: 'presence'; x: number; z: number; rot: number; moving: boolean; at?: number; sit?: boolean; out?: OutsideAt }
   /** This person's character jumped (the interact key with nothing to act on in front of them): everyone sees it. */
   | { t: 'jump' }
-  /** Something said out loud to the other people in the office (not to employees). */
-  | { t: 'say'; text: string }
+  /**
+   * Something said out loud in the office. `near`: the employees this window draws near the person, away from their
+   * desks — they hear it too and answer in the chat (docs/OFFICE-CHAT.md).
+   */
+  | { t: 'say'; text: string; near?: string[] }
+  /** This window draws two employees on a break standing to talk: let them talk in the chat (docs/OFFICE-CHAT.md). */
+  | { t: 'breakChat'; a: string; b: string }
   /**
    * Cracking the whip: at an employee, or at another person standing next to one (`personId`: their window).
    * Everyone in the office sees it. At an employee who is waiting for a permission it also approves that request —
@@ -490,6 +495,8 @@ export interface ChatFrom {
   name: string;
   role: Me['role'];
   hue?: number;
+  /** An employee said it (docs/OFFICE-CHAT.md): which one. `id` is then `employee:<id>`. */
+  employeeId?: string;
 }
 
 export type ServerToClient =
@@ -504,7 +511,7 @@ export type ServerToClient =
   | { t: 'radio'; radio: RadioNow | null }
   /** The colleagues remembered in the office (docs/MEMORIAL.md): told to everyone when they come in and when it changes. */
   | { t: 'memorials'; memorials: Memorial[] }
-  | { t: 'said'; from: ChatFrom; text: string; ts: string }
+  | { t: 'said'; from: ChatFrom; text: string; ts: string; /** Employees who heard it and will answer (docs/OFFICE-CHAT.md). */ heard?: string[] }
   /** What was said in the office lately, for someone who has just walked in. */
   | { t: 'chat.history'; lines: Array<{ from: ChatFrom; text: string; ts: string; emote?: boolean }> }
   /**

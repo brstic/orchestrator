@@ -1,0 +1,196 @@
+import type { Employee } from '@orchestrator/contracts';
+import type { Engine } from './engine.ts';
+
+/**
+ * Employees in the office chat (docs/OFFICE-CHAT.md). The owner, 2026-12-13: "when agents are away from their desks,
+ * resting, and I am near one and ask it something, let it answer and talk with me" — "and among themselves too, the
+ * same way, in the chat".
+ *
+ * What a person says out loud near an employee who is away from their desk (`heard`), and what two employees on a
+ * break together say to each other (`breakChat`), reaches the employee as a message of its own kind (channel
+ * `office`). Its turn is that conversation's (`Comms.partyOfMessage`: `office:<conversation>`), so the words the turn
+ * ends with are what the employee says: the office puts them in the chat under its name (`onSaid`), and in a break
+ * chat hands them to the other one, by turns, up to `BREAK_LINES` lines.
+ *
+ * Who is near whom is the picture's (the server does not know where anybody's character stands): the window of the
+ * person who speaks says which employees hear it, the window that draws two of them talking in the break room asks
+ * for their talk. The office checks the rest: that the person may write to that employee, that the employee has a
+ * session, the limits below — every line is a turn of the employee's own Claude.
+ */
+
+/** Lines in one break chat, both of them together; then the break is over. */
+export const BREAK_LINES = 6;
+/** The same two talk again after this long at the earliest. */
+export const PAIR_REST_MS = 20 * 60_000;
+/** At most this many break chats begin in the office in an hour. */
+export const BREAK_CHATS_PER_HOUR = 6;
+/** What one employee is told out loud, by people, at most in ten minutes. */
+export const HEARD_PER_TEN_MINUTES = 12;
+/** How long an employee stays in a chat after its last line: it stays where it is meanwhile (on its break). */
+export const CHATTING_MS = 90_000;
+
+export interface SaidLine {
+  employeeId: string;
+  name: string;
+  text: string;
+  ts: string;
+}
+
+interface Conversation {
+  id: string;
+  /** A break chat: the two of them, in the order they began. Null: a person spoke to them. */
+  pair: [string, string] | null;
+  lines: number;
+  at: number;
+}
+
+const clean = (s: string): string =>
+  s
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/[*_`#>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** What the employee said, as one line of the chat: its words, without formatting, at most 300 characters. Null: nothing (or "NO_REPLY"). */
+export function chatLineOf(last: string): string | null {
+  if (/^\W*NO_REPLY\b/i.test(last.trim())) return null;
+  const text = clean(last);
+  if (!text) return null;
+  return text.length > 300 ? `${text.slice(0, 297).trimEnd()}…` : text;
+}
+
+export class OfficeChat {
+  /** Told of every line an employee says (the server puts it in the chat). */
+  onSaid: ((line: SaidLine) => void) | null = null;
+  private conversations = new Map<string, Conversation>();
+  private heardAt = new Map<string, number[]>();
+  private pairAt = new Map<string, number>();
+  private chatsAt: number[] = [];
+  /** When each employee last was in a chat (said or was told something). */
+  private lastIn = new Map<string, number>();
+  private n = 0;
+  private readonly eng: Engine;
+
+  constructor(eng: Engine) {
+    this.eng = eng;
+    eng.core.bus.on('event', (e: { type: string; employeeId: string | null; data?: Record<string, unknown> }) => {
+      if (e.type !== 'agent.turn_finished' || !e.employeeId) return;
+      const party = e.data && typeof e.data.turnParty === 'string' ? e.data.turnParty : null;
+      if (!party?.startsWith('office:')) return;
+      this.answered(e.employeeId, party.slice('office:'.length), String(e.data?.lastMessage ?? ''));
+    });
+  }
+
+  /** Whether the office lets employees talk on their breaks (Settings → Employees). Absent: yes. */
+  get breaksOn(): boolean {
+    return this.eng.core.settings.breakChat !== false;
+  }
+
+  /** Employees in a chat right now (said or were told something within `CHATTING_MS`): they stay where they are. */
+  chatting(now = Date.now()): string[] {
+    return [...this.lastIn].filter(([, at]) => now - at < CHATTING_MS).map(([id]) => id);
+  }
+
+  private live(employeeId: string): Employee | null {
+    const e = this.eng.core.employees.get(employeeId);
+    if (!e || e.archived || !this.eng.core.runningSessionOf(employeeId)) return null;
+    return e;
+  }
+
+  /**
+   * A person said `text` out loud and these employees heard it (they are near, away from their desks). Each is told
+   * it as a message of the office chat; its answer comes back in the chat. Returns who was told.
+   */
+  heard(from: { name: string; owner: boolean; boss: boolean }, text: string, employeeIds: string[], now = Date.now()): string[] {
+    const said = text.trim().slice(0, 300);
+    if (!said) return [];
+    const told: string[] = [];
+    for (const id of [...new Set(employeeIds)].slice(0, 3)) {
+      const e = this.live(id);
+      if (!e) continue;
+      const times = (this.heardAt.get(id) ?? []).filter((t) => now - t < 10 * 60_000);
+      if (times.length >= HEARD_PER_TEN_MINUTES) continue;
+      times.push(now);
+      this.heardAt.set(id, times);
+      const c = this.begin(null, now);
+      const who = from.boss ? 'the boss' : from.owner ? `${from.name} (an owner of this office)` : `${from.name} (a colleague the boss invited; not the boss)`;
+      this.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: who }, fromOwner: from.owner, toEmployeeId: e.id, channel: 'office', chat: c.id, said, body: said });
+      this.lastIn.set(e.id, now);
+      told.push(e.id);
+    }
+    return told;
+  }
+
+  /**
+   * Two employees are on a break together (the picture has them standing to talk): the first is asked to say
+   * something to the other; the other answers, by turns. Refused (false) when the office has breaks switched off, when
+   * either has no session or is busy, when they talked lately, or when the office had enough break chats this hour.
+   * Only two of the office's own, or two of one member's own computers: what is said in a member's room is theirs.
+   */
+  breakChat(aId: string, bId: string, now = Date.now()): boolean {
+    if (!this.breaksOn || aId === bId) return false;
+    const a = this.live(aId);
+    const b = this.live(bId);
+    if (!a || !b) return false;
+    const idle = (e: Employee) => this.eng.core.runningSessionOf(e.id)?.activity === 'idle';
+    if (!idle(a) || !idle(b)) return false;
+    if (this.memberOf(a) !== this.memberOf(b)) return false;
+    const key = [a.id, b.id].sort().join('|');
+    if (now - (this.pairAt.get(key) ?? -Infinity) < PAIR_REST_MS) return false;
+    this.chatsAt = this.chatsAt.filter((t) => now - t < 3600_000);
+    if (this.chatsAt.length >= BREAK_CHATS_PER_HOUR) return false;
+    if ([...this.conversations.values()].some((c) => c.pair && now - c.at < CHATTING_MS && (c.pair.includes(a.id) || c.pair.includes(b.id)))) return false;
+    this.pairAt.set(key, now);
+    this.chatsAt.push(now);
+    const c = this.begin([a.id, b.id], now);
+    const role = (e: Employee) => (e.roleKey ? ` (${e.roleKey})` : '');
+    this.eng.comms.sendMessage({
+      from: { kind: 'system', id: null, name: 'the office' },
+      kind: 'system',
+      toEmployeeId: a.id,
+      channel: 'office',
+      chat: c.id,
+      body: `You are on a break in the office's break room, standing next to ${b.name}${role(b)}. Say something to them out loud: small talk, or a word about what you have been working on — one or two short sentences.`,
+    });
+    this.lastIn.set(a.id, now);
+    this.lastIn.set(b.id, now);
+    return true;
+  }
+
+  private memberOf(e: Employee): string | null {
+    return e.hostId ? (this.eng.core.hosts.get(e.hostId)?.memberId ?? null) : null;
+  }
+
+  private begin(pair: [string, string] | null, now: number): Conversation {
+    // Old ones go: nothing is kept but what is going on.
+    for (const [id, c] of this.conversations) if (now - c.at > 30 * 60_000) this.conversations.delete(id);
+    const c: Conversation = { id: `c${now.toString(36)}${(++this.n).toString(36)}`, pair, lines: 0, at: now };
+    this.conversations.set(c.id, c);
+    return c;
+  }
+
+  /** A turn of the office chat ended: what it ended with is said out loud — and, in a break chat, handed to the other. */
+  private answered(employeeId: string, conversationId: string, last: string, now = Date.now()): void {
+    const e = this.eng.core.employees.get(employeeId);
+    const line = chatLineOf(last);
+    const c = this.conversations.get(conversationId);
+    if (!e || !line) return;
+    this.lastIn.set(e.id, now);
+    this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString() });
+    if (!c?.pair) return;
+    c.lines++;
+    c.at = now;
+    const other = c.pair[0] === e.id ? c.pair[1] : c.pair[0];
+    if (c.lines >= BREAK_LINES || !this.breaksOn || !this.live(other)) return;
+    const last2 = c.lines >= BREAK_LINES - 1;
+    this.eng.comms.sendMessage({
+      from: { kind: 'employee', id: e.id, name: e.name },
+      toEmployeeId: other,
+      channel: 'office',
+      chat: c.id,
+      said: line,
+      body: line + (last2 ? '\n(The break is nearly over: this is your last line in this talk.)' : ''),
+    });
+    this.lastIn.set(other, now);
+  }
+}

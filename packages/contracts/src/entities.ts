@@ -1150,10 +1150,11 @@ export interface Message {
   /** What the person wrote, without the lines about files the office added for the employee. Absent: `body` is it. */
   said?: string;
   /**
-   * Where it was written, when not in the office's own window: the employee's Telegram bot (`docs/TELEGRAM.md`), or the
-   * Rent portal, by a client who rents them (`docs/RENT.md`; `clientId` says which).
+   * Where it was written, when not in the office's own window: the employee's Telegram bot (`docs/TELEGRAM.md`), the
+   * Rent portal, by a client who rents them (`docs/RENT.md`; `clientId` says which), or out loud in the office, near them
+   * (`docs/OFFICE-CHAT.md`; `chat` is the conversation).
    */
-  channel?: 'telegram' | 'rent';
+  channel?: 'telegram' | 'rent' | 'office';
   /** The language the person wrote in (`chatLanguage`), when it is not English: the employee is told to answer in it. */
   lang?: ChatLang;
   /** The client who wrote it on the Rent portal. */
@@ -2234,6 +2235,12 @@ export interface OwnerSettings {
    * accept in the office.
    */
   acceptStartPrompts?: boolean;
+  /**
+   * Employees on a break together talk to each other in the office chat, each line a turn of their own Claude
+   * (`docs/OFFICE-CHAT.md`, the owner of 2026-12-13). Absent or true: on (within its limits). False: they do not.
+   * (What a person says near an employee is answered either way.)
+   */
+  breakChat?: boolean;
   /**
    * A Project Manager gives the boss's verdict on work it put on the board, and hands it to the boss when unsure
    * (`Task.approverId`). Absent or true: on. False: every such verdict is the boss's, as before.

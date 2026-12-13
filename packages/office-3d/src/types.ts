@@ -48,6 +48,10 @@ export interface PersonView {
    * goes, and when it is done they carry the box to their new place. `failed`: it did not happen (nothing is shown).
    */
   moving?: { percent: number; phase: 'packing' | 'sending' | 'unpacking' | 'failed' } | null;
+  /** What they said out loud in the office chat lately (docs/OFFICE-CHAT.md): shown over their head for a while. */
+  says?: { text: string; at: number } | null;
+  /** In a conversation of the office chat right now: they stay on their break while it goes on. */
+  chatting?: boolean;
 }
 
 /** What is written on the meeting-room whiteboard: the meeting that is running, or the last decision. */

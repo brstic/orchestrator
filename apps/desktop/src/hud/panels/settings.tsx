@@ -955,6 +955,10 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     Off: the whip is only for show. On: cracking it at an employee who is waiting for a permission approves that request — for whoever may decide it anyway, and on the record as theirs, like an approval from the Inbox.
                     It approves whatever they asked: look at the request first.
                   </Toggle>
+                  <Toggle checked={settings.breakChat !== false} onChange={(breakChat) => void save({ breakChat })} title="Employees talk on their breaks">
+                    Two employees on a break together in the break room talk to each other in the office chat — a few lines, by turns. <b>Every line is a turn of that employee's own Claude</b>, so it uses their Claude usage: at most six
+                    lines a talk, the same two not again within twenty minutes, at most six talks an hour in the office. Off: they only seem to talk. What you say near an employee away from their desk is answered either way.
+                  </Toggle>
                   <div className="set-group-head">
                     <Glyph name="bolt" size={15} />
                     <span className="set-group-title">What they work with</span>

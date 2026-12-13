@@ -37,3 +37,15 @@ test('two on a break do talk sometimes, and everybody moves on to something else
   assert.ok(talked >= 10 && talked < 30, `talked in ${talked} of 30 turns`);
   assert.ok(seen.size >= 4, `a did ${[...seen].join(', ')}`);
 });
+
+test('two who really talk in the office chat stand at the places to talk, whatever the clock says (docs/OFFICE-CHAT.md)', () => {
+  const chat = places.map((p, i) => (p.act === 'chat' ? i : -1)).filter((i) => i >= 0);
+  for (let k = 0; k < 40; k++) {
+    const plan = breakPlan(['a', 'b', 'c', 'd'], places, k * 7_919 * 13, ['d', 'b']);
+    assert.deepEqual([plan.get('b'), plan.get('d')].sort(), [...chat].sort());
+    const at = [...plan.values()].filter((i) => i >= 0);
+    assert.equal(new Set(at).size, at.length, 'nobody shares a place');
+  }
+  // One of them not on the break: the clock decides, as before.
+  assert.deepEqual(breakPlan(['a', 'b', 'c'], places, 5, ['b', 'z']), breakPlan(['a', 'b', 'c'], places, 5));
+});

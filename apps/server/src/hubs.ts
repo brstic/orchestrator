@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { eventFor, mayCall, mayDrive, mayReadMessage, mayReadQuestion, mayReadRoutine, maySee, shownTo, stateFor } from './access.ts';
 import { VOICE_FRAMES_PER_SECOND, hears, validFrame } from './voice.ts';
-import type { AgentRequest, AgentRpc, AgentToServer, ClientToServer, EntityKind, KnockView, Memorial, Notification, OrchestratorEvent, OutsideAt, PersonPresence, RadioNow, ServerToAgent, ServerToClient } from '@orchestrator/contracts';
+import type { AgentRequest, AgentRpc, AgentToServer, ClientToServer, EntityKind, KnockView, Memorial, Message, Notification, OrchestratorEvent, OutsideAt, PersonPresence, RadioNow, ServerToAgent, ServerToClient } from '@orchestrator/contracts';
 import type { Characters } from './characters.ts';
 import { hueOf, type Who } from './guests.ts';
 import { AUTONOMY_LEVELS, PROTOCOL_VERSION, ROLE_CATALOGUE, apart, cleanOutside, isAutonomyLevel, isEmote, matchRole, notificationFor, nowIso, roleByKey } from '@orchestrator/contracts';
@@ -381,6 +381,17 @@ export class ClientHub {
     this.engine = engine;
     engine.core.bus.on('entity', (kind: EntityKind, op: 'upsert' | 'remove', data: unknown) => this.broadcast({ t: 'entity', kind, op, data }));
     engine.core.bus.on('event', (event: OrchestratorEvent) => this.broadcast({ t: 'event', event }));
+    // What an employee says in the office chat (docs/OFFICE-CHAT.md): heard by whoever may read what is said to it.
+    engine.officeChat.onSaid = (l) => {
+      const line = { from: { id: `employee:${l.employeeId}`, name: l.name, role: 'colleague' as const, hue: hueOf(l.employeeId), employeeId: l.employeeId }, text: l.text, ts: l.ts };
+      this.remember(line);
+      for (const c of this.clients.values()) if (this.hearsEmployee(c.who, l.employeeId)) this.send(c.id, { t: 'said', ...line });
+    };
+  }
+
+  /** Whether this person hears what that employee says out loud: whoever may read a message to it (a member's own: that member and the owners). */
+  private hearsEmployee(who: Who, employeeId: string): boolean {
+    return mayReadMessage(this.engine, who, { toEmployeeId: employeeId, from: { kind: 'owner', id: null, name: '' } } as Message);
   }
 
   get size(): number {
@@ -553,7 +564,7 @@ export class ClientHub {
   }
 
   /** The last things said in the office (kept in memory only): shown to whoever walks in. */
-  private recent: Array<{ from: { id: string; name: string; role: Who['role']; hue: number }; text: string; ts: string; emote?: boolean }> = [];
+  private recent: Array<{ from: { id: string; name: string; role: Who['role']; hue: number; employeeId?: string }; text: string; ts: string; emote?: boolean }> = [];
   private remember(line: (typeof this.recent)[number]): void {
     this.recent.push(line);
     if (this.recent.length > 40) this.recent.shift();
@@ -622,7 +633,7 @@ export class ClientHub {
     // What was said in the last hour, so the chat is not empty for someone who has just walked in — someone who works
     // here: a visitor hears what is said while they are in, not what was said before they came (the owner, 2026-11-27).
     const since = Date.now() - 3600_000;
-    const lines = who.role === 'visitor' ? [] : this.recent.filter((l) => Date.parse(l.ts) > since);
+    const lines = who.role === 'visitor' ? [] : this.recent.filter((l) => Date.parse(l.ts) > since && (!l.from.employeeId || this.hearsEmployee(who, l.from.employeeId)));
     if (lines.length) this.send(id, { t: 'chat.history', lines });
     if (this.atDoor.length && this.answers(conn)) this.send(id, { t: 'knocks', knocks: this.atDoor });
     // Always said, also when it is off: a window that comes back after the office restarted must not go on playing.
@@ -662,9 +673,20 @@ export class ClientHub {
             conn.said = conn.said.filter((t) => now - t < 10_000);
             if (!text || conn.said.length >= 8) break;
             conn.said.push(now);
+            // Employees this person is standing near, away from their desks, hear it too — those the person may write to
+            // (a visitor makes nobody talk: every answer is a turn of the employee's Claude).
+            const near = Array.isArray(msg.near) && who.role !== 'visitor' ? msg.near.filter((e): e is string => typeof e === 'string' && mayCall(this.engine, who, 'POST', `/employees/${encodeURIComponent(e)}/message`, {}).ok) : [];
+            const heard = near.length ? this.engine.officeChat.heard({ name: who.name, owner: who.kind === 'owner', boss: who.id === 'owner' }, text, near, now) : [];
             const line = { from: { id, name: who.name, role: who.role, hue: hueOf(who.id) }, text, ts: new Date(now).toISOString() };
             this.remember(line);
-            this.broadcast({ t: 'said', ...line });
+            this.broadcast({ t: 'said', ...line, ...(heard.length ? { heard } : {}) });
+            break;
+          }
+          case 'breakChat': {
+            // Two employees this window draws talking on a break: only for those who may write to both (office-chat.ts says the rest).
+            if (who.role === 'visitor' || typeof msg.a !== 'string' || typeof msg.b !== 'string') break;
+            const may = (e: string) => mayCall(this.engine, who, 'POST', `/employees/${encodeURIComponent(e)}/message`, {}).ok;
+            if (may(msg.a) && may(msg.b)) this.engine.officeChat.breakChat(msg.a, msg.b);
             break;
           }
           case 'whip': {

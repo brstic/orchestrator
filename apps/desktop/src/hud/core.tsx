@@ -8,6 +8,8 @@ import { usePrefs } from '../lib/prefs.ts';
 import { Menu, type MenuItem } from './menu.tsx';
 import { GROUPS, LABEL } from '../lib/menu.ts';
 import { RadioPillButtons } from './radio-bits.tsx';
+import { employeesAwayNear } from '@orchestrator/office-3d';
+import { myPlace } from './people-acts.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId } from '../lib/store.ts';
 import { may, memberOfEmployee, whyNot } from '../lib/access.ts';
 import { needsYou } from '../lib/attention.ts';
@@ -534,7 +536,7 @@ export function ChatBox({ open, onOpen, onClose, quiet, tab = true }: { open: bo
   return (
     <div className={`chatbox${held || fresh ? ' awake' : ''}${held ? ' held' : ''}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <div ref={log} className="chatbox-log" role="log" aria-label="Office chat">
-        {chat.length === 0 && <div className="chat-line chat-system">Nothing said yet. What you say here is heard by the people in the office, not by the employees.</div>}
+        {chat.length === 0 && <div className="chat-line chat-system">Nothing said yet. What you say here is heard by the people in the office — and by employees standing near you away from their desks, who answer.</div>}
         {chat.map((c) => (
           <div key={c.id} className={`chat-line${c.emote ? ' chat-emote' : ''}`}>
             <span className="chat-time">[{new Date(c.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}]</span>{' '}
@@ -559,7 +561,9 @@ export function ChatBox({ open, onOpen, onClose, quiet, tab = true }: { open: bo
             className="chatbox-form"
             onSubmit={(ev) => {
               ev.preventDefault();
-              useOffice.getState().say(text);
+              // Employees near me, away from their desks, hear it too and answer (docs/OFFICE-CHAT.md).
+              const me = myPlace();
+              useOffice.getState().say(text, employeesAwayNear(me.x, me.z));
               setText('');
               onClose();
             }}

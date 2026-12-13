@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { surroundingsOf, unlockedUpgrades, type OutsideAt } from '@orchestrator/contracts';
 import { defaultLook, OfficeScene, ownerOutside, ownerPosition, paceView } from '@orchestrator/office-3d';
 import { PeopleActs, myPlace, personInReach } from './hud/people-acts.tsx';
@@ -320,6 +320,8 @@ export function App() {
   }, [prefs.keybindings]);
 
   const unlocked = useMemo(() => unlockedUpgrades(s.milestones), [s.milestones]);
+  // Two employees standing to talk on a break: the office decides whether they really talk (docs/OFFICE-CHAT.md).
+  const breakPair = useCallback((a: string, b: string) => connection.send({ t: 'breakChat', a, b }), []);
   // The office as it is drawn: the stored layout plus a room for each member whose own computer is connected.
   const office = useMemo(() => officeWithRooms(s, unlocked), [s.layout, s.hosts, s.employees, unlocked]); // eslint-disable-line react-hooks/exhaustive-deps
   // The My room panel tells a member when the shared floor had no place left for their room.
@@ -327,7 +329,7 @@ export function App() {
   useEffect(() => {
     useOffice.setState({ roomless: roomless ? roomless.split(',') : [] });
   }, [roomless]);
-  const people = useMemo(() => personViews(s, office), [s.employees, s.sessions, s.tasks, s.questions, s.meetings, s.projects, s.filter, s.control, office]); // eslint-disable-line react-hooks/exhaustive-deps
+  const people = useMemo(() => personViews(s, office), [s.employees, s.sessions, s.tasks, s.questions, s.meetings, s.projects, s.filter, s.control, s.chat, office]); // eslint-disable-line react-hooks/exhaustive-deps
   const walks = useMemo(() => walkRequests(s, Date.now()), [s.events, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Members' team leads have no desk: they walk, each among its own team.
   const leadsNow = leadViews(s, office, Date.now());
@@ -423,6 +425,7 @@ export function App() {
     <div className="app">
       <div className="scene">
         <OfficeScene
+          onBreakPair={s.me?.role === 'visitor' ? undefined : breakPair}
           selfLook={selfLook}
           layout={office?.layout ?? s.layout}
           unlocked={unlocked}

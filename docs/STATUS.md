@@ -4,6 +4,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Employees in the office chat** (2026-12-13, `OFFICE-CHAT.md`): answer what is said near them away from their desks; two on a break talk by turns (≤ 6 lines, limits, a switch in Settings → Employees). Unit tests (orchestration 5, break room, `chatOf`) and `tests/e2e/78-office-chat.test.ts` pass with the scripted Claude. Not seen in a window with a real pair on a break, not run with the real `claude`.
+
 **Member rooms: a wing when the walls are full** (2026-12-13, DECISIONS): a member who came after the walls' places got no room; now the last place opens into a corridor and the wing beyond takes everyone. `member-rooms.test.ts` 17/17 (nobody without a room up to 14 members, nothing overlaps, every seat reached); the live office's layout computed offline (all four rooms, every seat reachable); looked at in a development office with six members. The member who held the last place on the walls moves into the wing.
 
 **Windows sets up WSL by itself** (2026-12-11, `DOWNLOADS.md` "Windows: what the app sets up"): Node.js + static tmux carried in the zip and copied into WSL, Claude Code installed by its official installer, a **Set up WSL** button when WSL2 is missing. `wsl-host.test.ts` 6/6; real tools and installer checked in a bare Ubuntu 24.04 container. Never run on a Windows PC.

@@ -319,6 +319,10 @@ export const ROUTINE_GUIDE = [
 ].join(' ');
 
 /** How a reply to a message from Telegram is to be written: it is sent there as a chat message. */
+/** How an answer in the office chat is to be written: it is said out loud, in the chat (office-chat.ts). */
+export const OFFICE_REPLY =
+  '(This is the office chat: the words you end this turn with are said out loud — heard by whoever is near and shown in the chat under your name. One to three short sentences, as people talk: no lists, no headings, no file paths. Nothing to say: end with NO_REPLY. If you are asked to do something, you may — then say in a sentence what you did.)';
+
 export const TELEGRAM_REPLY = '(Your reply is sent back to Telegram as a chat message: plain and short, as people write there — no tables or headings. Messages without "On Telegram" come from the office, as usual.)';
 
 export function messagePrompt(msg: Message, collab: CollabRequest | undefined): string {
@@ -333,6 +337,11 @@ function messageText(msg: Message, collab: CollabRequest | undefined): string {
   const from = msg.from.kind === 'owner' ? (/^the boss$/i.test(msg.from.name) || !msg.from.name ? 'the boss' : msg.from.name) : msg.from.name;
   // From a client on the Rent portal: the text says who writes and how to answer them (rent.ts).
   if (msg.channel === 'rent') return `${correlationMarker('MSG', msg.id)} ${msg.body}`;
+  // Out loud in the office, near them (office-chat.ts): a person, a colleague on the same break, or the office asking them to talk.
+  if (msg.channel === 'office') {
+    const said = msg.kind === 'system' ? msg.body : msg.from.kind === 'employee' ? `On your break, ${from} says to you out loud: "${msg.body}"` : `Out loud in the office, ${from} says to you (you are away from your desk, near them): "${msg.body}"`;
+    return `${correlationMarker('MSG', msg.id)} ${said}\n${OFFICE_REPLY}`;
+  }
   // From Telegram: a group's text says where it is and how to answer; a private chat is said to be one.
   if (msg.channel === 'telegram') return msg.chat ? `${correlationMarker('MSG', msg.id)} ${msg.body}` : `${correlationMarker('MSG', msg.id)} On Telegram, ${from} writes: ${msg.body}\n${TELEGRAM_REPLY}`;
   if (collab && msg.kind === 'collab_request') {

@@ -45,13 +45,21 @@ function hash(s: string): number {
  * each turn they want the places in an order of their own, and take the first free one. The two places to talk are
  * taken together by two people or not at all — nobody talks to the air. Returns place index per person (or -1).
  */
-export function breakPlan(who: string[], places: BreakPlace[], now: number): Map<string, number> {
+export function breakPlan(who: string[], places: BreakPlace[], now: number, talking: string[] = []): Map<string, number> {
   const out = new Map<string, number>();
   const taken = new Set<number>();
   const chat = places.map((p, i) => (p.act === 'chat' ? i : -1)).filter((i) => i >= 0);
+  // Two who are really talking in the office chat (docs/OFFICE-CHAT.md) stand at the places to talk, whatever the clock says.
+  const really = talking.filter((id) => who.includes(id)).sort();
+  if (really.length >= 2 && chat.length === 2) {
+    out.set(really[0]!, chat[0]!);
+    out.set(really[1]!, chat[1]!);
+    taken.add(chat[0]!);
+    taken.add(chat[1]!);
+  }
   // Two of them talk when at least two are there and it is their turn to, by the clock: a talk lasts a turn too.
   const turn = Math.floor(now / BREAK_TURN_MS);
-  if (who.length >= 2 && chat.length === 2) {
+  if (!taken.size && who.length >= 2 && chat.length === 2) {
     const ranked = [...who].sort((a, b) => ((hash(a) + turn * 977) % 1009) - ((hash(b) + turn * 977) % 1009));
     // (Not in every turn: about two turns of three.)
     if ((hash(ranked[0]!) + turn) % 3 !== 0) {

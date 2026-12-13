@@ -159,7 +159,8 @@ export interface OfficeState {
   /** What people said to each other, most recent last. */
   /** `at` is when the line arrived at this computer (0: it was said before this window came in). */
   /** What people said (and did: `emote` lines read "<name> cracks the whip at …"), oldest first. */
-  chat: Array<{ id: string; fromId: string; name: string; role: Me['role']; text: string; ts: string; emote?: boolean; hue?: number; at: number }>;
+  /** `employeeId`: an employee said it; `heard`: employees who heard it and will answer (docs/OFFICE-CHAT.md). `at`: when this window heard it (0: from before it came in). */
+  chat: Array<{ id: string; fromId: string; name: string; role: Me['role']; text: string; ts: string; emote?: boolean; hue?: number; at: number; employeeId?: string; heard?: string[] }>;
   /**
    * My own conversations with employees (this computer's, kept across a reload): whom I have told or asked
    * something and not heard back from yet, and whose answer is waiting for me to read. Only what I said
@@ -211,7 +212,8 @@ export interface OfficeState {
   micOpen: boolean;
   micOff: boolean;
   speaking: Record<string, true>;
-  say: (text: string) => void;
+  /** Say something out loud; `near`: employees away from their desks near me, who hear it too (docs/OFFICE-CHAT.md). */
+  say: (text: string, near?: string[]) => void;
   /** The employee the owner is carrying to another desk (walk to a desk and press the interact key), or null. */
   movingEmployeeId: string | null;
   setMoving: (employeeId: string | null) => void;
@@ -475,9 +477,9 @@ export const useOffice = create<OfficeState>((set, get) => ({
     set({ replies });
     saveWaiting();
   },
-  say: (text) => {
+  say: (text, near) => {
     const t = text.trim();
-    if (t) connection.send({ t: 'say', text: t.slice(0, 300) });
+    if (t) connection.send({ t: 'say', text: t.slice(0, 300), ...(near?.length ? { near: near.slice(0, 3) } : {}) });
   },
   movingEmployeeId: null,
   setMoving: (employeeId) => set({ movingEmployeeId: employeeId }),
@@ -726,7 +728,7 @@ function handle(msg: ServerToClient): void {
       break;
     case 'chat.history':
       // What was said before this window walked in (only if nothing has been heard here yet).
-      if (!useOffice.getState().chat.length) useOffice.setState({ chat: msg.lines.map((l, i) => ({ id: `h-${l.ts}-${i}`, fromId: l.from.id, name: l.from.name, role: l.from.role, hue: l.from.hue, text: l.text, ts: l.ts, emote: l.emote, at: 0 })) });
+      if (!useOffice.getState().chat.length) useOffice.setState({ chat: msg.lines.map((l, i) => ({ id: `h-${l.ts}-${i}`, fromId: l.from.id, name: l.from.name, role: l.from.role, hue: l.from.hue, text: l.text, ts: l.ts, emote: l.emote, at: 0, ...(l.from.employeeId ? { employeeId: l.from.employeeId } : {}) })) });
       break;
     case 'whipped': {
       const st = useOffice.getState();
@@ -785,7 +787,7 @@ function handle(msg: ServerToClient): void {
       heardEnd(msg.from);
       break;
     case 'said':
-      useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), { id: `${msg.ts}-${msg.from.id}-${s.chat.length}`, fromId: msg.from.id, name: msg.from.name, role: msg.from.role, hue: msg.from.hue, text: msg.text, ts: msg.ts, at: Date.now() }] }));
+      useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), { id: `${msg.ts}-${msg.from.id}-${s.chat.length}`, fromId: msg.from.id, name: msg.from.name, role: msg.from.role, hue: msg.from.hue, text: msg.text, ts: msg.ts, at: Date.now(), ...(msg.from.employeeId ? { employeeId: msg.from.employeeId } : {}), ...(msg.heard?.length ? { heard: msg.heard } : {}) }] }));
       break;
     case 'entity': {
       const key = KIND_TO_KEY[msg.kind];

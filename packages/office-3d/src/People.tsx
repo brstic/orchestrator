@@ -9,6 +9,28 @@ import type { PersonView, WalkRequest } from './types.ts';
 import { deskSeat, type World } from './world.ts';
 import { MoveBox, PACKED, Thing } from './MoveBox.tsx';
 import { CHAT_WORDS, breakPlan, markInUse, type BreakAct } from './break-room.ts';
+
+/** How long what an employee said in the office chat stays over their head. */
+const SAYS_MS = 9000;
+/** Where they are right now: the places People gave them and where they stand (for `employeesAwayNear`). */
+const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string> } = { positions: null, places: new Map() };
+/** Places away from a desk where somebody passing by may talk to an employee (docs/OFFICE-CHAT.md). */
+const AWAY = new Set(['break', 'lobby']);
+
+/**
+ * The employees within `reach` metres of (x, z) who are away from their desks — on a break, or with no desk — nearest
+ * first: they hear what is said there (docs/OFFICE-CHAT.md).
+ */
+export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
+  const at = awayNow.positions;
+  if (!at) return [];
+  return [...awayNow.places]
+    .filter(([id, place]) => AWAY.has(place) && at.has(id))
+    .map(([id]) => ({ id, d: Math.hypot(at.get(id)!.x - x, at.get(id)!.z - z) }))
+    .filter((p) => p.d <= reach)
+    .sort((a, b) => a.d - b.d)
+    .map((p) => p.id);
+}
 import { coffeeAt, sipping } from './character/motion.ts';
 
 interface Dest {
@@ -361,9 +383,19 @@ const Person = memo(function Person({
       if (isFar !== far) setFar(isFar);
     }
     // In the break room: what they use is told so (the machine pours, the door opens), and talk goes by turns.
-    if (dest.place === 'break' && dest.act && r.arrived) {
+    // Said out loud in the office chat (docs/OFFICE-CHAT.md): their own words over their head for a while, wherever they are.
+    const real = v.says && Date.now() - v.says.at < SAYS_MS ? v.says.text : null;
+    if (real) {
+      if (real !== said) setSaid(real);
+      if (!speaking) setSpeaking(true);
+      if (dest.place === 'break' && dest.act && r.arrived) markInUse(dest.act);
+    } else if (dest.place === 'break' && dest.act && r.arrived) {
       markInUse(dest.act);
-      if (dest.act === 'chat') {
+      if (v.chatting) {
+        // Listening, or thinking of an answer: no made-up words in between real ones.
+        if (speaking) setSpeaking(false);
+        if (said) setSaid(null);
+      } else if (dest.act === 'chat') {
         const turn = Math.floor(_s.clock.elapsedTime / 3.6);
         const mine = Number(dest.key.split(':')[1] ?? 0) % 2 === turn % 2;
         if (mine !== speaking) setSpeaking(mine);
@@ -530,6 +562,7 @@ export function People({
   onSelect,
   onContext,
   positions,
+  onBreakPair,
 }: {
   people: PersonView[];
   /** Who the owner last cracked the whip at, and when (ms). A visual gag: nothing about their work changes. */
@@ -544,6 +577,8 @@ export function People({
   onSelect: (id: string) => void;
   onContext: (id: string, x: number, y: number) => void;
   positions: Map<string, THREE.Vector3>;
+  /** Two employees stand to talk in the break room (docs/OFFICE-CHAT.md). */
+  onBreakPair?: (a: string, b: string) => void;
 }) {
   // Re-evaluate idle time (for break-room visits) on a slow clock, not every frame.
   const [now, setNow] = useState(() => Date.now());
@@ -599,14 +634,22 @@ export function People({
     // (`breakPlan`: a place for something each, two of them talking together, on to something else every half minute).
     const onBreak = people
       .filter((v) => {
-        if (!v.live || v.activity !== 'idle' || !v.idleSince || !world.breakSpots.length || (v.moving && v.moving.phase !== 'failed')) return false;
+        if (!v.live || !world.breakSpots.length || (v.moving && v.moving.phase !== 'failed')) return false;
+        // In the middle of a conversation (they think about their answer): they stay where they are.
+        if (v.chatting && awayNow.places.get(v.id) === 'break') return true;
+        if (v.activity !== 'idle' || !v.idleSince) return false;
         if (walks.some((w) => w.fromId === v.id) || v.meetingSeat != null || v.atBoard) return false;
         const h = hash(v.id);
         return now - v.idleSince > 70_000 + (h % 60) * 1000 && h % 5 < 3;
       })
       .map((v) => v.id)
       .sort();
-    const plan = breakPlan(onBreak, world.breakSpots, now);
+    const plan = breakPlan(
+      onBreak,
+      world.breakSpots,
+      now,
+      people.filter((v) => v.chatting).map((v) => v.id),
+    );
     for (const v of people) {
       const desk = v.deskId ? desks.get(v.deskId) : undefined;
       const home: Dest = desk
@@ -665,7 +708,22 @@ export function People({
       return p ? { x: p.x, z: p.z } : null;
     };
     probe.boardSpots = world.boardSpots.map((s) => ({ x: s.x, z: s.z }));
+    awayNow.positions = positions;
+    awayNow.places = new Map([...dests].map(([id, d]) => [id, d.place]));
   }, [dests, positions, world]);
+
+  // Two standing to talk in the break room: the office is asked to let them really talk (it decides whether they may).
+  const asked = useRef(new Map<string, number>());
+  useEffect(() => {
+    if (!onBreakPair) return;
+    const pair = [...dests].filter(([, d]) => d.place === 'break' && d.act === 'chat').map(([id]) => id).sort();
+    if (pair.length !== 2) return;
+    const key = pair.join('|');
+    const t = Date.now();
+    if (t - (asked.current.get(key) ?? 0) < 5 * 60_000) return;
+    asked.current.set(key, t);
+    onBreakPair(pair[0]!, pair[1]!);
+  }, [dests, onBreakPair]);
 
   return (
     <group>

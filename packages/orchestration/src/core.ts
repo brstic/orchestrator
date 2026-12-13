@@ -455,6 +455,7 @@ export class Core {
       // A switch is on or off (anything that is not a plain "off" keeps the hold).
       ...(patch.unrestrictedAsksHighRisk === undefined ? {} : { unrestrictedAsksHighRisk: patch.unrestrictedAsksHighRisk !== false }),
       ...(patch.acceptStartPrompts === undefined ? {} : { acceptStartPrompts: patch.acceptStartPrompts !== false }),
+      ...(patch.breakChat === undefined ? {} : { breakChat: patch.breakChat !== false }),
       ...(patch.managersApprove === undefined ? {} : { managersApprove: patch.managersApprove !== false }),
       ...(patch.managersAsBoss === undefined ? {} : { managersAsBoss: patch.managersAsBoss === true }),
       // Only the kinds of risk there are, each once.

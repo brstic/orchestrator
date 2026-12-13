@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-13 — Employees talk in the office chat ([OFFICE-CHAT.md](OFFICE-CHAT.md))
+
+The owner: "when agents are away from their desks, resting, and I am near one and ask it something, let it answer" — "and among themselves too".
+- **The answer is the turn's last words, not a tool.** A message of the channel `office` makes the turn that conversation's (as Telegram and the Rent portal do), and what it ends with is said. Works for every runtime and for sessions started before this existed; a tool (`say_out_loud`) would have needed every session restarted to see it. Rejected for the same reason.
+- **Who is near is decided by the window that draws it**, checked by the server for who may make whom talk. The server knows people's positions, not employees'.
+- **Break talk is on by default, limited, and switchable**: the owner asked for it, but every line is the employee's own usage — six lines a talk, twenty minutes between the same two, six talks an hour, only two idle employees of the same scope (a member's room's words are theirs).
+
 ## 2026-12-13 — There is always a place for a member's room: the wing
 
 A fourth member joined an office whose walls had three places, and got no room (the owner: "make a system so there is always room for a new room"). Now, when there are more members than places on the walls, **the last place on the walls becomes the mouth of a corridor**: it runs straight out past the deepest room on that wall and ends in a corridor across, parallel to the building, and every member from that place on has a room off the far side of that corridor — the first opposite the stem, the rest taking turns to either side, as many as there are (`member-rooms.ts`, `wing`).

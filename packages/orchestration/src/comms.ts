@@ -1785,6 +1785,8 @@ export class Comms {
     if (!m) return null;
     if (m.channel === 'rent' && m.clientId) return `rent:${m.clientId}${m.visitorId ? `:${m.visitorId}` : ''}`;
     if (m.channel === 'telegram') return `telegram:${m.chat ? `group:${m.chat}` : `dm:${m.from.name}`}`;
+    // Said out loud in the office (office-chat.ts): the answer is said back there.
+    if (m.channel === 'office') return `office:${m.chat ?? ''}`;
     return null;
   }
 
