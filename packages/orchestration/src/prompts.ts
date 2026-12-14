@@ -158,7 +158,7 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
   lines.push(STYLE_GUIDE[employee.style] ?? '');
   // A lead's limits are the role's, not the autonomy level's (see below): it never edits files.
   // Where the owner switched the high-risk hold off for Unrestricted, nothing "still goes to the boss by itself".
-  if (employee.executionMode === 'codex_managed') lines.push('Use workspace tools to list, read and edit text files inside the selected working directory. Check the tools available to you before reporting a limitation. Shell commands, Git commands, browser and credential access are unavailable. Report any checks or commits you could not make.');
+  if (employee.executionMode === 'codex_managed') lines.push('Use workspace tools to list, read and edit text files inside the selected working directory, and their commit tool to commit the files you wrote (a local commit: name your own files, never anyone else\'s) before complete_task. Check the tools available to you before reporting a limitation. Shell commands, other Git commands, browser and credential access are unavailable. Report any checks you could not run.');
   else if (employee.roleKey !== 'lead') lines.push(employee.autonomy === 'unrestricted' && !heldHighRisk ? UNRESTRICTED_UNHELD : AUTONOMY_GUIDE[employee.autonomy]);
   if (project) lines.push(`Current project: ${project.name}${project.description ? ` — ${project.description}` : ''}.`);
   if (employee.instructions.trim()) lines.push(`Standing instructions from the boss:\n${employee.instructions.trim()}`);

@@ -7,7 +7,7 @@ Codex is a runtime for individual employees and team leads. Codex and Claude emp
 1. On the machine that will run the employee, install the Codex CLI and sign in as the host agent’s OS user. For a file-backed login, run `codex -c 'cli_auth_credentials_store="file"' login`.
 2. Restart the Orchestrator host agent. In **Machines**, confirm the selected host shows **Codex-managed workers**. If the agent can’t find Codex, set `codexBin` to its absolute path in the host agent’s `config.json` and restart again.
 3. Open **Team → Hire**, choose the machine and working folder, then select **More options → Runtime → Codex-managed**.
-4. Message the employee from the office. It can list, read, and edit text files in the selected workspace, subject to deny rules. Shell and Git commands are unavailable.
+4. Message the employee from the office. It can list, read, and edit text files in the selected workspace, subject to deny rules, and commit the files it wrote (its `commit` tool). Shell and other Git commands are unavailable.
 
 **If the first turn fails with `model_not_found`**, check [CLI and model compatibility](#cli-and-model-compatibility).
 
@@ -30,8 +30,34 @@ After changing the host agent’s `config.json`, restart the host agent, then st
 
 ## First release scope
 
-Codex can list, read and write text files in the selected folder or assigned task worktree through its workspace tools. Files are limited to 256 KiB and their parent directories must already exist. The tools reject paths outside the folder, hidden paths, likely credential names, linked paths and the office's own files on the machine. A project or employee deny rule for reading or editing disables the whole corresponding Codex tool, also where the rule names only some paths. A lead’s edit restrictions apply.
+Codex can list, read and write text files in the selected folder or assigned task worktree through its workspace tools, and **commit** them: `commit` (message, paths) makes a local commit of files it wrote itself through `write_file` — never the owner's or a colleague's — with git's hooks and file-system monitor off; nothing is pushed. That is how it finishes a task from the board: the office takes only committed work (`complete_task`). Without it a Codex worker did the work and could only ask the boss to commit (found in the first real run, 2026-12-14). Files are limited to 256 KiB and their parent directories must already exist. The tools reject paths outside the folder, hidden paths, likely credential names, linked paths and the office's own files on the machine. A project or employee deny rule for reading or editing disables the whole corresponding Codex tool, also where the rule names only some paths. A lead’s edit restrictions apply.
 
-The native Codex sandbox can write only to private scratch space. Shell, web search, browser and permission elevation are disabled. If Codex starts a command, a web search, an image from the disk or a file change outside its scratch space anyway (a Codex version that ignored one of these switches), the runner stops the worker at once and the office shows why ("session ended (it tried to run a command…)"). Git commits and commands need a separate workflow. The office’s existing task verification rules still apply. Set `codexModel` and optionally `codexEffort` in the host agent’s `config.json` to choose a model and effort available to that host’s account.
+The native Codex sandbox can write only to private scratch space. Shell, web search, browser and permission elevation are disabled. The office's own tools are set to approve (`mcp_servers.orchestrator.default_tools_approval_mode="approve"`): with approvals off Codex otherwise reviews each call by itself, and its review turned them away ("Automatic approval review rejected get_team…") — found in the first real run. If Codex starts a command, a web search, an image from the disk or a file change outside its scratch space anyway (a Codex version that ignored one of these switches), the runner stops the worker at once and the office shows why ("session ended (it tried to run a command…)"). Git commits and commands need a separate workflow. The office’s existing task verification rules still apply. Set `codexModel` and optionally `codexEffort` in the host agent’s `config.json` to choose a model and effort available to that host’s account.
 
-The installed Codex CLI was checked through App Server startup without model calls. Automated checks use a fake App Server (`tests/fixtures/fake-codex.mjs`) and validate turn acceptance, thread resumption, host isolation, office tool authentication, the workspace tools end to end, and the stop at a command (`tests/e2e/64-codex-runtime.test.ts`); the file tools and the stop have unit tests (`apps/host-agent/test/codex-files.test.ts`, `codex-runner.test.ts`). The office's own maintainers have not run a real Codex turn. See the [implementation plan](plans/CODEX-runtime.md).
+## Tried for real (2026-12-14)
+
+On the owner's Mac, with its ChatGPT login, `tests/real/codex.ts` (an office of its own, nothing of the live one) passes 9 of 9 with both Codex CLIs there: Homebrew's 0.155.1 and the one inside the ChatGPT app (0.174.0-alpha). It checks that a worker:
+
+- starts a thread and answers;
+- reads and writes files in its folder;
+- reaches the office's tools;
+- has no shell (it says so);
+- resumes the same thread after a stop and remembers;
+- finishes a task from the board: done in the folder, committed with its `commit` tool, verified by the office, DONE.
+
+Through the UI, in `scripts/dev-office.ts --codex <bin>`, Team → Hire → More options → Runtime → Codex-managed hired one. A message in the talk window was answered. Its session view showed the transcript (model, tool calls). A task given with Assign task ended DONE, with the commit under Changes.
+
+The packaged agent's workspace tools (`dist/orchestrator-agent.mjs codex-files`) were run under the app's Electron as Node too. Each run spends a few turns of the account's ChatGPT usage.
+
+```
+CODEX_BIN=/opt/homebrew/bin/codex node tests/real/codex.ts
+node scripts/dev-office.ts --codex /opt/homebrew/bin/codex   # the UI with a real Codex employee
+```
+
+Not tried for real:
+
+- a Codex worker on a member's own computer, or on the server (Linux);
+- a Codex team lead (`team_hire`);
+- the runner's stop at a command — a real Codex never tried one; it said it had no shell.
+
+Automated checks use a fake App Server (`tests/fixtures/fake-codex.mjs`) and validate turn acceptance, thread resumption, host isolation, office tool authentication, the workspace tools end to end, and the stop at a command (`tests/e2e/64-codex-runtime.test.ts`); the file tools and the stop have unit tests (`apps/host-agent/test/codex-files.test.ts`, `codex-runner.test.ts`). See the [implementation plan](plans/CODEX-runtime.md).

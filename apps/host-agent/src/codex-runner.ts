@@ -275,6 +275,10 @@ export async function runCodex(specPath: string): Promise<void> {
       `mcp_servers.orchestrator.url=${JSON.stringify(spec.mcp.url)}`,
       `mcp_servers.orchestrator.bearer_token_env_var="${TOKEN_ENV}"`,
       'mcp_servers.orchestrator.required=true',
+      // The office's tools are the employee's own, as `mcp__orchestrator` is allowed for a Claude worker: with approvals
+      // off Codex otherwise reviews each call by itself and turns them away ("Automatic approval review rejected …").
+      // What a call may do is the office's to decide, per employee, on the other side of the token.
+      'mcp_servers.orchestrator.default_tools_approval_mode="approve"',
       // These tools can read local files or secrets outside Codex's file boundary.
       'mcp_servers.orchestrator.disabled_tools=["attach_file","get_task_files","vault_read"]',
     );

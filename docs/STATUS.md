@@ -8,6 +8,8 @@ _Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUD
 
 **Room online with the app closed** (2026-12-13, `MY-ROOM-BACKGROUND.md`): asked on leaving; a background process until the app takes it back. Tested with a stand-in; the real handover not watched yet; not on Windows.
 
+**Codex (ChatGPT) workers work end to end** (2026-12-14, `CODEX.md` "Tried for real"): first real runs on the owner's Mac found two faults, both fixed — the office's tools refused by Codex's automatic review, and no way to commit (new `commit` workspace tool), so a task could never be finished. `tests/real/codex.ts` 9/9 with Codex 0.155.1 and 0.174-alpha; hired, talked to and given a task through the UI. Not tried: Codex on a member's computer or on Linux, a Codex team lead.
+
 **Employees decide for themselves** (2026-12-13, `ALIVE.md`): free time decided by their own model (`go`, `gesture`, talking to a free colleague, walking up to a person), reacting when a person walks up to them; limits and a switch (Settings → Employees → Free time). Unit tests pass; not run with the real `claude`, not seen in a window.
 
 **Employees come to you** (2026-12-13, `OFFICE-CHAT.md` "Coming to you"): `who_is_here`, `message_person` in person, questions that wait bring the employee over, the whip when not answered, then the Inbox. Unit and e2e tests pass; the walk and the whip not seen in a window yet.

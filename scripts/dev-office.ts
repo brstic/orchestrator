@@ -23,6 +23,9 @@
  * printed at the end gives the address that opens the office as them — to see what a member sees of their own things.
  * `--show-move` plays a move of the first employee (the profile's Moving part, the box over their head), nothing moved.
  * `--visitor "<name>"` (may be repeated) adds a visitor and prints the address that opens the office as them.
+ * `--codex <codex binary>` lets this machine run Codex-managed employees with the real Codex CLI and this account's
+ * own Codex login (`~/.codex`, read before HOME is replaced) — to try the Codex runtime through the UI. It spends that
+ * account's ChatGPT usage on every turn.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -50,6 +53,9 @@ for (const [dir, email, org, five, week] of [[home, 'dev@example.test', 'Dev Org
   fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: email, organizationName: org } }));
   fs.writeFileSync(path.join(dir, 'fake-limits.json'), JSON.stringify({ five_hour: { used_percentage: five, resets_at: inSeconds(2 * 3600) }, seven_day: { used_percentage: week, resets_at: inSeconds(3 * 86400) } }));
 }
+// (The real Codex login, from the real home, before HOME is replaced: only with --codex.)
+const codexBin = process.argv.includes('--codex') ? process.argv[process.argv.indexOf('--codex') + 1] : undefined;
+if (codexBin) process.env.CODEX_HOME = process.env.CODEX_HOME ?? path.join(process.env.HOME ?? '', '.codex');
 process.env.HOME = home;
 
 const wrapper = path.join(base, 'fake-claude');
@@ -59,7 +65,7 @@ const server = await startServer({ dataDir: path.join(base, 'server'), host: '12
   const review = process.argv.includes('--review') ? process.argv[process.argv.indexOf('--review') + 1] : 'none';
   server.engine.core.updateSettings({ reviewDefault: (['both', 'boss', 'peer', 'none'] as const).find((r) => r === review) ?? 'none' });
 }
-const cfg = { ...defaultConfig(), serverUrl: server.url, name: 'dev-mac', allowedRoots: [fs.realpathSync(base)], tmuxSocketName: sock, claudeBin: wrapper, approvalWaitSeconds: 3600 };
+const cfg = { ...defaultConfig(), serverUrl: server.url, name: 'dev-mac', allowedRoots: [fs.realpathSync(base)], tmuxSocketName: sock, claudeBin: wrapper, approvalWaitSeconds: 3600, ...(codexBin ? { codexBin } : {}) };
 const info = { hostname: 'dev-mac', platform: process.platform, arch: process.arch, agentVersion: 'dev', tmuxVersion: 'dev', claudeVersion: '2.1.321', cpus: 8, totalMemBytes: 16e9, user: 'dev' };
 const en = await enroll(server.url, server.localEnrollToken(), 'dev-mac', info);
 Object.assign(cfg, { hostId: en.hostId, credential: en.credential });

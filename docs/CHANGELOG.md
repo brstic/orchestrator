@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-14
+- **Codex (ChatGPT) workers tried for real and fixed** (`docs/CODEX.md`, "Tried for real"): the office's tools were turned away by Codex's own automatic review — now set to approve, as for Claude workers; a Codex worker could do a task but never finish it (the office takes only committed work, Codex had no git) — new workspace tool `commit` (its own files only, no hooks, no push). `tests/real/codex.ts` passes 9/9 with Codex 0.155.1 and 0.174-alpha; hired, talked to and given a task through the UI (`dev-office.ts --codex`). The talk window no longer calls a Codex session "Claude Code".
+
 ## 2026-12-13
 - Fix: real Claude Code rests at its prompt as `waiting_input`, so such employees never had free time nor went on breaks; now resting there (no task going, waiting on nobody) counts as free, in the mind and in the picture.
 - **Employees decide for themselves** (`docs/ALIVE.md`): with nothing to do for 4 minutes while someone is in, an employee is asked by its own model what it does with its free time — new tools `go` (break room, a colleague's desk — a real talk if they are free —, a person, its desk) and `gesture`; what it ends with is said out loud there. A person walking up to an employee away from its desk is reacted to. Limits (once in 20 min each, 12 an hour) and a switch (`freeTime`).

@@ -575,7 +575,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
           <div className="empty">
             <strong>Say what you need.</strong>
             <p>
-              {e.name} works in {folder ? 'the folder above' : 'their folder'}. Your words go into their real Claude Code session; their answer appears here when the turn ends.
+              {e.name} works in {folder ? 'the folder above' : 'their folder'}. Your words go into their real {e.executionMode === 'codex_managed' ? 'Codex' : 'Claude Code'} session; their answer appears here when the turn ends.
             </p>
           </div>
         )}

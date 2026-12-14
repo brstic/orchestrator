@@ -1,4 +1,6 @@
 import { test } from 'node:test';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,7 +37,7 @@ const refused = (fn: () => unknown, why: RegExp) => assert.throws(fn, why);
 
 test('it lists, reads and writes text inside the folder', () => {
   const t = tools();
-  assert.deepEqual(t.tools.map((x) => x.name), ['list_files', 'read_file', 'write_file']);
+  assert.deepEqual(t.tools.map((x) => x.name), ['list_files', 'read_file', 'write_file', 'commit']);
   const listed = t.call('list_files', { path: '.' }).split('\n');
   assert.ok(listed.includes('README.md') && listed.includes('src/'));
   assert.ok(!listed.includes('.env') && !listed.includes('deploy.key'), 'hidden and key-like names are not listed');
@@ -87,7 +89,52 @@ test("the office's own files stay fenced off, even inside the folder", () => {
 test('a deny rule for reading or editing takes that tool away', () => {
   assert.deepEqual(tools(['Edit(src/**)']).tools.map((x) => x.name), ['list_files', 'read_file']);
   assert.deepEqual(tools(['Write']).tools.map((x) => x.name), ['list_files', 'read_file']);
-  assert.deepEqual(tools(['Read(./secrets/**)']).tools.map((x) => x.name), ['write_file']);
-  assert.deepEqual(tools(['Bash(rm:*)', 'WebFetch']).tools.map((x) => x.name), ['list_files', 'read_file', 'write_file']);
+  assert.deepEqual(tools(['Read(./secrets/**)']).tools.map((x) => x.name), ['write_file', 'commit']);
+  assert.deepEqual(tools(['Bash(rm:*)', 'WebFetch']).tools.map((x) => x.name), ['list_files', 'read_file', 'write_file', 'commit']);
+  assert.deepEqual(tools(['Bash(git commit:*)']).tools.map((x) => x.name), ['list_files', 'read_file', 'write_file'], 'a rule against committing takes commit away');
   refused(() => tools(['Edit']).call('write_file', { path: 'x.txt', content: 'x' }), /unavailable/);
+});
+
+/**
+ * Committing (2026-12-14: a real Codex worker did a task on the board and could never finish it — the office wants the
+ * work committed, and Codex has no shell or git). Its own files only — those it wrote through write_file —, here, with
+ * no hooks run.
+ */
+test('commit: its own files, here, without hooks; nothing else', () => {
+  const { execFileSync } = require('node:child_process') as typeof import('node:child_process');
+  const repo = path.join(here, 'repo');
+  fs.mkdirSync(repo);
+  const git = (...a: string[]) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.name', 'Owner');
+  git('config', 'user.email', 'owner@example.invalid');
+  fs.writeFileSync(path.join(repo, 'prices.txt'), 'pencil 40\n');
+  fs.writeFileSync(path.join(repo, 'owners.txt'), 'the owner\'s\n');
+  git('add', '-A');
+  git('commit', '-qm', 'start');
+  fs.writeFileSync(path.join(repo, 'owners.txt'), 'the owner changed this and did not commit\n');
+  // A hook that would run if hooks ran.
+  fs.mkdirSync(path.join(repo, 'hooks'));
+  fs.writeFileSync(path.join(repo, 'hooks', 'pre-commit'), '#!/bin/sh\ntouch "$(git rev-parse --show-toplevel)/HOOK-RAN"\n', { mode: 0o755 });
+  git('config', 'core.hooksPath', 'hooks');
+  const written = path.join(here, 'written.json');
+  const t = workspaceTools({ cwd: repo, writtenFile: written });
+  t.call('write_file', { path: 'prices.txt', content: 'pencil 40\nruler 60\n' });
+  t.call('write_file', { path: 'new.txt', content: 'new\n' });
+  refused(() => t.call('commit', { message: 'Add the ruler', paths: ['owners.txt'] }), /only files you wrote/);
+  refused(() => t.call('commit', { message: '', paths: ['prices.txt'] }), /message/);
+  refused(() => t.call('commit', { message: 'x', paths: [] }), /paths/);
+  const out = t.call('commit', { message: 'Add the ruler', paths: ['prices.txt', 'new.txt'] });
+  assert.match(out, /^Committed [0-9a-f]{7,} "Add the ruler": prices.txt, new.txt/);
+  assert.equal(git('log', '-1', '--format=%s'), 'Add the ruler');
+  assert.deepEqual(git('show', '--name-only', '--format=', 'HEAD').split('\n').sort(), ['new.txt', 'prices.txt']);
+  assert.match(git('status', '--porcelain'), /^ ?M owners.txt$/m, "the owner's change stays as it was, uncommitted");
+  assert.ok(!fs.existsSync(path.join(repo, 'HOOK-RAN')), 'no hook ran');
+  // What it wrote is remembered across a restart of the tools (a new Codex process).
+  const again = workspaceTools({ cwd: repo, writtenFile: written });
+  again.call('write_file', { path: 'prices.txt', content: 'pencil 40\nruler 60\neraser 25\n' });
+  assert.match(workspaceTools({ cwd: repo, writtenFile: written }).call('commit', { message: 'Eraser', paths: ['prices.txt'] }), /^Committed/);
+  assert.match(workspaceTools({ cwd: repo, writtenFile: written }).call('commit', { message: 'Again', paths: ['prices.txt'] }), /^Nothing to commit: prices.txt is already committed/);
+  // Not a git folder: said so.
+  refused(() => workspaceTools({ cwd: work, writtenFile: path.join(here, 'w2.json') }).call('commit', { message: 'x', paths: ['README.md'] }), /only files you wrote|not a git/);
 });

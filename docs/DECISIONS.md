@@ -2,6 +2,16 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-14 — Codex workers commit through a workspace tool, not a shell
+
+A real Codex worker did a task from the board and could not finish it: the office takes only committed work, and a Codex worker has no shell and no git (`docs/CODEX.md`). Choices:
+
+- **A `commit` tool in its workspace tools — chosen.** It commits only the files the worker wrote itself through `write_file`. It makes a local commit, no push, with git's hooks and file-system monitor off, so committing runs nothing from the folder.
+- **Let the office commit for it at `complete_task` — rejected.** That commits whatever is uncommitted, and on an owner's own folder that may be the owner's.
+- **Give it git through a shell — rejected.** The standing rule: no shell for Codex workers without structured approvals and the high-risk gate.
+
+The office's own MCP tools are set to approve in Codex, matching `mcp__orchestrator` being allowed for a Claude worker. Codex's own automatic review was refusing them.
+
 ## 2026-12-13 — Free time is the employee's own model deciding, and it costs usage
 
 To look alive the employees had a body (the picture) but no mind: the break room and the visits were the picture's dice. The owner wanted them to "really use their LLM as a brain". So an idle employee is asked, in its own session, what it does with its free time, and acts through tools (`go`, `gesture`); a person walking up to it is told to it. Rejected: a separate cheap model playing all of them (not their own memory and work, so not them), and scripted lines (mocked; the repository's rule). Because every decision is a turn of the employee's own Claude, it happens only while somebody who would see it is in the office, at most once in 20 minutes each and 12 an hour in the office, and a switch turns it off (`docs/ALIVE.md`).

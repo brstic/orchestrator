@@ -37,6 +37,9 @@ async function workspace(calls) {
 }
 
 async function tool(name, args) {
+  // As the real Codex (0.155): with approvals off, a tool of an MCP server that is not set to approve is reviewed
+  // automatically, and the review turns the office's tools away. The runner must set the office's server to approve.
+  if (JSON.parse(config['mcp_servers.orchestrator.default_tools_approval_mode'] ?? '""') !== 'approve') return { isError: true, content: [{ type: 'text', text: `Automatic approval review rejected ${name}` }] };
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${mcpToken}` },
@@ -76,7 +79,7 @@ for await (const line of input) {
           ['read_file', { path: '../outside.txt' }],
         ]);
         const [wrote, read, outside] = results;
-        const ok = listed.join() === 'list_files,read_file,write_file' && !wrote.isError && read.content[0].text === 'hello from codex\n' && outside.isError;
+        const ok = listed.join() === 'list_files,read_file,write_file,commit' && !wrote.isError && read.content[0].text === 'hello from codex\n' && outside.isError;
         event('item/completed', { threadId, turnId, item: { type: 'agentMessage', text: ok ? 'workspace ok' : `workspace failed: ${JSON.stringify({ listed, results })}` } });
         event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
         break;
