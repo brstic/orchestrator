@@ -1,3 +1,4 @@
+import { goBack, navigate, type PanelEntry } from './panel-nav.ts';
 import { create } from 'zustand';
 import { hearTableNews } from '../arcade/net.ts';
 import { mayOpenPanel } from './visitor-panels.ts';
@@ -252,6 +253,8 @@ export interface OfficeState {
   // ── UI state (never the source of truth for execution) ──
   panel: PanelId | null;
   panelArg: string | null;
+  /** What was open before it in the same side panel, the newest last: Back returns there (`lib/panel-nav.ts`). */
+  panelBack: PanelEntry[];
   cameraMode: CameraMode;
   /** Camera mode to return to when leaving a workstation. */
   previousCameraMode: CameraMode;
@@ -270,7 +273,13 @@ export interface OfficeState {
   /** Bumped to ask the 3D scene to move the player/camera to an employee. */
   focusRequest: { employeeId: string; n: number } | null;
 
-  openPanel: (panel: PanelId | null, arg?: string | null) => void;
+  /**
+   * Open a panel. From inside a panel the new one goes on top and Back returns (`push`, the default); the bar, the menu
+   * and the window keys start over (`root`).
+   */
+  openPanel: (panel: PanelId | null, arg?: string | null, how?: 'push' | 'root') => void;
+  /** Back in the side panel: what was open before, or close it when nothing was. */
+  backPanel: () => void;
   setCameraMode: (mode: CameraMode) => void;
   selectEmployee: (id: string | null) => void;
   enterWorkstation: (employeeId: string) => void;
@@ -486,8 +495,8 @@ export const useOffice = create<OfficeState>((set, get) => ({
   },
   movingEmployeeId: null,
   setMoving: (employeeId) => set({ movingEmployeeId: employeeId }),
-  tvOpen: (url) => set((s) => ({ tv: { ...s.tv, on: true, goto: url ? { url, n: (s.tv.goto?.n ?? 0) + 1 } : s.tv.goto }, panel: 'tv', panelArg: null })),
-  tvOff: () => set((s) => ({ tv: { on: false, goto: null, page: null }, panel: s.panel === 'tv' ? null : s.panel })),
+  tvOpen: (url) => set((s) => ({ tv: { ...s.tv, on: true, goto: url ? { url, n: (s.tv.goto?.n ?? 0) + 1 } : s.tv.goto }, panel: 'tv', panelArg: null, panelBack: [] })),
+  tvOff: () => set((s) => ({ tv: { on: false, goto: null, page: null }, ...(s.panel === 'tv' ? { panel: null, panelBack: [] } : {}) })),
   peopleOuch: {},
   ouchAt: 0,
   whipPerson: (personId) => {
@@ -509,7 +518,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
   outside: { on: false, n: 0 },
   outsideHint: null,
   // Out there one sees oneself from behind: the camera that follows the character.
-  goOutside: () => set((s) => (s.outside.on ? s : { outside: { on: true, n: s.outside.n + 1 }, cameraMode: 'ceo', workstationId: null, panel: null, nearby: null })),
+  goOutside: () => set((s) => (s.outside.on ? s : { outside: { on: true, n: s.outside.n + 1 }, cameraMode: 'ceo', workstationId: null, panel: null, panelBack: [], nearby: null })),
   backToOffice: () => set((s) => (s.outside.on ? { outside: { on: false, n: s.outside.n + 1 }, outsideHint: null } : s)),
   cityJoin: null,
   joinOutside: (personId) => set((s) => (s.outside.on ? { cityJoin: { id: personId, n: (s.cityJoin?.n ?? 0) + 1 } } : s)),
@@ -540,6 +549,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
 
   panel: null,
   panelArg: null,
+  panelBack: [],
   cameraMode: 'ceo',
   previousCameraMode: 'ceo',
   selectedEmployeeId: null,
@@ -566,17 +576,24 @@ export const useOffice = create<OfficeState>((set, get) => ({
   filter: { projectId: null, hostId: null, employeeId: null },
   focusRequest: null,
 
-  openPanel: (panel, arg = null) => {
+  openPanel: (panel, arg = null, how = 'push') => {
     // A visitor's windows: the ones the office sends them something for.
     if (panel && !mayOpenPanel(get().me?.role, panel)) return;
-    set({ panel, panelArg: arg });
+    const s = get();
+    const next = navigate({ cur: s.panel ? { panel: s.panel, arg: s.panelArg } : null, back: s.panelBack }, panel ? { panel, arg } : null, how);
+    set({ panel: next.cur?.panel ?? null, panelArg: next.cur?.arg ?? null, panelBack: next.back });
     // Opening the conversation is reading the answer.
     if (panel === 'talk' && arg) get().readReply(arg);
+  },
+  backPanel: () => {
+    const s = get();
+    const next = goBack({ cur: s.panel ? { panel: s.panel, arg: s.panelArg } : null, back: s.panelBack });
+    set({ panel: next.cur?.panel ?? null, panelArg: next.cur?.arg ?? null, panelBack: next.back });
   },
   setCameraMode: (mode) => set((s) => (s.cameraMode === mode ? s : { cameraMode: mode, workstationId: mode === 'workstation' ? s.workstationId : null })),
   selectEmployee: (id) => set({ selectedEmployeeId: id }),
   enterWorkstation: (employeeId) =>
-    set((s) => ({ workstationId: employeeId, selectedEmployeeId: employeeId, previousCameraMode: s.cameraMode === 'workstation' ? s.previousCameraMode : s.cameraMode, cameraMode: 'workstation', panel: null })),
+    set((s) => ({ workstationId: employeeId, selectedEmployeeId: employeeId, previousCameraMode: s.cameraMode === 'workstation' ? s.previousCameraMode : s.cameraMode, cameraMode: 'workstation', panel: null, panelBack: [] })),
   leaveWorkstation: () => set((s) => ({ workstationId: null, cameraMode: s.previousCameraMode === 'workstation' ? 'ceo' : s.previousCameraMode })),
   setNearby: (n) => {
     const cur = get().nearby;

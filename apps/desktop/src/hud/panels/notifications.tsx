@@ -1,24 +1,38 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Notification, Question, QuestionStatus } from '@orchestrator/contracts';
-import { Avatar, Button, Tabs, Window, timeAgo } from '@orchestrator/ui';
+import { Avatar, Button, Window, timeAgo } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
-import { approvalLine, byDay, deliveryWord, needLine, newsPicture, oneLine } from '../../lib/inbox.ts';
+import { approvalLine, byDay, deliveryWord, newsPicture, oneLine } from '../../lib/inbox.ts';
 import { Glyph } from '../glyph.tsx';
 import { useOffice } from '../../lib/store.ts';
 import { needsYou } from '../../lib/attention.ts';
 import { ScopeSwitch, useMineOnly } from '../mine.tsx';
 import { act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
-import { More, State, EmptyArt } from './kit.tsx';
+import { More, EmptyArt } from './kit.tsx';
 import { fmtDateTime, humanize, openNotificationTarget, type PanelProps } from './company-shared.tsx';
 
 /**
- * The Inbox (docs/UI.md is the look): what needs me, what the office told me, and what became of my answers — each
- * a list of single lines in a window that keeps its size, however much there is. A click on a line goes to the
- * thing itself; nothing is answered here.
+ * The Inbox (docs/UI-REDESIGN.md, "Inbox"): a queue of what waits for this person's decision — permissions, questions,
+ * whoever is stuck until somebody acts — oldest first, in the side panel. A click opens the request itself on top
+ * (Back returns here); deciding happens there. What the office told this person (News) and what became of their
+ * answers are two more views of the same window, a click away at its foot: they are not decisions, so not the queue.
  */
 
 type TabId = 'needs' | 'all' | 'answered';
+
+/** What a piece of news that waits for somebody is, in the words of the queue. */
+const NEED_WORD: Record<string, string> = {
+  blocked: 'Blocked',
+  review: 'Ready for review',
+  merge_conflict: 'Merge conflict',
+  session_lost: 'Session lost',
+  host_disconnected: 'Machine offline',
+  host_resources: 'Machine short of resources',
+  security: 'Security',
+  message: 'Message for you',
+  task_assigned: 'Task for you',
+};
 
 const STATUS_TIP: Record<QuestionStatus, string> = {
   open: 'Waiting for you',
@@ -33,7 +47,7 @@ const STATUS_TIP: Record<QuestionStatus, string> = {
 const NEWS_STEP = 40;
 
 /** A piece of news: one line. A small picture says what kind it is (coloured only when it is a warning); bold while it is new; a click goes to what it is about. */
-function News({ n, onClose }: { n: Notification; onClose: () => void }) {
+function News({ n, onClose, need = false }: { n: Notification; onClose: () => void; need?: boolean }) {
   const tone = n.severity === 'critical' ? 'bad' : n.severity === 'warning' ? 'warn' : n.severity === 'success' ? 'good' : null;
   const body = oneLine(n.body, 120);
   return (
@@ -41,14 +55,25 @@ function News({ n, onClose }: { n: Notification; onClose: () => void }) {
       <span className={`k-row-icon k-row-icon-sm ${tone ? `k-row-icon-${tone}` : ''}`} title={humanize(n.kind)} aria-hidden>
         <Glyph name={newsPicture(n.kind)} size={13} />
       </span>
-      <span className="k-main">
-        <span className="k-title k-title-sm" style={n.readAt ? undefined : { fontWeight: 650 }}>
-          {n.title}
-          {body && <span className="k-title-note">{body}</span>}
+      {need ? (
+        // In the queue: what it is and who, then what it says — on two lines, nothing cut that is needed to decide.
+        <span className="k-main">
+          <span className="k-title k-title-sm">
+            {n.title}
+            <span className="k-title-note">{NEED_WORD[n.kind] ?? humanize(n.kind)}</span>
+          </span>
+          {body && <span className="k-sub ibx-two">{body}</span>}
         </span>
-      </span>
+      ) : (
+        <span className="k-main">
+          <span className="k-title k-title-sm" style={n.readAt ? undefined : { fontWeight: 650 }}>
+            {n.title}
+            {body && <span className="k-title-note">{body}</span>}
+          </span>
+        </span>
+      )}
       <span className="k-aside" title={fmtDateTime(n.createdAt)}>
-        {humanize(n.kind)} · {timeAgo(n.createdAt)}
+        {need ? timeAgo(n.createdAt) : `${humanize(n.kind)} · ${timeAgo(n.createdAt)}`}
       </span>
       {!n.resolvedAt && (
         <button
@@ -68,28 +93,27 @@ function News({ n, onClose }: { n: Notification; onClose: () => void }) {
   );
 }
 
-/** Somebody asks, or asks to be allowed: who, what in one line, for how long — and a click opens it to be answered. */
+/** Somebody asks, or asks to be allowed: who, what in one line, since when — and a click opens it, on top, to be decided. */
 function Asking({ q }: { q: Question }) {
   const e = useOffice((s) => (q.employeeId ? s.employees[q.employeeId] : undefined));
   const task = useOffice((s) => (q.taskId ? s.tasks[q.taskId] : undefined));
   const approval = q.kind === 'permission';
   return (
-    <button type="button" className="k-row" onClick={() => useOffice.getState().openPanel('question', q.id)} data-asking={q.id} title={q.text}>
+    <button type="button" className="k-row ibx-row" onClick={() => useOffice.getState().openPanel('question', q.id)} data-asking={q.id} title={q.text}>
       {e ? <Avatar appearance={e.appearance} size={32} /> : <span className="k-dot k-dot-busy" aria-hidden />}
       <span className="k-main">
         <span className="k-title">
           {e ? e.name : 'The office'}
           <span className="k-title-note">
-            {approval ? 'asks to be allowed' : 'asks'}
+            {approval ? 'Permission requested' : q.kind === 'trust_prompt' ? 'Needs a decision' : 'Question'}
             {task ? ` · ${task.key}` : ''}
           </span>
         </span>
-        <span className={`k-sub ${approval ? 'k-mono' : ''}`}>{approval ? approvalLine(q.tool, q.text) : oneLine(q.text)}</span>
+        <span className={`k-sub ${approval ? 'k-mono' : 'ibx-two'}`}>{approval ? approvalLine(q.tool, q.text) : oneLine(q.text, 200)}</span>
       </span>
       <span className="k-aside" title={`${fmtDateTime(q.createdAt)} · via ${humanize(q.channel)}`}>
         {timeAgo(q.createdAt)}
       </span>
-      <State word={approval ? 'Decide' : 'Answer'} tone="warn" />
     </button>
   );
 }
@@ -98,8 +122,9 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
   const questionsById = useOffice((s) => s.questions);
   const notificationsById = useOffice((s) => s.notifications);
   const employees = useOffice((s) => s.employees);
-  // `openPanel('notifications', 'all' | 'answered')` opens that tab.
-  const [tab, setTab] = useState<TabId>(arg === 'all' || arg === 'answered' ? arg : 'needs');
+  // `openPanel('notifications', 'all' | 'answered')` opens that view; without one it is the queue.
+  const tab: TabId = arg === 'all' || arg === 'answered' ? arg : 'needs';
+  const open_ = (view: TabId) => useOffice.getState().openPanel('notifications', view === 'needs' ? null : view);
   const [newsShown, setNewsShown] = useState(NEWS_STEP);
 
   // One's own first: on "Mine" the Inbox holds what waits for this person — their employees, their tasks, their
@@ -133,34 +158,21 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
   const live = notifications.filter((n) => !n.resolvedAt);
   const dismissed = notifications.filter((n) => !!n.resolvedAt);
   const unread = notifications.filter((n) => !n.readAt).length;
-  const kinds = [approvals.length > 0, asked.length > 0, stuck.length > 0].filter(Boolean).length;
+  // Oldest first in every group, so what is under the pointer does not move when something new comes in.
+  const waiting = [...stuck].sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1));
+  const kinds = [approvals.length > 0, asked.length > 0, waiting.length > 0].filter(Boolean).length;
 
   return (
-    <Window kit title="Inbox" subtitle={needLine(needCount)} onClose={onClose} width={820} flush>
-      <Tabs<TabId>
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { id: 'needs', label: 'Needs you', icon: <Glyph name="bell" size={14} />, count: needCount },
-          { id: 'all', label: 'News', icon: <Glyph name="inbox" size={14} />, count: unread },
-          { id: 'answered', label: 'Answered', icon: <Glyph name="check" size={14} /> },
-        ]}
-      />
+    <Window kit title={tab === 'all' ? 'News' : tab === 'answered' ? 'Your answers' : 'Inbox'} onClose={onClose} width={400} flush>
       <div className="k-body" data-inbox={tab} data-inbox-scope={scopeKey}>
         <ScopeSwitch what="inbox" />
         {tab === 'needs' && (
           <div className="k-stack">
-            {needCount === 0 && (
-              <div className="k-empty">
-                <EmptyArt name="check" />
-                <div className="k-title">{mineOnly ? 'Nothing of yours needs you' : 'Nothing needs you'}</div>
-                <div className="k-text">Questions, permissions and anyone stuck until you act stand here, and on the Inbox button.</div>
-              </div>
-            )}
+            {needCount === 0 && <div className="ibx-none">{mineOnly ? 'You’re all caught up — nothing of yours waits for you.' : 'You’re all caught up.'}</div>}
             {approvals.length > 0 && (
               <section className="k-section">
-                {kinds > 1 && <div className="k-label">To be allowed · {approvals.length}</div>}
-                <div className="k-group k-notice">
+                {kinds > 1 && <div className="k-label">Permissions · {approvals.length}</div>}
+                <div className="k-group">
                   {approvals.map((q) => (
                     <Asking key={q.id} q={q} />
                   ))}
@@ -170,23 +182,32 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
             {asked.length > 0 && (
               <section className="k-section">
                 {kinds > 1 && <div className="k-label">Questions · {asked.length}</div>}
-                <div className="k-group k-notice">
+                <div className="k-group">
                   {asked.map((q) => (
                     <Asking key={q.id} q={q} />
                   ))}
                 </div>
               </section>
             )}
-            {stuck.length > 0 && (
+            {waiting.length > 0 && (
               <section className="k-section">
-                <div className="k-label">Stuck until you act · {stuck.length}</div>
+                {kinds > 1 && <div className="k-label">Waiting for you to act · {waiting.length}</div>}
                 <div className="k-group">
-                  {stuck.map((n) => (
-                    <News key={n.id} n={n} onClose={onClose} />
+                  {waiting.map((n) => (
+                    <News key={n.id} n={n} onClose={onClose} need />
                   ))}
                 </div>
               </section>
             )}
+            {/* Not decisions, so not in the queue: what the office told you, and what became of your answers. */}
+            <div className="ibx-more">
+              <button type="button" className="k-link" onClick={() => open_('all')} data-inbox-go="all">
+                News{unread ? ` · ${unread} new` : ''}
+              </button>
+              <button type="button" className="k-link" onClick={() => open_('answered')} data-inbox-go="answered">
+                Your answers
+              </button>
+            </div>
           </div>
         )}
 
@@ -249,24 +270,28 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
               </div>
             ) : (
               <>
-                <div className="k-text">Your answers, newest first. The word at the end says whether the answer reached the employee; point at it for how.</div>
+                <div className="k-text">Newest first. Queued, Sent, Confirmed: how far each answer got.</div>
                 <div className="k-group">
                   {answered.map((q) => {
                     const e = q.employeeId ? employees[q.employeeId] : undefined;
                     const reply = q.kind === 'permission' ? (q.decision ? `${q.decision === 'allow' ? 'Allowed' : 'Denied'}${q.answer ? ` — ${q.answer}` : ''}` : null) : (q.answer ?? (q.answers ? Object.values(q.answers).join(' · ') : null));
                     const fared = deliveryWord(q.status);
                     return (
-                      <button key={q.id} type="button" className="k-row" onClick={() => useOffice.getState().openPanel('question', q.id)} data-answered={q.id} title={q.text}>
+                      <button key={q.id} type="button" className="k-row ibx-row" onClick={() => useOffice.getState().openPanel('question', q.id)} data-answered={q.id} title={q.text}>
                         {e ? <Avatar appearance={e.appearance} size={32} /> : <span className="k-dot k-dot-off" aria-hidden />}
                         <span className="k-main">
                           <span className="k-title k-title-sm">
                             {e?.name ?? 'The office'}
-                            <span className="k-title-note">{q.kind === 'permission' ? approvalLine(q.tool, q.text) : oneLine(q.text, 90)}</span>
+                            <span className="k-title-note">{timeAgo(q.confirmedAt ?? q.deliveredAt ?? q.answeredAt ?? q.createdAt)}</span>
                           </span>
-                          <span className="k-sub">{reply ? `You: ${oneLine(reply, 120)}` : 'No reply from you was recorded.'}</span>
+                          <span className="k-sub">{q.kind === 'permission' ? approvalLine(q.tool, q.text) : oneLine(q.text, 90)}</span>
+                          <span className="k-sub">
+                            {reply ? `You: ${oneLine(reply, 80)}` : 'No reply from you was recorded.'} ·{' '}
+                            <span className={fared.tone === 'bad' ? 'bad' : undefined} title={q.deliveryDetail ?? STATUS_TIP[q.status]} data-delivery={q.status}>
+                              {fared.word}
+                            </span>
+                          </span>
                         </span>
-                        <span className="k-aside">{timeAgo(q.confirmedAt ?? q.deliveredAt ?? q.answeredAt ?? q.createdAt)}</span>
-                        <State word={fared.word} tone={fared.tone} title={q.deliveryDetail ?? STATUS_TIP[q.status]} width={112} />
                       </button>
                     );
                   })}

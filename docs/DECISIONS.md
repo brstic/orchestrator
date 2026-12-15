@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-16 — The office's chrome is one bar and one side panel
+
+The owner's redesign specification (`UI-REDESIGN.md`) asks for a calm workspace: one bar, a menu behind the office's name, one side panel with history, the Inbox a queue of decisions only. Decided while doing it:
+
+- **Back is a stack of mounted windows**, not a record to rebuild: what is under the front stays rendered, unseen (`visibility: hidden`, `inert`), so a list returns with its filter, selection and scroll without each window having to save them. At most eight deep. Opening from inside a panel pushes; the bar, the menu, the window keys and anything clicked in the 3D office start over.
+- **A wide window is a view, not a side panel.** The board, Team, a person's whole record, Settings were made for 900–1200 px; squeezed to 400 they would be worse. They take the whole width under the bar (the office behind is covered and drawn rarely meanwhile, `lib/power.ts`); narrow windows (Inbox, a request) are the side panel. Each window moves to the side panel when it is redone for it.
+- **News and "Your answers" are not in the queue** — they are not decisions — but stay in the same window a link away, so nothing the Inbox showed is lost.
+- **The theme is this computer's preference** (`ClientPrefs.theme`, 'system' by default), like the keys; the office's settings are not touched. The tokens are scoped to the office's page so the Rent portal and a website's chat keep their look.
+- **The old colours became tokens mechanically** (one script over the office's stylesheets) rather than window by window: the dark look is the same, and the light one works everywhere at once; what still looks wrong in light is fixed where it is seen.
+- Rejected: a left sidebar over the scene (the specification rules it out); a second bar at the bottom for chat and feed (the bottom is for the one thing in front of you).
+
 ## 2026-12-15 — The office is one place: work crosses members' own computers
 
 A project manager on the server, asked about an employee on a member's computer, answered that it could only send it a message — no task, no waking. The owner: "it has to have access to everyone, always — every PM and every agent to every other agent, not only what is on the same machine; the office is a common space where they do everything between them"; then: "everybody should be able to do everything". This reverses the line kept since the first members (2026-11-10: "work does not cross between the shared office and a member's own computer").

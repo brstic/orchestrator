@@ -10,13 +10,16 @@ import { useCoveredOffice, usePowerSaving } from './lib/power.ts';
 import { startHere } from './lib/here.ts';
 import { awardView } from './lib/award.ts';
 import { boardView, ceoView, leadViews, memberClocks, hostViews, officeWithRooms, personViews, walkRequests, wallView, whiteboardView, zoneViews } from './lib/views.ts';
-import { ChatBox, ChatTab, CommandBar, ConfirmDialog, DoorBell, Replies, CommandCenter, ContextMenu, EmployeeCard, Feed, Prompt, Toasts, TopBar, Welcome, Workstation, interact, seatAt, talk, type ContextMenuState } from './hud/core.tsx';
+import { ChatBox, CommandBar, ConfirmDialog, DoorBell, Replies, CommandCenter, ContextMenu, EmployeeCard, Prompt, Toasts, TopBar, Welcome, Workstation, interact, seatAt, talk, type ContextMenuState } from './hud/core.tsx';
 import { onTvFrame } from './lib/tv.ts';
 import { startRadio } from './lib/radio.ts';
 import { RadioNotice } from './hud/radio-bits.tsx';
 import { TvLayer } from './hud/tv.tsx';
 import { PanelHost } from './hud/panels/index.tsx';
 import './hud/panels/all.ts';
+// The workspace look (docs/UI-REDESIGN.md): after every other stylesheet, so its tokens and the bar win.
+import './redesign.css';
+import { useTheme } from './lib/theme.ts';
 import { useMemorialViews } from './lib/memorials.ts';
 
 function typing(e: KeyboardEvent): boolean {
@@ -178,6 +181,7 @@ export function App() {
   useEffect(() => (window as unknown as { orchestrator?: { onShown?: (cb: (shown: boolean) => void) => () => void } }).orchestrator?.onShown?.((shown) => void (paceView.shown = shown)), []);
   // On battery, or while the computer runs warm, the office is drawn at the saving pace (Settings → Graphics, “Power”).
   usePowerSaving(prefs.power);
+  useTheme(prefs.theme);
   // Behind a window of the app's own (Tasks, a terminal at a desk) the office is drawn at the resting pace.
   useCoveredOffice(`${s.panel}:${s.cameraMode}`);
   const [saying, setSaying] = useState(false);
@@ -189,15 +193,21 @@ export function App() {
     return () => window.clearTimeout(t);
   }, [s.chat[s.chat.length - 1]?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  // The menu's "Office chat" opens the line to say something (as Enter does).
+  useEffect(() => {
+    const open = () => setSaying(true);
+    window.addEventListener('orch:chat', open);
+    return () => window.removeEventListener('orch:chat', open);
+  }, []);
   // What the 3D office calls back with.
   const on = useStable({
-    openDocs: (id: string) => useOffice.getState().openPanel('docs', id),
-    openTalk: (id: string) => useOffice.getState().openPanel('talk', id),
-    openRadio: () => useOffice.getState().openPanel('radio'),
-    openTv: () => useOffice.getState().openPanel('tv'),
-    openVault: () => useOffice.getState().openPanel('vault'),
-    openArcade: () => useOffice.getState().openPanel('arcade'),
-    openAward: (employeeId: string) => useOffice.getState().openPanel('employee', employeeId),
+    openDocs: (id: string) => useOffice.getState().openPanel('docs', id, 'root'),
+    openTalk: (id: string) => useOffice.getState().openPanel('talk', id, 'root'),
+    openRadio: () => useOffice.getState().openPanel('radio', null, 'root'),
+    openTv: () => useOffice.getState().openPanel('tv', null, 'root'),
+    openVault: () => useOffice.getState().openPanel('vault', null, 'root'),
+    openArcade: () => useOffice.getState().openPanel('arcade', null, 'root'),
+    openAward: (employeeId: string) => useOffice.getState().openPanel('employee', employeeId, 'root'),
     seated: (seatId: string | null) => useOffice.setState({ seatedAt: seatId }),
     // The others see the jump once it has really begun.
     jumped: () => connection.send({ t: 'jump' }),
@@ -207,8 +217,8 @@ export function App() {
       const moving = useOffice.getState().movingEmployeeId;
       if (moving) void seatAt(moving, deskId);
     },
-    openMeeting: (id: string | null) => useOffice.getState().openPanel('meetings', id),
-    openProject: (id: string) => useOffice.getState().openPanel('projects', id),
+    openMeeting: (id: string | null) => useOffice.getState().openPanel('meetings', id, 'root'),
+    openProject: (id: string) => useOffice.getState().openPanel('projects', id, 'root'),
     select: (id: string | null) => useOffice.getState().selectEmployee(id),
     context: (employeeId: string, x: number, y: number) => setMenu({ employeeId, x, y }),
   });
@@ -245,8 +255,10 @@ export function App() {
         if (typing(e) && !(e.target as HTMLElement).closest?.('.xterm')) (e.target as HTMLElement).blur();
         // In a terminal, Escape belongs to the terminal (it is Claude Code's interrupt key).
         if ((e.target as HTMLElement)?.closest?.('.xterm')) return;
+        // Something that lies over the rest (the menu, a picture enlarged) closes itself first.
+        if (document.querySelector('[data-esc-first]')) return;
         if (st.commandOpen) st.setCommandOpen(false);
-        else if (st.panel) st.openPanel(null);
+        else if (st.panel) st.backPanel();
         else if (st.movingEmployeeId) st.setMoving(null);
         else if (st.cameraMode === 'workstation') {
           const emp = st.workstationId;
@@ -309,11 +321,12 @@ export function App() {
       for (const [bind, panel] of PANEL_KEYS) {
         if (e.code === kb[bind]) {
           e.preventDefault();
-          st.openPanel(st.panel === panel ? null : panel);
+          // (A window's key starts the side panel over; the same key again closes it.)
+          st.openPanel(st.panel === panel && !st.panelBack.length ? null : panel, null, 'root');
           return;
         }
       }
-      if (e.key === '?') st.openPanel('help');
+      if (e.key === '?') st.openPanel('help', null, 'root');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -535,13 +548,10 @@ export function App() {
             <ChatBox open={saying} onOpen={() => setSaying(true)} onClose={() => setSaying(false)} quiet />
           </div>
         ) : (
+          // The bottom holds only what is for now (docs/UI-REDESIGN.md): what people say comes and goes here, Enter
+          // (or "Office chat" in the menu) opens the line; what happened in the office is the Inbox's News.
           <div className="left-dock">
             <ChatBox open={saying} onOpen={() => setSaying(true)} onClose={() => setSaying(false)} tab={false} />
-            {/* Talking to the people here and what happens in the office: one row at the bottom left. */}
-            <div className="left-dock-bar">
-              {!saying && <ChatTab onOpen={() => setSaying(true)} />}
-              <Feed />
-            </div>
           </div>
         )}
         {inWorkstation ? (

@@ -36,10 +36,13 @@ test('news is cut into the days people speak of', () => {
 });
 
 test('how an answer fared, and the window’s line', () => {
-  assert.deepEqual(deliveryWord('confirmed'), { word: 'arrived', tone: 'calm' });
-  assert.deepEqual(deliveryWord('failed'), { word: 'did not arrive', tone: 'bad' });
-  assert.equal(deliveryWord('delivered').word, 'on its way');
-  assert.equal(deliveryWord('superseded').word, 'settled elsewhere');
+  // The words of docs/UI-REDESIGN.md: Queued (no delivery yet), Sent (handed to the session), Confirmed (it acted on it) — never one for the other.
+  assert.deepEqual(deliveryWord('answered'), { word: 'Queued', tone: 'calm' });
+  assert.deepEqual(deliveryWord('delivered'), { word: 'Sent', tone: 'calm' });
+  assert.deepEqual(deliveryWord('confirmed'), { word: 'Confirmed', tone: 'calm' });
+  assert.deepEqual(deliveryWord('failed'), { word: 'Not delivered', tone: 'bad' });
+  assert.equal(deliveryWord('superseded').word, 'Settled elsewhere');
+  assert.equal(deliveryWord('something new').word, 'Unknown');
   assert.equal(needLine(0), 'Nothing needs you');
   assert.equal(needLine(1), '1 needs you');
   assert.equal(needLine(4), '4 need you');

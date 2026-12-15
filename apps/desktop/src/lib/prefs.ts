@@ -37,6 +37,8 @@ export interface ClientPrefs {
   micDevice: string;
   /** Where the office's sound comes out — voices, hi-fi, effects; '' for the system's own choice. */
   outputDevice: string;
+  /** Light or dark windows; 'system' follows the computer until this person chooses (docs/UI-REDESIGN.md). */
+  theme: 'system' | 'light' | 'dark';
 }
 
 export const DEFAULT_KEYS: Record<string, string> = {
@@ -61,7 +63,7 @@ export const DEFAULT_KEYS: Record<string, string> = {
   exit: 'Escape',
 };
 
-export const DEFAULT_PREFS: ClientPrefs = { quality: 'medium', power: 'auto', keybindings: DEFAULT_KEYS, projectZones: false, approachZoom: false, radioVolume: 0.6, radioMuted: false, voiceVolume: 1, voiceMuted: false, voiceMode: 'hold', micGate: GATE_DEFAULT, micDevice: '', outputDevice: '' };
+export const DEFAULT_PREFS: ClientPrefs = { quality: 'medium', power: 'auto', keybindings: DEFAULT_KEYS, projectZones: false, approachZoom: false, radioVolume: 0.6, radioMuted: false, voiceVolume: 1, voiceMuted: false, voiceMode: 'hold', micGate: GATE_DEFAULT, micDevice: '', outputDevice: '', theme: 'system' };
 
 export type PrefsPatch = Partial<ClientPrefs>;
 
@@ -96,6 +98,7 @@ function clean(raw: unknown, base: ClientPrefs = DEFAULT_PREFS): ClientPrefs | n
     micGate: cleanGate(r.micGate, base.micGate),
     micDevice: typeof r.micDevice === 'string' && r.micDevice.length <= 256 ? r.micDevice : base.micDevice,
     outputDevice: typeof r.outputDevice === 'string' && r.outputDevice.length <= 256 ? r.outputDevice : base.outputDevice,
+    theme: r.theme === 'light' || r.theme === 'dark' || r.theme === 'system' ? r.theme : base.theme,
   };
 }
 
@@ -104,7 +107,8 @@ function clean(raw: unknown, base: ClientPrefs = DEFAULT_PREFS): ClientPrefs | n
  * So that "my volume" and "mute" still hold there after a restart, they are also kept in this page's own storage —
  * and so is everything about sound that came later (voices, the way of talking, the devices).
  */
-const SOUND_FIELDS = ['radioVolume', 'radioMuted', 'voiceVolume', 'voiceMuted', 'voiceMode', 'micGate', 'micDevice', 'outputDevice'] as const;
+// (The theme came later too: it is kept the same way.)
+const SOUND_FIELDS = ['radioVolume', 'radioMuted', 'voiceVolume', 'voiceMuted', 'voiceMode', 'micGate', 'micDevice', 'outputDevice', 'theme'] as const;
 const soundOf = (from: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(SOUND_FIELDS.filter((f) => from[f] !== undefined).map((f) => [f, from[f]]));
 const RADIO_KEY = 'orch.prefs.radio';
 function radioFallback(): Record<string, unknown> {

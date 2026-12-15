@@ -2,6 +2,8 @@
 
 _Started 2026-11-12, with the owner's "a complete overhaul of the UI: elegant, modern, clear, without piles of unnecessary information — start with the Machines window". The windows are moved to this look **one at a time**; this page is the rule they are moved by, and the list of which have been._
 
+**Since 2026-12-16 the chrome around the windows follows `docs/UI-REDESIGN.md`:** one bar at the top, the menu from the office's name, one side panel with Back, light and dark. A window's inside still follows the rules below.
+
 ## The rules
 
 1. **One line says enough.** A thing in a list (a machine, a person, a task) is one line: its name, one phrase about what it is and how it is, and the one or two numbers worth a glance. Everything else opens on a click on that line.

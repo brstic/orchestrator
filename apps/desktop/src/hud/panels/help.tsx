@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Window } from '@orchestrator/ui';
-import { ABOUT, GROUPS, HUE, LABEL } from '../../lib/menu.ts';
+import { ABOUT, GROUPS, HUE, LABEL, VIEWS } from '../../lib/menu.ts';
 import { usePrefs } from '../../lib/prefs.ts';
 import { mayOpenPanel } from '../../lib/visitor-panels.ts';
 import { Icon } from '../menu.tsx';
@@ -72,7 +72,7 @@ function HelpPanel({ onClose }: PanelProps) {
           <h3>What each window is for</h3>
           {/* The menu's groups and colours, each window with its line (lib/menu.ts). */}
           <div className="hp-groups">
-            {GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => id !== 'help' && id !== 'mine' && id !== 'myroom' && mayOpenPanel(role, id)) }))
+            {[{ title: 'Views', ids: VIEWS }, ...GROUPS].map((g) => ({ ...g, ids: g.ids.filter((id) => id !== 'help' && id !== 'mine' && id !== 'myroom' && mayOpenPanel(role, id)) }))
               .filter((g) => g.ids.length)
               .map((g) => (
                 <div key={g.title || 'yours'} className="hp-group" data-help-group={g.title || 'Yours'}>

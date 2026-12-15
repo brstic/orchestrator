@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-16
+- **The workspace redesign, phase 1** (`docs/UI-REDESIGN.md`): one bar at the top — the office's name opens the menu (six groups and a box that finds windows, commands, people, projects and tasks), Office · Tasks · Team, Inbox, New task (Hire employee in an empty office). Windows open in one side panel with Back (wide ones as a view of their own); the Inbox is the queue of decisions, a request shows machine, folder and the whole command, and turns to what was decided when somebody else decides it. Answers and messages say Queued, Sent, Confirmed. Light and dark, following the computer (menu: "Appearance"). At the bottom only the hint for what is in front of you; the chat pill and the feed are gone (Enter; Inbox → News). The camera is chosen in the menu or with C.
+
 ## 2026-12-15
 - **The office is one place: work crosses between the shared office and members' own computers** (`docs/ACCESS.md`, `docs/DECISIONS.md`). An employee — a project manager or anyone — sees every task, gives and is given tasks in any project, wakes, waits for, asks a review of and lends anybody, on any machine. `propose_tasks` takes a `project` by name. What stays: a closed room is closed; the scheduler does not by itself send work to a member's computer for somebody of no project; an employee's home project is on their own side.
 - **Rented employees no longer make a client wait for an owner** (`docs/RENT.md`, "No owner in between"): the frame of every client message says never to hold work for an owner of the office or tell the client an owner has to see, approve or schedule something.

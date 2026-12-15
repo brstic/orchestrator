@@ -40,6 +40,7 @@
 | [SYSTEM-NOTIFY.md](SYSTEM-NOTIFY.md) | Services on the office's machine (a watchdog) telling an employee something: the lasting token, `POST /system/notify`, `GET /system/whois`, the inbox folder for when the office is down, the limits | Anything about services messaging employees changes |
 | [MEMORIAL.md](MEMORIAL.md) | Remembering a colleague who left: their room kept, a picture, candles and flowers at its door; putting one up, the picture, the routes, where it stands | Anything about memorials changes |
 | [UI.md](UI.md) | The look of the windows: the rules (one line says enough, each thing once, a colour means "look here", one main button, nothing moves by itself), the kit they are built from, how a window is moved to it, which windows have been (Machines so far) and what each shows now | A window is moved to the look, or the kit or its rules change |
+| [UI-REDESIGN.md](UI-REDESIGN.md) | The workspace around the windows: the one bar, the menu and its search, the side panel with Back, the Inbox as a queue of decisions, the light and dark tokens, the phases of the redesign and what was checked | The bar, the menu, how windows open, the theme or the tokens change |
 | [VAULT.md](VAULT.md) | The vault: how credentials get in and out, what is recognised, where the code is, its limits | Anything about the vault changes |
 | [SECURITY.md](SECURITY.md) | Threat model and what protects what | Anything security-relevant changes |
 | [SECURITY-REVIEW.md](SECURITY-REVIEW.md) | Review against the original brief's security section | A review is repeated |

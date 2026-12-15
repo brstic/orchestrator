@@ -635,6 +635,7 @@ ipcMain.handle('orch:prefs-set', (_event, input) => {
     micGate: typeof p.micGate === 'number' && Number.isFinite(p.micGate) ? Math.min(0.1, Math.max(0.004, p.micGate)) : 0.02,
     micDevice: typeof p.micDevice === 'string' && p.micDevice.length <= 256 ? p.micDevice : '',
     outputDevice: typeof p.outputDevice === 'string' && p.outputDevice.length <= 256 ? p.outputDevice : '',
+    theme: ['light', 'dark'].includes(p.theme) ? p.theme : 'system',
   };
   const file = prefsFile();
   // Written beside and renamed, so a crash half-way leaves the previous file.

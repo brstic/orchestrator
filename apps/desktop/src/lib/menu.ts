@@ -46,19 +46,21 @@ export const HUE: Partial<Record<PanelId, string>> = {
 };
 
 /**
- * The windows in groups, in the order people look for things — the menu's rows and Help's list are both made from this:
- * their own, the work, what the office knows, the people, the place, what is only for pleasure; the group without a
- * title stands apart (the menu's bottom right).
+ * The menu's six groups (docs/UI-REDESIGN.md, "The menu"), in the order people look for things. Tasks and Team are not
+ * here: they are the bar's own views — the menu finds them when typed for, and on a narrow window, where the bar's
+ * views do not fit, it shows them first (`VIEWS`). Help's list of what is what is made from the same groups.
  */
 export const GROUPS: Array<{ title: string; ids: PanelId[] }> = [
-  { title: 'Mine', ids: ['mine', 'myroom'] },
-  { title: 'Work', ids: ['overview', 'tasks', 'projects', 'meetings', 'reports'] },
-  { title: 'Knowledge', ids: ['context', 'growth'] },
-  { title: 'People', ids: ['team', 'people'] },
-  { title: 'Office', ids: ['map', 'office', 'hosts', 'wall', 'vault'] },
-  { title: 'Break room', ids: ['radio', 'tv', 'arcade'] },
-  { title: '', ids: ['character', 'settings', 'help'] },
+  { title: 'Projects', ids: ['projects', 'mine', 'reports', 'meetings', 'context', 'growth'] },
+  { title: 'Company', ids: ['overview', 'hosts', 'vault'] },
+  { title: 'Access', ids: ['people', 'myroom'] },
+  { title: 'Office', ids: ['map', 'office', 'wall', 'radio', 'tv', 'arcade'] },
+  { title: 'Settings', ids: ['settings', 'character'] },
+  { title: 'Help', ids: ['help'] },
 ];
+
+/** The bar's views, in the menu where the bar has no room for them. */
+export const VIEWS: PanelId[] = ['tasks', 'team'];
 
 /** What each window is for, in a line. A window without a line here is listed by its name alone. */
 export const ABOUT: Partial<Record<PanelId, string>> = {
@@ -88,14 +90,14 @@ export const ABOUT: Partial<Record<PanelId, string>> = {
 
 /** More words a window is looked for by than stand in its name or its line. */
 const ALSO: Partial<Record<PanelId, string>> = {
-  overview: 'usage limits accounts cost overview dashboard',
-  tasks: 'board tickets kanban todo blocked review',
+  overview: 'usage limits accounts cost overview dashboard claude news history activity feed',
+  tasks: 'board list tickets kanban todo blocked review quest board verification',
   projects: 'repository repo folder plan policy',
   reports: 'documents artifacts plans reviews decisions',
   growth: 'lessons learned suggestions improvements library',
   context: 'central context knowledge facts memory shared rules everyone knows',
   character: 'my character avatar look appearance creator customize hair clothes outfit beard glasses skin',
-  team: 'employees people hire profile',
+  team: 'employees people hire profile overview command center',
   people: 'members invite guests visitors door password sign in',
   hosts: 'servers computers ssh token',
   wall: 'terminal screens tmux',
@@ -104,7 +106,7 @@ const ALSO: Partial<Record<PanelId, string>> = {
   tv: 'browser video',
   arcade: 'games sega',
   office: 'layout desks rooms walls editor',
-  settings: 'graphics sound keys controls theme',
+  settings: 'graphics sound keys controls theme appearance dark light',
   help: 'shortcuts how to',
   myroom: 'servers computer room',
 };
@@ -119,3 +121,58 @@ export function matches(item: { id: PanelId; label: string }, typed: string): bo
     .every((w) => hay.includes(w));
 }
 
+
+/**
+ * What the menu's box finds besides the windows: what can be done (a command), the people, the projects and the tasks
+ * this person can see. Only what the office already sent this person is searched — it sends nobody what they may not
+ * see — and a command is offered only to whom it is for. Nothing here touches the page.
+ */
+export type Found =
+  | { kind: 'window'; id: PanelId; label: string; sub?: string }
+  | { kind: 'command'; id: string; label: string; sub?: string }
+  | { kind: 'person'; id: string; label: string; sub?: string }
+  | { kind: 'project'; id: string; label: string; sub?: string }
+  | { kind: 'task'; id: string; label: string; sub?: string };
+
+export interface Command {
+  id: string;
+  label: string;
+  sub?: string;
+  /** More words it is found by. */
+  also?: string;
+}
+
+export interface SearchIn {
+  windows: Array<{ id: PanelId; label: string }>;
+  commands: Command[];
+  people: Array<{ id: string; name: string; title?: string; project?: string | null }>;
+  projects: Array<{ id: string; name: string }>;
+  tasks: Array<{ id: string; key: string; title: string; status?: string }>;
+}
+
+/** How many of each kind the box shows. */
+export const FOUND_MOST = { window: 8, command: 6, person: 6, project: 4, task: 6 } as const;
+
+const has = (hay: string, typed: string) =>
+  typed
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.toLowerCase().includes(w));
+
+/** Everything that answers to what was typed, by kind, each kind in its own order: commands and windows first. Nothing for an empty box. */
+export function search(typed: string, from: SearchIn): Found[] {
+  if (!typed.trim()) return [];
+  const windows = from.windows.filter((w) => matches(w, typed)).slice(0, FOUND_MOST.window).map((w): Found => ({ kind: 'window', id: w.id, label: w.label, sub: ABOUT[w.id] }));
+  const commands = from.commands.filter((c) => has(`${c.label} ${c.sub ?? ''} ${c.also ?? ''}`, typed)).slice(0, FOUND_MOST.command).map((c): Found => ({ kind: 'command', id: c.id, label: c.label, sub: c.sub }));
+  const people = from.people
+    .filter((p) => has(`${p.name} ${p.title ?? ''} ${p.project ?? ''}`, typed))
+    .slice(0, FOUND_MOST.person)
+    .map((p): Found => ({ kind: 'person', id: p.id, label: p.name, sub: [p.title, p.project].filter(Boolean).join(' · ') || undefined }));
+  const projects = from.projects.filter((p) => has(p.name, typed)).slice(0, FOUND_MOST.project).map((p): Found => ({ kind: 'project', id: p.id, label: p.name }));
+  const tasks = from.tasks
+    .filter((t) => has(`${t.key} ${t.title}`, typed))
+    .slice(0, FOUND_MOST.task)
+    .map((t): Found => ({ kind: 'task', id: t.id, label: t.title, sub: [t.key, t.status].filter(Boolean).join(' · ') }));
+  return [...commands, ...windows, ...people, ...projects, ...tasks];
+}

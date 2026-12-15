@@ -49,20 +49,25 @@ export function byDay<T extends { createdAt: string }>(rows: readonly T[], now: 
   return out;
 }
 
-/** How an answer fared on its way to the employee: a word, and whether it is one to look at. */
+/**
+ * How an answer fared on its way to the employee (docs/UI-REDESIGN.md, "State words"): Queued — recorded, not yet
+ * handed over; Sent — handed to the session, not yet acknowledged; Confirmed — the runtime acted on it. A status this
+ * page does not know is Unknown, never a guess.
+ */
 export function deliveryWord(status: string): { word: string; tone: 'calm' | 'warn' | 'bad' } {
   switch (status) {
-    case 'confirmed':
-      return { word: 'arrived', tone: 'calm' };
     case 'answered':
+      return { word: 'Queued', tone: 'calm' };
     case 'delivered':
-      return { word: 'on its way', tone: 'calm' };
+      return { word: 'Sent', tone: 'calm' };
+    case 'confirmed':
+      return { word: 'Confirmed', tone: 'calm' };
     case 'failed':
-      return { word: 'did not arrive', tone: 'bad' };
+      return { word: 'Not delivered', tone: 'bad' };
     case 'superseded':
-      return { word: 'settled elsewhere', tone: 'calm' };
+      return { word: 'Settled elsewhere', tone: 'calm' };
     default:
-      return { word: status, tone: 'calm' };
+      return { word: 'Unknown', tone: 'calm' };
   }
 }
 

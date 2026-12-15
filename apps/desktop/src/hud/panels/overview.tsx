@@ -10,6 +10,7 @@ import { WhoUsesWhat } from './claude-use.tsx';
 import { registerPanel } from './index.tsx';
 import { ActivityBadge, HostLabel, NOT_AVAILABLE, attentionOf, byName, fmtDateTime, fmtInt, humanize, isLive, isWorking, onActivate, openNotificationTarget, useTick, type PanelProps } from './company-shared.tsx';
 import { needsYou } from '../../lib/attention.ts';
+import { useMineOnly } from '../mine.tsx';
 import { employeeState } from '../../lib/my-work.ts';
 import { More, State } from './kit.tsx';
 import { Glyph, type GlyphName } from '../glyph.tsx';
@@ -30,7 +31,9 @@ function useAttention(): AttentionItem[] {
   const employees = useOffice((s) => s.employees);
   const questions = useOffice((s) => s.questions);
   const notifications = useOffice((s) => s.notifications);
-  const { questions: open, stuck } = useMemo(() => needsYou(questions, notifications), [questions, notifications]);
+  // The Inbox's own list, in the Inbox's scope: the same number the bar shows.
+  const mineOnly = useMineOnly();
+  const { questions: open, stuck } = useMemo(() => needsYou(questions, notifications, mineOnly), [questions, notifications, mineOnly]);
   return useMemo(() => {
     const st = useOffice.getState();
     const out: AttentionItem[] = [];

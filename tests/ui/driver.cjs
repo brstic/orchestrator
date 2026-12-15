@@ -156,12 +156,14 @@ async function openEmployeeMenu(name) {
   }
   throw new Error(`right-clicking ${name} never opened their menu`);
 }
-/** Choose a camera the way a person does: open the View menu in the top bar, click the view. */
+/** Choose a camera the way a person does: the office's menu (its name, top left), a word of the view, the view. */
+const CAMERA = { CEO: 'ceo', 'First person': 'first', Management: 'management', 'Free cam': 'free', 'Command center': 'command' };
 async function camera(label) {
-  if (!(await js(`!!document.querySelector('.cam-dock')`))) await click(`document.querySelector('.cam-btn')`, 'the View button');
-  await waitFor(`!!document.querySelector('.cam-dock')`, 3000);
-  await click(`[...document.querySelectorAll('.cam-dock .cam-item')].find((b) => b.querySelector('.cam-label').textContent.trim() === ${JSON.stringify(label)})`, `the ${label} view`);
-  await waitFor(`!document.querySelector('.cam-dock')`, 3000);
+  if (!(await js(`!!document.querySelector('.mnu')`))) await click(`document.querySelector('.brand-btn')`, 'the menu');
+  await waitFor(`!!document.querySelector('.mnu .mn-find')`, 3000);
+  await win.webContents.insertText(label);
+  await click(`document.querySelector('[data-found="command:camera-${CAMERA[label]}"]')`, `the ${label} view`);
+  await waitFor(`!document.querySelector('.mnu')`, 3000);
 }
 
 const menuItem = (label) => `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.closest('.win') && !b.closest('.cc'))`;
@@ -371,45 +373,40 @@ async function scenario() {
     return `hired ${names.filter((n) => n !== 'ClientNotes').join(', ')} and Scribe (renamed from ClientNotes); no session started`;
   });
 
-  await step('the menu opens from the top-left button: every window a tile with a picture in its family\'s colour, in rows by what it is about, what it is for said at the bottom, found by a word, and it leads to a window', async () => {
-    if (await js(`!!document.querySelector('.dock')`)) throw new Error('the menu should be closed until asked for');
+  await step('the menu opens from the office\'s name: six groups, a box that finds windows, commands, people and tasks, Escape closes it, and it leads where it says', async () => {
+    if (await js(`!!document.querySelector('.mnu')`)) throw new Error('the menu should be closed until asked for');
     await click(`document.querySelector('.brand-btn')`, 'the menu button');
-    await waitFor(`!!document.querySelector('.dock')`, 3000);
-    const items = await js(`[...document.querySelectorAll('.dock [role=menuitem]')].map((b) => ({ id: b.getAttribute('data-menu-item'), name: b.querySelector('.mn-name').textContent, about: (b.querySelector('.mn-about') || { textContent: '' }).textContent, icon: !!b.querySelector('svg'), foot: !!b.closest('.mn-foot') }))`);
-    // Every window says what it is for (the two at the foot, Settings and Help, are known by their names).
-    const bare = items.filter((i) => !i.icon || (!i.foot && i.about.length < 12));
-    if (items.length < 15 || bare.length) throw new Error(`${items.length} windows in the menu; without a picture or a line about them: ${bare.map((i) => i.name).join(', ') || 'none'}`);
-    // Rows by what the windows are about (Knowledge and People side by side), all of it on the screen without scrolling.
-    const box = await js(`(() => { const d = document.querySelector('.dock').getBoundingClientRect(); const rows = [...document.querySelectorAll('.dock .mn-row')].map((r) => [...r.querySelectorAll('.mn-title')].map((t) => t.textContent)); const hues = [...document.querySelectorAll('.dock .mn-tiles [role=menuitem]')].map((b) => getComputedStyle(b).getPropertyValue('--hue').trim()); return { bottom: Math.round(d.bottom), height: innerHeight, rows, hues: new Set(hues).size, scrolls: document.querySelector('.dock').scrollHeight > document.querySelector('.dock').clientHeight + 2 }; })()`);
-    if (!box.rows.some((r) => r.join('|') === 'Knowledge|People') || box.hues < 4 || box.bottom > box.height || box.scrolls) throw new Error(`the menu's shape: ${JSON.stringify(box)}`);
-    // Pointing at a window says what it is for, in the line at the bottom.
-    await js(`document.querySelector('[data-menu-item=vault]').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))`);
-    await waitFor(`/Passwords and keys/.test(document.querySelector('.dock .mn-told').textContent)`, 3000);
+    await waitFor(`!!document.querySelector('.mnu')`, 3000);
+    const shape = await js(`(() => { const m = document.querySelector('.mnu'); const d = m.getBoundingClientRect(); const groups = [...m.querySelectorAll('.mnu-group')].filter((g) => getComputedStyle(g).display !== 'none').map((g) => g.querySelector('.mnu-title').textContent); return { groups, items: m.querySelectorAll('.mnu-groups [role=menuitem]').length, bottom: Math.round(d.bottom), height: innerHeight }; })()`);
+    if (shape.groups.join('|') !== 'Projects|Company|Access|Office|Settings|Help' || shape.bottom > shape.height) throw new Error(`the menu's shape: ${JSON.stringify(shape)}`);
     await shot('menu');
-    // The box at the top has the keyboard: a word of what one wants finds the window, and Enter opens it.
-    if (!(await js(`document.activeElement === document.querySelector('.dock .mn-find')`))) throw new Error('the box that finds a window does not have the keyboard when the menu opens');
+    // The box at the top has the keyboard: a word finds a window, an old name too, and Enter opens the first.
+    if (!(await js(`document.activeElement === document.querySelector('.mnu .mn-find')`))) throw new Error('the search box does not have the keyboard when the menu opens');
     await win.webContents.insertText('password');
-    await waitFor(`(() => { const l = [...document.querySelectorAll('.dock [role=menuitem]')].map((b) => b.querySelector('.mn-name').textContent); return l.length === 2 && l.includes('Vault') && l.includes('Access'); })()`, 4000);
+    await waitFor(`(() => { const l = [...document.querySelectorAll('.mnu [data-found]')].map((b) => b.getAttribute('data-found')); return l.includes('window:vault') && l.includes('window:people'); })()`, 4000);
     // Typing here is not walking: the keys stay in the box.
     await win.webContents.insertText('s keys');
-    await waitFor(`[...document.querySelectorAll('.dock [role=menuitem]')].map((b) => b.querySelector('.mn-name').textContent).join('|') === 'Vault'`, 4000);
+    await waitFor(`[...document.querySelectorAll('.mnu [data-found]')].map((b) => b.getAttribute('data-found')).join('|') === 'window:vault'`, 4000);
     await key('Enter');
-    await waitFor(`window.__t.store().panel === 'vault' && !document.querySelector('.dock')`, 5000);
+    await waitFor(`window.__t.store().panel === 'vault' && !document.querySelector('.mnu')`, 5000);
     await js(`window.__t.store().openPanel(null)`);
-    // Something nobody has: it says so, and how to look.
+    // A person and a task are found by name.
     await click(`document.querySelector('.brand-btn')`, 'the menu button');
-    await waitFor(`!!document.querySelector('.dock')`, 3000);
-    await win.webContents.insertText('zzzz');
-    await waitFor(`!!document.querySelector('.dock .mn-none') && !document.querySelector('.dock [role=menuitem]')`, 4000);
+    await win.webContents.insertText('sarah');
+    await waitFor(`!!document.querySelector('.mnu [data-found^="person:"]')`, 4000);
     await key('Escape');
-    await waitFor(`!document.querySelector('.dock')`, 3000);
-    // And a click on a window's line opens it.
+    await waitFor(`!document.querySelector('.mnu') && document.activeElement === document.querySelector('.brand-btn')`, 3000);
+    // Something nobody has: it says so.
     await click(`document.querySelector('.brand-btn')`, 'the menu button');
-    await waitFor(`!!document.querySelector('.dock')`, 3000);
-    await click(`window.__t.byText('Team', 'button', document.querySelector('.dock'))`, 'Team');
-    await waitFor(`window.__t.store().panel === 'team' && !document.querySelector('.dock')`, 5000);
+    await win.webContents.insertText('zzzz');
+    await waitFor(`!!document.querySelector('.mnu .mnu-none') && !document.querySelector('.mnu [data-found]')`, 4000);
+    await key('Escape');
+    // And a click on a window opens it.
+    await click(`document.querySelector('.brand-btn')`, 'the menu button');
+    await click(`document.querySelector('.mnu [data-menu-item=hosts]')`, 'Machines');
+    await waitFor(`window.__t.store().panel === 'hosts' && !document.querySelector('.mnu')`, 5000);
     await js(`window.__t.store().openPanel(null)`);
-    return `${items.length} windows, each with a line; "passwords keys" → Vault`;
+    return `${shape.items} windows in ${shape.groups.length} groups; "passwords keys" → Vault; "sarah" → a person`;
   });
 
   await step("an employee's documents: the Markdown files in their folder are listed and shown formatted", async () => {
@@ -2186,7 +2183,7 @@ async function scenario() {
     await waitFor(`${rows} > 3`, 8000);
     // One number for "needs you": this window's heading says what the Inbox button says.
     const same = await js(`(() => {
-      const pill = [...document.querySelectorAll('button.pill')].find((b) => /^Inbox/.test(b.textContent.trim()));
+      const pill = document.querySelector('[data-top=inbox]');
       const onButton = Number((pill.querySelector('.pill-count') || { textContent: '0' }).textContent);
       const title = [...window.__t.scope().querySelectorAll('.section-title')].find((t) => /^Needs you/.test(t.textContent)).textContent;
       const here = Number((title.match(/[(]([0-9]+)[)]/) || [0, 0])[1]);

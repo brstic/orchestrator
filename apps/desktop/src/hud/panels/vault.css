@@ -7,7 +7,7 @@
 }
 .vt-door-frame {
   fill: #1b2230;
-  stroke: rgba(255, 255, 255, 0.12);
+  stroke: rgba(var(--ink-rgb), 0.12);
 }
 .vt-door-plate {
   fill: #2a3344;
@@ -19,11 +19,11 @@
 }
 .vt-door-dial {
   fill: #1a2130;
-  stroke: #c9d3e2;
+  stroke: var(--text-soft);
   stroke-width: 1.2;
 }
 .vt-door-spoke {
-  stroke: #c9d3e2;
+  stroke: var(--text-soft);
   stroke-width: 2;
   stroke-linecap: round;
 }
@@ -47,7 +47,7 @@
   padding: 36px 32px;
 }
 .vt-side {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0));
+  background: linear-gradient(180deg, rgba(var(--ink-rgb), 0.02), rgba(var(--ink-rgb), 0));
 }
 .vt-pad {
   padding: 12px;
@@ -81,12 +81,12 @@
   cursor: pointer;
 }
 .vt-box:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 .vt-box-on,
 .vt-box-on:hover {
-  background: rgba(110, 168, 255, 0.1);
-  border-color: rgba(110, 168, 255, 0.28);
+  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb), 0.28);
 }
 .vt-box:focus-visible {
   outline: 2px solid var(--accent);
@@ -129,9 +129,9 @@
   border-radius: 8px;
   background: linear-gradient(160deg, #39445a 0%, #222a39 55%, #1a202c 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 1px 0 rgba(var(--ink-rgb), 0.14),
     0 1px 2px rgba(0, 0, 0, 0.4);
-  color: #c9d3e2;
+  color: var(--text-soft);
 }
 .vt-tile-api_key {
   color: #9fe0b8;
@@ -190,15 +190,15 @@
   flex-direction: column;
   gap: 16px;
   padding: 20px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(var(--ink-rgb), 0.1);
   border-radius: 14px;
   background:
-    radial-gradient(circle at 11px 11px, #aeb8c9 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px),
-    radial-gradient(circle at calc(100% - 11px) 11px, #aeb8c9 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px),
-    radial-gradient(circle at 11px calc(100% - 11px), #aeb8c9 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px),
-    radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), #aeb8c9 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px), linear-gradient(165deg, #273041 0%, #1b222f 60%, #171d28 100%);
+    radial-gradient(circle at 11px 11px, var(--text-soft) 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px),
+    radial-gradient(circle at calc(100% - 11px) 11px, var(--text-soft) 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px),
+    radial-gradient(circle at 11px calc(100% - 11px), var(--text-soft) 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px),
+    radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), var(--text-soft) 0 1.6px, rgba(0, 0, 0, 0.5) 2.2px, transparent 2.8px), linear-gradient(165deg, #273041 0%, #1b222f 60%, #171d28 100%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 1px 0 rgba(var(--ink-rgb), 0.08),
     0 6px 18px rgba(0, 0, 0, 0.25);
 }
 .vt-plate .vt-note {
@@ -212,12 +212,12 @@
   gap: 12px;
   min-height: 56px;
   padding: 10px 12px 10px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(var(--ink-rgb), 0.1);
   border-radius: 12px;
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 2px, transparent 2px 5px), linear-gradient(180deg, #1c2331 0%, #131924 100%);
+  background: repeating-linear-gradient(90deg, rgba(var(--ink-rgb), 0.012) 0 2px, transparent 2px 5px), linear-gradient(180deg, #1c2331 0%, #131924 100%);
   box-shadow:
     inset 0 2px 6px rgba(0, 0, 0, 0.55),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    inset 0 -1px 0 rgba(var(--ink-rgb), 0.05);
 }
 .vt-slot-open {
   border-color: rgba(230, 195, 106, 0.45);
@@ -230,8 +230,8 @@
   height: 34px;
   border-radius: 50%;
   background: linear-gradient(160deg, #3a4559, #20283a);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  color: #c9d3e2;
+  box-shadow: inset 0 1px 0 rgba(var(--ink-rgb), 0.14);
+  color: var(--text-soft);
 }
 .vt-slot-open .vt-slot-lock {
   color: #e6c36a;
@@ -288,7 +288,7 @@
   padding: 6px 6px 6px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #0b0f17;
+  background: var(--well);
 }
 .vt-use-what {
   font-size: 12px;
@@ -328,7 +328,7 @@
   padding: 0 12px 0 6px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
   color: var(--muted);
   font-size: 12.5px;
   cursor: pointer;
@@ -337,8 +337,8 @@
   color: var(--text);
 }
 .vt-kind-on {
-  border-color: rgba(110, 168, 255, 0.45);
-  background: rgba(110, 168, 255, 0.12);
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--accent-rgb), 0.12);
   color: var(--text);
 }
 .vt-kind:focus-visible {

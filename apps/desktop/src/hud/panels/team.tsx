@@ -1603,11 +1603,12 @@ const DELIVERY_TIP: Record<DeliveryStatus, string> = {
 
 /** How a message fared on its way into a session: a word, coloured only when it did not get there. */
 const DELIVERY_WORD: Record<DeliveryStatus, { word: string; tone: 'calm' | 'warn' | 'bad' }> = {
-  none: { word: 'not delivered', tone: 'calm' },
-  queued: { word: 'waiting', tone: 'calm' },
-  sent: { word: 'on its way', tone: 'calm' },
-  confirmed: { word: 'arrived', tone: 'calm' },
-  failed: { word: 'did not arrive', tone: 'bad' },
+  // (The words of docs/UI-REDESIGN.md, "State words": Queued, Sent, Confirmed are never one for the other.)
+  none: { word: 'Not delivered', tone: 'calm' },
+  queued: { word: 'Queued', tone: 'calm' },
+  sent: { word: 'Sent', tone: 'calm' },
+  confirmed: { word: 'Confirmed', tone: 'calm' },
+  failed: { word: 'Not delivered', tone: 'bad' },
 };
 
 function MessageTab({ e }: { e: Employee }) {

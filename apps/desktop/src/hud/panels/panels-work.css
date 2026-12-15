@@ -61,13 +61,13 @@
   padding: 0 8px;
   border-radius: 7px;
   border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--ink-rgb), 0.05);
   font-size: 12px;
   cursor: pointer;
 }
 .pw-chip:hover {
-  border-color: rgba(110, 168, 255, 0.6);
-  background: rgba(110, 168, 255, 0.12);
+  border-color: rgba(var(--accent-rgb), 0.6);
+  background: rgba(var(--accent-rgb), 0.12);
 }
 .pw-chip:focus-visible,
 .pw-list-btn:focus-visible,
@@ -89,7 +89,7 @@
   padding: 8px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: #0f141d;
+  background: var(--well);
 }
 
 .pw-dim {
@@ -98,9 +98,9 @@
 .pw-error {
   padding: 8px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 93, 115, 0.5);
-  background: rgba(255, 93, 115, 0.1);
-  color: #ff9aa9;
+  border: 1px solid rgba(var(--bad-rgb), 0.5);
+  background: rgba(var(--bad-rgb), 0.1);
+  color: var(--bad-text);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -108,14 +108,14 @@
   padding: 8px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
   color: var(--muted);
   font-size: 12px;
 }
 .pw-warn {
-  border-color: rgba(255, 176, 32, 0.45);
-  background: rgba(255, 176, 32, 0.08);
-  color: #ffd27a;
+  border-color: rgba(var(--warn-rgb), 0.45);
+  background: rgba(var(--warn-rgb), 0.08);
+  color: var(--warn-text);
 }
 
 /* Diffs and documents. */
@@ -150,12 +150,12 @@
 }
 .pw-step-done {
   color: #7ff0b0;
-  border-color: rgba(61, 220, 132, 0.4);
+  border-color: rgba(var(--good-rgb), 0.4);
 }
 .pw-step-on {
-  color: #cfe2ff;
+  color: var(--text-soft);
   border-color: var(--accent);
-  background: rgba(110, 168, 255, 0.18);
+  background: rgba(var(--accent-rgb), 0.18);
 }
 
 /* History timeline. */
@@ -234,7 +234,7 @@
 .tf-box:focus-visible,
 .tf-over {
   border-color: var(--accent);
-  background: rgba(110, 168, 255, 0.06);
+  background: rgba(var(--accent-rgb), 0.06);
 }
 .tf-grid {
   display: grid;
@@ -259,7 +259,7 @@
   justify-content: center;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #0b0f16;
+  background: var(--well);
   overflow: hidden;
   padding: 0;
   cursor: zoom-in;
@@ -360,7 +360,7 @@
   gap: 12px;
   padding: 16px 16px 18px;
   border-left: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.015);
+  background: rgba(var(--ink-rgb), 0.015);
 }
 .tk-aside-top {
   display: flex;
@@ -408,11 +408,11 @@
 }
 /* On the board: a card that waits for the person at this window says so. */
 .tcard-you {
-  box-shadow: inset 0 0 0 1px rgba(255, 176, 32, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--warn-rgb), 0.55);
 }
 .tcard-need {
   margin-bottom: 5px;
-  color: #ffcf7a;
+  color: var(--warn-text);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -486,7 +486,7 @@
   padding: 0 9px 0 4px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
   font-size: 12.5px;
   white-space: nowrap;
 }
@@ -496,11 +496,11 @@ button.tk-person-chip {
 }
 button.tk-person:hover,
 button.tk-person-chip:hover {
-  border-color: rgba(110, 168, 255, 0.6);
+  border-color: rgba(var(--accent-rgb), 0.6);
 }
 .tk-person-chip.on {
-  background: rgba(110, 168, 255, 0.16);
-  border-color: rgba(110, 168, 255, 0.55);
+  background: rgba(var(--accent-rgb), 0.16);
+  border-color: rgba(var(--accent-rgb), 0.55);
 }
 .tk-person-chip > button {
   background: none;
@@ -541,7 +541,7 @@ button.tk-person-chip:hover {
 }
 .tk-add:hover {
   color: var(--text);
-  border-color: rgba(110, 168, 255, 0.6);
+  border-color: rgba(var(--accent-rgb), 0.6);
 }
 .tk-pop-body {
   position: absolute;
@@ -576,7 +576,7 @@ button.tk-person-chip:hover {
   cursor: pointer;
 }
 .tk-pop-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--ink-rgb), 0.07);
 }
 .tk-pop-select {
   justify-content: space-between;
@@ -592,7 +592,7 @@ button.tk-person-chip:hover {
   padding: 1px 6px;
 }
 .tk-danger {
-  color: #ff9aa9;
+  color: var(--bad-text);
 }
 .tk-scroll {
   flex: 1;
@@ -613,7 +613,7 @@ button.tk-person-chip:hover {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
   overflow-wrap: anywhere;
 }
 .tk-editing textarea,
@@ -641,12 +641,12 @@ button.tk-person-chip:hover {
   padding: 6px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
   text-align: left;
   cursor: pointer;
 }
 .tk-part:hover {
-  border-color: rgba(110, 168, 255, 0.6);
+  border-color: rgba(var(--accent-rgb), 0.6);
 }
 .tk-details {
   padding: 12px 14px;
@@ -681,7 +681,7 @@ button.tk-person-chip:hover {
   font-weight: 800;
 }
 .tk-face-boss {
-  background: linear-gradient(135deg, #6ea8ff, #3f82f0);
+  background: linear-gradient(135deg, var(--accent), #3f82f0);
   color: #061226;
 }
 .tk-face-office {
@@ -695,24 +695,24 @@ button.tk-person-chip:hover {
   padding: 8px 12px 9px;
   border: 1px solid var(--line);
   border-radius: 4px 12px 12px 12px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 .tk-comment[data-from='owner'] .tk-comment-main,
 .tk-comment[data-from='member'] .tk-comment-main {
-  background: rgba(110, 168, 255, 0.1);
-  border-color: rgba(110, 168, 255, 0.3);
+  background: rgba(var(--accent-rgb), 0.1);
+  border-color: rgba(var(--accent-rgb), 0.3);
 }
 .tk-comment.tk-open .tk-comment-main {
-  background: rgba(255, 176, 32, 0.09);
-  border-color: rgba(255, 176, 32, 0.6);
+  background: rgba(var(--warn-rgb), 0.09);
+  border-color: rgba(var(--warn-rgb), 0.6);
 }
 .tk-comment.tk-k-ok .tk-comment-main {
-  border-color: rgba(61, 220, 132, 0.45);
-  background: rgba(61, 220, 132, 0.07);
+  border-color: rgba(var(--good-rgb), 0.45);
+  background: rgba(var(--good-rgb), 0.07);
 }
 .tk-comment.tk-k-back .tk-comment-main {
-  border-color: rgba(255, 93, 115, 0.5);
-  background: rgba(255, 93, 115, 0.07);
+  border-color: rgba(var(--bad-rgb), 0.5);
+  background: rgba(var(--bad-rgb), 0.07);
 }
 .tk-comment-head {
   display: flex;
@@ -739,8 +739,8 @@ button.tk-person-chip:hover {
 .tk-waiting {
   padding: 0 7px;
   border-radius: 999px;
-  background: rgba(255, 176, 32, 0.2);
-  color: #ffcf7a;
+  background: rgba(var(--warn-rgb), 0.2);
+  color: var(--warn-text);
   font-size: 11px;
   font-weight: 700;
 }
@@ -787,16 +787,16 @@ button.tk-person-chip:hover {
   gap: 8px;
   padding: 12px 20px 14px;
   border-top: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(var(--ink-rgb), 0.025);
 }
 .tk-compose-off {
   padding: 12px 20px;
 }
 .tk-compose[data-compose='answer'] {
-  border-top-color: rgba(255, 176, 32, 0.6);
+  border-top-color: rgba(var(--warn-rgb), 0.6);
 }
 .tk-compose[data-compose='review'] {
-  border-top-color: rgba(255, 176, 32, 0.6);
+  border-top-color: rgba(var(--warn-rgb), 0.6);
 }
 .tk-box {
   position: relative;
@@ -831,7 +831,7 @@ button.tk-person-chip:hover {
 }
 .tk-mentions button.on,
 .tk-mentions button:hover {
-  background: rgba(110, 168, 255, 0.2);
+  background: rgba(var(--accent-rgb), 0.2);
 }
 .tk-compose-row {
   display: flex;
@@ -901,10 +901,10 @@ button.tk-person-chip:hover {
   border-right: 0;
 }
 .tk-seg button:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
 }
 .tk-seg button.on {
-  background: rgba(110, 168, 255, 0.22);
+  background: rgba(var(--accent-rgb), 0.22);
   color: #fff;
   font-weight: 600;
 }
@@ -927,13 +927,13 @@ button.tk-person-chip:hover {
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: 9px;
-  background: #0b0f16;
+  background: var(--well);
   overflow: hidden;
   cursor: zoom-in;
   text-align: left;
 }
 .tp-pic:hover {
-  border-color: rgba(110, 168, 255, 0.7);
+  border-color: rgba(var(--accent-rgb), 0.7);
 }
 .tp-pic img {
   width: 100%;
@@ -966,14 +966,14 @@ button.tk-person-chip:hover {
   height: 72px;
   border: 0;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--ink-rgb), 0.08);
   color: #fff;
   font-size: 34px;
   line-height: 1;
   cursor: pointer;
 }
 .tp-nav:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(var(--ink-rgb), 0.18);
 }
 .tp-prev {
   left: 14px;
@@ -998,23 +998,23 @@ button.tk-person-chip:hover {
   gap: 10px;
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid rgba(255, 176, 32, 0.45);
+  border: 1px solid rgba(var(--warn-rgb), 0.45);
   border-radius: 10px;
-  background: rgba(255, 176, 32, 0.07);
+  background: rgba(var(--warn-rgb), 0.07);
   text-align: left;
   cursor: pointer;
 }
 .tk-option:hover:not(:disabled) {
-  background: rgba(255, 176, 32, 0.16);
-  border-color: rgba(255, 176, 32, 0.8);
+  background: rgba(var(--warn-rgb), 0.16);
+  border-color: rgba(var(--warn-rgb), 0.8);
 }
 .tk-option-n {
   flex: none;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: rgba(255, 176, 32, 0.25);
-  color: #ffcf7a;
+  background: rgba(var(--warn-rgb), 0.25);
+  color: var(--warn-text);
   font-size: 11.5px;
   font-weight: 800;
   display: inline-flex;
@@ -1042,7 +1042,7 @@ button.tk-person-chip:hover {
   color: var(--muted);
 }
 .tk-options-said span.on {
-  border-color: rgba(61, 220, 132, 0.6);
+  border-color: rgba(var(--good-rgb), 0.6);
   color: var(--good);
   font-weight: 600;
 }
@@ -1062,7 +1062,7 @@ button.tk-person-chip:hover {
   padding: 2px 4px 2px 9px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  background: rgba(110, 168, 255, 0.12);
+  background: rgba(var(--accent-rgb), 0.12);
   font-size: 12px;
 }
 .tk-added-file > button {
@@ -1090,7 +1090,7 @@ button.tk-person-chip:hover {
   padding: 4px 10px 4px 6px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
   font-size: 12.5px;
   cursor: pointer;
 }
@@ -1228,7 +1228,7 @@ button.tk-person-chip:hover {
   padding: 12px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(var(--ink-rgb), 0.025);
 }
 .tk-verdict-row {
   display: flex;
@@ -1297,10 +1297,10 @@ button.tk-person-chip:hover {
   background: var(--faint);
 }
 .tk-check-dot.tk-good {
-  background: #3ddc84;
+  background: var(--good);
 }
 .tk-check-dot.tk-warn {
-  background: #ffd166;
+  background: var(--warn-text);
 }
 .tk-check-dot.tk-bad {
   background: #ff6b6b;
@@ -1336,10 +1336,10 @@ button.tk-person-chip:hover {
   border-radius: 10px;
 }
 .tk-release[data-release-state='open'] {
-  border-color: rgba(255, 209, 102, 0.55);
+  border-color: rgba(var(--attn-rgb), 0.55);
 }
 .tk-release[data-release-state='released'] {
-  border-color: rgba(61, 220, 132, 0.45);
+  border-color: rgba(var(--good-rgb), 0.45);
 }
 
 /* Beside a verification command: what the repository offers, and one tried (check-finder.tsx). */
@@ -1369,7 +1369,7 @@ button.tk-person-chip:hover {
   border-color: var(--accent);
 }
 .check-ok {
-  color: #3ddc84;
+  color: var(--good);
 }
 .check-bad {
   color: #ff6b6b;

@@ -33,3 +33,39 @@ test('every window in the menu has the colour of its family (its tile, and the p
   const { LABEL, HUE } = await import('../src/lib/menu.ts');
   for (const id of Object.keys(LABEL)) assert.match(HUE[id as keyof typeof HUE] ?? '', /^#[0-9a-f]{6}$/, id);
 });
+
+test('the menu has at most six groups, and no window is in two of them', async () => {
+  const { GROUPS, VIEWS } = await import('../src/lib/menu.ts');
+  assert.ok(GROUPS.length <= 6);
+  assert.deepEqual(GROUPS.map((g) => g.title), ['Projects', 'Company', 'Access', 'Office', 'Settings', 'Help']);
+  const all = [...GROUPS.flatMap((g) => g.ids), ...VIEWS];
+  assert.equal(new Set(all).size, all.length);
+});
+
+test('the box finds commands, people, projects and tasks — nothing for an empty box, and an old name still finds its window', async () => {
+  const { search } = await import('../src/lib/menu.ts');
+  const from = {
+    windows: [
+      { id: 'tasks', label: 'Tasks' },
+      { id: 'team', label: 'Team' },
+      { id: 'vault', label: 'Vault' },
+    ] as any,
+    commands: [
+      { id: 'new-task', label: 'New task', also: 'create assign' },
+      { id: 'theme-light', label: 'Theme: Light', also: 'appearance' },
+    ],
+    people: [{ id: 'e1', name: 'Ana', title: 'Backend', project: 'Billing' }],
+    projects: [{ id: 'p1', name: 'Billing' }],
+    tasks: [{ id: 't1', key: 'BIL-12', title: 'Fix duplicate invoices', status: 'Review' }],
+  };
+  assert.deepEqual(search('', from), []);
+  assert.deepEqual(search('  ', from), []);
+  const billing = search('billing', from);
+  assert.deepEqual(billing.map((f) => `${f.kind}:${f.id}`), ['person:e1', 'project:p1']);
+  assert.deepEqual(search('bil-12', from).map((f) => f.id), ['t1']);
+  assert.deepEqual(search('quest', from).map((f) => f.id), ['tasks']);
+  assert.deepEqual(search('command center', from).map((f) => f.id), ['team']);
+  assert.deepEqual(search('appearance', from).map((f) => f.id), ['theme-light']);
+  // Commands come before windows.
+  assert.equal(search('task', from)[0]!.id, 'new-task');
+});

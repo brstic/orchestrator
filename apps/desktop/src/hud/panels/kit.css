@@ -11,7 +11,7 @@
 .win.win-kit {
   border-radius: 16px;
   border-color: var(--line);
-  background: #11161f;
+  background: var(--well);
 }
 .win-kit > .win-head {
   padding: 16px 14px 15px 24px;
@@ -65,7 +65,7 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--ink-rgb), 0.1);
   color: var(--text);
   font-size: 11px;
   font-weight: 600;
@@ -129,17 +129,17 @@
   font-variant-numeric: tabular-nums;
 }
 .k-warn {
-  color: #ffd27a;
+  color: var(--warn-text);
 }
 .k-bad {
-  color: #ff9aa9;
+  color: var(--bad-text);
 }
 
 /* ───────────── a list: one frame, a hairline between the rows ───────────── */
 .k-group {
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
   overflow: hidden;
 }
 .k-group > * + * {
@@ -158,7 +158,7 @@
   transition: background 0.12s;
 }
 .k-row-click:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
 }
 .k-row-click:focus-visible {
   outline: 2px solid var(--accent);
@@ -194,7 +194,7 @@ button.k-row {
   border-top-width: 1px;
 }
 button.k-row:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
 }
 button.k-row:focus-visible {
   outline: 2px solid var(--accent);
@@ -222,7 +222,7 @@ button.k-row:focus-visible {
 }
 /* The part of a quiet line that says where it leads. */
 .k-link-go {
-  color: var(--accent, #6ea8ff);
+  color: var(--accent, var(--accent));
 }
 /* In a line of words it is underlined, to be told from them. */
 .k-title .k-link {
@@ -269,7 +269,7 @@ button.k-row:focus-visible {
 }
 /* The row that names what the rows under it belong to. */
 .k-row-head {
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(var(--ink-rgb), 0.025);
 }
 /* Where a face would be, when there is nobody: a ring. */
 .k-nobody {
@@ -309,10 +309,10 @@ button.k-row:focus-visible {
   white-space: nowrap;
 }
 .k-state-warn {
-  color: #ffd27a;
+  color: var(--warn-text);
 }
 .k-state-bad {
-  color: #ff9aa9;
+  color: var(--bad-text);
 }
 
 /* How it is, as a dot: lit while it is there, a ring when it is not. */
@@ -322,7 +322,7 @@ button.k-row:focus-visible {
   height: 8px;
   border-radius: 50%;
   background: var(--good);
-  box-shadow: 0 0 0 3px rgba(61, 220, 132, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--good-rgb), 0.14);
 }
 .k-dot-off {
   background: transparent;
@@ -330,11 +330,11 @@ button.k-row:focus-visible {
 }
 .k-dot-busy {
   background: var(--warn);
-  box-shadow: 0 0 0 3px rgba(255, 176, 32, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--warn-rgb), 0.14);
 }
 .k-dot-bad {
   background: var(--bad);
-  box-shadow: 0 0 0 3px rgba(255, 93, 115, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--bad-rgb), 0.14);
 }
 
 /* A small cross at the end of a row: put this away. */
@@ -352,7 +352,7 @@ button.k-row:focus-visible {
   cursor: pointer;
 }
 .k-x:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--ink-rgb), 0.08);
   color: var(--text);
 }
 .k-x:focus-visible {
@@ -412,7 +412,7 @@ button.k-row:focus-visible {
 .k-meter-bar {
   height: 4px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--ink-rgb), 0.08);
   overflow: hidden;
 }
 .k-meter-bar i {
@@ -429,10 +429,10 @@ button.k-row:focus-visible {
   background: var(--bad);
 }
 .k-meter-warn .k-meter-top b {
-  color: #ffd27a;
+  color: var(--warn-text);
 }
 .k-meter-bad .k-meter-top b {
-  color: #ff9aa9;
+  color: var(--bad-text);
 }
 
 /* ───────────── people ───────────── */
@@ -480,14 +480,14 @@ button.k-row:focus-visible {
   padding: 0 11px 0 4px;
   border: 0;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(var(--ink-rgb), 0.055);
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
   transition: background 0.12s;
 }
 .k-chip:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--ink-rgb), 0.1);
 }
 .k-chip:focus-visible {
   outline: 2px solid var(--accent);
@@ -548,9 +548,9 @@ button.k-row:focus-visible {
   flex-direction: column;
   gap: 16px;
   padding: 18px 20px 20px;
-  border: 1px solid rgba(110, 168, 255, 0.28);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
   border-radius: 12px;
-  background: rgba(110, 168, 255, 0.045);
+  background: rgba(var(--accent-rgb), 0.045);
 }
 .k-sheet-head {
   display: flex;
@@ -575,7 +575,7 @@ button.k-row:focus-visible {
   padding: 14px 16px;
   border: 1px solid var(--line-strong);
   border-radius: 10px;
-  background: #11161f;
+  background: var(--well);
   text-align: left;
   cursor: pointer;
   transition:
@@ -583,7 +583,7 @@ button.k-row:focus-visible {
     background 0.12s;
 }
 .k-option:hover {
-  border-color: rgba(110, 168, 255, 0.6);
+  border-color: rgba(var(--accent-rgb), 0.6);
   background: #141a25;
 }
 .k-option:focus-visible {
@@ -611,7 +611,7 @@ button.k-row:focus-visible {
   padding: 12px 84px 12px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #0b0f17;
+  background: var(--well);
   font-family: var(--mono);
   font-size: 12px;
   line-height: 1.7;
@@ -666,14 +666,14 @@ button.k-row:focus-visible {
 
 /* Something that wants a decision, said once, above the rest. */
 .k-notice {
-  border-color: rgba(255, 176, 32, 0.3);
-  background: rgba(255, 176, 32, 0.05);
+  border-color: rgba(var(--warn-rgb), 0.3);
+  background: rgba(var(--warn-rgb), 0.05);
 }
 .k-note {
   padding: 9px 12px;
   border-radius: 8px;
-  background: rgba(255, 176, 32, 0.08);
-  color: #ffd27a;
+  background: rgba(var(--warn-rgb), 0.08);
+  color: var(--warn-text);
   font-size: 12.5px;
   line-height: 1.45;
 }
@@ -698,7 +698,7 @@ button.k-row:focus-visible {
   height: 64px;
   margin-bottom: 8px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.045);
+  background: rgba(var(--ink-rgb), 0.045);
   border: 1px solid var(--line);
   color: var(--muted);
 }
@@ -729,7 +729,7 @@ button.k-row:focus-visible {
   overflow: auto;
   border-radius: 16px;
   border-color: var(--line);
-  background: #11161f;
+  background: var(--well);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 .mn-findbox {
@@ -741,12 +741,12 @@ button.k-row:focus-visible {
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--ink-rgb), 0.035);
   color: var(--faint);
   cursor: text;
 }
 .mn-findbox:focus-within {
-  border-color: rgba(110, 168, 255, 0.45);
+  border-color: rgba(var(--accent-rgb), 0.45);
   color: var(--muted);
 }
 .mn .mn-find {
@@ -772,7 +772,7 @@ button.k-row:focus-visible {
   padding: 6px 0 4px;
 }
 .mn-row + .mn-row {
-  border-top: 1px solid rgba(255, 255, 255, 0.045);
+  border-top: 1px solid rgba(var(--ink-rgb), 0.045);
 }
 .mn-group {
   flex: 1;
@@ -811,15 +811,15 @@ button.k-row:focus-visible {
 }
 .mn-item:hover,
 .mn-item-at {
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(var(--ink-rgb), 0.055);
 }
 .mn-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 .mn-item-on {
-  background: rgba(110, 168, 255, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(110, 168, 255, 0.28);
+  background: rgba(var(--accent-rgb), 0.1);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.28);
 }
 .mn-icon {
   position: relative;
@@ -868,7 +868,7 @@ button.k-row:focus-visible {
   display: grid;
   place-items: center;
   background: #2a3242;
-  box-shadow: 0 0 0 2px #11161f;
+  box-shadow: 0 0 0 2px var(--well);
   color: var(--text);
   font-size: 10.5px;
   font-weight: 700;
@@ -1003,7 +1003,7 @@ button.k-row:focus-visible {
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--ink-rgb), 0.035);
 }
 .k-tools .k-find::placeholder {
   color: var(--faint);
@@ -1019,7 +1019,7 @@ button.k-row:focus-visible {
   height: 36px;
   border-radius: 10px;
   border-color: var(--line);
-  background-color: rgba(255, 255, 255, 0.035);
+  background-color: rgba(var(--ink-rgb), 0.035);
   color: var(--muted);
 }
 
@@ -1033,10 +1033,10 @@ button.k-row:focus-visible {
   transition: background 0.12s;
 }
 .k-pick:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
 }
 .k-pick-on {
-  background: rgba(110, 168, 255, 0.07);
+  background: rgba(var(--accent-rgb), 0.07);
 }
 .k-pick input {
   margin: 3px 0 0;
@@ -1066,7 +1066,7 @@ button.k-row:focus-visible {
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
 }
 .k-figure {
   display: flex;
@@ -1109,14 +1109,14 @@ button.k-row:focus-visible {
   padding: 10px 10px 10px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
   cursor: pointer;
   transition:
     background 0.12s,
     border-color 0.12s;
 }
 .tm-card:hover {
-  background: rgba(255, 255, 255, 0.045);
+  background: rgba(var(--ink-rgb), 0.045);
   border-color: var(--line-strong);
 }
 .tm-card:focus-visible {
@@ -1188,7 +1188,7 @@ button.k-row:focus-visible {
   padding: 10px 12px 10px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(var(--ink-rgb), 0.025);
 }
 .pf-save-note {
   flex: 1;
@@ -1205,7 +1205,7 @@ button.k-row:focus-visible {
   height: 8px;
   border-radius: 4px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
 }
 .k-bar > i {
   display: block;
@@ -1230,7 +1230,7 @@ button.k-row:focus-visible {
   background: var(--bad);
 }
 .k-bar-waiting {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(var(--ink-rgb), 0.16);
 }
 .k-legend {
   display: flex;
@@ -1287,11 +1287,11 @@ button.k-row:focus-visible {
   margin-top: 6px;
 }
 .pj-item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 .pj-item-on,
 .pj-item-on:hover {
-  background: rgba(110, 168, 255, 0.11);
+  background: rgba(var(--accent-rgb), 0.11);
 }
 .pj-item:focus-visible {
   outline: 2px solid var(--accent);
@@ -1356,7 +1356,7 @@ button.k-row:focus-visible {
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--ink-rgb), 0.035);
 }
 .k-split-list {
   flex: 1;
@@ -1384,7 +1384,7 @@ button.k-row:focus-visible {
   padding: 0 10px;
   border: 0;
   border-radius: 13px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--ink-rgb), 0.05);
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
@@ -1398,8 +1398,8 @@ button.k-row:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 .k-filters > .k-filter-on {
-  background: rgba(110, 168, 255, 0.18);
-  color: #cfe2ff;
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--text-soft);
 }
 .k-filters > button:focus-visible {
   outline: 2px solid var(--accent);
@@ -1455,11 +1455,11 @@ button.k-row:focus-visible {
   transition: background 0.12s;
 }
 .lib-shelf:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 .lib-shelf-on,
 .lib-shelf-on:hover {
-  background: rgba(110, 168, 255, 0.12);
+  background: rgba(var(--accent-rgb), 0.12);
 }
 .lib-shelf:focus-visible {
   outline: 2px solid var(--accent);
@@ -1498,7 +1498,7 @@ button.k-row:focus-visible {
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--ink-rgb), 0.035);
 }
 .lib-card {
   display: flex;
@@ -1507,7 +1507,7 @@ button.k-row:focus-visible {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
 }
 .lib-text {
   font-size: 14px;
@@ -1589,7 +1589,7 @@ button.k-row:focus-visible {
   cursor: pointer;
 }
 .hp-win:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--ink-rgb), 0.05);
 }
 .hp-win-icon {
   flex: none;
@@ -1633,7 +1633,7 @@ button.k-row:focus-visible {
   padding: 20px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
 }
 .pf-form .pc-color {
   width: 100%;
@@ -1683,7 +1683,7 @@ button.k-row:focus-visible {
   max-width: 280px;
   padding: 0 4px 0 11px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--ink-rgb), 0.07);
   font-size: 12.5px;
   font-weight: 500;
   color: var(--text);
@@ -1704,7 +1704,7 @@ button.k-row:focus-visible {
   white-space: nowrap;
 }
 .k-tag-warn {
-  box-shadow: inset 0 0 0 1px rgba(255, 176, 32, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(var(--warn-rgb), 0.45);
 }
 .k-tag-warn .k-tag-name {
   color: var(--warn);
@@ -1724,7 +1724,7 @@ button.k-row:focus-visible {
   cursor: pointer;
 }
 .k-tag .k-tag-off:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(var(--ink-rgb), 0.1);
   color: var(--text);
 }
 .k-tag .k-tag-off:focus-visible,
@@ -1749,7 +1749,7 @@ button.k-row:focus-visible {
 .k-many .k-many-add-on {
   color: var(--text);
   border-color: var(--faint);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--ink-rgb), 0.04);
 }
 .k-many .k-toggle {
   height: 28px;
@@ -1768,7 +1768,7 @@ button.k-row:focus-visible {
 }
 .k-many .k-toggle-on {
   border-color: transparent;
-  background: rgba(110, 168, 255, 0.16);
+  background: rgba(var(--accent-rgb), 0.16);
   color: var(--text);
 }
 /* The list of the rest: on top of everything, under (or over) its button. */
@@ -1794,7 +1794,7 @@ button.k-row:focus-visible {
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--ink-rgb), 0.035);
   font-size: 13px;
   color: var(--text);
 }
@@ -1826,7 +1826,7 @@ button.k-row:focus-visible {
   cursor: pointer;
 }
 .k-pop .k-pop-item-at {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--ink-rgb), 0.07);
 }
 .k-pop-name {
   flex: 1;
@@ -1954,11 +1954,11 @@ button.k-row:focus-visible {
   place-items: center;
   font-size: 12px;
   font-weight: 600;
-  background: rgba(110, 168, 255, 0.16);
+  background: rgba(var(--accent-rgb), 0.16);
   color: #9cc3ff;
 }
 .tg-later .tg-num {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
   color: var(--muted);
 }
 .tg-later .k-title-sm {
@@ -1990,7 +1990,7 @@ button.k-row:focus-visible {
   font-size: 0.92em;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--ink-rgb), 0.07);
 }
 /* The bot, and the faces of the people and the groups. */
 .tg-logo,
@@ -2012,7 +2012,7 @@ button.k-row:focus-visible {
   width: 26px;
   height: 26px;
   font-size: 11.5px;
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(var(--ink-rgb), 0.09);
   color: var(--text);
 }
 .tg-face-group {
@@ -2086,7 +2086,7 @@ button.k-row:focus-visible {
   height: 20px;
   margin: 0;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--ink-rgb), 0.14);
   cursor: pointer;
 }
 .tg .tg-switch input[type="checkbox"]::after {
@@ -2171,7 +2171,7 @@ button.k-row:focus-visible {
   border-radius: 50%;
   font-weight: 700;
   color: #1c1503;
-  background: linear-gradient(140deg, #ffd166, #ff9f43);
+  background: linear-gradient(140deg, var(--warn-text), #ff9f43);
 }
 .rent-initial-ended {
   width: 26px;
@@ -2186,7 +2186,7 @@ button.k-row:focus-visible {
 .rent-faces .avatar {
   margin-left: -6px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--panel, #11161f);
+  box-shadow: 0 0 0 2px var(--panel, var(--well));
 }
 .rent-agent + .rent-agent {
   border-top: 1px solid var(--line);
@@ -2204,8 +2204,8 @@ button.k-row:focus-visible {
   opacity: 0.6;
 }
 .rent-perms .rent-perm-wide.k-toggle-on {
-  background: rgba(255, 176, 32, 0.16);
-  color: #ffd27a;
+  background: rgba(var(--warn-rgb), 0.16);
+  color: var(--warn-text);
 }
 .rent-add {
   display: flex;
@@ -2240,10 +2240,10 @@ button.k-row:focus-visible {
   color: var(--faint);
 }
 .rent-line-client .rent-line-who {
-  color: #ffd166;
+  color: var(--warn-text);
 }
 .rent-line-note {
-  color: #ffd27a;
+  color: var(--warn-text);
 }
 .rent-line-file {
   display: inline-block;
@@ -2321,7 +2321,7 @@ button.k-row:focus-visible {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #0b0f17;
+  background: var(--well);
   font: 12px/1.6 var(--mono);
   white-space: pre-wrap;
 }
@@ -2353,7 +2353,7 @@ button.k-row:focus-visible {
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--ink-rgb), 0.035);
 }
 .rent-find::placeholder {
   color: var(--faint);
@@ -2384,16 +2384,16 @@ button.k-row:focus-visible {
   margin: 0 -6px;
   padding: 4px 6px;
   border-radius: 8px;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, 0.7);
+  box-shadow: inset 0 0 0 1.5px rgba(var(--attn-rgb), 0.7);
 }
 [data-rent-tab] mark {
   padding: 0 1px;
   border-radius: 3px;
-  background: rgba(255, 209, 102, 0.28);
+  background: rgba(var(--attn-rgb), 0.28);
   color: inherit;
 }
 ::highlight(rent-tab-found) {
-  background-color: rgba(255, 209, 102, 0.32);
+  background-color: rgba(var(--attn-rgb), 0.32);
 }
 
 /* ───────────── pictures, settings, switches (the owner, 2026-12-05: "simpler, icons, order") ───────────── */
@@ -2426,7 +2426,7 @@ button.k-row:focus-visible {
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
 }
 .k-setting + .k-setting {
   margin-top: 0;
@@ -2484,7 +2484,7 @@ input[type='checkbox'].k-switch {
   height: 20px;
   margin: 0;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(var(--ink-rgb), 0.14);
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
@@ -2531,7 +2531,7 @@ input[type='checkbox'].k-switch:focus-visible {
 }
 .k-dots:hover,
 .k-dots-on {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
   border-color: var(--line);
   color: var(--text);
 }
@@ -2561,7 +2561,7 @@ input[type='checkbox'].k-switch:focus-visible {
   width: 15px;
 }
 .k-pop .k-menu-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--ink-rgb), 0.07);
 }
 .k-pop .k-menu-item:disabled {
   color: var(--faint);
@@ -2576,7 +2576,7 @@ input[type='checkbox'].k-switch:focus-visible {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
 }
 .k-door-icon {
   flex: none;
@@ -2585,7 +2585,7 @@ input[type='checkbox'].k-switch:focus-visible {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
   color: var(--muted);
 }
 .k-door-open .k-door-icon {
@@ -2600,7 +2600,7 @@ input[type='checkbox'].k-switch:focus-visible {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--ink-rgb), 0.07);
   font-weight: 650;
   font-size: 13px;
   color: var(--muted);
@@ -2631,7 +2631,7 @@ input[type='checkbox'].k-switch:focus-visible {
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
   color: var(--muted);
 }
 .k-row-icon-sm {
@@ -2688,7 +2688,7 @@ input[type='checkbox'].k-switch:focus-visible {
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--ink-rgb), 0.03);
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
@@ -2697,11 +2697,11 @@ input[type='checkbox'].k-switch:focus-visible {
 }
 .tk-toggle:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--ink-rgb), 0.06);
 }
 .tk-toggle-on {
-  border-color: rgba(110, 168, 255, 0.5);
-  background: rgba(110, 168, 255, 0.14);
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.14);
   color: var(--text);
 }
 .tk-toggle-n {
@@ -2711,7 +2711,7 @@ input[type='checkbox'].k-switch:focus-visible {
   border-radius: 9px;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--ink-rgb), 0.08);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -2719,11 +2719,11 @@ input[type='checkbox'].k-switch:focus-visible {
   color: var(--warn);
 }
 .tk-needs-me .tk-toggle-n {
-  background: rgba(255, 176, 32, 0.2);
+  background: rgba(var(--warn-rgb), 0.2);
 }
 .tk-needs-me.tk-toggle-on {
-  border-color: rgba(255, 176, 32, 0.55);
-  background: rgba(255, 176, 32, 0.12);
+  border-color: rgba(var(--warn-rgb), 0.55);
+  background: rgba(var(--warn-rgb), 0.12);
 }
 
 /* Meetings with none yet: the form alone, as tall as it is. */
@@ -2794,7 +2794,7 @@ input[type='checkbox'].k-switch:focus-visible {
   font-weight: 600;
 }
 .k-move-steps li[data-state='now'] .k-move-mark {
-  color: var(--accent, #6ea8ff);
+  color: var(--accent, var(--accent));
 }
 .k-move-stage {
   display: flex;
@@ -2804,7 +2804,7 @@ input[type='checkbox'].k-switch:focus-visible {
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.022);
+  background: rgba(var(--ink-rgb), 0.022);
 }
 .k-move-stage > .k-text {
   color: var(--text, #e8ecf4);

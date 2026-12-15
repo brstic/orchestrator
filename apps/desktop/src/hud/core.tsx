@@ -4,15 +4,16 @@ import type { AgentSession, CommandPlan, CommandResult, OrchestratorEvent, Quest
 import { ACTIVITY_LABEL } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Markdown, Progress, clock, timeAgo } from '@orchestrator/ui';
 import { api, connection } from '../lib/api.ts';
-import { usePrefs } from '../lib/prefs.ts';
-import { Menu, type MenuItem } from './menu.tsx';
-import { GROUPS, LABEL } from '../lib/menu.ts';
+import { setPrefs, usePrefs } from '../lib/prefs.ts';
+import { Icon } from './menu.tsx';
+import { ABOUT, GROUPS, LABEL, VIEWS, search, type Command, type Found, type SearchIn } from '../lib/menu.ts';
 import { RadioPillButtons } from './radio-bits.tsx';
 import { employeesAwayNear } from '@orchestrator/office-3d';
 import { myPlace } from './people-acts.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId } from '../lib/store.ts';
 import { may, memberOfEmployee, whyNot } from '../lib/access.ts';
 import { needsYou } from '../lib/attention.ts';
+import { deliveryWord } from '../lib/inbox.ts';
 import { useMineOnly } from './mine.tsx';
 import { waitingForLines } from '../lib/views.ts';
 import { arcadeStands } from '../arcade/stands.ts';
@@ -97,153 +98,281 @@ function CameraMenu() {
   );
 }
 
+/** The bar's views: the office, and the two workspaces. A side panel opened over the office leaves it the view. */
+function viewOf(root: PanelId | null): 'office' | 'tasks' | 'team' {
+  if (root === 'tasks' || root === 'task') return 'tasks';
+  if (root === 'team' || root === 'employee') return 'team';
+  return 'office';
+}
+
+/**
+ * The one bar across the top (docs/UI-REDESIGN.md, "The bar"): the office's name, which opens the menu; the three
+ * views; and at the right the Inbox — with a number only when something waits for a decision — and the one main
+ * button, New task (Hire employee while there is nobody to give a task to). What the office is doing right now that
+ * concerns everyone — music or the TV playing for all, others in the room, an update — stands quietly beside them.
+ */
 export function TopBar() {
   const s = useOffice();
   const employees = Object.values(s.employees).filter((e) => !e.archived);
-  // The number on the Inbox button is the Inbox's: mine alone while the lists stand on "Mine".
+  // The number on the Inbox button is the Inbox's own: one definition, the same scope (lib/attention.ts).
   const mineOnly = useMineOnly();
   const need = needsYou(s.questions, s.notifications, mineOnly).count;
-  const blocked = Object.values(s.tasks).filter((t) => t.status === 'BLOCKED' && !t.waitingFor).length;
-  const working = employees.filter((e) => {
-    const a = activityOf(sessionOfEmployee(s.sessions, e.id));
-    return !['offline', 'unknown', 'idle', 'waiting_input', 'waiting_command', 'paused'].includes(a);
-  }).length;
-  const suggestions = Object.values(s.improvements).filter((i) => i.status === 'proposed').length + Object.values(s.lessons).filter((l) => l.status === 'proposed').length;
   const kb = usePrefs((p) => p.prefs.keybindings);
   const key = (id: string) => (kb[id] ?? '').replace(/^Key/, '');
-  type Item = MenuItem;
-  // A member's own computer in this office (not for the office's own machine, nor for a visitor).
-  const hasRoom = !!s.me && s.me.role !== 'visitor' && !!s.me.id && s.me.id !== 'owner';
-  const mineCount = hasRoom ? Object.values(s.employees).filter((e) => !e.archived && !!e.hostId && s.hosts[e.hostId]?.memberId === s.me!.id).length : 0;
-  const isMineEmployee = (id: string | null | undefined) => {
-    const e = s.employees[id ?? ''];
-    return !!e && (s.hosts[e.hostId ?? '']?.memberId === s.me!.id || e.keptBy?.id === s.me!.id);
-  };
-  // What of mine waits for me: my employees' open questions and approvals.
-  const mineWaiting = hasRoom ? Object.values(s.questions).filter((q) => q.status === 'open' && isMineEmployee(q.employeeId)).length : 0;
-  // The menu's rows are the groups of `lib/menu.ts` (docs/UI.md, "The menu"), with what each window counts and its key.
-  const extra: Partial<Record<PanelId, Partial<Item>>> = {
-    mine: { count: mineWaiting || undefined, bad: true },
-    myroom: { count: mineCount || undefined },
-    overview: { k: key('overview') },
-    tasks: { k: key('tasks'), count: blocked, bad: true },
-    projects: { k: key('projects') },
-    reports: { count: Object.keys(s.artifacts).length || undefined },
-    growth: { count: suggestions },
-    people: { count: Math.max(0, s.people.length - 1) || undefined },
-    map: { k: key('map') },
-    help: { k: '?' },
-  };
-  // A member's own part of the office is theirs only; the arcade cabinet is earned (ten delivered tasks) and can be
-  // taken off the floor: no cabinet, no tile.
-  const there = (id: PanelId) => (id === 'mine' || id === 'myroom' ? hasRoom : id === 'arcade' ? arcadeStands(s.layout, s.milestones) : true);
-  const groups: Array<{ title: string; items: Item[] }> = GROUPS.map((g) => ({ title: g.title, items: g.ids.filter(there).map((id) => ({ id, label: LABEL[id] ?? id, ...extra[id] })) }));
-  // Only what this person can open: a visitor's menu is the short one.
   const visitor = s.me?.role === 'visitor';
-  // (What a window is called is said in one place: `lib/menu.ts`.)
-  const shownGroups = groups.map((g) => ({ ...g, items: g.items.filter((n) => mayOpenPanel(s.me?.role, n.id)).map((n) => ({ ...n, label: LABEL[n.id] ?? n.label })) })).filter((g) => g.items.length);
-  // The menu stays out of the way until asked for; it closes on a click elsewhere or once something is chosen.
+  const root = s.panelBack[0]?.panel ?? s.panel;
+  const view = viewOf(root);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!menu) return;
     const away = (ev: MouseEvent) => {
       if (!menuRef.current?.contains(ev.target as Node)) setMenu(false);
     };
-    const esc = (ev: KeyboardEvent) => ev.key === 'Escape' && setMenu(false);
+    // Escape closes the menu before anything else, and the keyboard goes back to the name that opened it.
+    const esc = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      ev.stopPropagation();
+      setMenu(false);
+      nameRef.current?.focus();
+    };
     window.addEventListener('mousedown', away);
-    window.addEventListener('keydown', esc);
+    window.addEventListener('keydown', esc, true);
     return () => {
       window.removeEventListener('mousedown', away);
-      window.removeEventListener('keydown', esc);
+      window.removeEventListener('keydown', esc, true);
     };
   }, [menu]);
+  const go = (to: 'office' | 'tasks' | 'team') => {
+    if (to === 'office') s.openPanel(null);
+    else s.openPanel(to, null, 'root');
+  };
+  const hire = !visitor && employees.length === 0;
+  const inboxOpen = root === 'notifications';
   return (
-    <div className="topbar">
-      <div ref={menuRef} className="menu-anchor">
-        <button className={`glass brand brand-btn ${menu ? 'brand-on' : ''}`} onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu" title="Menu">
-          <div className="brand-mark">O</div>
-          <div>
-            <b>{s.settings?.companyName || 'ORCHESTRATOR'}</b>
-            <br />
-            <span>Menu {menu ? '▴' : '▾'}</span>
-          </div>
-        </button>
-        {menu && (
-          <Menu
-            groups={shownGroups}
-            current={s.panel}
-            onPick={(id) => {
-              setMenu(false);
-              s.openPanel(s.panel === id ? null : id);
-            }}
-          />
-        )}
+    <header className="bar" data-bar>
+      <div className="bar-left">
+        <div ref={menuRef} className="menu-anchor" data-esc-first={menu || undefined}>
+          <button ref={nameRef} className="bar-office brand-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu" title="Menu — everything else, and search" data-top="menu">
+            <b>{s.settings?.companyName || 'Orchestrator'}</b>
+            <svg className="bar-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d={menu ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
+            </svg>
+          </button>
+          {menu && <OfficeMenu onDone={() => setMenu(false)} view={view} />}
+        </div>
+        <BarState />
       </div>
-      <CameraMenu />
-      <div className="grow" />
-      {/* What plays in the office — the hi-fi and the TV — in one bar: each its name, then its own buttons. */}
-      {(s.radio.stationId || (s.tv.on && s.panel !== 'tv')) && (
-        <div className="glass pillbar playing-bar">
-          {s.radio.stationId && (
-            <span className="radio-mini">
-              <button className="pill" onClick={() => s.openPanel('radio')} title={s.radio.nowPlaying ? `${s.radio.name} — ${s.radio.nowPlaying}` : (s.radio.name ?? 'Radio')}>
-                <span className={`radio-eq ${s.radio.status === 'playing' ? 'radio-eq-on' : ''}`} aria-hidden>
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className="truncate" style={{ maxWidth: 190 }}>
-                  {s.radio.status === 'loading' ? 'Tuning in…' : s.radio.status === 'error' ? 'Radio: cannot play' : (s.radio.nowPlaying ?? s.radio.name)}
-                </span>
-              </button>
-              <RadioPillButtons />
+      <nav className="bar-views" aria-label="Views">
+        {(['office', 'tasks', 'team'] as const).map((v) => (
+          <button key={v} className="bar-view" aria-current={view === v ? 'page' : undefined} onClick={() => go(v)} data-view={v} title={v === 'tasks' ? `Tasks (${key('tasks')})` : v === 'team' ? 'Team' : 'The office'}>
+            {v === 'office' ? 'Office' : v === 'tasks' ? 'Tasks' : 'Team'}
+          </button>
+        ))}
+      </nav>
+      <div className="bar-right">
+        {!visitor && (
+          <button className={`bar-btn ${need ? '' : 'bar-quiet'}`} aria-pressed={inboxOpen} data-top="inbox" onClick={() => (inboxOpen ? s.openPanel(null) : s.openPanel('notifications', null, 'root'))} title={need ? `${need} waiting for your decision (${key('notifications')})` : `Nothing waits for you (${key('notifications')})`}>
+            Inbox
+            {need > 0 && (
+              <span className="bar-count pill-count" aria-label={`${need} waiting`}>
+                {need}
+              </span>
+            )}
+          </button>
+        )}
+        {!visitor &&
+          (hire ? (
+            <button className="bar-btn bar-primary" data-top="hire" onClick={() => s.openPanel('team', 'hire', 'root')}>
+              Hire employee
+            </button>
+          ) : (
+            <button className="bar-btn bar-primary" data-top="new-task" onClick={() => s.openPanel('task', 'new', 'root')}>
+              New task
+            </button>
+          ))}
+      </div>
+    </header>
+  );
+}
+
+/**
+ * The office's state at the bar, only while it holds and only what is everyone's: what plays for the whole office,
+ * other people being here (and as what this person is here), a newer app waiting.
+ */
+function BarState() {
+  const s = useOffice();
+  const others = s.people.length > 1;
+  const guest = s.me?.kind === 'guest';
+  return (
+    <>
+      <UpdatePill />
+      {(guest || others) && (
+        <button className="bar-state" data-top="here" onClick={() => s.openPanel('people', null, 'root')} title={guest ? `You are here as a ${s.me!.role}. Click to see what that lets you do, and who else is here.` : 'Other people are in your office. Click to see who.'}>
+          <Glyph name="users" size={14} />
+          <span>
+            {guest ? `${s.me!.role[0]!.toUpperCase()}${s.me!.role.slice(1)} · ` : ''}
+            {Math.max(1, s.people.length)} here
+          </span>
+        </button>
+      )}
+      {s.radio.stationId && (
+        <span className="bar-state" data-top="radio" title={`Playing for everyone in this office: ${s.radio.nowPlaying ? `${s.radio.name} — ${s.radio.nowPlaying}` : (s.radio.name ?? 'Radio')}`}>
+          <button onClick={() => s.openPanel('radio', null, 'root')} aria-label="Hi-fi, playing for everyone">
+            <span className={`radio-eq ${s.radio.status === 'playing' ? 'radio-eq-on' : ''}`} aria-hidden>
+              <i />
+              <i />
+              <i />
             </span>
-          )}
-          {s.tv.on && s.panel !== 'tv' && (
-            <span className="tv-mini">
-              <button className="pill" onClick={() => s.openPanel('tv')} title={s.tv.page ? `${s.tv.page.title} — ${s.tv.page.url}` : 'The TV is on'}>
-                <Glyph name="monitor" className={s.tv.page?.audible ? '' : 'faint'} />
-                <span className="truncate" style={{ maxWidth: 190 }}>
-                  TV · {s.tv.page?.title || 'on'}
-                </span>
-              </button>
-              <button className="pill" onClick={() => s.tvOff()} title="Turn the TV off" aria-label="Turn the TV off">
-                <Glyph name="stop" size={12} />
-              </button>
-            </span>
-          )}
+          </button>
+          <span>{s.radio.status === 'loading' ? 'Tuning in…' : s.radio.status === 'error' ? 'Radio: cannot play' : (s.radio.nowPlaying ?? s.radio.name)}</span>
+          <RadioPillButtons />
+        </span>
+      )}
+      {s.tv.on && s.panel !== 'tv' && (
+        <span className="bar-state" data-top="tv" title={s.tv.page ? `On the TV for everyone: ${s.tv.page.title} — ${s.tv.page.url}` : 'The TV is on'}>
+          <button onClick={() => s.openPanel('tv', null, 'root')} aria-label="Open the TV">
+            <Glyph name="monitor" size={14} />
+          </button>
+          <span>TV · {s.tv.page?.title || 'on'}</span>
+          <button onClick={() => s.tvOff()} title="Turn the TV off" aria-label="Turn the TV off">
+            <Glyph name="stop" size={12} />
+          </button>
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * The menu (docs/UI-REDESIGN.md, "The menu"): a box that finds anything — a window, a command, a person, a project, a
+ * task — and, while nothing is typed, the six groups of windows. Only what this person may open is in it.
+ */
+function OfficeMenu({ onDone, view }: { onDone: () => void; view: 'office' | 'tasks' | 'team' }) {
+  const s = useOffice();
+  const role = s.me?.role;
+  const visitor = role === 'visitor';
+  const hasRoom = !!s.me && !visitor && !!s.me.id && s.me.id !== 'owner';
+  const there = (id: PanelId) => mayOpenPanel(role, id) && (id === 'mine' || id === 'myroom' ? hasRoom : id === 'arcade' ? arcadeStands(s.layout, s.milestones) : true);
+  const mineCount = hasRoom ? Object.values(s.employees).filter((e) => !e.archived && !!e.hostId && s.hosts[e.hostId]?.memberId === s.me!.id).length : 0;
+  const suggestions = Object.values(s.improvements).filter((i) => i.status === 'proposed').length + Object.values(s.lessons).filter((l) => l.status === 'proposed').length;
+  const count: Partial<Record<PanelId, number>> = { myroom: mineCount, growth: suggestions, reports: Object.keys(s.artifacts).length, people: Math.max(0, s.people.length - 1) };
+  const groups = GROUPS.map((g) => ({ title: g.title, ids: g.ids.filter(there) })).filter((g) => g.ids.length);
+  const windows = [...VIEWS, ...GROUPS.flatMap((g) => g.ids)].filter(there).map((id) => ({ id, label: LABEL[id] ?? id }));
+  if (!visitor) windows.push({ id: 'notifications', label: 'Inbox' });
+  const commands: Array<Command & { run: () => void }> = [
+    ...(!visitor
+      ? [
+          { id: 'new-task', label: 'New task', also: 'create assign give work', run: () => s.openPanel('task', 'new', 'root') },
+          { id: 'hire', label: 'Hire employee', also: 'new employee add person', run: () => s.openPanel('team', 'hire', 'root') },
+          { id: 'command', label: 'Tell the office what to do', sub: `Command (${(usePrefs.getState().prefs.keybindings.command ?? 'KeyG').replace(/^Key/, '')})`, also: 'command ask orchestrator', run: () => s.setCommandOpen(true) },
+          { id: 'news', label: 'News', sub: 'What happened in the office', also: 'notifications feed activity history', run: () => s.openPanel('notifications', 'all', 'root') },
+          { id: 'answered', label: 'Your answers', sub: 'What became of what you answered', also: 'answered decisions delivered confirmed', run: () => s.openPanel('notifications', 'answered', 'root') },
+        ]
+      : []),
+    ...MODES.map((m) => ({ id: `camera-${m.id}`, label: m.id === 'command' ? 'Office from above' : `Camera: ${m.label}`, sub: m.hint, also: `camera view ${m.label}`, run: () => (s.openPanel(null), s.setCameraMode(m.id)) })),
+    { id: 'chat', label: 'Office chat', sub: 'Say something to everyone here (Enter)', also: 'chat say talk message people', run: () => window.dispatchEvent(new Event('orch:chat')) },
+    { id: 'theme-system', label: 'Appearance: Match the system', also: 'theme auto', run: () => setPrefs({ theme: 'system' }) },
+    { id: 'theme-light', label: 'Appearance: Light', also: 'theme', run: () => setPrefs({ theme: 'light' }) },
+    { id: 'theme-dark', label: 'Appearance: Dark', also: 'theme', run: () => setPrefs({ theme: 'dark' }) },
+  ];
+  const projectName = (id: string | null | undefined) => (id ? s.projects[id]?.name : undefined);
+  const from: SearchIn = {
+    windows,
+    commands,
+    people: Object.values(s.employees)
+      .filter((e) => !e.archived)
+      .map((e) => ({ id: e.id, name: e.name, title: e.title, project: projectName(e.projectId) ?? null })),
+    projects: visitor ? [] : Object.values(s.projects).filter((p) => p.status !== 'archived').map((p) => ({ id: p.id, name: p.name })),
+    tasks: Object.values(s.tasks).map((t) => ({ id: t.id, key: t.key, title: t.title, status: t.status === 'IN_PROGRESS' ? 'In progress' : t.status[0] + t.status.slice(1).toLowerCase() })),
+  };
+  const [typed, setTyped] = useState('');
+  const [at, setAt] = useState(0);
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  const found = useMemo(() => search(typed, from), [typed, s.employees, s.projects, s.tasks, s.me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (f: Found) => {
+    onDone();
+    if (f.kind === 'window') s.openPanel(f.id, null, 'root');
+    else if (f.kind === 'command') commands.find((c) => c.id === f.id)?.run();
+    else if (f.kind === 'person') s.openPanel('employee', f.id, 'root');
+    else if (f.kind === 'project') s.openPanel('projects', f.id, 'root');
+    else s.openPanel('task', f.id, 'root');
+  };
+  const KIND: Record<Found['kind'], string> = { command: 'Commands', window: 'Windows', person: 'People', project: 'Projects', task: 'Tasks' };
+  const row = (id: PanelId) => (
+    <button key={id} role="menuitem" className={`mnu-item ${s.panel === id ? 'mnu-item-on' : ''}`} onClick={() => (onDone(), s.openPanel(id, null, 'root'))} title={ABOUT[id] ?? undefined} data-menu-item={id}>
+      <Icon id={id} size={16} />
+      <span className="mnu-label">{LABEL[id] ?? id}</span>
+      {!!count[id] && <span className="mnu-count">{count[id]}</span>}
+    </button>
+  );
+  return (
+    <div className="mnu dock" role="menu" aria-label="Menu">
+      <label className="mnu-find">
+        <Glyph name="search" size={15} />
+        <input
+          ref={box}
+          className="mn-find"
+          value={typed}
+          onChange={(ev) => {
+            setTyped(ev.target.value);
+            setAt(0);
+          }}
+          onKeyDown={(ev) => {
+            if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+              ev.preventDefault();
+              const n = found.length;
+              if (n) setAt((i) => (i + (ev.key === 'ArrowDown' ? 1 : -1) + n) % n);
+            } else if (ev.key === 'Enter' && found[at]) {
+              ev.preventDefault();
+              open(found[at]!);
+            }
+            // The office's own keys (walking, its shortcuts) are not for a box that is being typed into.
+            if (ev.key !== 'Escape') ev.stopPropagation();
+          }}
+          placeholder="Search commands, people, projects, tasks"
+          aria-label="Search commands, people, projects and tasks"
+          spellCheck={false}
+        />
+      </label>
+      {typed.trim() ? (
+        found.length === 0 ? (
+          <div className="mnu-none">Nothing matches “{typed.trim()}”.</div>
+        ) : (
+          <div className="mnu-found" role="listbox" aria-label="Results">
+            {found.map((f, i) => (
+              <div key={`${f.kind}:${f.id}`}>
+                {(i === 0 || found[i - 1]!.kind !== f.kind) && <div className="mnu-title">{KIND[f.kind]}</div>}
+                <button role="option" aria-selected={i === at} className={`mnu-item ${i === at ? 'mnu-item-at' : ''}`} onClick={() => open(f)} onMouseMove={() => setAt(i)} data-found={`${f.kind}:${f.id}`}>
+                  {f.kind === 'window' ? <Icon id={f.id} size={16} /> : <Glyph name={f.kind === 'person' ? 'user' : f.kind === 'project' ? 'folder' : f.kind === 'task' ? 'check' : 'sparkle'} size={15} />}
+                  <span className="mnu-label">{f.label}</span>
+                  {f.sub && <span className="mnu-sub">{f.sub}</span>}
+                </button>
+              </div>
+            ))}
+          </div>
+        )
+      ) : (
+        <div className="mnu-groups">
+          {/* Where the bar has no room for its views, they stand first here. */}
+          <div className="mnu-group mnu-views" role="group" aria-label="Views">
+            <div className="mnu-title">Views</div>
+            <button role="menuitem" className={`mnu-item ${view === 'office' ? 'mnu-item-on' : ''}`} onClick={() => (onDone(), s.openPanel(null))}>
+              <Glyph name="pin" size={15} />
+              <span className="mnu-label">Office</span>
+            </button>
+            {VIEWS.filter(there).map(row)}
+          </div>
+          {groups.map((g) => (
+            <div key={g.title} className="mnu-group" role="group" aria-label={g.title}>
+              <div className="mnu-title">{g.title}</div>
+              {g.ids.map(row)}
+            </div>
+          ))}
         </div>
       )}
-      {/* Who is here, who works, what needs you, and telling the office what to do: one bar, a picture before each. */}
-      <div className="glass pillbar topbar-status">
-        <UpdatePill />
-        {(s.me?.kind === 'guest' || s.people.length > 1) && (
-          <button className="pill" data-top="here" onClick={() => s.openPanel('people')} title={s.me?.kind === 'guest' ? `You are here as a ${s.me.role}. Click to see what that lets you do, and who else is here.` : 'Other people are in your office. Click to see who.'}>
-            <Glyph name="users" className="faint" />
-            {s.me?.kind === 'guest' ? `${s.me.role[0]!.toUpperCase()}${s.me.role.slice(1)} · ` : ''}
-            {Math.max(1, s.people.length)} here
-          </button>
-        )}
-        {employees.length > 0 && (
-          <button className="pill" data-top="working" title={visitor ? 'Employees doing something right now — open the team' : 'Employees doing something right now — open the company overview'} onClick={() => s.openPanel(visitor ? 'team' : 'overview')}>
-            <span className="dot dot-info" /> {working}/{employees.length} working
-          </button>
-        )}
-        {!visitor && (
-          <>
-            <button className={`pill ${need ? 'pill-alert' : ''}`} data-top="inbox" onClick={() => s.openPanel('notifications')} title={need ? `${need} need${need === 1 ? 's' : ''} you (${key('notifications')})` : `Nothing needs you (${key('notifications')})`}>
-              <Glyph name="bell" className={need ? "" : "faint"} />
-              Inbox
-              {need > 0 && <span className="pill-count">{need}</span>}
-            </button>
-            <button className="pill" data-top="command" onClick={() => s.setCommandOpen(true)} title={`Tell Orchestrator what to do (${key('command')})`}>
-              <Glyph name="sparkle" className="faint" />
-              Command
-            </button>
-          </>
-        )}
-      </div>
     </div>
   );
 }
@@ -664,49 +793,58 @@ export function Prompt() {
     const swap = nearby?.kind === 'employee' && nearby.id !== moving.id;
     return (
       <div className="glass prompt prompt-moving">
-        <span className="strong">MOVING {moving.name.toUpperCase()}</span>
+        <span className="strong">Moving {moving.name}</span>
         <span className="faint">·</span>
         {nearby?.kind === 'desk' ? (
           <>
-            <span className="kbd">{key}</span> SEAT {moving.name.toUpperCase()} HERE
+            <span className="kbd">{key}</span> Seat {moving.name} here
           </>
         ) : swap ? (
           <>
-            <span className="kbd">{key}</span> SWAP SEATS WITH {nearby!.label.toUpperCase()}
+            <span className="kbd">{key}</span> Swap seats with {nearby!.label}
           </>
         ) : (
-          <span>WALK TO A DESK, OR CLICK A GREEN RING</span>
+          <span>Walk to a desk, or click a green ring</span>
         )}
         <span className="faint">·</span>
         <button className="fp-link" style={{ display: 'inline' }} onClick={() => useOffice.getState().setMoving(null)}>
-          cancel (Esc)
+          Cancel (Esc)
         </button>
       </div>
     );
   }
   if (!nearby) return null;
+  // One hint, for what is in front of you now (docs/UI-REDESIGN.md, "The bottom"): every other key is in Help.
+  void whipKey;
   return (
-    <div className="glass prompt">
+    <div className="glass prompt" data-prompt={nearby.kind}>
       {nearby.kind === 'desk' ? (
         <>
-          <span className="kbd">{key}</span> EMPTY DESK — HIRE, SIT DOWN OR SEAT SOMEONE
+          <span className="kbd">{key}</span> Empty desk — hire, sit down or seat someone
         </>
       ) : nearby.kind === 'employee' ? (
         <>
-          <span className="kbd">{talkKey}</span> TALK TO {nearby.label.toUpperCase()}
+          <span className="strong">{nearby.label}</span>
           <span className="faint">·</span>
-          <span className="kbd">{key}</span> OPEN TERMINAL
+          <span className="kbd">{talkKey}</span> Talk
           <span className="faint">·</span>
-          <span className="kbd">{whipKey}</span> WHIP
+          <span className="kbd">{key}</span> Terminal
         </>
       ) : (
         <>
           <span className="kbd">{key}</span>
-          {nearby.label}
+          {sentenceCase(nearby.label)}
         </>
       )}
     </div>
   );
+}
+
+/** A label written in capitals ("RECEPTION — COMPANY OVERVIEW") as a sentence: the hint does not shout. */
+export function sentenceCase(label: string): string {
+  if (label !== label.toUpperCase() || !/[A-Z]/.test(label)) return label;
+  const low = label.toLowerCase();
+  return low.charAt(0).toUpperCase() + low.slice(1);
 }
 
 /** Summary card for the employee the owner is standing next to or has selected. */
@@ -815,6 +953,7 @@ const NOT_WORKING_STATES = new Set(['offline', 'unknown', 'idle', 'waiting_input
  */
 export function CommandCenter() {
   const s = useOffice();
+  const mineOnly = useMineOnly();
   if (s.cameraMode !== 'command' || s.panel) return null;
   const employees = Object.values(s.employees).filter((e) => !e.archived);
   const rows = employees
@@ -828,8 +967,8 @@ export function CommandCenter() {
       return { e, session, activity, questions, live, task: currentTaskOf(s.tasks, e.id), rank };
     })
     .sort((a, b) => a.rank - b.rank || a.e.name.localeCompare(b.e.name));
-  // The same list as the Inbox and the number on its button: open questions, then whoever is stuck.
-  const { questions: waiting, stuck, count: needs } = needsYou(s.questions, s.notifications);
+  // The same list as the Inbox and the number on its button — in the same scope (Mine or Everyone).
+  const { questions: waiting, stuck, count: needs } = needsYou(s.questions, s.notifications, mineOnly);
   const hosts = Object.values(s.hosts)
     .filter((h) => h.status !== 'revoked')
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -1284,6 +1423,10 @@ function WhatWouldRun({ input, notShown }: { input: Record<string, unknown>; not
 export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }) {
   const s = useOffice();
   const e = q.employeeId ? s.employees[q.employeeId] : undefined;
+  const host = e?.hostId ? s.hosts[e.hostId] : undefined;
+  const task = q.taskId ? s.tasks[q.taskId] : undefined;
+  // Where it would run: the task's own copy of the project, else the employee's folder, else the project's.
+  const folder = task?.worktree ?? e?.workingDir ?? (q.projectId ? s.projects[q.projectId]?.repoPath : null) ?? null;
   const [text, setText] = useState('');
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -1292,31 +1435,67 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
     const res = await act(() => api<Question>('POST', `/questions/${q.id}/answer`, body));
     setBusy(false);
     if (res) {
-      s.toast(res.kind === 'permission' ? 'Decision sent. It is confirmed when Claude Code acts on it.' : 'Answer sent. It is confirmed when the session receives it.', 'success');
+      // Sent is not Confirmed: the Inbox's "Your answers" says when it is.
+      s.toast(`Sent to ${e?.name ?? 'the session'}. ${res.kind === 'permission' ? 'Confirmed once Claude Code acts on it.' : 'Confirmed once the session receives it.'}`, 'info');
       onDone?.();
     }
   };
   const open = q.status === 'open';
   const input: any = q.tool?.input ?? {};
+  const fared = deliveryWord(q.status);
   return (
-    <div className="col" style={{ gap: 12 }}>
-      <div className="row">
+    <div className="col q-body" style={{ gap: 12 }} data-question={q.id} data-question-status={q.status}>
+      <div className="row q-who">
         {e && <Avatar appearance={e.appearance} size={36} />}
-        <div className="grow">
+        <div className="grow" style={{ minWidth: 0 }}>
           <div className="strong">{e ? `${e.name} · ${e.title}` : 'Orchestrator'}</div>
-          <div className="small muted">
-            asked {timeAgo(q.createdAt)} · via {q.channel.replace(/_/g, ' ')}
-            {q.taskId && s.tasks[q.taskId] ? ` · ${s.tasks[q.taskId]!.key}` : ''}
-          </div>
+          <div className="small muted">asked {timeAgo(q.createdAt)}</div>
         </div>
-        <Badge tone={open ? 'warn' : q.status === 'confirmed' ? 'good' : q.status === 'failed' || q.status === 'superseded' ? 'bad' : 'info'}>{q.status}</Badge>
       </div>
+      {/* Where it would happen: the machine and the folder, before what. */}
+      {(host || folder || task) && (
+        <dl className="q-where">
+          {host && (
+            <>
+              <dt>Machine</dt>
+              <dd>
+                {host.name}
+                {host.status !== 'online' ? ' · Machine offline' : ''}
+              </dd>
+            </>
+          )}
+          {folder && (
+            <>
+              <dt>Folder</dt>
+              <dd className="mono">{folder}</dd>
+            </>
+          )}
+          {task && (
+            <>
+              <dt>Task</dt>
+              <dd>
+                {task.key} · {task.title}
+              </dd>
+            </>
+          )}
+        </dl>
+      )}
+      {!open && (
+        <div className="q-settled" role="status" data-question-settled>
+          <b>{q.kind === 'permission' ? (q.decision === 'allow' ? 'Allowed' : q.decision === 'deny' ? 'Denied' : 'Decided elsewhere') : q.status === 'superseded' ? 'Settled elsewhere' : 'Answered'}</b>
+          {q.answeredBy?.name ? ` by ${q.answeredBy.name}` : ''}
+          {q.answeredAt ? ` · ${timeAgo(q.answeredAt)}` : ''} · <span className={fared.tone === 'bad' ? 'bad' : undefined}>{fared.word}</span>
+          {q.kind !== 'permission' && q.answer && <div className="small">Answer: {q.answer}</div>}
+          {q.kind === 'permission' && q.answer && <div className="small">Note: {q.answer}</div>}
+          {q.deliveryDetail && <div className="small muted">{q.deliveryDetail}</div>}
+        </div>
+      )}
       <div style={{ fontSize: 15, fontWeight: 650, lineHeight: 1.4 }}>
         <Markdown text={q.text} />
       </div>
       {q.kind === 'permission' && q.tool && (
         <div className="col" style={{ gap: 6 }}>
-          <div className="section-title">Exactly what would run — {q.tool.name}</div>
+          <div className="section-title">{open ? 'Exactly what would run' : 'What it asked to run'} — {q.tool.name}</div>
           <WhatWouldRun input={input} notShown={q.tool.notShown ?? 0} />
         </div>
       )}
@@ -1352,17 +1531,11 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
           </div>
         )
       )}
-      {!open && (
-        <div className="card">
-          <div className="small muted">{q.kind === 'permission' ? `Decision: ${q.decision ?? '—'}` : `Answer: ${q.answer ?? '—'}`}</div>
-          {q.deliveryDetail && <div className="small">{q.deliveryDetail}</div>}
-        </div>
-      )}
       {open && q.kind === 'permission' && (
         <div className="col">
           <input placeholder="Optional note to them if you deny" value={text} onChange={(ev) => setText(ev.target.value)} />
-          <div className="row">
-            <Button variant="success" disabled={busy || !!q.tool?.notShown} title={q.tool?.notShown ? 'Not all of it can be shown here, so it cannot be allowed from here' : undefined} onClick={() => send({ decision: 'allow' })}>
+          <div className="row row-wrap">
+            <Button variant="primary" disabled={busy || !!q.tool?.notShown} title={q.tool?.notShown ? 'Not all of it can be shown here, so it cannot be allowed from here' : undefined} onClick={() => send({ decision: 'allow' })}>
               Allow this once
             </Button>
             {/* A held high-risk command: an owner may allow its reasons for this employee from now on (docs/HELD-REQUESTS.md). */}
@@ -1371,15 +1544,15 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
                 Always allow {q.risks.length === 1 ? q.risks[0]!.label : 'these'} for {e?.name ?? 'them'}
               </Button>
             )}
-            <Button variant="danger" disabled={busy} onClick={() => send({ decision: 'deny', answer: text || undefined })}>
+            <Button disabled={busy} onClick={() => send({ decision: 'deny', answer: text || undefined })}>
               Deny
             </Button>
-            {q.sessionId && e && (
-              <Button variant="ghost" onClick={() => s.enterWorkstation(e.id)}>
-                Look at their terminal first
-              </Button>
-            )}
           </div>
+          {q.sessionId && e && (
+            <button type="button" className="k-link" style={{ alignSelf: 'flex-start' }} onClick={() => s.enterWorkstation(e.id)}>
+              Look at their terminal first
+            </button>
+          )}
         </div>
       )}
       {open && q.kind !== 'permission' && q.parts.length > 1 && (

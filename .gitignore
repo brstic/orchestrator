@@ -14,3 +14,6 @@ release-download/
 # Private: real server details, never published (the repository is public)
 docs/private/
 scripts/deploy.local.env
+
+# UI review evidence (screenshots of local demo offices): kept locally, never committed
+artifacts/

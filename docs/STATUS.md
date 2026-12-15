@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-15. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**The workspace redesign, phase 1** (2026-12-16, `UI-REDESIGN.md`): one 48 px bar (the office's name opens a six-group menu that finds windows, commands, people, projects and tasks; Office · Tasks · Team; Inbox with a number only when something waits; New task / Hire employee); one side panel with Back; the Inbox a queue of decisions only, a request showing machine, folder and the whole command; Queued · Sent · Confirmed; light and dark following the computer; one hint at the bottom. Checked in Chrome on the development office (S04, S05, S10, S14) and in Electron (the touched `tests/ui` steps). Phases 2–5 (tasks, people, settings, final pass) are under way. Not on the live office yet.
 
 **The office is one place** (2026-12-15, `ACCESS.md`): a project manager on the server could only message an employee on a member's computer — not give it a task, wake it or wait for it. Now work crosses both ways for every employee (tasks, waking, waiting, reviews, lending, planning into another computer's project with `propose_tasks` "project"); a closed room stays closed. e2e 41, 12, 46, 65 and the waits/sleep/rent unit tests pass; not yet watched on the live office with a real member's computer. **Rented employees** are told in every client message never to make the client wait for an owner (`RENT.md`, "No owner in between") — words, not a switch; whether they stop saying it is seen only in their next conversations.
 

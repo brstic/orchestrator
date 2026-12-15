@@ -12,7 +12,7 @@
   gap: 10px;
   padding: 16px 16px 18px;
   border-right: 1px solid var(--line);
-  background: radial-gradient(ellipse at 50% 42%, rgba(110, 168, 255, 0.1), transparent 68%);
+  background: radial-gradient(ellipse at 50% 42%, rgba(var(--accent-rgb), 0.1), transparent 68%);
 }
 .chc-canvas {
   width: 100%;
@@ -59,7 +59,7 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(var(--ink-rgb), 0.18);
   border-radius: 50%;
   cursor: pointer;
 }
@@ -75,7 +75,7 @@
 .chc-any {
   display: grid;
   place-items: center;
-  background: conic-gradient(#ff5d73, #ffb020, #f5c542, #3ddc84, #3fd0c9, #6ea8ff, #c792ea, #ff5d73);
+  background: conic-gradient(#ff5d73, #ffb020, #f5c542, var(--good), #3fd0c9, var(--accent), #c792ea, #ff5d73);
   overflow: hidden;
 }
 .chc-any input {
@@ -104,8 +104,8 @@
 }
 .chc-choice.chc-on {
   border-color: transparent;
-  background: rgba(110, 168, 255, 0.18);
-  color: #cfe2ff;
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--text-soft);
 }
 .chc-range {
   width: 100%;
