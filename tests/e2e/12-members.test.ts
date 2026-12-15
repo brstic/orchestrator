@@ -297,7 +297,11 @@ test('a member’s own computer joins through the door; what is on it is theirs'
   assert.match((await h.apiRaw('PATCH', `/employees/${shared.id}`, { hostId: jovanHost.hostId })).body.error, /is not on this computer/);
   const personalProject = await door(jovan, 'POST', '/api/projects', { name: 'Side', hostId: jovanHost.hostId, repoPath: null });
   assert.equal(personalProject.status, 200);
-  assert.match((await h.apiRaw('PATCH', `/employees/${alex}`, { alsoProjectIds: [personalProject.body.id] })).body.error, /on a member's own computer/);
+  // Lent across is allowed (the office is one place, 2026-12-15); their home project stays on their own side.
+  const lent = await h.apiRaw('PATCH', `/employees/${alex}`, { alsoProjectIds: [personalProject.body.id] });
+  assert.equal(lent.status, 200, JSON.stringify(lent.body));
+  assert.equal((await h.apiRaw('PATCH', `/employees/${alex}`, { model: 'sonnet' })).status, 200, 'and a later change of theirs is not refused for it');
+  await h.apiRaw('PATCH', `/employees/${alex}`, { alsoProjectIds: [], model: null });
   // A shared task that anyone free may take is not routed to her.
   const open = await h.task({ projectId, title: 'Anyone', description: '@@fake: complete ok@@' });
   await sleep(800);

@@ -340,21 +340,21 @@ export class TaskManager {
     return this.core.tasks.find((t) => t.key.toUpperCase() === k && (!projectId || t.projectId === projectId)) ?? this.core.tasks.find((t) => t.key.toUpperCase() === k) ?? this.core.tasks.get(key);
   }
 
-  /** May this employee know about a task? Those of the shared office, or of the member's computer they are on themselves. */
-  canSee(e: Employee, t: Task): boolean {
-    const personal = (hostId: string | null | undefined) => !!this.core.hosts.get(hostId ?? '')?.memberId;
-    const projectHost = this.core.projects.get(t.projectId)?.hostId ?? null;
-    return !(personal(e.hostId) || personal(projectHost)) || e.hostId === projectHost;
+  /**
+   * May this employee know about a task, and be put on it? The office is one place (the owner, 2026-12-15: "everybody can
+   * do everything"): every task, on the shared office's machines and on members' own computers alike — except one in a
+   * room its member has closed, which is that member's alone (`Hosts.isClosed`). Somebody on another machine than the
+   * project's works in their own folder there (`repoFor`).
+   */
+  canSee(e: Employee, t: Pick<Task, 'projectId'>): boolean {
+    const member = this.eng.hosts.memberOfHost(this.core.projects.get(t.projectId)?.hostId);
+    return !member || this.eng.hosts.memberOfHost(e.hostId) === member || !this.eng.hosts.isClosed(member);
   }
 
-  /**
-   * May this employee be given this task at all? Not across the line between the shared office and a member's own
-   * computer (whoever asks: the task's text, its files and its project would go with it), and never a team lead,
-   * who hands work on and does not take tasks.
-   */
+  /** May this employee be given this task at all? Not in a closed room, and never a team lead, who hands work on and does not take tasks. */
   mayTake(e: Employee, task: Pick<Task, 'projectId' | 'key'> & { kind?: string }): void {
     if (e.roleKey === LEAD_ROLE) throw new EngineError(`${e.name} is a team lead and does not take tasks: tell them what you want, and they hand it to the right one.`);
-    if (!this.canSee(e, task as Task)) throw new EngineError(`${e.name} cannot take ${task.key}: work does not cross between the shared office and a member's own computer.`);
+    if (!this.canSee(e, task)) throw new EngineError(`${e.name} cannot take ${task.key}: its project is in a room its member has closed.`);
   }
 
   /** Unfinished tasks this one waits for. */
@@ -878,11 +878,13 @@ export class TaskManager {
 
   private pickEmployee(task: Task): Employee | undefined {
     const wantedRole = task.roleHint ? (roleByKey(task.roleHint) ?? matchRole(task.roleHint)) : undefined;
-    // Work stays on the computer its project is on: nothing shared goes to a member's own employee, and the other way round.
-    const projectHost = this.core.projects.get(task.projectId)?.hostId ?? null;
-    const sameComputer = (e: Employee) => !(this.eng.hosts.memberOfHost(e.hostId) || this.eng.hosts.memberOfHost(projectHost)) || e.hostId === projectHost;
     // A person's own session is given work only by a person, never by the scheduler.
-    const pool = this.core.employees.filter((e) => !e.selfDriven && !this.eng.rent.isWalled(e.id) && this.isFree(e) && sameComputer(e) && (e.projectId === task.projectId || e.projectId === null || !!e.alsoProjectIds?.includes(task.projectId)));
+    // Somebody of no project is picked up by the scheduler only on the computer side of the project (shared office, or
+    // that member's own): the office does not send its work to a member's computer by itself. Given there on purpose —
+    // by a person, a project manager, a colleague (who lends them to the project) — it crosses (2026-12-15).
+    const projectHost = this.core.projects.get(task.projectId)?.hostId ?? null;
+    const sameSide = (e: Employee) => this.eng.hosts.memberOfHost(e.hostId) === this.eng.hosts.memberOfHost(projectHost);
+    const pool = this.core.employees.filter((e) => !e.selfDriven && !this.eng.rent.isWalled(e.id) && this.isFree(e) && this.canSee(e, task) && (e.projectId === task.projectId || (e.projectId === null && sameSide(e)) || !!e.alsoProjectIds?.includes(task.projectId)));
     let best: { e: Employee; score: number; reason: string | null } | undefined;
     for (const e of pool) {
       // A team lead hands work on; work is never routed to one.
@@ -1084,8 +1086,8 @@ export class TaskManager {
   async startTask(task: Task): Promise<void> {
     const employee = this.core.employees.require(task.assigneeId!);
     const project = this.core.projects.require(task.projectId);
-    // (Asked once more where the work really begins: nothing is handed over across the line, however it got assigned.)
-    if (!this.canSee(employee, task)) return void this.fail(task, `${employee.name} cannot take ${task.key}: work does not cross between the shared office and a member's own computer.`);
+    // (Asked once more where the work really begins: nothing is handed into a closed room, however it got assigned.)
+    if (!this.canSee(employee, task)) return void this.fail(task, `${employee.name} cannot take ${task.key}: its project is in a room its member has closed.`);
     this.takenBack.delete(task.id);
     /** Was the task stopped, removed or given to somebody else while this hand-over waited? */
     const takenBack = () => this.takenBack.has(task.id) || !this.core.tasks.get(task.id) || this.core.tasks.get(task.id)!.assigneeId !== employee.id || !this.core.employees.get(employee.id);
@@ -1974,8 +1976,7 @@ export class TaskManager {
    * Reviewers by trade who may take this task's review, best first: by trade (a code reviewer before an architect,
    * a QA), then whoever is free, then the project's own before one from elsewhere. A code reviewer is found across
    * the office — one of no project, or of another project on the machine the project lives on (lent to it for the
-   * review); an architect or a QA only on the project, as before. Never across the line to a member's own computer
-   * (the review would carry the task's text there, and its reviewer could not hand the review in).
+   * review); an architect or a QA only on the project, as before. Never into a room its member has closed.
    */
   private reviewersByTrade(task: Task): Employee[] {
     const preferred = task.kind === 'security' ? ['security', 'reviewer', 'architect'] : ['reviewer', 'architect', 'security', 'qa'];
@@ -2002,7 +2003,7 @@ export class TaskManager {
     if (pool[0] || this.core.settings.employeesManageBoard === false) return pool[0];
     // No reviewer by trade on the team. Where employees keep the board themselves, a colleague who does this kind of
     // work reviews it — a second pair of eyes from the team, instead of the task waiting for the boss. Never the
-    // author, never a team lead or a person's own session, never across the line to a member's own computer.
+    // author, never a team lead or a person's own session, never into a closed room.
     const author = this.core.employees.get(task.assigneeId);
     const peers = this.core.employees.filter(
       (e) => !e.archived && e.id !== task.assigneeId && !task.helperIds?.includes(e.id) && !directsOthers(e.roleKey) && !e.selfDriven && !!e.hostId && e.schedule.available && this.canSee(e, task) && (e.projectId === task.projectId || !!e.alsoProjectIds?.includes(task.projectId)),
@@ -2019,13 +2020,12 @@ export class TaskManager {
   /**
    * Somebody from another project is given work on this one by a colleague: they are lent to it — they keep their
    * own project and folder, and can be routed work here. (When the owner assigns across projects the employee moves,
-   * as before.) Refused across the line between the shared office and a member's own computer.
+   * as before.) Refused only into a room its member has closed.
    */
   lend(to: Employee, projectId: string): string | null {
     if (to.projectId === projectId || to.alsoProjectIds?.includes(projectId)) return null;
     const project = this.core.projects.get(projectId);
-    const personal = (hostId: string | null | undefined) => !!this.core.hosts.get(hostId ?? '')?.memberId;
-    if ((personal(to.hostId) || personal(project?.hostId)) && to.hostId !== project?.hostId) return `${to.name} cannot take work of ${project?.name ?? 'that project'}: work does not cross between the shared office and a member's own computer.`;
+    if (!this.canSee(to, { projectId })) return `${to.name} cannot take work of ${project?.name ?? 'that project'}: it is in a room its member has closed.`;
     if (!to.projectId) return null; // nobody's yet: they simply come here with the task
     to.alsoProjectIds = [...(to.alsoProjectIds ?? []), projectId];
     this.core.put('employee', to);

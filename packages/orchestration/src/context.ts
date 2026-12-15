@@ -415,7 +415,8 @@ export class CentralContext {
       .filter((x) => !x.archived && x.id !== e.id && this.eng.rent.reaches(e, x))
       .slice(0, 40)
       .map((x) => `${x.name} (${x.title}${x.projectId ? `, ${this.core.projects.get(x.projectId)?.name ?? ''}` : ''})`);
-    const projects = this.core.projects.filter((p) => p.status !== 'archived' && (!this.eng.hosts.memberOfHost(p.hostId) || this.eng.hosts.memberOfHost(p.hostId) === this.eng.hosts.memberOfHost(e.hostId))).slice(0, 30).map((p) => p.name);
+    // Every project of the office, but one in a room its member closed: anybody may plan work in any (propose_tasks "project").
+    const projects = this.core.projects.filter((p) => p.status !== 'archived' && this.eng.tasks.canSee(e, { projectId: p.id })).slice(0, 40).map((p) => p.name);
     const out: ContextItem[] = [];
     if (team.length) out.push({ id: 'derived:team', layer: 'office', section: 'The office', title: 'The team you can reach', text: team.join('; ') });
     if (projects.length) out.push({ id: 'derived:projects', layer: 'office', section: 'The office', title: 'Projects', text: projects.join(', ') });

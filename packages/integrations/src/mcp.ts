@@ -462,6 +462,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
       type: 'object',
       properties: {
         rationale: str('Why the work is split this way'),
+        project: str('The project the tasks go to, by name — any project of the office, also one on a colleague\'s own computer. Leave out for your own project'),
         tasks: {
           type: 'array',
           description: 'Tasks in dependency order',

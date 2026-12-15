@@ -430,26 +430,31 @@ test('waiting for a task: returned when it is done or blocked, and at once when 
   rested(sessionOf('Ava'));
 });
 
-test('work does not cross between the shared office and a member\'s own computer, and what is there is not confirmed', async () => {
+test('anybody waits for anybody, also across a member\'s own computer; a closed room is closed, and not confirmed', async () => {
   await atDesk('Mil');
-  const before = eng.core.collabs.size;
-  const no = await call('Ava', 'request_collaboration', { to: 'Mil', summary: 'Need your numbers', wait: true });
-  assert.equal(no.isError, true);
-  assert.equal(no.text, "Mil works on Mila's own computer. Work does not cross between the shared office and a member's own computer, so you cannot wait for them. Ask the boss (ask_boss) if you need something from there. Nothing was sent. If they only need to know, send it without wait.");
-  assert.equal(eng.core.collabs.size, before);
-  assert.match((await call('Mil', 'request_collaboration', { to: 'Ava', summary: 'Need yours', wait: true })).text, /^You work on a member's own computer and Ava in the shared office\. Work does not cross/);
-
-  // A task on the member's computer: the same answer as for one that does not exist.
+  // Tasks on either side can be waited for from the other (the owner, 2026-12-15: "everybody can do everything").
   const theirs = taskFor('Mil', 'Private report', id.private!);
   const shared = taskFor('Ben', 'Shared report');
-  assert.equal((await call('Ava', 'wait_for_colleague', { task: theirs.key })).text, `No task "${theirs.key}" that you can see. Use get_project_context to see the tasks of your project.`);
-  assert.equal((await call('Mil', 'wait_for_colleague', { task: shared.key })).text, `No task "${shared.key}" that you can see. Use get_project_context to see the tasks of your project.`);
-  // On the same computer it works like anywhere else.
   move(theirs, 'DONE', { completedAt: new Date().toISOString() });
-  id.Mel = eng.employees.create({ name: 'Mel', roleKey: 'backend', projectId: id.private, hostId: 'pc', workingDir: '/tmp/mel' }).id;
-  await atDesk('Mel');
-  assert.match((await call('Mel', 'wait_for_colleague', { task: theirs.key })).text, /"Private report" is DONE \(Mil\)\./);
   move(shared, 'DONE', { completedAt: new Date().toISOString() });
+  assert.match((await call('Ava', 'wait_for_colleague', { task: theirs.key })).text, /"Private report" is DONE \(Mil\)\./);
+  assert.match((await call('Mil', 'wait_for_colleague', { task: shared.key })).text, /"Shared report" is DONE \(Ben\)\./);
+  // A room its member closed: nothing reaches in, and what is there is answered for as if it did not exist.
+  eng.hosts.setMemberRoom('m1', { locked: true }, 'test');
+  try {
+    const before = eng.core.collabs.size;
+    const no = await call('Ava', 'request_collaboration', { to: 'Mil', summary: 'Need your numbers', wait: true });
+    assert.equal(no.isError, true);
+    assert.match(no.text, /has closed their room: nothing reaches them from outside/);
+    assert.equal(eng.core.collabs.size, before);
+    assert.equal((await call('Ava', 'wait_for_colleague', { task: theirs.key })).text, `No task "${theirs.key}" that you can see. Use get_project_context to see the tasks of your project.`);
+    // Inside the room it works as anywhere else.
+    id.Mel = eng.employees.create({ name: 'Mel', roleKey: 'backend', projectId: id.private, hostId: 'pc', workingDir: '/tmp/mel' }).id;
+    await atDesk('Mel');
+    assert.match((await call('Mel', 'wait_for_colleague', { task: theirs.key })).text, /"Private report" is DONE \(Mil\)\./);
+  } finally {
+    eng.hosts.setMemberRoom('m1', {}, 'test');
+  }
 });
 
 test('a request someone waits for wakes the colleague: asleep, or never started', async () => {

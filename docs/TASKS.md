@@ -65,7 +65,7 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   3. **A colleague of the team** (where employees keep the board themselves: `pickReviewer`'s peers, ranked as
      before), or one the author named.
   4. **The boss**, when there is nobody.
-  Never the author, a team lead, or somebody across the line to a member's own computer.
+  Never the author, a team lead, or somebody in a room its member closed.
   `packages/orchestration/test/review-goes-to-code-reviewer.test.ts`.
 - **What a reviewer is asked** (`reviewPrompt`, since 2026-11-16): one thing — does the diff do what the task asked,
   and is it safe to use. Changes are asked for only for what would make it wrong in use (a bug, a case the task
@@ -255,8 +255,8 @@ answerTo? }`.
   answer; a tagged boss gets a notification (`NotificationKind: 'mention'`, in the Inbox). **Nobody is told about a
   comment that tags nobody** — except whoever is working on the ticket, who reads everything written on it (a
   person's comment, or a colleague's) when their turn ends.
-- The rules a message between employees has hold for a tag: not into a closed room, not across the
-  line to a member's own computer, and no more than 120 comments an hour per employee.
+- The rules a message between employees has hold for a tag: not into a closed room, and no more than 120 comments an
+  hour per employee. (Across a member's own computer is allowed since 2026-12-15: the office is one place.)
 - **Asking instead of blocking.** `ask: true` means "I am not sure, or I cannot go on, without this" and is allowed
   only on the ticket the employee is working on. Without a tag it goes to the boss.
   - *To the boss* it is one of the office's questions (`Question`, the Inbox, the icon over the employee, the phone)

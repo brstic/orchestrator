@@ -30,7 +30,7 @@ Then **Talk**. What it does with a request (its prompt, `packages/orchestration/
 
 **Shared employees you look after** — *Team → Everyone → Mine* on a shared employee's row (`Employee.keptBy`). They are in your lead's team from then on, with the shared projects they work on, and nobody else from the shared office comes along. They stay shared for everyone else (`DECISIONS.md`, "Mine on a shared employee…").
 
-**All the office's shared employees** — the checkbox under the lead's line in *My work* (`Employee.leadScope: 'office'`). Then its team is the member's own employees first and the shared ones after, and it may tell them things and put tasks on shared projects — what the member may do themselves. Work still does not cross: a member's employee is not given a shared project's task, nor the other way (the office refuses, and the lead is told why).
+**All the office's shared employees** — the checkbox under the lead's line in *My work* (`Employee.leadScope: 'office'`). Then its team is the member's own employees first and the shared ones after, and it may tell them things and put tasks on shared projects — what the member may do themselves. Work crosses too (since 2026-12-15): a member's employee may be given a shared project's task, and a shared one a task of the member's — except into a room its member closed.
 
 ## In the office
 

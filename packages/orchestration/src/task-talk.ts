@@ -161,7 +161,7 @@ export class TaskTalk {
   /** May `from` tag `to` on this task? The words to refuse with, or null. (The rules a message between them has.) */
   private cannotTag(from: Employee | null, to: Employee, task: Task): string | null {
     if (to.archived) return `${to.name} no longer works here.`;
-    if (!this.eng.tasks.canSee(to, task)) return `${to.name} cannot be brought into ${task.key}: work does not cross between the shared office and a member's own computer.`;
+    if (!this.eng.tasks.canSee(to, task)) return `${to.name} cannot be brought into ${task.key}: its project is in a room its member has closed.`;
     if (!from) return null;
     const member = this.eng.hosts.memberOfHost(to.hostId);
     if (member && this.eng.hosts.memberOfHost(from.hostId) !== member && this.eng.hosts.isClosed(member)) return `${to.name} works on a member's own computer, and that member has closed their room: nothing reaches them from outside until it is open again.`;

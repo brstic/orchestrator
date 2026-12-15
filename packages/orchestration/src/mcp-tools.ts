@@ -60,8 +60,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const managing = () => core.settings.employeesManageBoard !== false;
   const OFF = err('The owner keeps the task board to themselves in this office (Settings → Employees). Ask the boss (ask_boss).');
   const by = (e: Employee) => `employee:${e.name}`;
-  const personal = (hostId: string | null | undefined) => !!core.hosts.get(hostId ?? '')?.memberId;
-  const sameSide = (a: Employee, b: Employee) => !(personal(a.hostId) || personal(b.hostId)) || a.hostId === b.hostId;
   /** A task this employee may know about (their own project's first when two share a key). One answer for "no such task" and "not yours to see". */
   /** Is `to` on a member's own computer whose room is closed to `from`? The words to refuse with, or null. */
   const closedTo = (from: Employee, to: Employee): string | null => {
@@ -223,7 +221,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (!task.reviewBy || task.reviewBy === 'none') task.reviewBy = 'peer';
       if (a.reviewer) {
         const r = eng.comms.resolveTeammate(employee, String(a.reviewer));
-        if (r && !eng.tasks.canSee(r, task)) return err(`${r.name} cannot review ${task.key}: work does not cross between the shared office and a member's own computer.`);
+        if (r && !eng.tasks.canSee(r, task)) return err(`${r.name} cannot review ${task.key}: they are in a room its member has closed.`);
         if (r && r.id !== employee.id) task.reviewerId = r.id;
       }
       core.put('task', task);
@@ -407,7 +405,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const task = eng.tasks.currentTask(employee.id);
       const roleOrder = ['architect', 'fullstack', 'backend', 'frontend', 'qa', 'security', 'devops'];
       const helper = core.employees
-        .filter((e) => !e.archived && e.id !== employee.id && !!core.runningSessionOf(e.id) && (e.projectId === employee.projectId || !e.projectId) && sameSide(employee, e) && !closedTo(employee, e) && eng.rent.reaches(employee, e))
+        .filter((e) => !e.archived && e.id !== employee.id && !!core.runningSessionOf(e.id) && (e.projectId === employee.projectId || !e.projectId) && !closedTo(employee, e) && eng.rent.reaches(employee, e))
         .sort((x, y) => roleOrder.indexOf(x.roleKey) - roleOrder.indexOf(y.roleKey))
         .find((e) => roleOrder.includes(e.roleKey));
       if (helper) {
@@ -459,7 +457,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const self = to.id === employee.id;
       if (to.executionMode === 'codex_managed') return err(`${to.name} uses the Codex runtime’s default model and effort.`);
       if (!self && to.roleKey === LEAD_ROLE) return err(`${to.name} is a member's team lead: what it thinks with is that member's to set.`);
-      if (!sameSide(employee, to)) return err(`${to.name} works on ${personal(to.hostId) ? "a member's own computer" : 'the shared office'} and you do not: their settings are not yours to change.`);
       const closed = closedTo(employee, to);
       if (closed) return err(closed);
       const reason = String(a.reason ?? '').trim();
@@ -494,14 +491,16 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     get_team: async (_a, { employee }) => {
       const team = core.employees.filter((e) => !e.archived && e.id !== employee.id && eng.rent.reaches(employee, e));
       if (!team.length) return 'You are the only employee.';
-      // What part of the office each one keeps: their project and folder say more than a title everyone shares. And
-      // whether work can be given to them at all — it cannot cross to or from a member's own computer (a message can).
+      // What part of the office each one keeps: their project and folder say more than a title everyone shares, and
+      // whose computer they are on. Everybody can be given work, woken and waited for (the owner, 2026-12-15) — except
+      // in a room its member closed.
       const where = (e: Employee): string => {
         const project = core.projects.get(e.projectId);
         const folder = e.workingDir ? e.workingDir.split('/').filter(Boolean).pop() : null;
         const own = e.projectId === employee.projectId ? '' : project ? ` · project ${project.name}` : ' · no project';
         const keeps = folder && folder.toLowerCase() !== project?.name.toLowerCase() ? ` · folder ${folder}` : '';
-        const far = sameSide(employee, e) ? '' : " · on a member's own computer (send_message only; no tasks or waiting across)";
+        const host = core.hosts.get(e.hostId ?? '');
+        const far = closedTo(employee, e) ? ' · in a closed room (nothing reaches them)' : host?.memberId && host.id !== employee.hostId ? ` · on ${host.memberName ?? 'a member'}'s computer` : '';
         return `${own}${keeps}${far}`;
       };
       return team
@@ -524,8 +523,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     },
 
     claim_task: async (a, { employee }) => {
-      // (Only a task they may see: one on a member's own computer is not there for somebody of the shared office —
-      // not to take, and not to learn from the answer that it exists.)
+      // (Only a task they may see: one in a closed room is not there for anybody else — not to take, and not to learn
+      // from the answer that it exists.)
       const task = seen(employee, a.task);
       if (!task) return { text: `No task ${a.task}.`, isError: true };
       const project = core.projects.get(task.projectId);
@@ -537,8 +536,12 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     },
 
     propose_tasks: async (a, { employee }) => {
-      const projectId = eng.tasks.currentTask(employee.id)?.projectId ?? employee.projectId;
-      if (!projectId) return { text: 'You are not assigned to a project.', isError: true };
+      // Any project of the office by name (one on a member's computer too, unless its room is closed); else their own.
+      const named = a.project ? String(a.project).trim() : '';
+      const target = named ? core.projects.find((p) => p.status !== 'archived' && (p.name.toLowerCase() === named.toLowerCase() || p.id === named)) : undefined;
+      if (named && (!target || !eng.tasks.canSee(employee, { projectId: target.id }))) return err(`No project "${named}" that you can reach. The projects are in your context (The office → Projects).`);
+      const projectId = target?.id ?? eng.tasks.currentTask(employee.id)?.projectId ?? employee.projectId;
+      if (!projectId) return { text: 'You are not assigned to a project. Name one with "project".', isError: true };
       const count = Array.isArray(a.tasks) ? a.tasks.length : 0;
       const many = tooMany(employee, 'proposed task', 60, Math.max(1, count));
       if (many) return err(many);
@@ -694,7 +697,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const name = String(a.employee ?? '').trim();
       const to = name.toLowerCase() === employee.name.toLowerCase() ? employee : eng.comms.resolveTeammate(employee, name);
       if (!to || to.archived) return err(`No teammate matches "${name}". Use get_team.`);
-      if (!eng.tasks.canSee(to, task)) return err(`${to.name} cannot take ${task.key}: work does not cross between the shared office and a member's own computer.`);
+      if (!eng.tasks.canSee(to, task)) return err(`${to.name} cannot take ${task.key}: they are in a room its member has closed.`);
       // Work that is in review is decided by its review: given to somebody else now, its author would no longer be
       // "the assignee" and could approve it themselves.
       if (task.status === 'REVIEW') return err(`${task.key} is in review. Its review decides what happens next (submit_review, by somebody who did not do the work).`);
@@ -717,7 +720,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (!to || to.archived) return err(`No teammate matches "${a.employee}". Use get_team.`);
       const reason = String(a.reason ?? '').trim();
       if (reason.length < 8) return err('Say in "reason" what they are needed for: it is the first thing they read.');
-      if (!sameSide(employee, to)) return err(`${to.name} works on ${personal(to.hostId) ? "a member's own computer" : 'the shared office'} and you do not. Work does not cross between the two.`);
+      const shut = closedTo(employee, to);
+      if (shut) return err(shut);
       const running = core.runningSessionOf(to.id);
       if (running && core.gateway.isPaused(running.id)) return err(`${to.name} is paused by the owner and stays so until the owner resumes them.`);
       const message = { from: { kind: 'employee' as const, id: employee.id, name: `${employee.name} (${employee.title})` }, toEmployeeId: to.id, body: truncate(reason, 2000), taskId: eng.tasks.currentTask(employee.id)?.id ?? null };

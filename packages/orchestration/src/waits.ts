@@ -41,9 +41,8 @@ const ANSWERED: Record<string, string> = {
  *   archived, unreachable, or their
  *   session stops                        → returned at once, saying so
  *   it would be waiting on oneself, in a
- *   circle, or across the line between
- *   the shared office and a member's
- *   own computer                         → refused before anything is held
+ *   circle, or on somebody in a room
+ *   their member closed                  → refused before anything is held
  *
  * What a session waits for is on its own record (`AgentSession.waitingOn`): that is what the office shows, what the
  * sleeper and routines read, and what survives a restart of the office (the held call does not).
@@ -122,20 +121,14 @@ export class Waits {
 
   // ─────────────────────────── may one wait? ───────────────────────────
 
-  /** Is this host a member's own computer? */
-  private personal(hostId: string | null | undefined): boolean {
-    return !!this.eng.hosts.memberOfHost(hostId);
+  /** Is `target` in a room its member closed to `waiter`? (The office is otherwise one place: anybody waits for anybody.) */
+  private closed(waiter: Employee, target: Employee): boolean {
+    const member = this.eng.hosts.memberOfHost(target.hostId);
+    return !!member && this.eng.hosts.memberOfHost(waiter.hostId) !== member && this.eng.hosts.isClosed(member);
   }
 
-  /** Both in the shared office, or both on the same member's computer: work never crosses between the two. */
-  private sameSide(a: Employee, b: Employee): boolean {
-    return !(this.personal(a.hostId) || this.personal(b.hostId)) || a.hostId === b.hostId;
-  }
-
-  /** May this employee know about a task? Those of the shared office, or of the member's computer they are on themselves. */
   private canSee(e: Employee, t: Task): boolean {
-    const projectHost = this.core.projects.get(t.projectId)?.hostId ?? null;
-    return !(this.personal(e.hostId) || this.personal(projectHost)) || e.hostId === projectHost;
+    return this.eng.tasks.canSee(e, t);
   }
 
   /** Who is (through calls held right now) waiting for whom, from `from` on, if that leads back to `waiter`. */
@@ -176,10 +169,7 @@ export class Waits {
     if (never) return never;
     if (target.id === waiter.id) return task ? `${task.key} is your own task: there is nobody to wait for.` : 'That is you: there is nobody to wait for.';
     if (target.archived) return `${target.name} no longer works here, so nothing will come from them.`;
-    if (!this.sameSide(waiter, target)) {
-      const host = this.personal(target.hostId) ? this.core.hosts.get(target.hostId!) : undefined;
-      return `${host ? `${target.name} works on ${host.memberName ?? 'a member'}'s own computer` : `You work on a member's own computer and ${target.name} in the shared office`}. Work does not cross between the shared office and a member's own computer, so you cannot wait for them. Ask the boss (ask_boss) if you need something from there.`;
-    }
+    if (this.closed(waiter, target)) return `${target.name} works on a member's own computer, and that member has closed their room: nothing reaches them from outside until it is open again.`;
     const s = this.core.runningSessionOf(target.id);
     if (s) {
       if (this.core.gateway.isPaused(s.id)) return `${target.name} is paused by the owner and will not ${task ? `work on ${task.key}` : 'answer'} until they are resumed.`;
@@ -288,7 +278,7 @@ export class Waits {
   /** `wait_for_colleague` with a task: hold the call until the task is done, blocked or gone. Returns at once when it already is. */
   forTask(waiter: Employee, session: AgentSession, ref: string, signal?: AbortSignal): Promise<McpToolResult> | McpToolResult {
     const t = this.eng.tasks.taskByKey(ref, waiter.projectId);
-    // (One answer for "no such task" and "not yours to see": what is on a member's own computer is not confirmed to others.)
+    // (One answer for "no such task" and "not yours to see": what is in a closed room is not confirmed to others.)
     if (!t || !this.canSee(waiter, t)) return err(`No task "${ref}" that you can see. Use get_project_context to see the tasks of your project.`);
     const ended = this.taskEnd(t.id);
     if (ended) {

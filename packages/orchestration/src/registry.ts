@@ -132,8 +132,8 @@ export class HostRegistry {
     if (!host.ownerId || host.status === 'revoked') throw new EngineError('that is not a server a member brought into the office', 404);
     if (shared === !host.memberId) return host;
     if (!shared) {
-      // Work does not cross between the shared office and a member's computers: what is in progress here for a
-      // project on another machine would be cut off from it.
+      // What is in progress here for a project on another machine would be cut off from the office's side of it once
+      // the server is the member's alone again (and may be in a closed room).
       const busy = this.core.tasks.find((t) => t.status === 'IN_PROGRESS' && this.core.employees.get(t.assigneeId ?? '')?.hostId === host.id && this.core.projects.get(t.projectId)?.hostId !== host.id);
       if (busy) throw new EngineError(`${busy.key} is in progress on this server for a project that lives on another machine. Take the server back when that is finished.`, 409);
     }
@@ -586,8 +586,9 @@ export class EmployeeRegistry {
   }
 
   /**
-   * What is on a member's own computer stays there: a personal employee works on projects on that same computer, and
-   * a shared employee is not put on a project that lives on someone's computer.
+   * An employee's home project (where their folder is) is on their own side: a personal employee's on that same
+   * computer, a shared employee's not on someone's computer. Projects they are lent to (`alsoProjectIds`) may be anywhere
+   * but a closed room: the office is one place (the owner, 2026-12-15), and work elsewhere is done in their own folder.
    */
   private assertSameComputer(hostId: string | null, projectIds: Array<string | null | undefined>): void {
     const mine = this.eng.hosts.memberOfHost(hostId);
@@ -672,7 +673,7 @@ export class EmployeeRegistry {
     if (input.deskId && !personal && !this.core.layout.desks.find((d) => d.id === input.deskId)) throw new EngineError('unknown desk');
     if (input.deskId && personal && !this.sameRoom(seat?.hostId, input.hostId)) throw new EngineError('that seat is not in this member\'s room');
     if (input.deskId && this.core.employees.find((e) => !e.archived && e.deskId === input.deskId)) throw new EngineError('that desk is taken');
-    this.assertSameComputer(input.hostId ?? null, [input.projectId, ...(input.alsoProjectIds ?? [])]);
+    this.assertSameComputer(input.hostId ?? null, [input.projectId]);
     if (input.executionMode === 'codex_managed' && input.selfDriven) {
       throw new EngineError('Codex is available for managed employees and team leads');
     }
@@ -785,6 +786,7 @@ export class EmployeeRegistry {
     if (patch.alsoProjectIds !== undefined) {
       const ids = [...new Set((Array.isArray(patch.alsoProjectIds) ? patch.alsoProjectIds : []).map(String))].filter((p) => p !== e.projectId);
       for (const p of ids) if (!this.core.projects.get(p)) throw new EngineError('unknown project in the additional assignments');
+      for (const p of ids) if (!e.alsoProjectIds?.includes(p) && !this.eng.tasks.canSee(e, { projectId: p })) throw new EngineError(`"${this.core.projects.get(p)!.name}" is in a room its member has closed.`);
       e.alsoProjectIds = ids;
     } else if (e.alsoProjectIds?.includes(e.projectId ?? '')) e.alsoProjectIds = e.alsoProjectIds.filter((p) => p !== e.projectId);
     // Permission rules are typed by the owner: keep only short, single-line strings.
@@ -805,7 +807,7 @@ export class EmployeeRegistry {
       if (e.autonomy === 'unrestricted') throw new EngineError('a team lead hands work on and hires; it does not run without permission checks');
       if (patch.leadScope !== undefined || !e.leadScope) e.leadScope = (patch.leadScope ?? e.leadScope) === 'office' ? 'office' : 'own';
     } else if (e.leadScope) delete e.leadScope;
-    this.assertSameComputer(e.hostId, [e.projectId, ...(e.alsoProjectIds ?? [])]);
+    this.assertSameComputer(e.hostId, [e.projectId]);
     if (this.eng.hosts.memberOfHost(e.hostId) && !this.sameRoom(memberSeatOf(e.deskId)?.hostId, e.hostId)) e.deskId = null;
     else if (!this.eng.hosts.memberOfHost(e.hostId) && memberSeatOf(e.deskId)) e.deskId = this.freeDesk();
     // What a running session was started with and cannot change while it runs: how far it is trusted, which Claude

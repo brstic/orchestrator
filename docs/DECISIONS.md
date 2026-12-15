@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-15 — The office is one place: work crosses members' own computers
+
+A project manager on the server, asked about an employee on a member's computer, answered that it could only send it a message — no task, no waking. The owner: "it has to have access to everyone, always — every PM and every agent to every other agent, not only what is on the same machine; the office is a common space where they do everything between them"; then: "everybody should be able to do everything". This reverses the line kept since the first members (2026-11-10: "work does not cross between the shared office and a member's own computer").
+
+- **What crosses now:** seeing a task, being given one (by a person, a project manager, a colleague, a lead), lending to a project, waking, waiting, reviews, helpers, tags, planning into another computer's project (`propose_tasks` "project"). One check is left, `Tasks.canSee`: not into a room its member closed.
+- **Physically possible already:** somebody on another machine than the project's works in their own folder there (`repoFor`), as shared employees on several office machines always did.
+- **Kept on purpose:** the scheduler does not *by itself* hand shared work to a member's employee of no project (or the other way): that would spend a member's machine and Claude account on work nobody gave them. Given on purpose, it crosses. An employee's home project (where their folder is) stays on their own side. What is said on a member's computer, the vault and long memory keep their own rules (`ACCESS.md`, `MEMORY.md`); this was about work and reaching, not about reading their transcripts.
+- **The closed room stays** because it is the member's own switch, set on purpose (2026-11-11) — the one way left for a member to keep their computer to themselves.
+
+## 2026-12-15 — Rented employees do not wait for an owner
+
+Rented employees with *Never waits* on still told their client that a deploy, a restart or a fix waited for an owner's go-ahead — they knew the owner by name, as the person behind the servers, and did not count that as "the boss". The owner: "nobody needs to clear anything with me". The frame of every client message now says it outright (`RENT.md`, "No owner in between"). Rejected: a filter on what they write (it would hide, not change, what they do).
+
 ## 2026-12-14 — Codex workers commit through a workspace tool, not a shell
 
 A real Codex worker did a task from the board and could not finish it: the office takes only committed work, and a Codex worker has no shell and no git (`docs/CODEX.md`). Choices:

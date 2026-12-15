@@ -1,8 +1,9 @@
 /**
  * What an employee can do with its own tools — and where those tools stop. An employee's session may be steered by
  * what it reads (a page, a file, a message), so its tools are judged as an attacker's would be: they must not carry
- * work across the line between the shared office and a member's own computer, must not let anybody approve their own
- * work, must not reach into a closed room, and must not fill the office without end.
+ * work into a room its member closed, must not let anybody approve their own work, and must not fill the office without
+ * end. The office is one place (the owner, 2026-12-15: "everybody can do everything"): work crosses between the
+ * shared office and a member's own computer.
  * The tools are called here as a session calls them (the same entry point), with a real office underneath.
  */
 import { test, before, after } from 'node:test';
@@ -50,24 +51,50 @@ after(async () => {
   await h?.cleanup();
 });
 
-test('a task on a member\'s own computer is not there for an employee of the shared office: not to take, not to learn of', async () => {
-  const theirs = await h.task({ projectId: personal, title: 'Private: the side project', description: 'what is on his computer is his', released: true });
-  await waitFor(async () => ['READY', 'IN_PROGRESS'].includes((await task(theirs.id)).status), { label: 'the private task is on the board' });
-  const tried = await tool('Alex', 'claim_task', { task: theirs.key });
-  assert.deepEqual([tried.isError, tried.text], [true, `No task ${theirs.key}.`], 'the same answer as for a task that does not exist');
-  assert.equal((await tool('Alex', 'claim_task', { task: 'T-9999' })).text, 'No task T-9999.');
-  assert.notEqual((await task(theirs.id)).assigneeId, ids.Alex);
-  assert.equal((await h.state()).employees.find((e) => e.id === ids.Alex)!.projectId, shared, 'Alex was not moved to the member\'s project');
-  // Nobody can put him on it either — not the owner by assigning, not a colleague by a hand-over or a review.
+test('the office is one place: an employee of the shared office sees, takes and is given work on a member\'s own computer, and the other way round', async () => {
+  const theirs = await h.task({ projectId: personal, title: 'The side project: tidy the readme', description: 'work on his computer', released: false });
+  // Seen and named as any task is.
+  assert.match((await tool('Alex', 'get_task', { task: theirs.key })).text, /The side project: tidy the readme/);
+  // The owner may put Alex on it, and so may a colleague; Alex works in his own folder on his own machine (repoFor).
   const byOwner = await h.apiRaw('PATCH', `/tasks/${theirs.id}`, { assigneeId: ids.Alex });
-  assert.equal(byOwner.status, 400);
-  assert.match(byOwner.body.error, /work does not cross between the shared office and a member's own computer/);
+  assert.equal(byOwner.status, 200, JSON.stringify(byOwner.body));
+  assert.equal((await task(theirs.id)).assigneeId, ids.Alex);
   const made = await h.apiRaw('POST', '/tasks', { projectId: personal, title: 'For Alex', assigneeId: ids.Alex });
-  assert.equal(made.status, 400);
-  // On his own side of the line it works as before.
-  const ours = await h.task({ projectId: shared, title: 'Shared: tidy the readme', released: true, description: '@@fake: say alex-has-it@@' });
-  await waitFor(async () => !!(await task(ours.id)), { label: 'the shared task exists' });
-  if (!(await task(ours.id)).assigneeId) assert.match((await tool('Cy', 'claim_task', { task: ours.key })).text, /is yours|Finish your current task first|not an unassigned ready task/);
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  // And the other way: Lola on his computer is given a task of the shared office.
+  const ours = await h.task({ projectId: shared, title: 'Shared: the changelog', released: false, description: 'x' });
+  const given = await tool('Alex', 'give_task', { task: ours.key, employee: 'Lola' });
+  assert.equal(given.isError, false, given.text);
+  assert.equal((await task(ours.id)).assigneeId, ids.Lola);
+  // get_team says nothing of a line any more.
+  assert.doesNotMatch((await tool('Alex', 'get_team')).text, /send_message only|no tasks or waiting across/);
+});
+
+test('a project manager reaches everybody: wakes, plans work for and waits for an employee on a member\'s own computer', async () => {
+  const eng = h.server.engine;
+  ids.Pam = (await h.employee('Pam', 'pm', { projectId: shared, autonomy: 'auto' })).id;
+  // Work planned straight into the project on his computer, for the employee there.
+  const planned = await tool('Pam', 'propose_tasks', { project: eng.core.projects.require(personal).name, tasks: [{ title: 'Lola: write the side notes', description: 'x', assignee: 'Lola' }] });
+  assert.equal(planned.isError, false, planned.text);
+  const key = /Created 1 tasks: (T-\d+)/.exec(planned.text)?.[1];
+  assert.ok(key, planned.text);
+  const made = eng.core.tasks.find((t) => t.key === key)!;
+  assert.equal(made.projectId, personal);
+  assert.equal(made.assigneeId, ids.Lola);
+  // Waking: no longer refused for the line (the answer is about her, not about where she is).
+  const woke = await tool('Pam', 'wake_colleague', { employee: 'Lola', reason: 'the side notes are yours now' });
+  assert.doesNotMatch(woke.text, /does not cross|member's own computer and you do not/, woke.text);
+  // Asking and waiting across is allowed too.
+  const asked = await tool('Pam', 'request_collaboration', { to: 'Lola', summary: 'When are the side notes done?', detail: 'x' });
+  assert.equal(asked.isError, false, asked.text);
+  // A closed room still closes: that switch is the member's own.
+  eng.hosts.setMemberRoom(MEMBER, { locked: true }, 'test');
+  try {
+    assert.match((await tool('Pam', 'wake_colleague', { employee: 'Lola', reason: 'the side notes are yours now' })).text, /has closed their room/);
+    assert.match((await tool('Pam', 'get_task', { task: key })).text, /No task/);
+  } finally {
+    eng.hosts.setMemberRoom(MEMBER, {}, 'test');
+  }
 });
 
 test('whoever did the work never reviews it — also when the task is given to somebody else while it waits for its review', async () => {
@@ -92,20 +119,13 @@ test('whoever did the work never reviews it — also when the task is given to s
   assert.match(other.text, /Changes requested/);
 });
 
-test('a reviewer is a colleague on the same side of the line', async () => {
+test('a reviewer may be anybody in the office, also on a member\'s own computer', async () => {
   const eng = h.server.engine;
   const t = await h.task({ projectId: shared, title: 'Add the header', assigneeId: ids.Bea, released: false, description: 'x' });
   const rec = eng.core.tasks.require(t.id);
   rec.status = 'IN_PROGRESS';
   eng.core.put('task', rec);
-  assert.match((await tool('Bea', 'request_review', { reviewer: 'Lola' })).text, /work does not cross between the shared office and a member's own computer/);
-  assert.equal((await task(t.id)).reviewerId ?? null, null);
-  assert.match((await tool('Bea', 'request_review', { reviewer: 'Cy' })).text, /will go to review by Cy/);
-  // And whoever is named as reviewer by other means: the office does not ask the other side.
-  rec.reviewerId = ids.Lola!;
-  eng.core.put('task', rec);
-  const asked = eng.tasks.requestReview(eng.core.tasks.require(t.id), null);
-  assert.ok(!asked || asked.id !== ids.Lola, `asked ${asked?.name}`);
+  assert.match((await tool('Bea', 'request_review', { reviewer: 'Lola' })).text, /will go to review by Lola/);
   rec.status = 'BACKLOG';
   rec.reviewerId = null;
   eng.core.put('task', rec);
@@ -113,7 +133,6 @@ test('a reviewer is a colleague on the same side of the line', async () => {
 
 test('a closed room is closed to employees\' messages too', async () => {
   const eng = h.server.engine;
-  const before = (await h.state()).messages.filter((m) => m.toEmployeeId === ids.Lola).length;
   eng.hosts.setMemberRoom(MEMBER, { locked: true }, 'test');
   for (const [name, args] of [
     ['send_message', { to: 'Lola', message: 'what are you working on?' }],
@@ -123,8 +142,8 @@ test('a closed room is closed to employees\' messages too', async () => {
     assert.equal(res.isError, true, name);
     assert.match(res.text, /has closed their room: nothing reaches them from outside/, name);
   }
-  assert.equal((await h.state()).messages.filter((m) => m.toEmployeeId === ids.Lola).length, before, 'nothing was queued for her');
-  // Open again: a message goes through (talking across the line is allowed; work is not).
+  assert.equal((await h.state()).messages.filter((m) => m.toEmployeeId === ids.Lola && /what are you working on|Tell me about the side project/.test(m.body)).length, 0, 'nothing was queued for her');
+  // Open again: a message goes through.
   eng.hosts.setMemberRoom(MEMBER, {}, 'test');
   assert.match((await tool('Alex', 'send_message', { to: 'Lola', message: 'hello again' })).text, /Message queued for Lola/);
 });

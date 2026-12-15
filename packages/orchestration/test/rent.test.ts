@@ -323,6 +323,11 @@ test('"anywhere" and "never waits": the fence opens and nothing waits for the of
   assert.equal(eng.rent.fenceFor(iso)!.anywhere, true);
   assert.equal(eng.rent.fenceFor(iso)!.autonomous, true);
   assert.equal(eng.rent.fenceFor(trk)!.anywhere, undefined);
+  // And the client is never told to wait for an owner (the owner, 2026-12-15: "nobody needs to clear anything with me").
+  const said = (who: typeof iso) => (eng.rent as any).body(eng.rent.rentalOf(who.id)!.client, who, eng.rent.rentalOf(who.id)!.rental, 'Can it go live today?') as string;
+  assert.match(said(iso), /never hold work for an owner of the office/);
+  assert.match(said(iso), /never write to Lazar that an owner has to see, approve, schedule or do something first/);
+  assert.doesNotMatch(said(trk), /never hold work for an owner/, 'not where the owner kept the approvals');
 });
 
 test('"office work": a rented employee goes on with the whole office — the board, every colleague both ways, office work — and rentals that had everything on take it', () => {

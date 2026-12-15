@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-08. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-15. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**The office is one place** (2026-12-15, `ACCESS.md`): a project manager on the server could only message an employee on a member's computer — not give it a task, wake it or wait for it. Now work crosses both ways for every employee (tasks, waking, waiting, reviews, lending, planning into another computer's project with `propose_tasks` "project"); a closed room stays closed. e2e 41, 12, 46, 65 and the waits/sleep/rent unit tests pass; not yet watched on the live office with a real member's computer. **Rented employees** are told in every client message never to make the client wait for an owner (`RENT.md`, "No owner in between") — words, not a switch; whether they stop saying it is seen only in their next conversations.
 
 **The app updates itself** (2026-12-13, `DOWNLOADS.md` "Updating by itself"): from its office, asked on every reconnect; on close, after ten idle minutes, or Restart. Every release a version of its own (`2026.1213.1042`). The whole round watched on the owner's Mac (61f7118 → 64a4605 by itself); Windows never run. Apps built before this one do not have it: they need one manual install.
 

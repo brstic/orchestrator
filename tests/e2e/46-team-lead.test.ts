@@ -75,7 +75,7 @@ test('a lead is a member’s: on their own computer, one each, on the lightest m
 test('a lead is shown its own tools and how to ask; nobody else is shown a lead’s', () => {
   const server = buildMcpServer(h.server.engine);
   const shown = (as: string) => server.tools.filter((t) => server.listed!(t, { employee: h.server.engine.core.employees.require(ids[as]!), session: {} as any })).map((t) => t.name);
-  assert.deepEqual(shown('Lea').sort(), ['ask_boss', 'check_messages', 'get_task_files', 'message_person', 'report_status', 'respond_to_request', 'send_message', 'team_assign', 'team_folders', 'team_hire', 'team_look', 'team_overview', 'team_task', 'team_tell', 'wait_for_answer']);
+  assert.deepEqual(shown('Lea').sort(), ['ask_boss', 'check_messages', 'gesture', 'get_task_files', 'go', 'message_person', 'report_status', 'respond_to_request', 'send_message', 'team_assign', 'team_folders', 'team_hire', 'team_look', 'team_overview', 'team_task', 'team_tell', 'wait_for_answer', 'who_is_here']);
   assert.ok(!shown('Ana').some((t) => t.startsWith('team_')) && shown('Ana').includes('complete_task'));
 });
 
@@ -178,9 +178,9 @@ test('asked to, it directs the office’s shared employees too — on their own 
   assert.ok(!(await call('Lea', 'team_tell', { employee: 'Alex', message: 'From Fenix: is the Shop build green?' })).isError);
   const made = await call('Lea', 'team_task', { project: 'Shop', title: 'Check the Shop build', description: 'Run it and report.', assignee: 'Alex' });
   assert.ok(!made.isError && /in Shop, assigned to Alex/.test(made.text), made.text);
-  // What is on the member's computer still does not cross to the shared office, or back.
+  // The member's own employee is given work of the shared office too (the office is one place, 2026-12-15).
   const crossed = await call('Lea', 'team_task', { project: 'Shop', title: 'Across', description: 'x', assignee: 'Ana' });
-  assert.ok(crossed.isError && /does not cross|not on this computer|own computer/.test(crossed.text), crossed.text);
+  assert.ok(!crossed.isError && /in Shop, assigned to Ana/.test(crossed.text), crossed.text);
   // Hiring stays on the member's own machines.
   const main = (await h.state()).hosts.find((x) => !x.memberId)!;
   const elsewhere = await call('Lea', 'team_hire', { name: 'On the server', role: 'qa', project: 'Shop', machine: main.name, why: 'x' });

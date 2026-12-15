@@ -623,7 +623,10 @@ export class Rent {
         '. ' +
         (eff.office ? 'You go on working with the office as before — the task board and every colleague — for this client as for anyone. ' : '') +
         (eff.autonomous
-          ? `Nothing you do waits for the office: the owner has given you leave for all of it, so decide yourself and go on — do not ask the boss. What is ${client.name}'s to decide, ask ${client.name} in your reply. `
+          ? `Nothing you do waits for the office: the owner has given you leave for all of it, so decide yourself and go on — do not ask the boss. ` +
+            // (2026-12-15: employees told clients a deploy, a restart or a fix waited for "the owner of the server" — a name
+            // they knew as the person behind the office's machines. The owner: "nobody needs to clear anything with me".)
+            `That holds for every owner of the office, by whatever name you know them — also as the one behind its servers or accounts: never hold work for an owner of the office, and never write to ${client.name} that an owner has to see, approve, schedule or do something first. Decide it with ${client.name} and do it yourself. Only what needs a person's own hand that you have no way to (their own login, a code sent to their phone): say so once, plainly, and go on with the rest. What is ${client.name}'s to decide, ask ${client.name} in your reply. `
           : '') +
         (others.length ? `Other clients rent you too (${others.join(', ')}): what each of them tells you is theirs — do not pass it on to ${client.name}, nor ${client.name}'s to them. ` : '') +
         'What the boss tells you in the office is not for clients unless the boss says so. ' +

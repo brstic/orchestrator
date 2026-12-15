@@ -2,6 +2,10 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-15
+- **The office is one place: work crosses between the shared office and members' own computers** (`docs/ACCESS.md`, `docs/DECISIONS.md`). An employee — a project manager or anyone — sees every task, gives and is given tasks in any project, wakes, waits for, asks a review of and lends anybody, on any machine. `propose_tasks` takes a `project` by name. What stays: a closed room is closed; the scheduler does not by itself send work to a member's computer for somebody of no project; an employee's home project is on their own side.
+- **Rented employees no longer make a client wait for an owner** (`docs/RENT.md`, "No owner in between"): the frame of every client message says never to hold work for an owner of the office or tell the client an owner has to see, approve or schedule something.
+
 ## 2026-12-14
 - **Codex (ChatGPT) workers tried for real and fixed** (`docs/CODEX.md`, "Tried for real"): the office's tools were turned away by Codex's own automatic review — now set to approve, as for Claude workers; a Codex worker could do a task but never finish it (the office takes only committed work, Codex had no git) — new workspace tool `commit` (its own files only, no hooks, no push). `tests/real/codex.ts` passes 9/9 with Codex 0.155.1 and 0.174-alpha; hired, talked to and given a task through the UI (`dev-office.ts --codex`). The talk window no longer calls a Codex session "Claude Code".
 
