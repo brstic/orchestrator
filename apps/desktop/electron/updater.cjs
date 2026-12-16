@@ -120,6 +120,7 @@ function winScript({ pid, zip, dir, reopen, log }) {
     `  Write-Output "update: failed — the app as it was: $_"`,
     `} finally {`,
     `  if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }`,
+    reopen ? `  Write-Output "update: starting the app"` : '',
     reopen ? `  Start-Process -FilePath ${pq(exe)}` : '',
     `  Stop-Transcript | Out-Null`,
     `}`,

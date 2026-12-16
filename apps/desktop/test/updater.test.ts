@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 /** The app updates itself from its office (electron/updater.cjs, docs/DOWNLOADS.md "Updating by itself"). */
@@ -152,4 +152,73 @@ test('a download that is not what the office said is thrown away, and nothing is
   assert.deepEqual(states, ['downloading', 'none']);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'updates')), [], 'nothing kept');
   assert.equal(u.applyOnQuit(false), false, 'nothing to put in place');
+});
+
+/**
+ * Windows, for real (CI on windows-latest: .github/workflows/windows-update.yml). "The app" is a copy of node.exe in its
+ * own folder; a helper from that folder outlives it by seconds and holds Orchestrator.exe (as the app's own office and
+ * agent can). The owner, 2026-12-16: on Windows the app updated itself and stayed closed.
+ */
+function winApp() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-upd-'));
+  const dir = path.join(root, 'Apps', 'Orchestrator');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(process.execPath, path.join(dir, 'Orchestrator.exe'));
+  fs.writeFileSync(path.join(dir, 'which'), 'old');
+  // What the app is started with again: a script that only says it ran (NODE_OPTIONS reaches it through Start-Process).
+  const started = path.join(root, 'started');
+  const mark = path.join(root, 'mark.cjs');
+  fs.writeFileSync(mark, `require('fs').writeFileSync(${JSON.stringify(started)}, 'yes'); process.exit(0);`);
+  return { root, dir, started, mark };
+}
+function zipOf(root: string, files: Record<string, string | null>): string {
+  const stage = path.join(root, 'stage', 'orchestrator-desktop-9.9.9-windows-x64');
+  fs.mkdirSync(stage, { recursive: true });
+  for (const [name, body] of Object.entries(files)) {
+    if (body === null) fs.copyFileSync(process.execPath, path.join(stage, name));
+    else fs.writeFileSync(path.join(stage, name), body);
+  }
+  const zip = path.join(root, 'new.zip');
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', `Compress-Archive -Path '${path.join(root, 'stage', '*')}' -DestinationPath '${zip}'`], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return zip;
+}
+function runWin(app: ReturnType<typeof winApp>, zip: string, helperMs: number) {
+  const exe = path.join(app.dir, 'Orchestrator.exe');
+  const main = spawn(exe, ['-e', 'setTimeout(() => {}, 1500)'], { detached: true, stdio: 'ignore' });
+  const helper = spawn(exe, ['-e', `setTimeout(() => {}, ${helperMs})`], { detached: true, stdio: 'ignore' });
+  main.unref();
+  helper.unref();
+  const script = path.join(app.root, 'apply.ps1');
+  const log = path.join(app.root, 'update.log');
+  fs.writeFileSync(script, up.winScript({ pid: main.pid, zip, dir: app.dir, reopen: true, log }));
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { encoding: 'utf8', timeout: 240_000, env: { ...process.env, NODE_OPTIONS: `--require ${app.mark}` } });
+  return { r, log: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' };
+}
+async function startedAgain(file: string): Promise<boolean> {
+  for (let i = 0; i < 40; i++) {
+    if (fs.existsSync(file)) return true;
+    await new Promise((res) => setTimeout(res, 250));
+  }
+  return false;
+}
+
+test('Windows, for real: with a helper of the app still holding its files, the update goes in place and the app starts again', { skip: process.platform !== 'win32' }, async () => {
+  const app = winApp();
+  const zip = zipOf(app.root, { 'Orchestrator.exe': null, which: 'new' });
+  const { r, log } = runWin(app, zip, 12_000);
+  assert.equal(r.status, 0, r.stderr + log);
+  assert.match(log, /update: in place/, log);
+  assert.equal(fs.readFileSync(path.join(app.dir, 'which'), 'utf8'), 'new', log);
+  assert.ok(await startedAgain(app.started), `the app was started again\n${log}`);
+});
+
+test('Windows, for real: a zip that is not an app leaves the old one in place — and starts it again', { skip: process.platform !== 'win32' }, async () => {
+  const app = winApp();
+  const zip = zipOf(app.root, { 'readme.txt': 'not an app' });
+  const { r, log } = runWin(app, zip, 500);
+  assert.equal(r.status, 0, r.stderr + log);
+  assert.match(log, /update: failed/, log);
+  assert.equal(fs.readFileSync(path.join(app.dir, 'which'), 'utf8'), 'old');
+  assert.ok(await startedAgain(app.started), `the old app was started again\n${log}`);
 });

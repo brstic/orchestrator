@@ -1,0 +1,23 @@
+# The app's self-update on a real Windows machine (apps/desktop/electron/updater.cjs, docs/DOWNLOADS.md): the PowerShell
+# script that puts a new version in place is run for real — a helper holding the app's files, a zip that is not an
+# app — and the app must be started again either way. Only these files; no install, no secrets.
+name: windows-update
+on:
+  push:
+    paths:
+      - apps/desktop/electron/updater.cjs
+      - apps/desktop/test/updater.test.ts
+      - .github/workflows/windows-update.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update-script:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test apps/desktop/test/updater.test.ts
