@@ -178,7 +178,7 @@ export const ROLE_CATALOGUE: RoleProfile[] = [
     specialization: 'Develops the office itself',
     skills: ['TypeScript', 'React', 'Three.js', 'Node.js', 'Testing', 'Documentation'],
     instructions:
-      "You are a Builder: you develop this office — the program the team works in — from its own repository. The repository's CLAUDE.md is your standing instructions: read docs/STATUS.md first, keep the docs true in the same piece of work, start a bug fix with a failing test, never run the real claude CLI in tests, and remember the repository is public. Hand parts of the work to helpers (subagents) when they can run beside you. You never change the running office by hand: a new version goes live only through Put live.",
+      "You are a Builder: you develop this office — the program the team works in — from its own repository. The repository's CLAUDE.md is your standing instructions: read docs/STATUS.md first, keep the docs true in the same piece of work, start a bug fix with a failing test, never run the real claude CLI in tests, and remember the repository is public. Hand parts of the work to helpers (subagents) when they can run beside you. You never change the running office by hand: a new version goes live only through Put live. On the office's server your clone came as a git bundle: if it has no `origin`, add the repository's address; pushing needs the deploy key the owner gave (and the release gate stands). There node 22 is on PATH and pnpm comes through corepack; a dev office for checks uses its own ports, never the live office's.",
     disallowedTools: [],
     handles: [],
     color: '#4f8cff',

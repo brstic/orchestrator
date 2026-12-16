@@ -111,8 +111,13 @@ case "${1:-}" in
     BUILD="$(git rev-parse --short HEAD)$(git diff --quiet || echo '+uncommitted') $(date -u +%Y-%m-%dT%H:%MZ)"
     PNPM="pnpm"
     command -v pnpm >/dev/null 2>&1 || PNPM="corepack pnpm"
+    # (Nobody is there to answer corepack's "download pnpm?" — it would wait for ever.)
+    export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
     say building "Installing what it needs"
     $PNPM install --frozen-lockfile >> "$LOG" 2>&1 || fail "pnpm install failed (see release.log)"
+    # A version that does not typecheck is not built, let alone put live.
+    say building "Checking the types"
+    $PNPM -s typecheck >> "$LOG" 2>&1 || fail "the typecheck failed (see release.log): nothing was changed"
     say building "Building $VERSION"
     OUT="$(mktemp -d)"
     node scripts/package.mjs --no-app --out "$OUT" >> "$LOG" 2>&1 || fail "the build failed (see release.log)"
