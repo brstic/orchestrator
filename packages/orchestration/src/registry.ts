@@ -3003,6 +3003,40 @@ export class SessionRegistry {
     this.core.event({ type: 'terminal.interrupt', source: 'owner', summary: `Boss interrupted ${emp?.name ?? 'the session'} (${sent?.via === 'codex' ? 'through Codex' : sent?.via === 'sdk' ? 'through the Agent SDK' : 'Escape sent to the terminal'})`, sessionId: s.id, employeeId, hostId: s.hostId, data: { via: sent?.via ?? 'terminal' } });
   }
 
+  /** The Claude Code conversations of an employee's folder on its machine, newest first (docs/plans/BUILDERS.md, phase 4). */
+  async conversations(employeeId: string): Promise<Array<{ id: string; at: string; bytes: number; title: string | null; current: boolean }>> {
+    const { employee, cwd } = this.homeOf(employeeId);
+    const r = await this.core.agents.rpc<{ conversations: Array<{ id: string; at: string; bytes: number; title: string | null }> }>(employee.hostId!, { method: 'claude.conversations', params: { cwd, configDir: employee.claudeConfigDir ?? null } });
+    const mine = this.core.sessions.filter((s) => s.employeeId === employeeId).sort((a, b) => (b.startedAt > a.startedAt ? 1 : -1))[0]?.claudeSessionId ?? null;
+    return r.conversations.map((c) => ({ ...c, current: c.id === mine }));
+  }
+
+  /**
+   * Make a Claude Code conversation of their folder theirs: their next start resumes it (`claude --resume <id>`) — a chat
+   * somebody had with Claude Code becomes this employee's (docs/plans/BUILDERS.md, phase 4). Not while they run.
+   */
+  async adoptConversation(employeeId: string, conversationId: string, actor = 'owner'): Promise<AgentSession> {
+    const { employee, cwd } = this.homeOf(employeeId);
+    if (employee.executionMode === 'codex_managed') throw new EngineError(`${employee.name} works with ChatGPT (Codex): a Claude Code conversation cannot be theirs`);
+    if (this.core.runningSessionOf(employeeId)) throw new EngineError(`${employee.name} is running: stop their session first, then they go on with that conversation`, 409);
+    const there = await this.core.agents.rpc<{ there: boolean }>(employee.hostId!, { method: 'claude.conversations', params: { cwd, configDir: employee.claudeConfigDir ?? null, id: conversationId } });
+    if (!there.there) throw new EngineError('there is no such conversation in their folder', 404);
+    const now = nowIso();
+    const s: AgentSession = { ...this.newSessionRecord(employee, employee.hostId!, cwd), claudeSessionId: conversationId, status: 'exited', activity: 'offline', activityDetail: 'A conversation to go on with', endedAt: now, lastEventAt: now, exitReason: 'adopted' } as AgentSession;
+    this.core.put('session', s);
+    this.core.audit(actor, 'session.adopted_conversation', s.id, { employee: employee.name, conversation: conversationId });
+    return s;
+  }
+
+  private homeOf(employeeId: string): { employee: Employee; cwd: string } {
+    const employee = this.core.employees.require(employeeId);
+    if (!employee.hostId) throw new EngineError(`${employee.name} is not assigned to a machine`);
+    if (!this.core.agents.isOnline(employee.hostId)) throw new EngineError('their machine is not connected');
+    const cwd = employee.workingDir ?? this.core.projects.get(employee.projectId)?.repoPath ?? null;
+    if (!cwd) throw new EngineError(`${employee.name} has no working directory`);
+    return { employee, cwd };
+  }
+
   /** Stop the turn under way (Escape), as in Claude Code itself: the employee is not held, a new message goes on. */
   async interrupt(employeeId: string, actor = 'owner'): Promise<void> {
     const s = this.core.runningSessionOf(employeeId);

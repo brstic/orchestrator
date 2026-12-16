@@ -228,6 +228,8 @@ export type AgentRpc =
   | { method: 'usage.read'; params: { sessionId: ID } }
   /** The conversation as the office shows it (`readChat`), from a byte offset (null: its end). */
   | { method: 'transcript.read'; params: { sessionId: ID; from: number | null } }
+  /** The Claude Code conversations of a folder (`listConversations`), or whether one is there (`id`). */
+  | { method: 'claude.conversations'; params: { cwd: string; configDir: string | null; id?: string } }
   | { method: 'claude.headless'; params: { cwd: string; prompt: string; jsonSchema?: unknown; timeoutMs: number } };
 
 export type AgentRpcMethod = AgentRpc['method'];

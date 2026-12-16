@@ -4697,3 +4697,29 @@ button.ops-row:hover {
   justify-content: flex-end;
   gap: 6px;
 }
+.conv-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.conv-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #151a24;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.conv-pick-text {
+  flex: 1;
+  min-width: 0;
+}
+.conv-pick-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-pick-meta {
+  color: #7d8799;
+  font-size: 11.5px;
+}

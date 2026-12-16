@@ -49,3 +49,8 @@ test('read in pieces: from the end first, then on from where it stopped; a line 
   assert.ok(d.start > 0 && d.entries.length >= 1);
   await fs.rm(dir, { recursive: true });
 });
+
+test('a transcript that is not there (any more) is no conversation, not an error', async () => {
+  const r = await readChat(path.join(os.tmpdir(), 'no-such-dir', 'gone.jsonl'), null);
+  assert.deepEqual(r, { entries: [], next: 0, size: 0, start: 0, none: true });
+});

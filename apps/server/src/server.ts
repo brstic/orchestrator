@@ -969,6 +969,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       await engine.sessions.stop(param(req, 'id'), { reason: 'stopped by the owner' });
       return { ok: true };
     });
+    api.get('/employees/:id/conversations', async (req) => engine.sessions.conversations(param(req, 'id')));
+    api.post('/employees/:id/conversations/:cid/adopt', async (req) => engine.sessions.adoptConversation(param(req, 'id'), param(req, 'cid'), actorOf(req)));
     api.post('/employees/:id/interrupt', async (req) => {
       await engine.sessions.interrupt(param(req, 'id'));
       return { ok: true };

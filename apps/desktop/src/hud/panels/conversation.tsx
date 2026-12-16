@@ -20,7 +20,9 @@ const KEEP = 1500;
 
 export function ConversationTab({ e }: { e: Employee }) {
   const sessions = useOffice((s) => s.sessions);
-  const session = sessionOfEmployee(sessions, e.id);
+  // (Only a session that runs: an ended one's conversation is picked up again from the list of their folder's.)
+  const found = sessionOfEmployee(sessions, e.id);
+  const session = found && (found.status === 'running' || found.status === 'starting') ? found : null;
   const sid = session?.id ?? null;
   const [entries, setEntries] = useState<ChatEntryView[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export function ConversationTab({ e }: { e: Employee }) {
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
       >
-        {!sid && <div className="conv-empty">Not running: start their session to talk with them here.</div>}
+        {!sid && <FolderConversations e={e} />}
         {error && <div className="conv-empty">{error}</div>}
         {rows.map((r) => {
           switch (r.kind) {
@@ -158,6 +160,51 @@ export function ConversationTab({ e }: { e: Employee }) {
             Send
           </Button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Not running: the Claude Code conversations of their folder, newest first — go on with one (docs/plans/BUILDERS.md,
+ * phase 4): it becomes theirs and their session starts with it. A chat somebody had with Claude Code in that folder
+ * becomes this employee's.
+ */
+function FolderConversations({ e }: { e: Employee }) {
+  const [list, setList] = useState<Array<{ id: string; at: string; bytes: number; title: string | null; current: boolean }> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => {
+    api<typeof list>('GET', `/employees/${e.id}/conversations`).then(setList, (err: Error) => setError(err.message));
+  }, [e.id]);
+  const goOn = async (id: string | null) => {
+    setBusy(id ?? 'new');
+    if (id) await act(() => api('POST', `/employees/${e.id}/conversations/${id}/adopt`, {}));
+    await act(() => api('POST', `/employees/${e.id}/start`, id ? {} : { resume: false }), id ? `${e.name} goes on with that conversation` : `${e.name} started`);
+    setBusy(null);
+  };
+  return (
+    <div className="conv-folder" data-folder-conversations>
+      <div className="conv-empty">Not running. Start them, or go on with a Claude Code conversation of their folder — it becomes theirs.</div>
+      {error && <div className="conv-empty">{error}</div>}
+      {list && !list.length && <div className="conv-empty">No Claude Code conversation in their folder yet.</div>}
+      {list?.map((c) => (
+        <div key={c.id} className="conv-pick" data-conversation-id={c.id}>
+          <div className="conv-pick-text">
+            <div className="conv-pick-title">{c.title ?? 'A conversation'}{c.current ? ' · theirs' : ''}</div>
+            <div className="conv-pick-meta">
+              {new Date(c.at).toLocaleString()} · {c.bytes > 1e6 ? `${(c.bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(c.bytes / 1e3))} kB`}
+            </div>
+          </div>
+          <Button small onClick={() => void goOn(c.id)} disabled={!!busy}>
+            {busy === c.id ? 'Starting…' : 'Go on with this'}
+          </Button>
+        </div>
+      ))}
+      <div className="conv-actions">
+        <Button small variant="ghost" onClick={() => void goOn(null)} disabled={!!busy}>
+          Start a new conversation
+        </Button>
       </div>
     </div>
   );

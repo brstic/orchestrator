@@ -1,3 +1,4 @@
+import { hasConversation, listConversations } from './conversations.ts';
 import { execFile, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -1430,6 +1431,12 @@ export class HostAgent {
       case 'verify.run':
         if (!this.cfg.allowVerify) throw new Error('verification commands are disabled on this host (allowVerify=false)');
         return runVerify({ cwd: this.assertAllowed(rpc.params.cwd), command: rpc.params.command, timeoutMs: rpc.params.timeoutMs });
+      case 'claude.conversations': {
+        const cwd = this.assertAllowed(rpc.params.cwd);
+        const base = this.claudeBase(rpc.params.configDir ?? null);
+        if (rpc.params.id) return { there: await hasConversation(base, cwd, rpc.params.id) };
+        return { conversations: await listConversations(base, cwd) };
+      }
       case 'transcript.read': {
         const t = this.requireTracked(rpc.params.sessionId);
         if (!t.transcriptPath) return { entries: [], next: 0, size: 0, start: 0, none: true };

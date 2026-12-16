@@ -63,6 +63,8 @@ How it gets there: `EmployeeMoving.stage` (`MoveStage`: `kind`, `step`, `file`, 
 - `packages/contracts/src/protocol.ts` — the `move.*` RPCs; `entities.ts` — `EmployeeMoving`, `Project.copiedFrom`, `HostInfo.moves`.
 - `apps/desktop/src/hud/panels/move-employee.tsx` — the profile's *Machine* part; `lib/move.ts` — the percent and the line.
 
+**A Builder** (`docs/plans/BUILDERS.md`) with a project takes the repository as a git bundle, like a copy, even when the project is theirs alone: the office's own folder holds builds and releases of many GB that git ignores. Their uncommitted changes are left where they are, not committed for them (the folder is a person's too); the plan says so.
+
 ## Tests
 
 - `apps/host-agent/test/move.test.ts` — a folder whole without what is made again (and with a `build/` git tracks), links, git history, the conversation and its memory with the paths rewritten, nobody else's conversation; a project as a bundle with every branch, the employee's checked out; back, their branches beside the project's untouched ones; refused pieces, damaged files.

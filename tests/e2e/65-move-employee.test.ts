@@ -155,6 +155,57 @@ test('from a project others work in, they take a copy; their open tasks stay on 
   assert.equal(h.git(repo, 'rev-parse', 'main').trim(), mainBefore);
 });
 
+test('a Builder takes up a conversation of its folder, then moves with the repository — not the builds — and that conversation (docs/plans/BUILDERS.md, phase 4)', async () => {
+  const repo = path.join(a.root, 'office-src');
+  fs.mkdirSync(repo);
+  h.git(repo, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(repo, 'README.md'), '# The office\n');
+  fs.writeFileSync(path.join(repo, '.gitignore'), 'release/\n');
+  h.git(repo, 'add', '-A');
+  h.git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'office');
+  fs.mkdirSync(path.join(repo, 'release'));
+  fs.writeFileSync(path.join(repo, 'release', 'big.dmg'), 'a build');
+  fs.writeFileSync(path.join(repo, 'README.md'), '# The office, half edited\n');
+  const project = await h.project('Office source', repo, { hostId: a.hostId });
+  const iris = await h.employee('Iris', 'builder', { hostId: a.hostId, projectId: project.id });
+  // A conversation somebody had with Claude Code in that folder, before there was a Builder.
+  const chat = '55555555-5555-4555-8555-555555555555';
+  const there = convoDir(a.cfg.claudeHome!, repo);
+  fs.mkdirSync(path.join(there, 'memory'), { recursive: true });
+  fs.writeFileSync(path.join(there, `${chat}.jsonl`), `${JSON.stringify({ type: 'user', cwd: repo, message: { content: `Build the office in ${repo}` } })}\n`);
+  fs.writeFileSync(path.join(there, 'memory', 'MEMORY.md'), '- the owner writes Serbian\n');
+  const list = await h.api('GET', `/employees/${iris.id}/conversations`);
+  assert.deepEqual(list.map((c: any) => [c.id, c.title, c.current]), [[chat, `Build the office in ${repo}`, false]]);
+  await h.api('POST', `/employees/${iris.id}/conversations/${chat}/adopt`, {});
+
+  const plan = await h.api('POST', `/employees/${iris.id}/move/plan`, { to: b.hostId });
+  assert.equal(plan.why, null, plan.why);
+  assert.equal(plan.kind, 'copy', 'the repository, not the folder');
+  assert.equal(plan.conversation, true, 'the conversation taken up goes along');
+  await h.api('POST', `/employees/${iris.id}/move`, { to: b.hostId, parent: b.root });
+  const now = await moved(iris);
+  const copy = (await h.state()).projects.find((p) => p.id === now.projectId)!;
+  assert.equal(copy.hostId, b.hostId);
+  assert.equal(h.git(copy.repoPath!, 'log', '--format=%s').trim(), 'office');
+  assert.equal(fs.readFileSync(path.join(copy.repoPath!, 'README.md'), 'utf8'), '# The office\n', 'what was committed, not the half edit');
+  assert.ok(!fs.existsSync(path.join(copy.repoPath!, 'release')), 'the builds stay behind');
+  assert.equal(fs.readFileSync(path.join(repo, 'README.md'), 'utf8'), '# The office, half edited\n', 'their uncommitted change is left alone');
+  assert.equal(h.git(repo, 'log', '--format=%s').trim(), 'office', 'nothing committed for them');
+  const convo = convoDir(b.cfg.claudeHome!, copy.repoPath!);
+  assert.match(fs.readFileSync(path.join(convo, `${chat}.jsonl`), 'utf8'), new RegExp(`Build the office in ${fs.realpathSync(copy.repoPath!).replace(/[/\\]/g, '.')}`));
+  assert.equal(fs.readFileSync(path.join(convo, 'memory', 'MEMORY.md'), 'utf8'), '- the owner writes Serbian\n');
+
+  await h.api('POST', `/employees/${iris.id}/start`, {});
+  const s = await waitFor(async () => {
+    const x = await h.session(iris.id);
+    return x?.status === 'running' && x.hostId === b.hostId ? x : null;
+  }, { label: 'the Builder on the new machine' });
+  assert.equal(s.claudeSessionId, chat, 'it goes on with that conversation');
+  assert.match(startedWith(b.tmux, s.tmuxPane!), new RegExp(`--resume ${chat}`));
+  await h.api('POST', `/employees/${iris.id}/stop`, {});
+});
+
+
 test('one whose session was running goes on there by itself, in the same conversation', async () => {
   const folder = path.join(a.root, 'live-one');
   fs.mkdirSync(folder);

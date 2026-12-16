@@ -81,8 +81,13 @@ export function chatEntries(lines: string[]): ChatEntry[] {
  * Read a transcript from byte `from` (null: its last `maxBytes`), only whole lines: `next` is where the next read
  * starts. A read from the middle of the file drops the broken first line; a last line not yet ended waits for `next`.
  */
-export async function readChat(transcriptPath: string, from: number | null, maxBytes = 512 * 1024): Promise<{ entries: ChatEntry[]; next: number; size: number; start: number }> {
-  const fh = await fs.open(transcriptPath, 'r');
+export async function readChat(transcriptPath: string, from: number | null, maxBytes = 512 * 1024): Promise<{ entries: ChatEntry[]; next: number; size: number; start: number; none?: boolean }> {
+  // Not there (yet, or any more — an ended session's folder is cleaned up): no conversation to show, not an error.
+  const fh = await fs.open(transcriptPath, 'r').catch((e: NodeJS.ErrnoException) => {
+    if (e.code === 'ENOENT') return null;
+    throw e;
+  });
+  if (!fh) return { entries: [], next: 0, size: 0, start: 0, none: true };
   try {
     const { size } = await fh.stat();
     const start = from == null || from > size ? Math.max(0, size - maxBytes) : from;

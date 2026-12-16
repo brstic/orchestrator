@@ -170,6 +170,14 @@ export class Moves {
       out.notes.push(`Their branches go into ${original.name} as moved/${slugify(e.name)}/…: nothing of ${original.name} is overwritten, and merging them is yours to decide.`);
       const left = this.core.tasks.filter((t) => t.projectId === project.id && OPEN.includes(t.status)).length;
       if (left) out.notes.push(`${left} open task${left === 1 ? '' : 's'} of ${project.name} stay${left === 1 ? 's' : ''} with it.`);
+    } else if (project && project.repoPath && e.roleKey === 'builder') {
+      // A Builder takes the repository, not the folder (docs/plans/BUILDERS.md, phase 4): the office's own folder holds
+      // builds and releases of many GB that git ignores, and what a Builder works on is what is committed. Their
+      // uncommitted changes are not committed for them — the folder is a person's too.
+      out.kind = 'copy';
+      out.folder = project.repoPath;
+      out.projectName = project.name;
+      out.notes.push(`A Builder takes the repository with every branch (a git bundle), not the folder: only what is committed goes along; uncommitted changes and what git ignores stay on ${from.name}.`);
     } else if (project && project.repoPath && project.workspace === 'in_place' && (!project.ownerEmployeeId || project.ownerEmployeeId === e.id) && this.colleaguesOn(project, e).length === 0) {
       out.kind = 'own';
       out.folder = project.repoPath;
@@ -303,7 +311,7 @@ export class Moves {
       const session = this.lastSession(e);
       const slug = slugify(e.name);
       // On a shared project their work in progress is in their worktree: committed there first, so it goes along.
-      if (plan.kind === 'copy' && project?.repoPath) {
+      if (plan.kind === 'copy' && project?.repoPath && e.roleKey !== 'builder') {
         const wt = this.eng.tasks.worktreePaths(project.repoPath, e).employee;
         const st = await rpc<{ repoRoot: string | null; branch: string | null; dirty: boolean }>(fromId, { method: 'git.status', params: { cwd: wt } }, 30_000).catch(() => null);
         if (st?.repoRoot && st.dirty && st.branch) this.stage(e, 'git', 'Committing their work in progress, so it goes along');
