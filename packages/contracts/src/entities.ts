@@ -489,7 +489,7 @@ export interface AliveCue {
 }
 
 /** What an employee can do in the break room, by the names the `go` tool takes and the picture plays. */
-export const BREAK_ACTIVITIES = ['coffee', 'tv', 'fridge', 'sink', 'darts', 'water', 'plant', 'phone'] as const;
+export const BREAK_ACTIVITIES = ['coffee', 'tv', 'fridge', 'sink', 'darts', 'water', 'plant', 'phone', 'read'] as const;
 export type BreakActivity = (typeof BREAK_ACTIVITIES)[number];
 
 /**
@@ -628,10 +628,22 @@ export interface SessionPulse {
   trouble: string | null;
 }
 
+/** A subagent an employee has running (Claude Code's Agent tool): drawn as a small helper beside it (docs/plans/BUILDERS.md). */
+export interface SessionHelper {
+  id: string;
+  /** Claude Code's agent type ("Explore", "general-purpose"…), when it said. */
+  type: string | null;
+  /** What it was sent to do (the Agent tool's description). */
+  description: string | null;
+  since: ISODate;
+}
+
 export interface AgentSession {
   id: ID;
   /** The launch currently in force for a managed session; reports from the host about another launch are stale. */
   launchId?: string | null;
+  /** Its subagents running now, oldest first (at most 8; `helpers.ts`). */
+  helpers?: SessionHelper[];
   employeeId: ID | null;
   hostId: ID;
   origin: SessionOrigin;

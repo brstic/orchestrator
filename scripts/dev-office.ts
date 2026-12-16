@@ -120,6 +120,14 @@ if (process.argv.includes('--alive-v2')) {
   await t('Sketch the architecture note', 'Ava', 'write arch.txt note; commit arch note; complete architecture note written');
 }
 
+// DEV ONLY: `--break <name>:<act>` — that employee goes to the break room for that (`BREAK_ACTIVITIES`), as if it had
+// chosen it with `go` (to look at a break-room activity without a model).
+for (const arg of process.argv.flatMap((a, i) => (a === '--break' && process.argv[i + 1] ? [process.argv[i + 1]!] : []))) {
+  const [who, act] = arg.split(':');
+  const e = server.engine.core.employees.all().find((x) => x.name.startsWith(who ?? ''));
+  if (e && act) setTimeout(() => server.engine.core.put('employee', { ...server.engine.core.employees.require(e.id), doing: { kind: 'break', act: act as never, since: new Date().toISOString() } }), 4000);
+}
+
 // ── DEV ONLY: members connected from their own computers (see the header) ──
 const members: Array<{ name: string; url: string; hostId: string; socket: string; cfg: typeof cfg; home: string; agent: HostAgent | null }> = [];
 /** The credential inside an invitation, as the tests read it. */

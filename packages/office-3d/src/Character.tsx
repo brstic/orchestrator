@@ -209,7 +209,7 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
   const lash = useRef<THREE.Mesh>(null);
   const spark = useRef<THREE.Mesh>(null);
   const zzz = useRef<THREE.Group>(null);
-  const heldRefs = { dart: useRef<THREE.Group>(null), cup: useRef<THREE.Group>(null), can: useRef<THREE.Group>(null), phone: useRef<THREE.Group>(null) };
+  const heldRefs = { dart: useRef<THREE.Group>(null), cup: useRef<THREE.Group>(null), can: useRef<THREE.Group>(null), phone: useRef<THREE.Group>(null), book: useRef<THREE.Group>(null) };
   const anim = useRef<Anim | null>(null);
   const poseRef = useRef(pose);
   poseRef.current = pose;
@@ -677,7 +677,7 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
 }
 
 /** What is in the right hand for each thing done in the break room (`breakArms`). */
-const HELD: Partial<Record<BreakAct, 'dart' | 'cup' | 'can' | 'phone'>> = { darts: 'dart', water: 'cup', plant: 'can', phone: 'phone' };
+const HELD: Partial<Record<BreakAct, 'dart' | 'cup' | 'can' | 'phone' | 'book'>> = { darts: 'dart', water: 'cup', plant: 'can', phone: 'phone', read: 'book' };
 const HELD_MAT = {
   steel: new THREE.MeshStandardMaterial({ color: '#c8ccd2', roughness: 0.3, metalness: 0.8 }),
   flight: new THREE.MeshStandardMaterial({ color: '#e2403a', roughness: 0.6 }),
@@ -685,13 +685,15 @@ const HELD_MAT = {
   can: new THREE.MeshStandardMaterial({ color: '#3e9b6a', roughness: 0.45, metalness: 0.3 }),
   phone: new THREE.MeshStandardMaterial({ color: '#16181d', roughness: 0.3, metalness: 0.4 }),
   screen: new THREE.MeshStandardMaterial({ color: '#3a6fd8', emissive: '#5c8cff', emissiveIntensity: 0.7, roughness: 0.2 }),
+  cover: new THREE.MeshStandardMaterial({ color: '#d8553f', roughness: 0.7 }),
+  page: new THREE.MeshStandardMaterial({ color: '#f1eee6', roughness: 0.9 }),
 };
 
 /**
  * The things a hand can hold, all in the right hand's own frame (the hand hangs along −y, its palm toward +x, the thumb
  * toward +z), each shown only while it is held (Character's frame loop switches them on and off).
  */
-function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone', React.RefObject<THREE.Group | null>> }) {
+function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone' | 'book', React.RefObject<THREE.Group | null>> }) {
   return (
     <>
       <group ref={refs.dart} visible={false} position={[0.012, -0.075, 0.02]}>
@@ -725,6 +727,18 @@ function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone', R
         </mesh>
         <mesh material={HELD_MAT.screen} position={[0.0052, 0, 0]}>
           <boxGeometry args={[0.001, 0.125, 0.06]} />
+        </mesh>
+      </group>
+      {/* A magazine, open: held at its right edge, its pages toward the other hand, a little V at the spine. */}
+      <group ref={refs.book} visible={false} position={[0.02, -0.06, 0.13]}>
+        <mesh material={HELD_MAT.cover} position={[-0.002, 0, 0]}>
+          <boxGeometry args={[0.003, 0.27, 0.4]} />
+        </mesh>
+        <mesh material={HELD_MAT.page} position={[0.003, 0, -0.098]} rotation={[0.06, 0, 0]}>
+          <boxGeometry args={[0.004, 0.255, 0.19]} />
+        </mesh>
+        <mesh material={HELD_MAT.page} position={[0.003, 0, 0.098]} rotation={[-0.06, 0, 0]}>
+          <boxGeometry args={[0.004, 0.255, 0.19]} />
         </mesh>
       </group>
     </>

@@ -116,6 +116,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       projectId: e.projectId ?? null,
       roleColor: roleByKey(e.roleKey)?.color ?? null,
       roleKey: e.roleKey,
+      helpers: live ? (session?.helpers ?? []).map((h) => ({ id: h.id, type: h.type, description: h.description })) : [],
       work: live ? workOutcomeOf(Object.values(s.tasks).filter((t) => t.assigneeId === e.id), Date.now()) : null,
       workstation: e.level >= SPECIALIZED_DESK_LEVEL ? 'specialized' : 'standard',
       // Planning work, live, and not at the keyboard right now: they stand at the project board until they type again or the task ends.

@@ -4513,3 +4513,19 @@ button.ops-row:hover {
   font-weight: 500;
   color: var(--muted);
 }
+
+/* A helper (an employee's subagent) beside it: what it was sent to do, small (docs/plans/BUILDERS.md). */
+.helper-tag {
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: rgba(20, 26, 38, 0.82);
+  color: #e8edf6;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  width: max-content;
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

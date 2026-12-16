@@ -41,6 +41,7 @@ const DID: Record<string, string> = { thumbsUp: 'give a thumbs up', headShake: '
 const ACTIVITY_WORDS: Array<[BreakActivity, RegExp, string]> = [
   ['darts', /dart|pikado/, 'You go to the dartboard in the break room and pick up the darts. Whoever comes to the other place at the line plays with you, turn about.'],
   ['coffee', /coffee|kafa|kafu|espresso/, 'You go to the coffee machine in the break room and make yourself a coffee.'],
+  ['read', /\bread|book|magazine|newspaper|časopis|casopis|knjig|novine|čita|cita/, 'You sit down on the sofa in the break room with a magazine and leaf through it.'],
   ['tv', /\btv\b|television|sofa|couch|televizor/, 'You sit down on the sofa in the break room, in front of the TV.'],
   ['plant', /plant|biljk|cvet|flower/, 'You take the watering can and water the big plant in the break room.'],
   ['water', /water|cooler|voda|vodu/, 'You go to the water cooler in the break room and get a cup of water.'],
@@ -149,7 +150,7 @@ export class Mind {
       last ? `What you worked on last: "${last.title.slice(0, 100)}".` : '',
       inBreak.length ? `In the break room now: ${inBreak.join(', ')}.` : 'The break room is empty.',
       mine.length ? `What you did with your last free time: ${mine.join('; ')}. People vary what they do — unless you really want the same again.` : '',
-      'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room" or something to do there ("coffee", "darts" — a game with whoever joins you, "tv", "water", "plant" — water the office plant, "fridge", "phone"), a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture` (a wave, a nod, a laugh, a stretch…); write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
+      'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room" or something to do there ("coffee", "darts" — a game with whoever joins you, "tv", "water", "plant" — water the office plant, "fridge", "phone", "read" — a magazine on the sofa), a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture` (a wave, a nod, a laugh, a stretch…); write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
       'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near. End with NO_REPLY to stay quiet.',
     ]
       .filter(Boolean)
@@ -184,7 +185,7 @@ export class Mind {
     const activity = ACTIVITY_WORDS.find(([, re]) => re.test(w));
     if (activity) {
       this.eng.core.put('employee', { ...e, doing: { kind: 'break', act: activity[0], since } });
-      this.chose(e.id, `${activity[0] === 'tv' ? 'sat on the sofa' : activity[0] === 'darts' ? 'played darts' : `went for the ${activity[0]}`} in the break room`, now);
+      this.chose(e.id, `${activity[0] === 'tv' ? 'sat on the sofa' : activity[0] === 'read' ? 'read a magazine on the sofa' : activity[0] === 'darts' ? 'played darts' : `went for the ${activity[0]}`} in the break room`, now);
       return `${activity[2]} What you end this turn with is said out loud there.`;
     }
     if (/break|kitchen|lounge|pauza|kuhinj/.test(w)) {

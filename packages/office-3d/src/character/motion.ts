@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PHONE_CYCLE, dartsAt, plantAt, waterAt, type BreakAct } from '../break-room.ts';
+import { PHONE_CYCLE, READ_CYCLE, dartsAt, plantAt, waterAt, type BreakAct } from '../break-room.ts';
 
 /**
  * How a character moves: the poses of someone seated (functions of time), the gait of someone on their feet (feet
@@ -1913,6 +1913,20 @@ export function breakArms(o: Pose, t: number, ph: number, act: Exclude<BreakAct,
       o.headPitch += (0.5 - laugh * 0.08) * w;
       o.shrug += laugh * 0.02 * w;
       o.lean += 0.03 * w;
+      break;
+    }
+    case 'read': {
+      // Sitting back with a magazine open on the lap, both hands at its edges, head down to it; every few seconds the
+      // right hand turns a page over to the left, and the eyes go back to the top of the page.
+      const c = (((t + ph * 3) % READ_CYCLE) + READ_CYCLE) % READ_CYCLE;
+      const turn = smooth(READ_CYCLE - 1.2, READ_CYCLE - 0.7, c) * (1 - smooth(READ_CYCLE - 0.5, READ_CYCLE, c));
+      reach(o, false, w, -0.13 + 0.12 * turn, 0.12 + 0.05 * turn, 0.3, [-0.15, 0.1, 0.1]);
+      reach(o, true, w, 0.13, 0.12, 0.3, [0.15, 0.1, 0.1]);
+      o.wfR += -0.3 * w;
+      o.wfL += -0.3 * w;
+      // (Reading down the page, then up again for the next.)
+      o.headPitch += (0.55 + 0.08 * smooth(0, READ_CYCLE - 1.4, c) - 0.1 * turn) * w;
+      o.headYaw += (0.06 * s(c * 0.9) - 0.12 * turn) * w;
       break;
     }
   }

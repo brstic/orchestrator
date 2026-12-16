@@ -5,11 +5,14 @@ import type { Engine } from './engine.ts';
 import { asksHighRisk, nudgePrompt } from './prompts.ts';
 import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
+import { nextHelpers, sameHelpers, type HelperState } from './helpers.ts';
 
 interface SessionRuntime {
   /** A test run failed and none has passed since. */
   debugging: boolean;
   activeSubagents: number;
+  /** Its subagents running, and what the Agent tool was asked to do (`helpers.ts`). */
+  helpers?: HelperState;
   /** A PreToolUse the host's policy gate escalated; the PermissionRequest that follows refers to it. */
   highRisk: { tool: string; input: string; for: string | null } | null;
   /** Going in circles: how often each failure (the same tool, the same error) has come back during the task in hand. */
@@ -474,6 +477,9 @@ export class HookReceiver {
     if (payload.hook_event_name === 'SubagentStart') rt.activeSubagents++;
     if (payload.hook_event_name === 'SubagentStop') rt.activeSubagents = Math.max(0, rt.activeSubagents - 1);
     if (interp.sessionStarted || interp.sessionEnded) rt.activeSubagents = 0;
+    // Its helpers (subagents), drawn as small people beside it (docs/plans/BUILDERS.md).
+    rt.helpers = nextHelpers(rt.helpers ?? { helpers: session.helpers ?? [], pending: [] }, payload as never, Date.now());
+    if (!sameHelpers(session.helpers, rt.helpers.helpers)) session.helpers = rt.helpers.helpers;
 
     // The same failure again and again is not work: the employee is told at the third, the owner at the sixth.
     const failure = employee ? failureKey(payload) : null;

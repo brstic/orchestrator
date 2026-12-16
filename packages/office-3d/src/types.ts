@@ -37,6 +37,8 @@ export interface PersonView {
   roleColor: string | null;
   /** The role's key (for their style: `personalityOf`, the same as the office's). */
   roleKey?: string;
+  /** Its subagents running now: small helpers beside it (`helpers.ts`; docs/plans/BUILDERS.md). */
+  helpers?: Array<{ id: string; type: string | null; description: string | null }>;
   /** What just came of their work (the last two minutes): their body answers it, and colleagues near may (`character/reactions.ts`). */
   work?: { id: string; outcome: 'passed' | 'done' | 'failed' | 'blocked'; at: number } | null;
   /** What stands on their desk: a specialized workstation is earned with levels and changes nothing about what they can do. */

@@ -547,6 +547,8 @@ function buildCore(layout: OfficeLayout, unlocked: Set<string>): World {
     const counter = br.x + br.w - 0.55;
     const kz = br.z + 3.2;
     breakSpots.push({ x: cx - 1.5, z: br.z + br.d - 1.05, rot: Math.PI, sit: true, act: 'tv' }, { x: cx - 0.1, z: br.z + br.d - 1.05, rot: Math.PI, sit: true, act: 'tv' });
+    // (The middle of the sofa: to sit and leaf through a magazine.)
+    breakSpots.push({ x: cx - 0.8, z: br.z + br.d - 1.05, rot: Math.PI, sit: true, act: 'read' });
     breakSpots.push({ x: counter - 0.9, z: kz - 1.0, rot: Math.PI / 2, sit: false, act: 'coffee' }, { x: counter - 0.9, z: kz + 1.3, rot: Math.PI / 2, sit: false, act: 'sink' }, { x: br.x + br.w - 1.62, z: br.z + 5.78, rot: Math.PI / 2, sit: false, act: 'fridge' });
     const ta = { x: cx - 2.55, z: br.z + 3.45 };
     const tb = { x: cx - 1.45, z: br.z + 3.05 };

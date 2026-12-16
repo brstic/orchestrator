@@ -7,7 +7,7 @@
  * Who is at what right now is told to the things they use (`markInUse` / `inUse`): the coffee machine pours and
  * steams, the tap runs, the fridge door opens and its light comes on — only while somebody is there.
  */
-export type BreakAct = 'tv' | 'coffee' | 'sink' | 'fridge' | 'chat' | 'darts' | 'water' | 'plant' | 'phone';
+export type BreakAct = 'tv' | 'coffee' | 'sink' | 'fridge' | 'chat' | 'darts' | 'water' | 'plant' | 'phone' | 'read';
 
 /** How long one activity lasts before they go to another (ms), and how much that differs between people. */
 export const BREAK_TURN_MS = 32_000;
@@ -84,6 +84,8 @@ export function plantAt(t: number, ph: number): { stage: 'pour' | 'look'; pourin
 
 /** On the phone: scrolling, and now and then something on it is funny (a chuckle) — once in this many seconds. */
 export const PHONE_CYCLE = 9;
+/** Reading on the sofa: a page turned every this many seconds (the turn takes the last 1.2 s of it). */
+export const READ_CYCLE = 7;
 
 export interface BreakPlace {
   x: number;

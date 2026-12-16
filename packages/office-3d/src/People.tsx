@@ -48,6 +48,7 @@ import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/mot
 import { bubbleAt, bubbleParts } from './bubble.ts';
 import { personalityOf } from '@orchestrator/contracts';
 import { nextGlance, type Glance, type Seen } from './attention.ts';
+import { HELPER_SCALE, helperLabel, helperLook, helperSpot } from './helpers.ts';
 import { FRESH_MS, WITNESS_REACH, witnessReaction, workReaction, type WorkOutcome } from './character/reactions.ts';
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
@@ -667,9 +668,10 @@ const Person = memo(function Person({
   const atBox = packing && !carrying && !moving && dest.place === 'pack';
   // At something in the break room (`break-room.ts`): standing at the counter, the fridge, or talking; or on the sofa.
   const act = dest.place === 'break' && !moving ? dest.act : undefined;
-  const usual: PoseName = moving ? 'walk' : dest.sit ? (act === 'tv' ? 'watching' : seatedPose(v, dest.place)) : v.live || carrying || packing ? 'stand' : 'doze';
+  const usual: PoseName = moving ? 'walk' : dest.sit ? (act === 'tv' || act === 'read' ? 'watching' : seatedPose(v, dest.place)) : v.live || carrying || packing ? 'stand' : 'doze';
   const pose: PoseName = ouch && !moving ? 'ouch' : acts.pose && !moving && (!dest.sit || acts.pose === 'whip' || (isEmotePose(acts.pose) && SEATED_GESTURES.has(acts.pose))) && v.live ? acts.pose : usual;
   const cls = STATE_CLASS[v.activity] ?? 'unknown';
+  ((window as any).__dbgPose ??= {})[v.id] = [pose, moving, dest.sit, act, rt.current.arrived];
   const labelY = moving || !dest.sit ? 1.95 : 1.62;
 
   return (
@@ -704,6 +706,21 @@ const Person = memo(function Person({
           </mesh>
         </group>
       )}
+      {dest.sit && !moving && !!v.helpers?.length &&
+        // Its subagents: small helpers beside and behind the chair, each with what it was sent to do (helpers.ts).
+        v.helpers.map((h, i) => {
+          const s = helperSpot(i);
+          return (
+            <group key={h.id} position={[s.x, 0, s.z]} rotation={[0, s.rot, 0]} scale={HELPER_SCALE}>
+              <Character appearance={helperLook(v.appearance, h.id)} pose="stand" level={1} phase={i * 0.7} frozen={() => far} />
+              {!hideLabels && (
+                <Html position={[0, 2.0, 0]} center zIndexRange={[37, 0]} style={{ pointerEvents: 'none' }}>
+                  <div className="helper-tag" data-helper={h.id}>{helperLabel(h)}</div>
+                </Html>
+              )}
+            </group>
+          );
+        })}
       {said && !hideLabels && (
         <Html position={[0, labelY, 0]} center zIndexRange={[38, 0]} style={{ pointerEvents: 'none' }}>
           <div className="chat-wrap">
@@ -1041,6 +1058,7 @@ export function People({
       const p = positions.get(id);
       return p ? { x: p.x, z: p.z } : null;
     };
+    probe.dest = (id: string) => dests.get(id) ?? null;
     probe.boardSpots = world.boardSpots.map((s) => ({ x: s.x, z: s.z }));
     awayNow.positions = positions;
     awayNow.places = new Map([...dests].map(([id, d]) => [id, d.place]));

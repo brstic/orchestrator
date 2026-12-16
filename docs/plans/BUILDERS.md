@@ -1,0 +1,100 @@
+# Builders — developing the office from inside the office
+
+The owner, 2026-12-16: a new room where the main **Builder** sits, with small Builders beside it (its subagents) — and
+the Builder is the very Claude Code conversation the office has been built with until now, carried over to the server
+and available there like any other employee. "So I can develop the office from the office itself — everything as
+orderly as here."
+
+This page is the plan. Each phase ends with something the owner can use, and is ticked here when it is shipped.
+
+## What the owner gets
+
+1. A **Builders room** in the office: one big desk for the main Builder (several screens), a bench of small desks
+   beside it for its helpers, a wall screen with what is being built (branch, checks, the version that is live).
+2. The **main Builder**: an employee on the office's server whose folder is a clone of this repository. It works the
+   way this conversation works: reads `CLAUDE.md` and the docs, changes code, runs the checks, commits, pushes, and puts
+   a new version live — through the office's own gates.
+3. **Small Builders**: every subagent the Builder starts (Claude Code's Agent tool) appears as a small person at the
+   bench, with what it was sent to do above its head; it goes when it is done. (This works for every employee; the
+   Builders room shows it best.)
+4. A **Builder window** that reads like this chat: what the owner wrote, what the Builder answered, each tool call
+   folded (a command and its output, an edit as a diff), the subagents' parts, the todo list — and a box to write in,
+   Esc to interrupt. The live terminal stays one tab away.
+5. **This conversation, carried over**: its whole history and Claude Code's memory of the folder, so the Builder on the
+   server goes on from exactly here (`claude --resume` of the same conversation).
+6. **Put live** from the office: the Builder prepares a version; the owner (or the Builder, if the owner allows) puts
+   it live; the office checks that it came up and goes back to the previous version by itself if it did not.
+
+## Phases
+
+### Phase 1 — small Builders: subagents seen as people (any employee)
+- The hooks already report `SubagentStart` / `SubagentStop` (`agent_id`, `agent_type`) and the Agent tool's input
+  (`description`). Keep the running ones on the session: `AgentSession.subagents: { id, type, description, since }[]`
+  (at most 8; cleared at the end of a turn and when the session ends, so none is left behind).
+- The window passes them to the scene (`PersonView.helpers`); the scene draws each as a small person (about 0.6 of a
+  grown-up) beside the employee's desk — at the Builders' bench when the employee is a Builder — with the description
+  as its label; it walks in when started and walks off when stopped.
+- Tests first: hooks → session (started, stopped, turn ended, session ended, the cap); the view; a dev-office capture.
+
+### Phase 2 — the Builder role and the Builders room
+- A role `builder` in the catalogue ("Builder — develops the office itself"). Hiring one: owners only. Its folder is a
+  clone of the office's repository on the office's machine.
+- The room: placed by the member-room machinery (a wall slot, or the wing), a closed room: only owners go in, see its
+  screens, open its terminal or its window. A colleague sees a closed door; a visitor sees nothing of it.
+- Desk set: one large desk with three screens for the main Builder, a bench of six small desks for helpers, a wall
+  screen (branch, last check, live version).
+
+### Phase 3 — the Builder window (the chat, as here)
+- The machine's agent already reads Claude Code transcripts (usage, the last thought). It tails the Builder's
+  transcript and sends entries to the server, which keeps the last part and streams it to owners only.
+- The window: messages, folded tool calls, diffs, subagent sections, the todo list, the input box (a message to the
+  employee, as Talk does), Esc (interrupt), and the held requests in place. Long outputs folded; secrets redacted as
+  everywhere (`redact`).
+- Works for any employee's conversation (an owner may open it for anyone they may read), shown first for Builders.
+
+### Phase 4 — carrying this conversation over
+- **Adopt a conversation**: on a machine of the office (the owner's own computer, connected as their room), pick a
+  Claude Code conversation of a folder (`~/.claude/projects/<folder>/<id>.jsonl`) and make an employee of it — its next
+  session resumes that conversation. Useful by itself: any chat with Claude Code can become an employee.
+- **Move it to the server** with the existing move (`docs/MOVE.md`): the folder (the repository with every branch,
+  uncommitted work included), the conversation and Claude Code's memory of the folder, paths rewritten.
+- What does not go: the owner's personal `~/.claude/CLAUDE.md` and other tools' memories on the computer; git-ignored
+  deployment settings (a self-deploy on the server does not need them).
+
+### Phase 5 — putting a version live from the office
+- `scripts/self-update.sh` on the server: unpack a built package beside the running one, swap, restart, wait until the
+  office answers, and swap back if it does not — run as its own transient service, so restarting the office does not
+  stop it halfway. The Builder's own session survives the restart (tmux is outside the service: `KillMode=process`).
+- **Put live** (`POST /builders/release`): owners only by default; an optional switch lets a Builder put live by itself
+  (as this conversation has the owner's standing go-ahead). Audited. The office's own program folder stays fenced: the
+  Builder never swaps it by hand, only through Put live.
+- The desktop apps: a server version reaches every window at once; a new Mac or Windows download still needs a Mac (or
+  a CI job) to build — shown as "app build waiting" until it is there.
+
+### Phase 6 — Git and the checks on the server
+- Push rights for the server's clone: a deploy key with write access, made by the owner and kept in the vault. The
+  release gate stands: pushing `main` waits for the owner unless the owner switched it off for the Builder.
+- The checks: `pnpm check:changed` and the unit tests run on the server as they do here; the UI suite needs a virtual
+  display (Xvfb) and Electron's libraries — installed once; the dev office uses its own ports so it never meets the
+  live office.
+
+## Rules that do not change
+- The repository's `CLAUDE.md` is the Builder's instructions as much as ours: public repository, no private details,
+  docs kept true, a bug fix starts with a failing test, no real `claude` in tests, commit/push/deploy only as allowed.
+- The fence around the office's own files, the deny rules and the high-risk gate stand in front of the Builder as in
+  front of every employee. Its autonomy level is the owner's choice (Unrestricted only if the owner puts it there).
+- Never kill the office's tmux server or `orch-*` sessions; the Builder restarts the office only through Put live.
+
+## Questions for the owner (defaults used until answered)
+1. The Builder's autonomy level — default **Standard**; Unrestricted if you say so.
+2. May the Builder put a version live by itself — default **no** (you press Put live).
+3. A deploy key for GitHub — needed for pushing from the server; you make it (the office cannot).
+4. Who may enter the Builders room — default **owners only**.
+
+## Status
+- [x] Phase 1 — small Builders (subagents as people) — 2026-12-16: `AgentSession.helpers` from the hooks (`orchestration/src/helpers.ts`), `PersonView.helpers`, drawn beside and behind the chair at 0.6 size with what each was sent to do (`office-3d/src/helpers.ts`). Tests: `orchestration/test/helpers.test.ts` (4, one through the real hook receiver), `office-3d/test/helpers.test.ts` (2); seen in the dev office with three helpers injected into a window (not yet with a real subagent).
+- [ ] Phase 2 — role and room
+- [ ] Phase 3 — the Builder window
+- [ ] Phase 4 — adopt a conversation, carry it to the server
+- [ ] Phase 5 — Put live
+- [ ] Phase 6 — Git and checks on the server
