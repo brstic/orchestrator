@@ -41,14 +41,25 @@ export const NEWS_MS = 30 * 60_000;
 export const PAIR_REST_MS = 2 * 3600_000;
 /** How long a speaker stays at the colleague's desk after saying `line`: about the time it takes to read it. */
 export const speakHold = (line: string): number => Math.max(4000, Math.min(9000, 2500 + line.length * 60));
+/** Where it keeps what it started and said (the store's key-value part), and the shape of it. */
+export const KEPT_KEY = 'alive.v2';
+interface Kept {
+  v: 1;
+  intents: Intent[];
+  delivered: Array<[string, number]>;
+  pairAt: Array<[string, number]>;
+}
+/** What was said is remembered this long (a task's news is news for 30 minutes; a little more is kept). */
+export const REMEMBER_MS = 6 * 3600_000;
+
 /** After a visit is put off in the middle of a walk, the walker is shown turning back for this long. */
 export const RETURN_MS = 4000;
 
 export class AliveDirector {
   private readonly eng: Engine;
   private intents = new Map<string, Intent>();
-  /** What was already said to whom (cause | target): said once. */
-  private delivered = new Set<string>();
+  /** What was already said to whom (cause | target → when): said once. */
+  private delivered = new Map<string, number>();
   /** When each pair last had a visit, and when each employee last had a chance. */
   private pairAt = new Map<string, number>();
   private chanceAt = new Map<string, number>();
@@ -61,8 +72,21 @@ export class AliveDirector {
    */
   pickWindow: (room: string | null) => string | null = () => null;
 
+  /** Something to keep changed since the last save; visits brought back from before a restart, not yet looked at. */
+  private dirty = false;
+  private restored = false;
+
   constructor(eng: Engine) {
     this.eng = eng;
+    // What it had started and what it had said is kept across a restart of the office (the store's key-value part:
+    // never sent to windows). A visit under way then is put off at the first look — its window and lease are gone.
+    const kept = eng.core.store.kvGet<Kept | null>(KEPT_KEY, null);
+    if (kept?.v === 1) {
+      for (const i of kept.intents ?? []) this.intents.set(i.id, i);
+      for (const [k, at] of kept.delivered ?? []) this.delivered.set(k, at);
+      for (const [k, at] of kept.pairAt ?? []) this.pairAt.set(k, at);
+      this.restored = this.intents.size > 0;
+    }
     const t = setInterval(() => this.tick(), TICK_MS);
     t.unref?.();
   }
@@ -163,6 +187,7 @@ export class AliveDirector {
     const next = step(i, ev);
     if (next !== i) {
       this.intents.set(i.id, next);
+      this.dirty = true;
       this.note({ what: 'phase', intentId: i.id, actorId: i.actorId, targetId: i.targetId, phase: next.phase, revision: next.revision, ...(next.reason && next.reason !== i.reason ? { reason: next.reason } : {}) }, ev.now);
     }
     return next;
@@ -182,11 +207,32 @@ export class AliveDirector {
     }
     this.advance(next, now);
     this.project(now);
+    this.save(now);
     return true;
   }
 
   /** One look: what is under way moves on, perhaps one new visit begins, and every employee's cue is brought up to date. */
   tick(now = Date.now()): void {
+    if (this.restored) {
+      // Brought back from before a restart: whatever was on the way is put off (said already: over).
+      this.restored = false;
+      for (const i of this.active()) if (ACTIVE.has(i.phase)) this.move(i, { kind: 'busy', now, reason: 'the office restarted' });
+    }
+    this.tickOnce(now);
+    this.save(now);
+  }
+
+  /** Keep what changed (not more often than it changes). */
+  private save(now: number): void {
+    if (!this.dirty) return;
+    this.dirty = false;
+    for (const [k, at] of this.delivered) if (now - at > REMEMBER_MS) this.delivered.delete(k);
+    for (const [k, at] of this.pairAt) if (now - at > PAIR_REST_MS) this.pairAt.delete(k);
+    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt] };
+    this.eng.core.store.kvSet(KEPT_KEY, kept);
+  }
+
+  private tickOnce(now: number): void {
     if (!this.on) {
       // Off: whatever was under way ends, and what it would do is only noted.
       for (const i of this.active()) this.move(i, { kind: 'revoked', now, reason: 'Alive v2 switched off' });
@@ -263,8 +309,9 @@ export class AliveDirector {
       // It stays while the line is read (about as long as it takes to read it), then goes on its way.
       i = this.move(i, { kind: 'speak', now, holdMs: speakHold(i.line) });
       this.eng.officeChat.say(a, i.line, now);
-      this.delivered.add(`${i.causeId}|${i.targetId}`);
+      this.delivered.set(`${i.causeId}|${i.targetId}`, now);
       this.pairAt.set(pairKey(i.actorId, i.targetId), now);
+      this.dirty = true;
     }
   }
 

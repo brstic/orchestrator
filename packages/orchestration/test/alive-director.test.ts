@@ -132,3 +132,36 @@ test('a busy colleague does not hide a free one: the visit goes to whoever is fr
   eng.alive.tick(T);
   assert.equal(cue('Ava')?.targetId, id.Bo);
 });
+
+test('a restart forgets nothing: what was said is not said again, and a visit under way is put off and taken up again', () => {
+  eng.core.updateSettings({ aliveV2: true });
+  const store = eng.core.store;
+  eng.alive.tick(T);
+  const walk = cue('Ava')!;
+  eng.alive.arrived('w1', walk.id, walk.revision, walk.leaseId!, T + 2000);
+  assert.equal(said.length, 1);
+  // A second task of Ava's, finished: Ava sets off again — and the office restarts while she walks.
+  task('t4', 'Ava', 'REVIEW', T + 300_000);
+  eng.alive.tick(T + 300_000);
+  assert.equal(cue('Ava')?.action, 'walk');
+  const again = new Engine({ store, agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
+  again.comms.people = eng.comms.people;
+  again.callOn.here = eng.callOn.here;
+  again.alive.pickWindow = () => 'w9';
+  const heard: SaidLine[] = [];
+  again.officeChat.onSaid = (l) => heard.push(l);
+  again.alive.tick(T + 301_000);
+  const kept = again.alive.active();
+  assert.equal(kept.length, 1, 'the visit under way is remembered');
+  assert.equal(kept[0]!.phase, 'deferred', 'its window and lease are gone: put off');
+  assert.equal(kept[0]!.causeId, 't4:REVIEW');
+  // Taken up again later, with a new window; the first news is not brought again.
+  again.alive.tick(T + 301_000 + DEFER_MS + 1);
+  const c = again.core.employees.require(id.Ava!).alive!;
+  assert.equal(c.holder, 'w9');
+  again.alive.arrived('w9', c.id, c.revision, c.leaseId!, T + 301_000 + DEFER_MS + 3000);
+  assert.deepEqual(heard.map((l) => l.text), ['Bo, "Checkout t4" is ready for review.']);
+  again.alive.tick(T + 301_000 + DEFER_MS + 30_000);
+  again.alive.tick(T + 301_000 + DEFER_MS + 60_000);
+  assert.equal(heard.length, 1);
+});

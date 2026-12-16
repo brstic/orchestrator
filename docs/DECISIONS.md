@@ -13,8 +13,9 @@ revision. The lease goes to the lowest-id window in use that sees that room, so 
 the visit does not set off (nothing is said that nobody could see arrive). Once said a visit never goes back to
 "deferred", so a line is never said twice. Rejected: letting the model pick visits now (cost, and no way to test it
 exactly), the first window to report arrival winning (two windows would race), a new visit per resumption (the same
-visit keeps its id, so what was meant stays one thing). Known gap, written in `ALIVE-V2.md`: intents live in memory
-until the plan's commitments part.
+visit keeps its id, so what was meant stays one thing). Visits under way and what was said are kept in the store's
+key-value part across a restart (not in an entity: windows have no business with them); a visit on its way at the
+restart is put off, never resumed mid-walk, because its window and lease are gone.
 
 ## 2026-12-16 — Alive without moods or tiredness
 

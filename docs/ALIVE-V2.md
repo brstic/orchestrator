@@ -37,7 +37,11 @@ any text (`GET /api/alive`), and changes nothing in the office.
    - **deferred**: either got work (or anything in point 2) on the way. The visit is kept (45 min at most, 4 tries at
      most) and taken up again no sooner than a minute later, when both are free — the same visit, the same sentence, a
      new revision and a new lease. A right that is gone (let go, switched off, different rooms) cancels it.
-5. **Every window draws the same**: `Employee.alive` is an `AliveCue {id, revision, action: walk|speak|return,
+5. **Across a restart** the visits under way and what was said to whom (6 hours) are kept in the store's key-value
+   part (`alive.v2`, never sent to windows). At the first look after a restart a visit that was on its way is put off
+   (its window and lease are gone) and taken up again like any other; one that was being said is over; the news
+   already said is not brought again.
+6. **Every window draws the same**: `Employee.alive` is an `AliveCue {id, revision, action: walk|speak|return,
    targetId, holder, leaseId}`. `walk`/`speak`: the walker's place is beside the colleague's chair, facing them (one key
    for walking and speaking, so no second walk). `return`: for 4 s after a deferral — the walker slows to a stop, turns
    on the spot (0.7 s) and walks back to what the picture shows. Before setting off it turns toward where it goes
@@ -45,8 +49,8 @@ any text (`GET /api/alive`), and changes nothing in the office.
 
 ## What is not built yet (the plan's PR 4 and later)
 
-- **Promises kept across a restart** (`commitments.ts`): intents and what was already said live in memory. After a
-  restart of the office a task finished in the last 30 minutes may be brought over once more.
+- **Promises with a condition** (`commitments.ts`): an employee saying *"I'll tell you when the test passes"* and the
+  office keeping that until the condition is met. What is kept now is narrower — see "Across a restart".
 - **The model choosing** (`choose_alive_action`, a bounded tool), so the shared budget (24 autonomous turns an hour)
   and the intensity setting (Calm / Natural / Social) are not needed yet: v2 makes no model turns at all.
 - **Personality** (sociability, expressiveness, focus, conciseness) and the pair history that fades in 14 days;
@@ -78,5 +82,6 @@ yet); there is no `events.ts` — the director reads tasks directly; `director.t
 | `alive-director.test.ts` — off only watches (no text in the log); one visit, one interruption: walk, turn back, taken up again a minute later, said once on arrival, stays while read; no window → does not set off; nobody in → nothing; switched off → ends; a busy colleague does not hide a free one (failed first: the busiest-sorted colleague was chosen and refused) | 4 pass |
 | Dev office with `--alive-v2`, Electron captures: Noor walks to Ava's chair, stops beside it facing her, says it, stays, goes on | seen |
 | The same with an urgent task given to Ava while Noor walks: Noor stops, turns back, sits at her own desk; the log says `deferred … has a task going` | seen |
+| `alive-director.test.ts` — a restart while walking: the visit is kept, put off, taken up again with a new window and said; the news said before the restart is not said again (failed first: a new office started a second visit) | 1 pass (5 in the file) |
 | A visit resumed and finished in a real window after the minute | not seen in a window (in the director test only) |
 | Two windows at once, member rooms, a browser tab, the server office | not checked by hand; the cue is plain state every window gets, the lease picker excludes visitors |
