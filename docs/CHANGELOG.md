@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Windows self-update: the script is started through `cmd /c start` — started as a detached child it never ran, so no Windows app had ever updated itself (found on a real Windows laptop; a CI test starts it the way the app does).
 - Windows self-update fixed and run for real on Windows in CI: the old script failed at Expand-Archive and never restarted the app; the new one is ASCII with a BOM, unzips with .NET, and starts the app in `finally`. Windows apps from before need one manual download.
 - An employee's small window sits at the bottom right; its Profile, Documents and Start session are small buttons; Talk has a Profile button.
 - *Let release* and *Approve for me* left Talk: they are switches in the employee's profile, tab Settings (Permissions, owners only — not on the small window), on until an owner switches them off — not an hour and four hours (`docs/RELEASE-GATE.md`, `docs/TASKS.md`).
