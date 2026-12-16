@@ -1088,3 +1088,24 @@
 .side [data-news] .k-main {
   min-width: 0;
 }
+/* The Overview's people on a narrow screen (a phone, 200 % zoom): who, their state, their task — what they are doing,
+   their machine and for how long are in the person panel a tap away. Sideways scrolling of the table is gone. */
+@media (max-width: 767px) {
+  .side .ov-people .ov-col-more {
+    display: none;
+  }
+  .side .ov-people {
+    width: 100%;
+    table-layout: fixed;
+  }
+  .side .ov-people td {
+    overflow: hidden;
+  }
+  /* (Who · state · task: the state word, "needs approval" at its longest, whole.) */
+  .side .ov-people th:nth-child(1) {
+    width: 36%;
+  }
+  .side .ov-people th:nth-child(2) {
+    width: 34%;
+  }
+}

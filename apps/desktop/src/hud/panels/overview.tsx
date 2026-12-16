@@ -212,22 +212,22 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
         <div>
           <div className="k-head" style={{ marginBottom: 8 }}>
             <div className="k-label" title="A click on someone walks to their desk">Everyone · {team.length}</div>
-            <input style={{ width: 280 }} value={search} onChange={(ev) => setSearch(ev.target.value)} placeholder="Find by name, task or state…" aria-label="Search employees" />
+            <input style={{ width: 280, maxWidth: "100%" }} value={search} onChange={(ev) => setSearch(ev.target.value)} placeholder="Find by name, task or state…" aria-label="Search employees" />
           </div>
           {team.length === 0 ? (
             <Empty title="No employees yet">Hire someone from the Team panel.</Empty>
           ) : shown.length === 0 ? (
             <div className="small muted">No employee matches “{search}”.</div>
           ) : (
-            <table className="tbl">
+            <table className="tbl ov-people">
               <thead>
                 <tr>
                   <th>Employee</th>
                   <th>State</th>
-                  <th>Doing</th>
+                  <th className="ov-col-more">Doing</th>
                   <th>Task</th>
-                  <th>Machine</th>
-                  <th>In this state</th>
+                  <th className="ov-col-more">Machine</th>
+                  <th className="ov-col-more">In this state</th>
                 </tr>
               </thead>
               <tbody>
@@ -247,7 +247,7 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
                       <td>
                         <State {...employeeState(activity, attn === 'needs', machineOffline(useOffice.getState().hosts, e))} />
                       </td>
-                      <td style={{ maxWidth: 240 }}>
+                      <td className="ov-col-more" style={{ maxWidth: 240 }}>
                         <div className="small mono muted truncate" title={session?.activityDetail ?? undefined}>
                           {live && session?.activityDetail ? session.activityDetail : '—'}
                         </div>
@@ -271,10 +271,10 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
                           <span className="faint">—</span>
                         )}
                       </td>
-                      <td>
+                      <td className="ov-col-more">
                         <HostLabel host={e.hostId ? hostsById[e.hostId] : undefined} />
                       </td>
-                      <td className="small mono muted pc-nowrap">{live && session ? formatDuration(Math.max(0, Date.now() - Date.parse(session.activitySince))) : '—'}</td>
+                      <td className="ov-col-more small mono muted pc-nowrap">{live && session ? formatDuration(Math.max(0, Date.now() - Date.parse(session.activitySince))) : '—'}</td>
                     </tr>
                   );
                 })}
