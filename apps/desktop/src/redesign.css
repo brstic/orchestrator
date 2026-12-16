@@ -28,7 +28,6 @@
   --r-on-attn: #1d1d1f;
   --r-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   --r-bar-h: 48px;
-  --side-w: 400px;
 
   --bg: var(--r-bg);
   --panel: var(--r-surface);
@@ -296,9 +295,6 @@
   pointer-events: none;
   animation: none;
 }
-.side-narrow {
-  width: var(--side-w);
-}
 /* A wide window (a board, a list of everyone, a person's whole record) floats over the office with the office
    around it — not the whole screen (the owner's word of 2026-12-16: "the whole UI is full screen, I don't like it").
    As wide as it asks for, at most the screen less a margin; centred under the bar. */
@@ -367,28 +363,25 @@
 .side > .win.win-side > .win-body-flush {
   padding: 0;
 }
-.side-resize {
-  position: absolute;
-  left: -3px;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: ew-resize;
-  z-index: 1;
-}
-.side-resize:hover {
-  background: color-mix(in srgb, var(--r-link) 40%, transparent);
-}
-/* A narrow window is a small window at the bottom right, as tall as what it holds, with the office around it — not a
-   bar the height of the screen (the owner's word of 2026-12-16: "the sidebar is awful, bring back the small windows at
-   the side"; then "bottom right, not top right"). */
+/* A narrow window (a request, Talk, someone's detail) is a small window in the middle under the bar, at the width it
+   asks for and as tall as what it holds, the office around it. Not docked at the right: first "the sidebar is awful,
+   bring back the small windows", then "bottom right", then — on a permission request — "no right sidebar anywhere, I
+   want only windows" (the owner, 2026-12-16). The column it stands in lets clicks through to the office around it. */
 .side-narrow {
-  top: calc(var(--r-bar-h) + 12px);
-  right: 12px;
-  bottom: 12px;
-  align-items: flex-end;
+  top: calc(var(--r-bar-h) + 16px);
+  bottom: 20px;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: min(max(var(--want, 400px), 360px), calc(100vw - 48px));
+  align-items: center;
+  pointer-events: none;
+}
+.side-narrow.side-under {
+  pointer-events: none;
 }
 .side-narrow > .win.win-side {
+  pointer-events: auto;
   height: auto;
   max-height: 100%;
   border: 1px solid var(--r-line);
@@ -396,32 +389,17 @@
   overflow: hidden;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
 }
-/* (The edge to drag, along the bottom of the window: the window is as tall as what it holds, and sits on the bottom.) */
-.side-narrow > .side-resize {
-  top: auto;
-  bottom: 14px;
-  height: 96px;
-}
-/* 1024–1279: the panel lies over the scene at 360. Under 768: the whole width. */
-@media (max-width: 1279px) {
-  .side-narrow {
-    width: min(var(--side-w), 360px);
-  }
-}
+/* Under 768: the whole screen under the bar — a phone has no room for a window with the office around it. */
 @media (max-width: 767px) {
   .side-narrow {
     width: 100vw;
     top: var(--r-bar-h);
-    right: 0;
     bottom: 0;
   }
   .side-narrow > .win.win-side {
     height: 100%;
     border: 0;
     border-radius: 0;
-  }
-  .side-resize {
-    display: none;
   }
 }
 

@@ -77,6 +77,8 @@ The host agent uses the executable configured as `codexBin`, or resolves `codex`
 
 If a signed-in worker gets `model_not_found` or “model is not supported when using Codex with a ChatGPT account,” update the CLI on the worker host or set `codexBin` to a newer installed executable. On macOS, the CLI bundled with the ChatGPT app can be used by pointing `codexBin` at the executable inside the app bundle. If you override the model, set `codexModel` to a model supported by that host’s account and optionally set `codexEffort`.
 
+**Codex 0.178 and later split a `-c` key at every dot, inside quotes too** ("unknown configuration field … for -c/--config", exit 1 before anything starts). A worker's scratch folder is always under a dotted folder (`~/.orchestrator…`), so until 2026-12-16 the runner's `projects."<scratch>".trust_level` stopped every Codex worker on a machine with that Codex — which is what the office installs (`@openai/codex@latest`). No folder is part of a key any more: the scratch folder's trust is a value, `projects={ "<scratch>" = { trust_level = "untrusted" } }` (`codexConfig` in `codex-runner.ts`; checked against the real 0.178 and 0.155 with `config/read`). A machine's agent must be updated for this; an older one keeps failing so. When the app-server stops, its own `Error: …` line (with anything that looks like a key taken out) is now added to the session's end — "Codex app-server exited (1): …" — it was silent before.
+
 After changing the host agent’s `config.json`, restart the host agent, then stop and start the employee so its next turn uses the new executable and settings.
 
 ## First release scope

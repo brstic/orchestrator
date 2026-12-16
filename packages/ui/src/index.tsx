@@ -17,41 +17,14 @@ export interface PanelFrameValue {
 }
 export const PanelFrame = createContext<PanelFrameValue | null>(null);
 
-/** A side panel's width: the person's own, between these, for a narrow one. */
-export const SIDE_MIN = 360;
-export const SIDE_MAX = 520;
-
-/** Panels asked for wider than this are drawn wide (a board, a library); the rest at the side panel's width. */
+/** Panels asked for wider than this are drawn wide (a board, a library); the rest as a small window at the width they ask for. */
 const NARROW_UP_TO = 640;
 
-function SideResize() {
-  // Dragging the panel's left edge sets its width for every narrow panel, kept on this computer.
-  const start = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const root = document.documentElement;
-    const move = (ev: PointerEvent) => {
-      const w = Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, window.innerWidth - ev.clientX)));
-      root.style.setProperty('--side-w', `${w}px`);
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      try {
-        localStorage.setItem('orch.sideWidth', getComputedStyle(root).getPropertyValue('--side-w').trim());
-      } catch {
-        /* not kept: fine */
-      }
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
-  return <div className="side-resize" onPointerDown={start} role="separator" aria-orientation="vertical" aria-label="Panel width" title="Drag to make the panel wider or narrower" />;
-}
-
 /**
- * A window. Inside the panel host it is the side panel: docked at the right under the bar, the office still in view
- * and still usable, Back in its head when there is something to go back to, Escape going back first. Elsewhere it
- * is a window over the office. `kit`: the calm look of docs/UI.md.
+ * A window. Inside the panel host it is the window in front: floating in the middle under the bar, the office still
+ * in view around it and still usable — never a bar docked at an edge (the owner's word of 2026-12-16: "no right sidebar
+ * anywhere, only windows") — Back in its head when there is something to go back to, Escape going back first.
+ * Elsewhere it is a window over the office. `kit`: the calm look of docs/UI.md.
  */
 export function Window({ title, subtitle, onClose, children, width = 980, actions, flush = false, kit = false, lead }: { title: ReactNode; subtitle?: ReactNode; onClose?: () => void; children: ReactNode; width?: number | string; actions?: ReactNode; flush?: boolean; kit?: boolean; /** What stands before the title: a face, a picture of the thing. */ lead?: ReactNode }) {
   const frame = useContext(PanelFrame);
@@ -107,8 +80,7 @@ export function Window({ title, subtitle, onClose, children, width = 980, action
     const wide = typeof width === 'string' || width > NARROW_UP_TO;
     return (
       // (One under the front stays laid out, only unseen and out of reach: its scroll is where it was when Back returns to it.)
-      <div className={`side ${wide ? 'side-wide' : 'side-narrow'} ${active ? '' : 'side-under'}`} inert={!active} aria-hidden={!active || undefined} style={wide ? ({ ['--want' as string]: typeof width === 'number' ? `${width}px` : width } as CSSProperties) : undefined}>
-        {!wide && <SideResize />}
+      <div className={`side ${wide ? 'side-wide' : 'side-narrow'} ${active ? '' : 'side-under'}`} inert={!active} aria-hidden={!active || undefined} style={{ ['--want' as string]: typeof width === 'number' ? `${width}px` : width } as CSSProperties}>
         <div className={`win win-side ${kit ? 'win-kit' : ''}`} role="complementary" aria-label={typeof title === 'string' ? title : undefined}>
           {head}
           {/* A window opened from inside this one is a window over the office, not another side panel. */}

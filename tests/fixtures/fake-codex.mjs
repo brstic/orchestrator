@@ -10,6 +10,13 @@ if (process.argv.includes('--version')) {
 }
 assert.equal(process.argv[2], 'app-server');
 const config = Object.fromEntries(process.argv.flatMap((arg, i, argv) => arg === '-c' ? [argv[i + 1].split(/=(.*)/s, 2)] : []));
+// As the real Codex (0.178): a `-c` key is split at every dot, inside quotes too — a folder in a key stops it at once.
+for (const key of Object.keys(config)) {
+  if (key.split('.').some((part) => (part.match(/"/g) ?? []).length % 2)) {
+    process.stderr.write(`Error: unknown configuration field \`${key}\` for -c/--config.\n`);
+    process.exit(1);
+  }
+}
 assert.equal(config['features.shell_tool'], 'false');
 assert.equal(config['features.hooks'], 'false');
 

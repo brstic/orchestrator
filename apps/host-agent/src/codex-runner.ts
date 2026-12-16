@@ -94,8 +94,20 @@ function callHost(spec: CodexSpec, method: 'GET' | 'POST', route: string, body: 
   });
 }
 
+/** Codex's own reason for stopping, from a line of its diagnostic stream, cleaned; null when the line is not one. */
+export function errorLine(line: string): string | null {
+  const plain = line.replace(/\x1b\[[0-9;]*m/g, '').trim();
+  const m = /^Error:\s*(.+)$/.exec(plain);
+  if (!m) return null;
+  return m[1]!
+    .replace(/\b(?:Bearer\s+)?[A-Za-z0-9_-]{24,}(?:\.[A-Za-z0-9_-]+)*\b/g, '…')
+    .replace(/[\x00-\x1f\x7f]/g, '')
+    .slice(0, 300);
+}
+
 class AppServer {
   private nextId = 0;
+  private said = '';
   private closed = false;
   private pending = new Map<number, { resolve: (result: JsonObject) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }>();
   readonly exit: Promise<string>;
@@ -111,12 +123,17 @@ class AppServer {
         resolve(message);
       };
       this.child.once('error', (error) => end(error.message));
-      this.child.once('close', (code, signal) => end(`Codex app-server exited (${signal ?? code})`));
+      this.child.once('close', (code, signal) => end(`Codex app-server exited (${signal ?? code})${this.said ? `: ${this.said}` : ''}`));
       // A child that closes its input before the process exits also rejects outstanding work.
       this.child.stdin.on('error', (error) => end(error.message));
     });
-    // The app server's diagnostic stream can include connection configuration.
-    this.child.stderr.resume();
+    // The app server's diagnostic stream can include connection configuration: only its own "Error: …" line is kept,
+    // with anything that looks like a key or a token taken out, to say why it stopped (it was silent, and a worker that
+    // would not start was a mystery on a machine nobody could look at).
+    readline.createInterface({ input: this.child.stderr }).on('line', (line) => {
+      const why = errorLine(line);
+      if (why) this.said = why;
+    });
     const stream = readline.createInterface({ input: this.child.stdout });
     stream.on('line', (line) => {
       let message: JsonObject;
@@ -208,6 +225,48 @@ export function forbidden(item: JsonObject, scratch: string | string[]): string 
   return null;
 }
 
+/**
+ * The `-c` settings a worker's app-server starts with. Native tools stay sandboxed; the separate workspace MCP process
+ * handles scoped file access. No folder is ever part of a key: Codex 0.178 splits a `-c` key at every dot, inside quotes
+ * too, and a scratch folder is always under a dotted one (`~/.orchestrator…`) — `projects."<folder>".trust_level` stopped
+ * every Codex worker with "unknown configuration field", exit 1. A folder goes in a value, which Codex reads as TOML.
+ */
+export function codexConfig(o: { scratch: string; specPath: string; effort: string | null; mcp: { url: string; token: string } | null; execPath: string; entry: string; electron: boolean }): string[] {
+  const config = [
+    'approval_policy="never"', 'sandbox_mode="workspace-write"',
+    'sandbox_workspace_write.exclude_tmpdir_env_var=true', 'sandbox_workspace_write.exclude_slash_tmp=true', 'web_search="disabled"',
+    'features.shell_tool=false', 'features.shell_snapshot=false', 'features.hooks=false',
+    'features.plugins=false', 'features.apps=false', 'features.multi_agent=false',
+    'features.view_image=false', 'features.image_generation=false', 'features.in_app_browser=false',
+    'features.computer_use=false', 'features.browser_use=false', 'features.browser_use_external=false',
+    'features.remote_plugin=false', 'features.code_mode=false', 'features.workspace_dependencies=false',
+    'features.request_permissions_tool=false',
+    'features.skill_mcp_dependency_install=false', 'features.memories=false',
+    'cli_auth_credentials_store="file"',
+    `projects={ ${JSON.stringify(o.scratch)} = { trust_level = "untrusted" } }`,
+    `mcp_servers.workspace.command=${JSON.stringify(o.execPath)}`,
+    `mcp_servers.workspace.args=${JSON.stringify([o.entry, 'codex-files', '--spec', o.specPath])}`,
+    'mcp_servers.workspace.required=true',
+    'mcp_servers.workspace.default_tools_approval_mode="approve"',
+    ...(o.electron ? ['mcp_servers.workspace.env.ELECTRON_RUN_AS_NODE="1"'] : []),
+  ];
+  if (o.effort) config.push(`model_reasoning_effort=${JSON.stringify(o.effort)}`);
+  if (o.mcp) {
+    config.push(
+      `mcp_servers.orchestrator.url=${JSON.stringify(o.mcp.url)}`,
+      `mcp_servers.orchestrator.bearer_token_env_var="${TOKEN_ENV}"`,
+      'mcp_servers.orchestrator.required=true',
+      // The office's tools are the employee's own, as `mcp__orchestrator` is allowed for a Claude worker: with approvals
+      // off Codex otherwise reviews each call by itself and turns them away ("Automatic approval review rejected …").
+      // What a call may do is the office's to decide, per employee, on the other side of the token.
+      'mcp_servers.orchestrator.default_tools_approval_mode="approve"',
+      // These tools can read local files or secrets outside Codex's file boundary.
+      'mcp_servers.orchestrator.disabled_tools=["attach_file","get_task_files","vault_read"]',
+    );
+  }
+  return config;
+}
+
 function workerHome(specPath: string, loginHome?: string): string {
   const home = path.join(path.dirname(specPath), 'codex-home');
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -256,41 +315,7 @@ export async function runCodex(specPath: string): Promise<void> {
   delete env[TOKEN_ENV];
   if (spec.mcp) env[TOKEN_ENV] = spec.mcp.token;
 
-  // Native tools remain sandboxed. The separate workspace MCP process handles scoped file access.
-  const config = [
-    'approval_policy="never"', 'sandbox_mode="workspace-write"',
-    'sandbox_workspace_write.exclude_tmpdir_env_var=true', 'sandbox_workspace_write.exclude_slash_tmp=true', 'web_search="disabled"',
-    'features.shell_tool=false', 'features.shell_snapshot=false', 'features.hooks=false',
-    'features.plugins=false', 'features.apps=false', 'features.multi_agent=false',
-    'features.view_image=false', 'features.image_generation=false', 'features.in_app_browser=false',
-    'features.computer_use=false', 'features.browser_use=false', 'features.browser_use_external=false',
-    'features.remote_plugin=false', 'features.code_mode=false', 'features.workspace_dependencies=false',
-    'features.request_permissions_tool=false',
-    'features.skill_mcp_dependency_install=false', 'features.memories=false',
-    'cli_auth_credentials_store="file"',
-    `projects.${JSON.stringify(scratch)}.trust_level="untrusted"`,
-  ];
-  config.push(
-    `mcp_servers.workspace.command=${JSON.stringify(process.execPath)}`,
-    `mcp_servers.workspace.args=${JSON.stringify([process.argv[1], 'codex-files', '--spec', specPath])}`,
-    'mcp_servers.workspace.required=true',
-    'mcp_servers.workspace.default_tools_approval_mode="approve"',
-    ...(process.env.ELECTRON_RUN_AS_NODE ? ['mcp_servers.workspace.env.ELECTRON_RUN_AS_NODE="1"'] : []),
-  );
-  if (spec.effort) config.push(`model_reasoning_effort=${JSON.stringify(spec.effort)}`);
-  if (spec.mcp) {
-    config.push(
-      `mcp_servers.orchestrator.url=${JSON.stringify(spec.mcp.url)}`,
-      `mcp_servers.orchestrator.bearer_token_env_var="${TOKEN_ENV}"`,
-      'mcp_servers.orchestrator.required=true',
-      // The office's tools are the employee's own, as `mcp__orchestrator` is allowed for a Claude worker: with approvals
-      // off Codex otherwise reviews each call by itself and turns them away ("Automatic approval review rejected …").
-      // What a call may do is the office's to decide, per employee, on the other side of the token.
-      'mcp_servers.orchestrator.default_tools_approval_mode="approve"',
-      // These tools can read local files or secrets outside Codex's file boundary.
-      'mcp_servers.orchestrator.disabled_tools=["attach_file","get_task_files","vault_read"]',
-    );
-  }
+  const config = codexConfig({ scratch, specPath, effort: spec.effort ?? null, mcp: spec.mcp, execPath: process.execPath, entry: process.argv[1]!, electron: !!process.env.ELECTRON_RUN_AS_NODE });
   const app = new AppServer(spec.codexBin, scratch, env, config.flatMap((entry) => ['-c', entry]), (method, params) => {
     if (stopIfForbidden(method, params)) return;
     events = events.then(() => onEvent(method, params)).catch(fail);
