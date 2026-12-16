@@ -350,3 +350,21 @@ test('natural, a session without the tool: the decision as the last line of its 
   eng.alive.arrived('w1', w.id, w.revision, w.leaseId!, T + 6000);
   assert.deepEqual((said as SaidLine[]).map((l) => l.text), ['Bo, the checkout is in — have a look.']);
 });
+
+test('natural: one who said no is not asked again at once — not about another task for the same colleague, not by anyone for a while', async () => {
+  eng.core.updateSettings({ aliveV2: true });
+  task('t11', 'Ava', 'DONE', T - 60_000);
+  task('t12', 'Ava', 'DONE', T - 30_000);
+  const asks = () => eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && m.channel === 'office' && !!m.chat?.startsWith('alive:'));
+  eng.alive.tick(T);
+  assert.equal(asks().length, 1);
+  eng.core.bus.emit('event', { type: 'agent.turn_finished', employeeId: id.Ava, data: { turnParty: `office:${asks()[0]!.chat}`, lastMessage: 'SKIP' } } as any);
+  assert.equal(eng.alive.active().length, 0);
+  for (let k = 1; k <= 10; k++) eng.alive.tick(T + k * START_EVERY_MS);
+  assert.equal(asks().length, 1, 'the other finished tasks for Bo are not asked about one by one');
+  // After a rest it may be asked again (another reason, another time).
+  task('t13', 'Ava', 'DONE', T + 3 * 3600_000);
+  task('t2', 'Bo', 'REVIEW', T + 3 * 3600_000);
+  eng.alive.tick(T + 3 * 3600_000);
+  assert.equal(eng.core.messages.filter((m) => m.channel === 'office' && !!m.chat?.startsWith('alive:')).length, 2, 'the two may be brought together again');
+});

@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Fix (seen in the server office): an employee who said "skip" or "later" to Alive was asked again every 16 s about the next finished task. Now 15 minutes' rest for them, two hours for that pair after "skip".
 - Alive v2: an employee whose session has no `choose_alive_action` decides in the last line of its turn — `GO: <its words>`, `LATER` or `SKIP`.
 - Fix: `choose_alive_action` and `promise_to_tell` are offered to every session (refused while Alive v2 is off). A session keeps the tool list it began with, so employees started before v2 was switched on could not answer the office's question (seen in the server office).
 - People react to their work: a thumbs up when a check passes, arms up or a clap when a task is done, a hand to the face when a check fails, a hand to the chin when stuck; colleagues near clap now and then (`docs/ALIVE-V2.md`, "Reactions").

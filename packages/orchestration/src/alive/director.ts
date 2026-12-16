@@ -45,6 +45,11 @@ export const PAIR_REST_MS = 2 * 3600_000;
 export const speakHold = (line: string): number => Math.max(4000, Math.min(9000, 2500 + line.length * 60));
 /** Where it keeps what it started and said (the store's key-value part), and the shape of it. */
 export const KEPT_KEY = 'alive.v2';
+/** After saying "later" or "skip", an employee is not asked again for this long. */
+export const ASK_REST_MS = 15 * 60_000;
+/** After "skip", the same two are not brought together for this long (any reason but a promise). */
+export const PAIR_SKIP_MS = 2 * 3600_000;
+
 interface Kept {
   v: 1;
   intents: Intent[];
@@ -53,6 +58,7 @@ interface Kept {
   commitments?: Commitment[];
   pairVisits?: Array<[string, number[]]>;
   asks?: number[];
+  rest?: Array<[string, number]>;
 }
 /** What was said is remembered this long (a task's news is news for 30 minutes; a little more is kept). */
 export const REMEMBER_MS = 6 * 3600_000;
@@ -81,6 +87,11 @@ export class AliveDirector {
 
   /** Something to keep changed since the last save; visits brought back from before a restart, not yet looked at. */
   private dirty = false;
+  /**
+   * Who said no to the office lately, and until when they are left alone: an actor for ASK_REST_MS after "skip" or
+   * "later", and a pair for PAIR_SKIP_MS after "skip" — so several finished tasks are not asked about one by one.
+   */
+  private rest = new Map<string, number>();
   /** Two who agreed on a coffee: they go to the break room once the line has been said. */
   private afterPause: Array<{ ids: string[]; at: number }> = [];
   private restored = false;
@@ -110,6 +121,7 @@ export class AliveDirector {
       for (const c of kept.commitments ?? []) this.commitments.set(c.id, c);
       for (const [k, v] of kept.pairVisits ?? []) this.pairVisits.set(k, v);
       this.asks = kept.asks ?? [];
+      for (const [k, until] of kept.rest ?? []) this.rest.set(k, until);
       this.restored = this.intents.size > 0;
     }
     const t = setInterval(() => this.tick(), TICK_MS);
@@ -200,6 +212,8 @@ export class AliveDirector {
     const b = this.eng.core.employees.get(i.targetId);
     const name = b?.name ?? 'them';
     if (action === 'skip' || action === 'later') {
+      this.rest.set(employee.id, now + ASK_REST_MS);
+      this.rest.set(pairKey(employee.id, i.targetId), now + (action === 'skip' ? PAIR_SKIP_MS : ASK_REST_MS));
       this.move(i, { kind: 'chosen', now, choice: action });
       const promise = this.commitmentOf(i);
       if (action === 'skip') {
@@ -433,7 +447,7 @@ export class AliveDirector {
     for (const [k, at] of this.delivered) if (now - at > REMEMBER_MS) this.delivered.delete(k);
     for (const [k, at] of this.pairAt) if (now - at > PAIR_REST_MS) this.pairAt.delete(k);
     for (const [id, c] of this.commitments) if (!isLive(c) && now - (c.readyAt ?? c.createdAt) > REMEMBER_MS) this.commitments.delete(id);
-    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()], pairVisits: [...this.pairVisits], asks: this.asks.filter((t) => now - t < 3600_000) };
+    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()], pairVisits: [...this.pairVisits], asks: this.asks.filter((t) => now - t < 3600_000), rest: [...this.rest].filter(([, until]) => until > now) };
     this.eng.core.store.kvSet(KEPT_KEY, kept);
   }
 
@@ -496,6 +510,8 @@ export class AliveDirector {
     // Who is free is asked before choosing: a busy colleague must not hide a free one (each weighs only its best few).
     const cands = this.candidates(now).filter((c) => {
       if (taken.has(c.actorId) || taken.has(c.targetId) || open.has(`${c.causeId}|${c.targetId}`)) return false;
+      // (A promise is kept whatever they said lately: it is theirs.)
+      if (c.kind !== 'promise' && ((this.rest.get(c.actorId) ?? 0) > now || (this.rest.get(pairKey(c.actorId, c.targetId)) ?? 0) > now)) return false;
       const why = this.refusal(c, now);
       if (why) this.note({ what: 'refused', actorId: c.actorId, targetId: c.targetId, reason: why }, now);
       return !why;
