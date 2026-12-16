@@ -138,6 +138,19 @@ function writeWinScript(file, opts) {
   fs.writeFileSync(file, '\ufeff' + winScript(opts), 'utf8');
 }
 
+/**
+ * Starts the Windows script so that it outlives the app. Not as a detached child of the app: Windows PowerShell started
+ * that way (no console) does not run its script at all — seen on a real Windows 10 laptop, 2026-12-16: the app closed
+ * for its update, wrote the script, and nothing ran, so the app stayed closed. Through `cmd /c start`, which gives it a
+ * console of its own (minimised, the window hidden by -WindowStyle), it runs, whether the app is still there or not.
+ */
+function startWinScript(script) {
+  const line = `/d /c start "" /min powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "${script}"`;
+  const child = spawn('cmd.exe', [line], { detached: true, stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true });
+  child.on('error', () => undefined);
+  child.unref();
+}
+
 /** GET from the office over a checked connection: its pinned certificate, or one the system trusts. */
 function getChecked(url, pin, onResponse, onError) {
   const u = new URL(url);
@@ -275,7 +288,7 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
       if (process.platform === 'win32') {
         const script = path.join(dir, 'apply-update.ps1');
         writeWinScript(script, { pid: process.pid, zip: ready.file, dir: at, reopen, log: logFile });
-        spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        startWinScript(script);
         return true;
       }
       return false;
@@ -283,4 +296,4 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
   };
 }
 
-module.exports = { startUpdates, pickAsset, needsUpdate, installedAt, macScript, winScript, writeWinScript, commitOf };
+module.exports = { startUpdates, pickAsset, needsUpdate, installedAt, macScript, winScript, writeWinScript, startWinScript, commitOf };

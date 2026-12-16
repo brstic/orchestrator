@@ -234,3 +234,16 @@ test('Windows, for real: a zip that is not an app leaves the old one in place �
   assert.equal(fs.readFileSync(path.join(app.dir, 'which'), 'utf8'), 'old');
   assert.ok(await startedAgain(app.started), `the old app was started again\n${log}`);
 });
+
+test('Windows, for real: the script is started the way the app starts it — from a process that is gone a moment later — and it runs', { skip: process.platform !== 'win32' }, async () => {
+  // (Started as a detached child, Windows PowerShell never ran it: the app closed for its update and stayed closed.)
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-start-Đorđe-'));
+  const marker = path.join(root, 'ran');
+  const script = path.join(root, 'apply-update.ps1');
+  fs.writeFileSync(script, `\ufeffSet-Content -LiteralPath '${marker.replace(/'/g, "''")}' -Value ran\r\n`, 'utf8');
+  const updater = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../electron/updater.cjs');
+  const r = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(updater)}).startWinScript(${JSON.stringify(script)}); setTimeout(() => process.exit(0), 50)`], { encoding: 'utf8', timeout: 30_000 });
+  assert.equal(r.status, 0, r.stderr);
+  for (let i = 0; i < 60 && !fs.existsSync(marker); i++) await new Promise((res) => setTimeout(res, 250));
+  assert.ok(fs.existsSync(marker), 'the script ran after the process that started it was gone');
+});
