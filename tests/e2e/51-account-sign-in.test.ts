@@ -1,5 +1,5 @@
 /**
- * Connecting a Claude account without leaving the office: the owner signs in from the Claude tab (the machine runs
+ * Connecting a Claude account without leaving the office: the owner signs in from the AI Providers tab (the machine runs
  * Claude Code's own sign-in in a terminal of its own; the office shows it and passes on what is typed), an account
  * is known by who is signed in to it from the moment its machine is in the office, and an account of another
  * service (Z.AI's GLM Coding Plan) is a folder whose own settings hold the address and the key.

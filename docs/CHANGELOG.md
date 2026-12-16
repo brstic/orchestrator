@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- ChatGPT from the office: Company → AI Providers (was *Claude*) → Connect ChatGPT… installs Codex when the machine has none and signs in with a code from the window; the machine can take ChatGPT employees at once, and Hire opens the form with ChatGPT chosen. The runtime is called "ChatGPT (OpenAI Codex)" in the hire form.
 - Windows self-update watched end to end on a real Windows laptop: connected to the office, it downloaded the next version, closed when idle, put it in place and opened again by itself.
 - Windows self-update: the script is started through `cmd /c start` — started as a detached child it never ran, so no Windows app had ever updated itself (found on a real Windows laptop; a CI test starts it the way the app does).
 - Windows self-update fixed and run for real on Windows in CI: the old script failed at Expand-Archive and never restarted the app; the new one is ASCII with a BOM, unzips with .NET, and starts the app in `finally`. Windows apps from before need one manual download.

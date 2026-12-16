@@ -4,12 +4,35 @@ Codex is a runtime for individual employees and team leads. Codex and Claude emp
 
 ## TL;DR
 
+**From the office (since 2026-12-16):** Company → **AI Providers** → ChatGPT → **Connect ChatGPT…** on the machine → (if it has no Codex) **Install Codex** → open the page, enter the code shown → **Hire a ChatGPT employee**. Nothing to do on the machine, no restart. See [Connecting ChatGPT from the office](#connecting-chatgpt-from-the-office).
+
+By hand, as before:
+
 1. On the machine that will run the employee, install the Codex CLI and sign in as the host agent’s OS user. For a file-backed login, run `codex -c 'cli_auth_credentials_store="file"' login`.
 2. Restart the Orchestrator host agent. In **Machines**, confirm the selected host shows **Codex-managed workers**. If the agent can’t find Codex, set `codexBin` to its absolute path in the host agent’s `config.json` and restart again.
 3. Open **Team → Hire**, choose the machine and working folder, then select **More options → Runtime → Codex-managed**.
 4. Message the employee from the office. It can list, read, and edit text files in the selected workspace, subject to deny rules, and commit the files it wrote (its `commit` tool). Shell and other Git commands are unavailable.
 
 **If the first turn fails with `model_not_found`**, check [CLI and model compatibility](#cli-and-model-compatibility).
+
+## Connecting ChatGPT from the office
+
+The owner's word (2026-12-16): adding their ChatGPT was "almost impossible" — install a CLI on the machine, sign in there in a terminal with a file-backed store, restart the agent. Now it is one window.
+
+**Where:** Company → **AI Providers** (the tab that was called *Claude*; the menu finds it as "AI Providers", also by "chatgpt"). Its first part, **ChatGPT**, has a line per machine one may set up — every machine of the office for an owner, and one's own computer for everybody who works here (a member connects their own; an owner does not connect a member's) — saying what is there: *Signed in as … · Plus*, *Codex is installed; nobody is signed in*, *Codex is not installed — the office can install it*, or that the machine's app is too old to say. **Connect ChatGPT…** (or *Sign in again…*) opens the sheet; **Hire** on a connected line opens the hire form on that machine with ChatGPT chosen. The second part, **Claude**, is the Claude accounts as before.
+
+**The sheet:**
+1. **Install Codex** — only when the machine has none. The agent runs `npm install --prefix <agent home>/codex @openai/codex@latest` in a terminal of its own (no `-g`, nothing system-wide, nothing in the global PATH); the sheet shows its output. A machine without npm says so and names the command to run there. From then on the agent uses that Codex (`resolveCodexBin`: a `codexBin` configured as a path wins while it exists; else the office's own install; else `codex` from the PATH). Closing the sheet does not stop an install (half an install would leave a broken Codex); it ends by itself.
+2. **Sign in** — starts by itself once Codex is there and nobody is signed in. It is Codex's own **device-code sign-in** (`codex login --device-auth -c cli_auth_credentials_store="file"`): Codex prints a page (`https://auth.openai.com/codex/device`) and a one-time code; the sheet shows them as **Open the sign-in page** and the code in large type with **Copy**. The person signs in on the page on any computer; Codex finishes by itself — nothing is pasted back, and no local port has to be reachable from the browser (why a device code and not Codex's usual browser sign-in, which waits on `localhost:1455` of the machine).
+3. **Signed in**: the sheet says who (*… is signed in (Plus)*) and offers **Hire a ChatGPT employee** and **Sign in with another account**.
+
+The machine can take ChatGPT employees **at once**: the agent's answer carries its runtimes and its `codex` state (`HostInfo.codex`: installed, version, signed in, how, email, plan), and the office writes them on the machine's record — no restart, no reconnection.
+
+**What passes through the office:** the terminal's text (the page and the one-time code, good only for whoever signs in with it, for 15 minutes) on its way to the window. The login is Codex's, in its `auth.json` on the machine; the agent reads from it only the email and the plan out of the ID token's claims (`codexAuth`) — no token is read out, stored or sent. The audit log says that an install or a sign-in was started, by whom, on which machine.
+
+**How it is built:** RPC `codex.login` (`install` / `start` / `screen` / `input` / `stop`) in `apps/host-agent/src/agent.ts` (`codexLogin`, helpers in `codex-account.ts`), on the agent's login tmux server (the one Claude sign-ins use, never taken for an employee's session), one job at a time, put away after thirty minutes nobody finished; `SessionRegistry.codexLogin`; `POST|GET|DELETE /api/hosts/:id/codex/login` — owners on any machine, a member on their own computer (`onOwn` rules in `access.ts`), not a colleague on the office's machines, not a visitor. The window: `apps/desktop/src/hud/panels/chatgpt.tsx`; reading the page and the code: `lib/chatgpt.ts`.
+
+**Checked:** `tests/e2e/79-connect-chatgpt.test.ts` (a fake Codex: without it no ChatGPT employees; with it the sign-in shows the page and the code, ends by itself, the machine takes ChatGPT employees at once, no token in any answer or in the office's state, the audit, a colleague and a visitor refused); `apps/host-agent/test/codex-account.test.ts`; `apps/desktop/test/chatgpt.test.ts`. In Electron on the development office: a machine without Codex → **Install Codex** installed the **real** Codex 0.178.0 from npm into the agent's folder (a throwaway home) → the sign-in started by itself and the sheet showed the real page and a real code; with a login in place the line says *connected*, and **Hire a ChatGPT employee** opened the hire form on that machine with *ChatGPT (OpenAI Codex)* chosen; a member sees only their own computer, a visitor no ChatGPT part. **Not done:** signing in on the page with a real ChatGPT account through this sheet (that is the owner's account), and Codex on a Windows machine.
 
 ## Set up a host
 

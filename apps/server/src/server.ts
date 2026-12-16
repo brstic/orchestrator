@@ -1179,6 +1179,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     api.post('/hosts/:id/accounts/login', async (req) => engine.sessions.accountLogin(param(req, 'id'), { op: 'start', dir: body(req).dir ? String(body(req).dir) : null, fresh: body(req).fresh === true, email: body(req).email ? String(body(req).email) : undefined }, actorOf(req)));
     api.get('/hosts/:id/accounts/login', async (req) => engine.sessions.accountLogin(param(req, 'id'), { op: 'screen', dir: query(req).dir ? String(query(req).dir) : null }, actorOf(req)));
     api.post('/hosts/:id/accounts/login/input', async (req) => engine.sessions.accountLogin(param(req, 'id'), { op: 'input', dir: body(req).dir ? String(body(req).dir) : null, text: body(req).text === undefined ? undefined : String(body(req).text), key: body(req).key ? String(body(req).key) : undefined }, actorOf(req)));
+    // ChatGPT on a machine (docs/CODEX.md, "Connecting ChatGPT from the office"): install Codex, sign in with a code.
+    api.post('/hosts/:id/codex/login', async (req) => engine.sessions.codexLogin(param(req, 'id'), { op: String(body(req).op ?? 'start') as 'install' | 'start' | 'input' | 'stop', key: body(req).key ? String(body(req).key) : undefined }, actorOf(req)));
+    api.get('/hosts/:id/codex/login', async (req) => engine.sessions.codexLogin(param(req, 'id'), { op: 'screen' }, actorOf(req)));
+    api.delete('/hosts/:id/codex/login', async (req) => engine.sessions.codexLogin(param(req, 'id'), { op: 'stop' }, actorOf(req)));
     api.delete('/hosts/:id/accounts/login', async (req) => engine.sessions.accountLogin(param(req, 'id'), { op: 'stop', dir: query(req).dir ? String(query(req).dir) : null }, actorOf(req)));
     api.post('/hosts/:id/accounts/provider', async (req) => {
       const b = body(req);

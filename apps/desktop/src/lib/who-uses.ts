@@ -1,7 +1,7 @@
 import type { Employee } from '@orchestrator/contracts';
 
 /**
- * Who is on which Claude account and thinks with what — for the table in Company → Claude where an owner puts
+ * Who is on which Claude account and thinks with what — for the table in Company → AI Providers where an owner puts
  * people on accounts one by one or many at once, and changes model and effort the same way. The table edits a
  * draft; nothing is asked of the office until it is applied.
  */

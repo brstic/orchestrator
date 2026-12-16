@@ -638,7 +638,7 @@ function AddAccount({ host, onClose }: { host: Host; onClose: () => void }) {
         </button>
         <button className="k-option" onClick={() => setKind('openai')} data-add-openai>
           <strong>OpenAI — through a proxy</strong>
-          <span>Claude Code running on OpenAI&apos;s models through LiteLLM or claude-code-router on that machine. For employees you choose to put on it.</span>
+          <span>Claude Code running on OpenAI&apos;s models through LiteLLM or claude-code-router on that machine, with an OpenAI API key. For a ChatGPT subscription, use <b>Connect ChatGPT</b> above instead.</span>
         </button>
       </div>
     </div>

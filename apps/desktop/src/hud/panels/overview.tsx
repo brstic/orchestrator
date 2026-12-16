@@ -6,6 +6,7 @@ import { activityOf, currentTaskOf, sessionOfEmployee, useOffice, machineOffline
 import { api } from '../../lib/api.ts';
 import { act } from '../core.tsx';
 import { ClaudeAccounts, Portfolio, Timeline, Usage } from './ceo.tsx';
+import { ChatGPTAccounts } from './chatgpt.tsx';
 import { WhoUsesWhat } from './claude-use.tsx';
 import { registerPanel } from './index.tsx';
 import { ActivityBadge, HostLabel, NOT_AVAILABLE, attentionOf, byName, fmtDateTime, fmtInt, humanize, isLive, isWorking, onActivate, openNotificationTarget, useTick, type PanelProps } from './company-shared.tsx';
@@ -172,7 +173,7 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
         tabs={[
           { id: 'now', label: 'Now', icon: <Glyph name="eye" size={14} />, count: attention.length || undefined },
           { id: 'projects', label: 'Projects', icon: <Glyph name="folder" size={14} /> },
-          { id: 'usage', label: 'Claude', icon: <Glyph name="sparkle" size={14} /> },
+          { id: 'usage', label: 'AI Providers', icon: <Glyph name="sparkle" size={14} /> },
           { id: 'history', label: 'History', icon: <Glyph name="clock" size={14} /> },
           ...(settings?.gamification !== false ? [{ id: 'record' as const, label: 'Record', icon: <Glyph name="flag" size={14} /> }] : []),
         ]}
@@ -287,6 +288,10 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
         {tab === 'projects' && <Portfolio />}
         {tab === 'usage' && (
           <div className="col" style={{ gap: 14 }}>
+            <ChatGPTAccounts />
+            <div className="k-label section-title" style={{ margin: 0 }}>
+              Claude
+            </div>
             <ClaudeAccounts />
             <WhoUsesWhat />
             <details className="pc-details">

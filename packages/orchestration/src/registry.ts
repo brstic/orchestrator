@@ -2,6 +2,7 @@ import path from 'node:path';
 import type {
   AccountInfo,
   AccountLogin,
+  CodexLogin,
   AccountUsage,
   MemberRoomPrefs,
   AgentSession,
@@ -1929,6 +1930,31 @@ export class SessionRegistry {
     }
     this.noteAccount(hostId, res.account);
     if (p.op === 'start') this.core.audit(actor, 'account.login_started', hostId, { dir: dir ?? 'default' });
+    return res;
+  }
+
+  /**
+   * Connecting ChatGPT on a machine from the office (docs/CODEX.md): installing Codex there, or its device-code
+   * sign-in. Whether the machine can now run ChatGPT employees is taken from the answer at once, not at the
+   * machine's next connection.
+   */
+  async codexLogin(hostId: string, p: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string }, actor = 'owner'): Promise<CodexLogin> {
+    const host = this.core.hosts.require(hostId);
+    if (!this.core.agents.isOnline(hostId)) throw new EngineError(`${host.name} is offline`);
+    if (!['install', 'start', 'screen', 'input', 'stop'].includes(p.op)) throw new EngineError('unknown step');
+    let res: CodexLogin;
+    try {
+      res = await this.core.agents.rpc<CodexLogin>(hostId, { method: 'codex.login', params: { op: p.op, ...(p.key ? { key: String(p.key).slice(0, 20) } : {}) } }, 20_000);
+    } catch (e) {
+      if (/unknown|unsupported|not implemented/i.test((e as Error).message)) throw new EngineError(`${host.name} runs an older agent that cannot connect ChatGPT from the office: update the app there, or sign in to Codex on that machine`);
+      throw e;
+    }
+    if (host.info && JSON.stringify([host.info.runtimes, host.info.codex]) !== JSON.stringify([res.runtimes, res.codex])) {
+      host.info = { ...host.info, runtimes: res.runtimes, codex: res.codex };
+      this.core.put('host', host);
+    }
+    if (p.op === 'install') this.core.audit(actor, 'codex.install_started', hostId, {});
+    if (p.op === 'start') this.core.audit(actor, 'codex.login_started', hostId, {});
     return res;
   }
 

@@ -44,6 +44,37 @@ export interface HostInfo {
   moves?: boolean;
   /** Worker runtimes this host can actually provide (capability detection). */
   runtimes?: ExecutionMode[];
+  /** ChatGPT through the Codex CLI on this machine: installed, and who is signed in (docs/CODEX.md). Absent from older agents. */
+  codex?: CodexAccount;
+}
+
+/**
+ * ChatGPT on a machine: the Codex CLI and its login, as the machine's agent sees them. Who is signed in comes from the
+ * claims of Codex's own ID token (email, plan); no token leaves the machine.
+ */
+export interface CodexAccount {
+  installed: boolean;
+  version: string | null;
+  /** Installed by the office into the agent's own folder (`<agent home>/codex`), not found on the machine. */
+  own: boolean;
+  /** The agent can install (or update) Codex itself: npm is on that machine. */
+  canInstall: boolean;
+  signedIn: boolean;
+  /** How: with a ChatGPT account, or with an OpenAI API key. */
+  via: 'chatgpt' | 'api-key' | null;
+  email: string | null;
+  /** The ChatGPT plan the login is on (plus, pro, team…), as the token says. */
+  plan: string | null;
+}
+
+/** Connecting ChatGPT on a machine from the office: installing Codex, or its device-code sign-in, as its terminal shows them. */
+export interface CodexLogin {
+  /** What is (or was last) running: the install, the sign-in, or nothing. */
+  what: 'install' | 'sign-in' | null;
+  running: boolean;
+  lines: string[];
+  codex: CodexAccount;
+  runtimes: ExecutionMode[];
 }
 
 /**

@@ -175,6 +175,10 @@ const RULES: Rule[] = [
   // A delete takes the project's tasks with it and cannot be undone: on what is shared it is an owner's act. A project
   // on a member's own computer is theirs, so that member may delete it too.
   onOwn(rule('DELETE', '/projects/:id', 'work', path('project'))),
+  // Connecting ChatGPT (Codex) on one's own computer: a member's to do there; on the office's machines, an owner's.
+  onOwn(rule('POST', '/hosts/:id/codex/login', 'work', path('host'))),
+  onOwn(rule('GET', '/hosts/:id/codex/login', 'work', path('host'))),
+  onOwn(rule('DELETE', '/hosts/:id/codex/login', 'work', path('host'))),
   // Deleting an employee for good: an owner anywhere, a colleague only their own employee on their own computer.
   onOwn(rule('DELETE', '/employees/:id', 'work', path('employee'))),
   rule('POST', '/tasks', 'work', inBody('project', 'projectId'), inBody('employee', 'assigneeId')),

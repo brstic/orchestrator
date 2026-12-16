@@ -9,7 +9,7 @@ import { pending, pendingWords, setForMany, useOf, type Use } from '../../lib/wh
 import { Select } from '../select.tsx';
 
 /**
- * Who is on which Claude account and thinks with what (Company → Claude; docs/ACCOUNTS.md, "Who is on what").
+ * Who is on which Claude account and thinks with what (Company → AI Providers; docs/ACCOUNTS.md, "Who is on what").
  * Every employee is a line with three choices — account, model, effort. Ticking several and choosing in the bar
  * above sets the same for all of them. Nothing is asked of the office until **Apply**: a change of account, model
  * or effort starts a running session again, and that is not something to do by a slip of the hand.

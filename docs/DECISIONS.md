@@ -1642,3 +1642,15 @@ do it". They are now switches under Permissions in the employee's profile, tab S
 and a few hours given meanwhile on a question do not shorten it. Who may decide is unchanged — the owner chooses the
 employee, as before; only how long it holds changed, on the owner's own word. Everything done on them stays on the
 record (`release.granted` / `board.stand_in` with `always`).
+
+## ChatGPT is connected from the office, with a device code (2026-12-16)
+The owner: adding their own ChatGPT was "almost impossible" — install the Codex CLI on the machine, sign in there in a
+terminal with a file-backed store, restart the agent — and the tab is to be called AI Providers, not Claude. Now
+Company → **AI Providers** → ChatGPT → **Connect ChatGPT…** does it from the window. Two choices a later reader would
+otherwise guess at: **Codex's device-code sign-in**, not its usual browser sign-in — that one waits on `localhost:1455` of
+the machine, which a browser on another computer (the server's case) cannot reach; the device code works from any
+computer and needs nothing pasted back. **The office installs Codex itself** when the machine has none, with npm into the
+agent's own folder (`<agent home>/codex`) — never globally, never touching the PATH — because "install a CLI there" was
+the first wall; a configured `codexBin` still wins while it exists. Members connect their own computer; an owner does not
+connect a member's (as with Claude sign-ins, a member's computer is theirs to arrange). Nothing of the login leaves the
+machine but the email and plan.

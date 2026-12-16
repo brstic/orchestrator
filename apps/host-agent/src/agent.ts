@@ -23,7 +23,8 @@ import type {
   AccountProvider,
 } from '@orchestrator/contracts';
 import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
-import type { AccountInfo, AccountLogin } from '@orchestrator/contracts';
+import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin } from '@orchestrator/contracts';
+import { codexAuth, hasNpm, installArgv, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
   NESTED_SESSION_ENV,
   PaneStream,
@@ -306,6 +307,8 @@ export class HostAgent {
     // A sign-in somebody left open goes with the agent: it is of no use to anybody without it.
     for (const l of this.logins.values()) await this.loginTmux.killSession(l.name).catch(() => undefined);
     this.logins.clear();
+    if (this.codexJob) await this.loginTmux.killSession(this.codexJob.name).catch(() => undefined);
+    this.codexJob = null;
     this.stopping = true;
     for (const t of this.timers) clearInterval(t);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -345,7 +348,8 @@ export class HostAgent {
   private async collectInfo(): Promise<HostInfo> {
     const runtimes: ExecutionMode[] = ['interactive_cli'];
     if (locateSdk(this.cfg, this.p.home)) runtimes.push('managed_sdk');
-    if (await codexVersion(this.cfg.codexBin ?? 'codex')) runtimes.push('codex_managed');
+    const codex = await this.codexStatus();
+    if (codex.installed) runtimes.push('codex_managed');
     return {
       hostname: os.hostname(),
       platform: process.platform,
@@ -363,6 +367,7 @@ export class HostAgent {
       totalMemBytes: os.totalmem(),
       user: os.userInfo().username,
       runtimes,
+      codex,
       moves: true,
     };
   }
@@ -792,7 +797,7 @@ export class HostAgent {
 
   private async launchSession(sessionId: string, spec: LaunchSpec): Promise<AgentSessionReport> {
     const codex = spec.mode === 'codex_managed';
-    const codexBin = this.cfg.codexBin ?? 'codex';
+    const codexBin = this.codexBin();
     if (codex && spec.fence) throw new Error('Codex-managed workers do not support rental fences');
     // Workers reach the office the way this agent does. That matters when the office is only
     // reachable from here through a tunnel (an SSH link): its own address means nothing on this machine.
@@ -933,7 +938,7 @@ export class HostAgent {
     const specPath = path.join(sessionDir, 'codex.json');
     const managed: CodexSpec = {
       sessionId,
-      codexBin: this.cfg.codexBin ?? 'codex',
+      codexBin: this.codexBin(),
       cwd: spec.cwd,
       displayName: spec.displayName,
       model: this.cfg.codexModel?.trim() || spec.model,
@@ -1020,7 +1025,7 @@ export class HostAgent {
     if (!candidates.length) throw new Error(`no tmux session named "${tmuxSession}" on this host`);
     const pane = tmuxPane ? candidates.find((p) => p.paneId === tmuxPane) : (candidates.find((p) => p.active && p.windowIndex === candidates[0]!.windowIndex) ?? candidates[0]);
     if (!pane) throw new Error(`pane ${tmuxPane} not found in tmux session "${tmuxSession}"`);
-    const codexCommand = path.basename(this.cfg.codexBin ?? 'codex');
+    const codexCommand = path.basename(this.codexBin());
     if (pane.currentCommand === codexCommand || /(?:^|[\s/"'])codex(?:-run|\.exe)?(?:$|[\s"'])/.test(pane.startCommand)) {
       throw new Error('existing Codex sessions cannot be attached');
     }
@@ -1365,6 +1370,8 @@ export class HostAgent {
         return this.accountLogin(rpc.params);
       case 'claude.provider':
         return { account: this.setAccountProvider(rpc.params) };
+      case 'codex.login':
+        return this.codexLogin(rpc.params);
       case 'fs.inspect':
         return inspectPath(this.assertAllowed(rpc.params.path));
       case 'fs.browse': {
@@ -2157,6 +2164,78 @@ export class HostAgent {
       }
     }
     return { dir: p.dir, running, lines, account: this.describeAccount(p.dir, false) };
+  }
+
+  /** Which Codex this agent uses (`resolveCodexBin`): the configured one, else the one the office installed, else `codex`. */
+  private codexBin(): string {
+    return resolveCodexBin(this.cfg.codexBin, this.p.home);
+  }
+
+  /** ChatGPT on this machine: Codex installed or not, and who is signed in to it. */
+  private async codexStatus(): Promise<CodexAccount> {
+    const bin = this.codexBin();
+    const version = await codexVersion(bin);
+    return { installed: !!version, version, own: bin === ownCodexBin(this.p.home), canInstall: await hasNpm(), ...codexAuth() };
+  }
+
+  /** Installing Codex, or signing in to it, from the office: one at a time, in a terminal of its own. */
+  private codexJob: { name: string; pane: string; at: number; what: 'install' | 'sign-in' } | null = null;
+
+  /**
+   * Connecting ChatGPT from the office (docs/CODEX.md). `install` puts Codex into the agent's own folder with npm;
+   * `start` runs Codex's own device-code sign-in: it prints a page and a one-time code, which the office shows, and
+   * finishes by itself when the person has signed in there. Like a Claude sign-in it runs on the agent's login tmux
+   * server, never taken for an employee's session, and is put away after thirty minutes nobody finished it in. The
+   * answer carries the machine's runtimes as they are now, so the office knows at once that it can hire for ChatGPT.
+   */
+  private async codexLogin(p: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string }): Promise<CodexLogin> {
+    const name = 'orch-login-codex';
+    if (this.codexJob && Date.now() - this.codexJob.at > 30 * 60_000) {
+      await this.loginTmux.killSession(this.codexJob.name).catch(() => undefined);
+      this.codexJob = null;
+    }
+    if (p.op === 'install' || p.op === 'start') {
+      let argv: string[];
+      if (p.op === 'install') {
+        if (!(await hasNpm())) throw new Error('npm is not on this machine, so the office cannot install Codex here: install it there (npm install -g @openai/codex), then connect again');
+        fs.mkdirSync(ownCodexDir(this.p.home), { recursive: true });
+        argv = installArgv(this.p.home);
+      } else {
+        const bin = this.codexBin();
+        if (!(await codexVersion(bin))) throw new Error('Codex is not installed on this machine yet');
+        argv = signInArgv(bin);
+      }
+      await this.loginTmux.killSession(name).catch(() => undefined);
+      const pane = await this.loginTmux.newSession({ name, cwd: os.homedir(), cols: 160, rows: 40, argv });
+      this.codexJob = { name, pane: pane.paneId, at: Date.now(), what: p.op === 'install' ? 'install' : 'sign-in' };
+    } else if (p.op === 'input' && this.codexJob) {
+      const named = LOGIN_KEYS[String(p.key ?? '')];
+      if (named) await this.loginTmux.sendKeys(this.codexJob.pane, [named]);
+    } else if (p.op === 'stop' && this.codexJob?.what === 'sign-in') {
+      // (Only a sign-in is put away with the window: an install half done would leave a broken Codex behind, so it runs to its end.)
+      await this.loginTmux.killSession(this.codexJob.name).catch(() => undefined);
+      this.codexJob = null;
+    }
+    let lines: string[] = [];
+    let running = false;
+    const job = this.codexJob;
+    if (job) {
+      try {
+        const text = await this.loginTmux.exec(['capture-pane', '-p', '-J', '-t', job.pane, '-S', '-200']);
+        lines = text.replace(/\s+$/, '').split('\n').map((l) => l.replace(/\s+$/, '')).slice(-60);
+        running = (await this.loginTmux.exec(['display-message', '-p', '-t', job.pane, '#{pane_dead}'])).trim() !== '1';
+      } catch {
+        this.codexJob = null;
+      }
+    }
+    const codex = await this.codexStatus();
+    // What the office is told now, and again on the next connection.
+    if (this.info) {
+      const runtimes: ExecutionMode[] = (this.info.runtimes ?? []).filter((r) => r !== 'codex_managed');
+      if (codex.installed) runtimes.push('codex_managed');
+      this.info = { ...this.info, runtimes, codex };
+    }
+    return { what: job?.what ?? null, running, lines, codex, runtimes: this.info?.runtimes ?? [] };
   }
 
   /** Who is logged in to Claude Code in this config folder (or the default one), from its own config file. */

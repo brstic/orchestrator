@@ -2721,7 +2721,7 @@ async function scenario() {
     return `${before} account → ${after}; the first shows 42% of 5 hours and 85% of the week`;
   });
 
-  await step('Company → Claude: an account is signed in to from the window — a link to open, a code to paste — and is then called by its e-mail address everywhere; Z.AI is offered as a kind of account', async () => {
+  await step('Company → AI Providers: an account is signed in to from the window — a link to open, a code to paste — and is then called by its e-mail address everywhere; Z.AI is offered as a kind of account', async () => {
     const card = (text) => `[...window.__t.scope().querySelectorAll('.claude-account')].find((c) => c.textContent.includes(${JSON.stringify(text)}))`;
     await open('overview', `'usage'`);
     // The account Ava was put on by its folder is called by who is signed in to it there — asked of the machine when
@@ -2780,7 +2780,7 @@ async function scenario() {
     return `signed in as uitest@example.test from the window (a link of ${link.length} characters); Z.AI offered`;
   });
 
-  await step('Company → Claude: who is on what — a line per employee with account, model and effort; several are ticked and set together; nothing changes before Apply', async () => {
+  await step('Company → AI Providers: who is on what — a line per employee with account, model and effort; several are ticked and set together; nothing changes before Apply', async () => {
     await open('overview', `'usage'`);
     await waitFor(`document.querySelectorAll('[data-who-uses] [data-use-employee]').length >= 5`, 15000);
     const table = `window.__t.scope().querySelector('[data-who-uses]')`;

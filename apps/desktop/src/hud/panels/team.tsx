@@ -61,8 +61,8 @@ function RuntimeField({ value, onChange, host, allowCodex }: { value: ExecutionM
   const hint =
     value === 'codex_managed'
       ? codexHere
-        ? 'Uses this machine’s Codex login and scoped file tools for the selected folder.'
-        : 'Choose a machine that reports support for Codex-managed workers.'
+        ? 'Works with the ChatGPT account signed in to Codex on this machine, through file tools scoped to the selected folder.'
+        : 'ChatGPT is not connected on this machine: connect it in Company → AI Providers.'
       : value === 'managed_sdk'
         ? !host
           ? 'Driven through the Claude Agent SDK: prompts, approvals and interrupts are structured calls; the terminal shows a transcript.'
@@ -76,7 +76,7 @@ function RuntimeField({ value, onChange, host, allowCodex }: { value: ExecutionM
         <option value="interactive_cli">Interactive Claude Code (terminal)</option>
         <option value="managed_sdk">SDK-managed (Claude Agent SDK){host && !sdkHere ? ' — not available on this machine' : ''}</option>
         {(allowCodex || value === 'codex_managed') && (
-          <option value="codex_managed" disabled={!allowCodex || !codexHere}>Codex-managed (OpenAI Codex){codexHere ? '' : ' — not available on this machine'}</option>
+          <option value="codex_managed" disabled={!allowCodex || !codexHere}>ChatGPT (OpenAI Codex){codexHere ? '' : ' — not connected on this machine'}</option>
         )}
       </Select>
     </Field>
@@ -202,7 +202,7 @@ function ModelEffortFields({ model, effort, onModel, onEffort, host }: { model: 
  * `self`: not an employee to give work to but the person's own Claude Code session at that desk — it is named
  * after them, started at once, and its terminal opens with the keyboard in their hands.
  */
-function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId?: string) => void; place: HirePlace; desk?: string; self?: boolean; /** The number of its first part: 2 when "Where do they work?" came before it. */ first?: number }) {
+function HireForm({ onDone, place, desk, self, first = 1, runtime }: { onDone: (createdId?: string) => void; place: HirePlace; desk?: string; self?: boolean; /** The number of its first part: 2 when "Where do they work?" came before it. */ first?: number; /** Hiring for ChatGPT (from Company → AI Providers): the runtime chosen, and shown. */ runtime?: ExecutionMode }) {
   const hostsById = useOffice((s) => s.hosts);
   const projectsById = useOffice((s) => s.projects);
   const hosts = useMemo(() => Object.values(hostsById).filter((h) => h.status !== 'revoked').sort(byName), [hostsById]);
@@ -214,7 +214,7 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
   const myName = useOffice((st) => st.me?.name || st.settings?.ownerName || 'Me');
   const [name, setName] = useState(() => (self ? (taken.has(myName.toLowerCase()) ? `${myName} (me)` : myName) : (HIRE_NAMES.find((n) => !taken.has(n.toLowerCase())) ?? '')));
   // (Hired for a desk that was clicked: the desk is under More options, so they start open and show it.)
-  const [more, setMore] = useState(!!desk);
+  const [more, setMore] = useState(!!desk || !!runtime);
   const [roleKey, setRoleKey] = useState(ROLE_CATALOGUE.find((r) => r.key === 'fullstack')?.key ?? ROLE_CATALOGUE[0]!.key);
   const [title, setTitle] = useState('');
   const [department, setDepartment] = useState('');
@@ -232,7 +232,7 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
   const [effort, setEffort] = useState('');
   // '' = the machine's default login.
   const [claudeConfigDir, setClaudeConfigDir] = useState('');
-  const [executionMode, setExecutionMode] = useState<ExecutionMode>('interactive_cli');
+  const [executionMode, setExecutionMode] = useState<ExecutionMode>(runtime ?? 'interactive_cli');
   const [instructions, setInstructions] = useState('');
   // Hiring gives someone a desk; their session starts when you first talk to them, give them a task, or press Start.
   const [startNow, setStartNow] = useState(!!self);
@@ -461,8 +461,10 @@ function TeamPanel({ arg, onClose }: PanelProps) {
   // `openPanel('team', 'hire')` goes straight to the hiring form.
   // `hire@<desk>` and `me@<desk>` come from an empty desk: hire for that desk, or sit there oneself.
   const atDesk = arg && /^(hire|me)@/.test(arg) ? arg.slice(arg.indexOf('@') + 1) : undefined;
+  // `hire-chatgpt:<machine>` comes from Company → AI Providers once ChatGPT is connected there: that machine, ChatGPT chosen.
+  const chatgptOn = arg?.startsWith('hire-chatgpt:') ? arg.slice('hire-chatgpt:'.length) : undefined;
   const self = !!arg?.startsWith('me@');
-  const [hiring, setHiring] = useState<false | 'one' | 'many'>(arg === 'hire' || atDesk ? 'one' : arg === 'hire-many' ? 'many' : false);
+  const [hiring, setHiring] = useState<false | 'one' | 'many'>(arg === 'hire' || atDesk || chatgptOn ? 'one' : arg === 'hire-many' ? 'many' : false);
   // Step one of hiring: the shared office or my own room. Chosen by the person, unless there is only one place.
   const { places: allPlaces } = useHirePlaces();
   // A desk decides the place: a seat in my room is on my computer, a desk in the office is on a shared machine.
@@ -471,7 +473,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
   // (A seat in a room goes with the computer it is named after, or with any server of that member's: who works there sits in that room too.)
   const seatMember = seatHost ? allPlaces.find((p) => p.host.id === seatHost)?.host.memberId : undefined;
   const places = only ? allPlaces.filter((p) => (only === 'room' ? p.room && (p.host.id === seatHost || (!!p.host.ownerId && !!seatMember && p.host.memberId === seatMember)) : !p.room)) : allPlaces;
-  const [where, setWhere] = useState('');
+  const [where, setWhere] = useState(chatgptOn ?? '');
   const place = places.find((p) => p.host.id === where) ?? (places.length === 1 ? places[0] : undefined);
   // Sitting down oneself: once the session exists, open its terminal and take the keyboard.
   const sitDown = (id?: string) => {
@@ -547,7 +549,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
           (hiring === 'many' ? (
             <BulkHire key={place.host.id} onlyHostId={place.host.id} onDone={() => setHiring(false)} />
           ) : (
-            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} first={places.length > 1 ? 2 : 1} onDone={(id) => (self ? sitDown(id) : id ? useOffice.getState().openPanel('talk', id, 'replace') : atDesk ? onClose() : setHiring(false))} />
+            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} first={places.length > 1 ? 2 : 1} runtime={chatgptOn && place.host.id === chatgptOn ? 'codex_managed' : undefined} onDone={(id) => (self ? sitDown(id) : id ? useOffice.getState().openPanel('talk', id, 'replace') : atDesk ? onClose() : setHiring(false))} />
           ))}
       </Window>
     );
@@ -822,7 +824,7 @@ function AccountField({ hostId, host, value, onChange }: { hostId: string; host:
         <option value={'\u0000other'}>Another folder…</option>
       </Select>
       {typing && <input value={value} onChange={(ev) => onChange(ev.target.value)} className="mono" placeholder="~/.claude-work" spellCheck={false} aria-label="Claude account folder" style={{ marginTop: 6 }} />}
-      <span className="field-hint">{typing ? 'The folder of a Claude login made by hand on that machine.' : 'Accounts are added and signed in to in Company → Claude.'}</span>
+      <span className="field-hint">{typing ? 'The folder of a Claude login made by hand on that machine.' : 'Accounts are added and signed in to in Company → AI Providers.'}</span>
     </div>
   );
 }

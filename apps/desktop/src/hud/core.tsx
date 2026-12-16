@@ -273,6 +273,7 @@ function OfficeMenu({ onDone, view }: { onDone: () => void; view: 'office' | 'ta
       ? [
           { id: 'new-task', label: 'New task', also: 'create assign give work', run: () => s.openPanel('task', 'new', 'root') },
           { id: 'hire', label: 'Hire employee', also: 'new employee add person', run: () => s.openPanel('team', 'hire', 'root') },
+          { id: 'ai-providers', label: 'AI Providers', sub: 'Connect ChatGPT; Claude accounts', also: 'chatgpt openai codex claude account subscription connect sign in provider', run: () => s.openPanel('overview', 'usage', 'root') },
           { id: 'command', label: 'Tell the office what to do', sub: `Command (${(usePrefs.getState().prefs.keybindings.command ?? 'KeyG').replace(/^Key/, '')})`, also: 'command ask orchestrator', run: () => s.setCommandOpen(true) },
           { id: 'news', label: 'News', sub: 'What happened in the office', also: 'notifications feed activity history', run: () => s.openPanel('notifications', 'all', 'root') },
           { id: 'answered', label: 'Your answers', sub: 'What became of what you answered', also: 'answered decisions delivered confirmed', run: () => s.openPanel('notifications', 'answered', 'root') },
