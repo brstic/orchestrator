@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- `dev-office.ts --sdk <folder>`: SDK-managed employees in the development office with the test Agent SDK (`docs/DEVELOPMENT.md`).
 - The Overview's people on a phone or at 200 %: who, state and task — no sideways table (`docs/UI-REDESIGN.md`).
 - **Redesign, final pass** (`docs/UI-REDESIGN.md`): New task opened again is a new, empty form (it kept the old one, still saying "It was created"); a terminal without a connection says "No connection — nothing you type is sent" instead of "someone else is typing", and does not offer the keyboard. The UI suite's prompts follow the sentence case of phase 1. Checked through a proxy that really cuts the network (S03, S09), a real local stream in two windows (S13), and the whole UI suite (180/180).
 - **Workspace redesign, phase 5 — finished** (`docs/UI-REDESIGN.md`): Tab moves through a window again (it opened the Overview from inside one; it still does in the office itself); every window reaches 4.5 : 1 in both themes (the dark theme's faint text, the light floor-plan links, "in progress" and state badges); a side panel's content fills its height at 200 % zoom; news one line each; on a phone the bar in two columns, a task stacked at the panel's width, tabs on a second line. S01–S16 with their evidence and the final report are in the redesign page.

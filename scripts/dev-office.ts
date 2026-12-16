@@ -23,6 +23,7 @@
  * printed at the end gives the address that opens the office as them — to see what a member sees of their own things.
  * `--show-move` plays a move of the first employee (the profile's Moving part, the box over their head), nothing moved.
  * `--visitor "<name>"` (may be repeated) adds a visitor and prints the address that opens the office as them.
+ * `--sdk <folder>` gives this machine an Agent SDK for SDK-managed employees (`tests/fixtures/fake-agent-sdk`: no model).
  * `--codex <codex binary>` lets this machine run Codex-managed employees with the real Codex CLI and this account's
  * own Codex login (`~/.codex`, read before HOME is replaced) — to try the Codex runtime through the UI. It spends that
  * account's ChatGPT usage on every turn.
@@ -65,7 +66,9 @@ const server = await startServer({ dataDir: path.join(base, 'server'), host: '12
   const review = process.argv.includes('--review') ? process.argv[process.argv.indexOf('--review') + 1] : 'none';
   server.engine.core.updateSettings({ reviewDefault: (['both', 'boss', 'peer', 'none'] as const).find((r) => r === review) ?? 'none' });
 }
-const cfg = { ...defaultConfig(), serverUrl: server.url, name: 'dev-mac', allowedRoots: [fs.realpathSync(base)], tmuxSocketName: sock, claudeBin: wrapper, approvalWaitSeconds: 3600, ...(codexBin ? { codexBin } : {}) };
+// `--sdk <folder>`: this machine runs SDK-managed employees with that Agent SDK (tests/fixtures/fake-agent-sdk: no model, no usage).
+const sdkPath = process.argv.includes('--sdk') ? path.resolve(process.argv[process.argv.indexOf('--sdk') + 1]!) : undefined;
+const cfg = { ...defaultConfig(), serverUrl: server.url, name: 'dev-mac', allowedRoots: [fs.realpathSync(base)], tmuxSocketName: sock, claudeBin: wrapper, approvalWaitSeconds: 3600, ...(codexBin ? { codexBin } : {}), ...(sdkPath ? { sdkPath } : {}) };
 const info = { hostname: 'dev-mac', platform: process.platform, arch: process.arch, agentVersion: 'dev', tmuxVersion: 'dev', claudeVersion: '2.1.321', cpus: 8, totalMemBytes: 16e9, user: 'dev' };
 const en = await enroll(server.url, server.localEnrollToken(), 'dev-mac', info);
 Object.assign(cfg, { hostId: en.hostId, credential: en.credential });
