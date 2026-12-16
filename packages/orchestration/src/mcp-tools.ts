@@ -455,14 +455,18 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const to = name ? eng.comms.resolveTeammate(employee, name) : employee;
       if (!to || to.archived) return err(`No teammate matches "${name}". Use get_team.`);
       const self = to.id === employee.id;
-      if (to.executionMode === 'codex_managed') return err(`${to.name} uses the Codex runtime’s default model and effort.`);
+      const codex = to.executionMode === 'codex_managed';
+      // A ChatGPT employee: the models and efforts their machine's Codex offers (`CodexModel`).
+      const offered = codex ? core.hosts.get(to.hostId ?? '')?.info?.codex?.models ?? [] : [];
+      if (codex && !offered.length) return err(`${to.name} works with ChatGPT, and their machine has not said which models its Codex offers (its app may be older): the owner sets it in their profile.`);
       if (!self && to.roleKey === LEAD_ROLE) return err(`${to.name} is a member's team lead: what it thinks with is that member's to set.`);
       const closed = closedTo(employee, to);
       if (closed) return err(closed);
       const reason = String(a.reason ?? '').trim();
       if (reason.length < 8) return err('Say in "reason" why — what the work needs. It is on the record, and they read it.');
-      const MODELS = ['fable', 'opus', 'sonnet', 'haiku'];
-      const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+      const MODELS = codex ? offered.map((m) => m.id.toLowerCase()) : ['fable', 'opus', 'sonnet', 'haiku'];
+      const modelNow = (): string | null => (a.model !== undefined && String(a.model).trim() && String(a.model).trim().toLowerCase() !== 'default' ? String(a.model).trim().toLowerCase() : (to.model ?? null));
+      const EFFORTS = codex ? ((offered.find((m) => m.id.toLowerCase() === (modelNow() ?? '')) ?? offered.find((m) => m.isDefault) ?? offered[0])?.efforts.map((x) => x.value) ?? []) : ['low', 'medium', 'high', 'xhigh', 'max'];
       const patch: { model?: string | null; effort?: string | null } = {};
       if (a.model !== undefined && String(a.model).trim()) {
         const m = String(a.model).trim().toLowerCase();
@@ -805,7 +809,10 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   // is neither listed nor answered.
   for (const [name, handler] of Object.entries(handlers)) {
     handlers[name] = async (a, ctx) => {
-      if (ctx.session?.mode === 'codex_managed' && (codexUnavailable.has(name) || (name === 'comment_on_task' && a.files?.length))) {
+      // (One way through: the picture a ChatGPT employee made, which its runner gives from the session's own `images`
+      // folder — the machine's agent takes nothing else from a Codex session, codex-runner.ts `giveImage`.)
+      const picture = name === 'attach_file' && /(^|[\\/])images[\\/][A-Za-z0-9_-]{1,60}\.(png|jpg|webp)$/.test(String(a.path ?? ''));
+      if (ctx.session?.mode === 'codex_managed' && ((codexUnavailable.has(name) && !picture) || (name === 'comment_on_task' && a.files?.length))) {
         return err('This Codex session cannot access host files or vault secrets.');
       }
       if (eng.rent.toolAllowed(ctx.employee, name) === false) return err(`While you are rented to ${eng.rent.rentalOf(ctx.employee.id)?.client.name ?? 'a client'}, ${name} is not yours to use. Work with what you have, or ask the boss (ask_boss).`);

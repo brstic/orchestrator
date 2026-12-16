@@ -427,13 +427,13 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'set_model',
     description:
-      'Choose what you, or a teammate, think with: the model (fable — the strongest and dearest, opus, sonnet, haiku — the lightest; or "default") and the effort (low, medium, high, xhigh, max; or "default"). Use it to spend the Claude allowance where it pays: a lighter model or less effort for routine work, the strongest only where the work needs it. Say why in "reason" — it is on the record and the teammate reads it. A change starts that person\'s session again with the same conversation, at the end of their turn (yours: when this turn ends). get_team shows what everybody thinks with.',
+      'Choose what you, or a teammate, think with: the model (fable — the strongest and dearest, opus, sonnet, haiku — the lightest; or "default") and the effort (low, medium, high, xhigh, max; or "default"). Use it to spend the Claude allowance where it pays: a lighter model or less effort for routine work, the strongest only where the work needs it. Say why in "reason" — it is on the record and the teammate reads it. A change starts that person\'s session again with the same conversation, at the end of their turn (yours: when this turn ends). get_team shows what everybody thinks with. For someone who works with ChatGPT the models and efforts are the ones their machine\'s Codex offers (an unknown one is refused with the list).',
     inputSchema: {
       type: 'object',
       properties: {
         employee: str('Whose: a teammate\'s name; leave out for yourself'),
-        model: str('fable, opus, sonnet, haiku, or default (whatever their Claude account uses)'),
-        effort: str('low, medium, high, xhigh, max, or default'),
+        model: str('fable, opus, sonnet, haiku, or default (whatever their Claude account uses); for ChatGPT, a model their Codex offers'),
+        effort: str('low, medium, high, xhigh, max, or default; for ChatGPT, an effort their model takes'),
         reason: str('Why — what the work needs, in a sentence'),
       },
       required: ['reason'],

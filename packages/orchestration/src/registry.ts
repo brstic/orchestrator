@@ -483,9 +483,18 @@ function cleanModel(model: string | null | undefined): string | null {
   return m;
 }
 
-function cleanEffort(effort: string | null | undefined): EffortLevel | null {
+/**
+ * An effort as chosen. Claude's are the five `claude --effort` takes; a ChatGPT (Codex) employee's is whatever its
+ * model takes on that machine (Codex lists them: `CodexModel.efforts` — low … max, ultra, persistent…), so only its
+ * shape is checked here: one word, which goes to Codex as a quoted TOML value.
+ */
+function cleanEffort(effort: string | null | undefined, codex = false): Employee['effort'] {
   const v = String(effort ?? '').trim().toLowerCase();
   if (!v) return null;
+  if (codex) {
+    if (!/^[a-z][a-z0-9_-]{0,23}$/.test(v)) throw new EngineError('an effort is one word, as the model lists it (low, medium, high…)');
+    return v;
+  }
   if (!EFFORT_CHOICES.some((c) => c.value === v)) throw new EngineError(`effort is one of: ${EFFORT_CHOICES.map((c) => c.value).join(', ')}`);
   return v as EffortLevel;
 }
@@ -701,8 +710,9 @@ export class EmployeeRegistry {
       style: input.style ?? 'concise',
       hostId: input.hostId ?? this.core.hosts.find((h) => h.local && h.status !== 'revoked')?.id ?? null,
       // A lead reads and hands on: unless something else is asked for, the lightest model, working lightly.
-      model: cleanModel(input.model) ?? (lead ? LEAD_MODEL : null),
-      effort: cleanEffort(input.effort) ?? (lead ? LEAD_EFFORT : null),
+      // (Claude's lightest model is no ChatGPT model: a ChatGPT lead starts on Codex's own default.)
+      model: cleanModel(input.model) ?? (lead && input.executionMode !== 'codex_managed' ? LEAD_MODEL : null),
+      effort: cleanEffort(input.effort, input.executionMode === 'codex_managed') ?? (lead && input.executionMode !== 'codex_managed' ? LEAD_EFFORT : null),
       projectId: input.projectId ?? null,
       workingDir: input.workingDir ?? null,
       instructions: input.instructions ?? '',
@@ -782,7 +792,14 @@ export class EmployeeRegistry {
       }
     }
     if (patch.model !== undefined) patch = { ...patch, model: cleanModel(patch.model) };
-    if (patch.effort !== undefined) e.effort = cleanEffort(patch.effort);
+    const nowCodex = (patch.executionMode ?? e.executionMode) === 'codex_managed';
+    if (patch.effort !== undefined) e.effort = cleanEffort(patch.effort, nowCodex);
+    // Claude's models and efforts mean nothing to ChatGPT and the other way round: switched between them, they start on
+    // the other's defaults, unless the same change chose some.
+    if (patch.executionMode !== undefined && (patch.executionMode === 'codex_managed') !== (e.executionMode === 'codex_managed')) {
+      if (patch.model === undefined) patch = { ...patch, model: null };
+      if (patch.effort === undefined) e.effort = null;
+    }
     if (patch.autonomy !== undefined && !isAutonomyLevel(patch.autonomy)) throw new EngineError(notALevel(patch.autonomy));
     if ((patch.executionMode ?? e.executionMode) === 'codex_managed' && ((patch.selfDriven ?? e.selfDriven) || this.eng.rent.rentalOf(e.id))) {
       throw new EngineError('Codex requires a managed, non-rented employee or team lead');
@@ -837,7 +854,7 @@ export class EmployeeRegistry {
       e.executionMode !== 'codex_managed' && was.autonomy !== e.autonomy ? `your level is now ${LEVEL[e.autonomy] ?? e.autonomy}` : '',
       e.executionMode !== 'codex_managed' && (was.claudeConfigDir ?? null) !== (e.claudeConfigDir ?? null) ? 'you were put on another Claude account' : '',
       e.executionMode === 'codex_managed' && (was.codexHome ?? null) !== (e.codexHome ?? null) ? 'you were put on another ChatGPT account' : '',
-      e.executionMode !== 'codex_managed' && ((was.model ?? null) !== (e.model ?? null) || (was.effort ?? null) !== (e.effort ?? null)) ? 'your model or effort was changed' : '',
+      was.executionMode === e.executionMode && ((was.model ?? null) !== (e.model ?? null) || (was.effort ?? null) !== (e.effort ?? null)) ? 'your model or effort was changed' : '',
     ].filter(Boolean);
     this.core.put('employee', e);
     if (changed.length && !e.archived) this.eng.sessions.restartForChange(id, changed.join(', and '));
@@ -2636,9 +2653,10 @@ export class SessionRegistry {
       cwd,
       mode,
       // Their own model — or, where its limit is reached on their account, the one they go on with (`modelFor`).
-      model: codex ? null : this.modelFor(employee, session.hostId, employee.claudeConfigDir ?? null).model,
+      // A ChatGPT employee: the model and effort chosen for them (null: Codex's own default, or the machine's `codexModel`).
+      model: codex ? employee.model ?? null : this.modelFor(employee, session.hostId, employee.claudeConfigDir ?? null).model,
       // Only an effort that machine's Claude Code has (its agent says which); otherwise Claude Code's own default.
-      effort: !codex && employee.effort && host?.info?.claudeEffortLevels?.includes(employee.effort) ? employee.effort : null,
+      effort: codex ? employee.effort ?? null : employee.effort && host?.info?.claudeEffortLevels?.includes(employee.effort) ? employee.effort : null,
       permissionMode: codex ? 'read-only' : perms.permissionMode,
       // A rented employee: the tools the owner did not allow are not there at all (rent.ts; the fence below does the rest).
       permissions: { allow: perms.allow, deny: [...perms.deny, ...this.eng.rent.denyRulesFor(employee)], ask: perms.ask },

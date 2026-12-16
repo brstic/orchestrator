@@ -363,27 +363,20 @@
 .side > .win.win-side > .win-body-flush {
   padding: 0;
 }
-/* A narrow window (a request, Talk, someone's detail) is a small window in the middle under the bar, at the width it
-   asks for and as tall as what it holds, the office around it. Not docked at the right: first "the sidebar is awful,
-   bring back the small windows", then "bottom right", then — on a permission request — "no right sidebar anywhere, I
-   want only windows" (the owner, 2026-12-16). The column it stands in lets clicks through to the office around it. */
+/* A narrow window (a request, Talk, someone's detail) is a small window at the bottom right, at the width it asks for
+   (360–480 px) and as tall as what it holds — at most three quarters of the screen, so a long request scrolls inside it
+   and never stands the height of the screen like a sidebar. The owner, 2026-12-16: "the sidebar is awful, bring back
+   the small windows", "bottom right", "no right sidebar anywhere, I want only windows", and — when it went to the
+   middle — "it has to be bottom right". */
 .side-narrow {
-  top: calc(var(--r-bar-h) + 16px);
-  bottom: 20px;
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  width: min(max(var(--want, 400px), 360px), calc(100vw - 48px));
-  align-items: center;
-  pointer-events: none;
-}
-.side-narrow.side-under {
-  pointer-events: none;
+  top: auto;
+  bottom: 16px;
+  right: 16px;
+  width: min(max(var(--want, 400px), 360px), 480px, calc(100vw - 32px));
 }
 .side-narrow > .win.win-side {
-  pointer-events: auto;
   height: auto;
-  max-height: 100%;
+  max-height: min(75vh, calc(100vh - var(--r-bar-h) - 32px));
   border: 1px solid var(--r-line);
   border-radius: 14px;
   overflow: hidden;
@@ -395,9 +388,11 @@
     width: 100vw;
     top: var(--r-bar-h);
     bottom: 0;
+    right: 0;
   }
   .side-narrow > .win.win-side {
     height: 100%;
+    max-height: none;
     border: 0;
     border-radius: 0;
   }

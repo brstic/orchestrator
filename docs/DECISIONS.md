@@ -1636,12 +1636,26 @@ phone it still takes the screen under the bar.
 
 ## Only windows, nothing docked at the right (2026-12-16)
 The small window at the bottom right still read as a sidebar: a permission request is tall, so it stood the height of
-the screen at its right edge. The owner: "don't use that right sidebar anywhere, I want only windows". Every window
-of the panel host now floats in the middle under the bar — a narrow one at the width it asks for, as tall as what it
-holds; a wide one as before — with the office around it and still usable (the space around a narrow window lets
-clicks through). One at a time, Back and Escape are unchanged. The width dragged at the right edge went with the edge.
-Rejected: a dimmed backdrop as for a dialog — the office stays usable around a window, as the owner asked before.
-Not changed: sitting down at a desk, where the terminal and its column beside it are one view.
+the screen at its right edge. The owner: "don't use that right sidebar anywhere, I want only windows". Moved to the
+middle of the screen it was wrong too — "it has to be bottom right". So a narrow window stays at the bottom right, as
+wide as it asks (360–480 px), as tall as what it holds but **never more than three quarters of the screen**: a long
+request scrolls inside it, and it never reaches from the bar to the bottom. Wide windows float in the middle as before.
+The drag-to-resize edge went. Not changed: sitting down at a desk, where the terminal and its column are one view.
+
+## A ChatGPT employee's model and effort come from Codex itself (2026-12-16)
+The owner: "for ChatGPT, make it easy to change models, effort and so on". The lists are asked of each machine's Codex
+(`model/list`) rather than written into the office: ChatGPT's models change often, and which ones a plan may use is
+known only to Codex. Efforts are therefore Codex's words, not Claude's five — the server checks only that one is one
+word. The employee's choice now wins over the machine's `codexModel`, which was the only way before (a file on the
+machine). Rejected: a fixed list in the office (stale within weeks, and wrong for some plans).
+
+## A ChatGPT employee's pictures are given by the runner, not by Codex (2026-12-16)
+The owner: "let me make pictures through ChatGPT". Codex can make pictures (its image generation) and saves them in its
+own home, where nobody would see them. Codex is not given `attach_file` — it could name any file of the machine — so
+the runner, which knows exactly which file Codex made, gives that one picture to the office, and both the server and
+the machine's agent accept from a ChatGPT session only a picture from that session's `images` folder. Rejected:
+letting Codex write the picture into the employee's folder (a repository fills with pictures nobody asked to keep;
+the person wants to see it), and a tool of the workspace service to "save an image" (the same, one step later).
 
 ## Releasing and approving for the boss are switches that stay on (2026-12-16)
 *Let release* (an hour) and *Approve for me* (four hours) were buttons in an employee's Talk. The owner: "move them to

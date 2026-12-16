@@ -197,6 +197,57 @@ function ModelEffortFields({ model, effort, onModel, onEffort, host }: { model: 
   );
 }
 
+/**
+ * What a ChatGPT (Codex) employee thinks with: a model their machine's Codex offers and the effort, each with Codex's
+ * own line about it — the list is Codex's (`model/list`, reported by the machine's agent), so nothing is offered that
+ * the machine or the plan cannot run. "Default" is Codex's own choice. A machine whose app is older lists nothing:
+ * then a model's name can be typed.
+ */
+export function ChatGPTModelFields({ model, effort, onModel, onEffort, host }: { model: string; effort: string; onModel: (v: string) => void; onEffort: (v: string) => void; host: Host | undefined }) {
+  const models = host?.info?.codex?.models ?? [];
+  const known = models.length > 0;
+  const def = models.find((m) => m.isDefault) ?? models[0];
+  const chosen = models.find((m) => m.id === model) ?? (model ? undefined : def);
+  const efforts = chosen?.efforts ?? (known ? [] : ['low', 'medium', 'high', 'xhigh'].map((value) => ({ value, description: '' })));
+  const word = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+  const pickModel = (v: string) => {
+    onModel(v);
+    // An effort the new model does not take goes back to its default.
+    const next = models.find((m) => m.id === v) ?? (v ? undefined : def);
+    if (effort && next && !next.efforts.some((x) => x.value === effort)) onEffort('');
+  };
+  return (
+    <>
+      <Field label="Model" hint={known ? chosen?.description || undefined : `${host?.name ?? 'Their machine'} does not list its models (its app is older): type a model's name, or leave it to Codex.`}>
+        {known ? (
+          <Select value={model && !models.some((m) => m.id === model) ? '__other' : model} aria-label="ChatGPT model" data-chatgpt-model onChange={(ev) => pickModel(ev.target.value === '__other' ? model : ev.target.value)}>
+            <option value="">Default — {def ? def.name : "Codex's own"}</option>
+            {models.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+            {model && !models.some((m) => m.id === model) && <option value="__other">{model} (not offered there now)</option>}
+          </Select>
+        ) : (
+          <input value={model} onChange={(ev) => onModel(ev.target.value)} className="mono" placeholder="Codex's default" spellCheck={false} aria-label="ChatGPT model" data-chatgpt-model />
+        )}
+      </Field>
+      <Field label="Effort" hint={(efforts.find((x) => x.value === effort)?.description || 'How hard it thinks on each turn. More is slower and uses more of the plan.')}>
+        <Select value={effort} aria-label="ChatGPT effort" data-chatgpt-effort onChange={(ev) => onEffort(ev.target.value)}>
+          <option value="">Default{chosen?.defaultEffort ? ` — ${word(chosen.defaultEffort)}` : ''}</option>
+          {efforts.map((x) => (
+            <option key={x.value} value={x.value}>
+              {word(x.value)}
+            </option>
+          ))}
+          {effort && !efforts.some((x) => x.value === effort) && <option value={effort}>{word(effort)} (not for this model)</option>}
+        </Select>
+      </Field>
+    </>
+  );
+}
+
 // ───────────────────────────── Hire ─────────────────────────────
 
 /**
@@ -276,7 +327,8 @@ function HireForm({ onDone, place, desk, self, first = 1, runtime, codexAccount 
         workingDir: projectId ? null : workingDir.trim() || null,
         autonomy: effectiveAutonomy,
         style,
-        ...(!codex ? { model: model.trim() || null, effort: effort || null } : {}),
+        model: model.trim() || null,
+        effort: effort || null,
         ...(!codex && claudeConfigDir.trim() ? { claudeConfigDir: claudeConfigDir.trim() } : {}),
         ...(codex && codexHome ? { codexHome } : {}),
         executionMode,
@@ -401,6 +453,7 @@ function HireForm({ onDone, place, desk, self, first = 1, runtime, codexAccount 
           {codex && hostId && (
             <div className="grid3" data-hire-chatgpt>
               <ChatGPTAccountField hostId={hostId} value={codexHome} onChange={setCodexHome} />
+              <ChatGPTModelFields model={model} effort={effort} onModel={setModel} onEffort={setEffort} host={host} />
             </div>
           )}
           {!codex && (
@@ -424,7 +477,7 @@ function HireForm({ onDone, place, desk, self, first = 1, runtime, codexAccount 
                 ))}
               </Select>
             </Field>
-            <RuntimeField value={executionMode} onChange={setExecutionMode} host={host} allowCodex={allowCodex} />
+            <RuntimeField value={executionMode} onChange={(v) => { if ((v === 'codex_managed') !== codex) { setModel(''); setEffort(''); } setExecutionMode(v); }} host={host} allowCodex={allowCodex} />
             <Field label="Standing instructions" hint="Added to the system prompt of every session they start." wide>
               <textarea value={instructions} onChange={(ev) => setInstructions(ev.target.value)} placeholder="Anything this employee should always keep in mind." />
             </Field>
@@ -788,8 +841,9 @@ function patchOf(e: Employee, d: Draft, projects: Record<string, Project>): Reco
   if (role || skills.join('\n') !== e.skills.join('\n')) p.skills = skills;
   if (d.style !== e.style) p.style = d.style;
   const codex = d.executionMode === 'codex_managed';
-  if (!codex && (d.model.trim() || null) !== e.model) p.model = d.model.trim() || null;
-  if (!codex && (d.effort || null) !== (e.effort ?? null)) p.effort = d.effort || null;
+  // (Switched between Claude and ChatGPT, the office starts them on the other's defaults unless chosen here.)
+  if ((d.model.trim() || null) !== e.model) p.model = d.model.trim() || null;
+  if ((d.effort || null) !== (e.effort ?? null)) p.effort = d.effort || null;
   if (d.instructions !== e.instructions) p.instructions = d.instructions;
   if (!codex && parseRules(d.allowedTools).join('\n') !== e.allowedTools.join('\n')) p.allowedTools = parseRules(d.allowedTools);
   if (!codex && parseRules(d.disallowedTools).join('\n') !== e.disallowedTools.join('\n')) p.disallowedTools = parseRules(d.disallowedTools);
@@ -992,6 +1046,11 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [archiving, setArchiving] = useState(false);
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setD((cur) => ({ ...cur, [key]: value }));
+  // Claude or ChatGPT: each has its own models and efforts — back on their own provider, theirs; on the other, its defaults.
+  const thinkWith = (chatgpt: boolean) => {
+    const own = (e.executionMode === 'codex_managed') === chatgpt;
+    setD((cur) => ({ ...cur, executionMode: chatgpt ? 'codex_managed' : e.executionMode !== 'codex_managed' ? e.executionMode : 'interactive_cli', model: own ? e.model ?? '' : '', effort: own ? e.effort ?? '' : '' }));
+  };
   const patch = patchOf(e, d, projectsById);
   const dirty = Object.keys(patch).length > 0;
   const codex = d.executionMode === 'codex_managed';
@@ -1132,10 +1191,10 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
         <div className="k-label">Thinks with</div>
         <div className="field field-wide">
           <div className="tk-seg" role="radiogroup" aria-label="Thinks with">
-            <button type="button" role="radio" aria-checked={!codex} className={!codex ? 'on' : ''} data-thinks-with="claude" onClick={() => set('executionMode', e.executionMode !== 'codex_managed' ? e.executionMode : 'interactive_cli')}>
+            <button type="button" role="radio" aria-checked={!codex} className={!codex ? 'on' : ''} data-thinks-with="claude" onClick={() => thinkWith(false)}>
               Claude
             </button>
-            <button type="button" role="radio" aria-checked={codex} className={codex ? 'on' : ''} data-thinks-with="chatgpt" disabled={!codex && !!chatgptNo} title={!codex ? (chatgptNo ?? undefined) : undefined} onClick={() => set('executionMode', 'codex_managed')}>
+            <button type="button" role="radio" aria-checked={codex} className={codex ? 'on' : ''} data-thinks-with="chatgpt" disabled={!codex && !!chatgptNo} title={!codex ? (chatgptNo ?? undefined) : undefined} onClick={() => thinkWith(true)}>
               ChatGPT
             </button>
           </div>
@@ -1167,6 +1226,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
           <div className="k-label">ChatGPT</div>
           <div className="grid3">
             <ChatGPTAccountField hostId={d.hostId} value={d.codexHome} onChange={(v) => set('codexHome', v)} />
+            <ChatGPTModelFields model={d.model} effort={d.effort} onModel={(v) => set('model', v)} onEffort={(v) => set('effort', v)} host={host} />
           </div>
         </div>
       )}
@@ -1571,7 +1631,7 @@ function SessionTab({ e }: { e: Employee }) {
             <div>
               <dt>Thinks with</dt>
               <dd>
-                {session.model ?? (codex ? 'Codex model set on the machine' : 'the default model')}
+                {session.model ?? (codex ? "Codex's default model" : 'the default model')}
                 {session.effort ? ` · ${session.effort} effort` : ''}
               </dd>
             </div>
@@ -2102,7 +2162,7 @@ function OverviewTab({ e, onTab }: { e: Employee; onTab: (tab: TabId) => void })
             <div>
               <dt>Thinks with</dt>
               <dd data-thinks-with>
-                {codex ? 'Codex · model set on the machine' : e.model ?? 'the default model'}
+                {codex ? `ChatGPT · ${e.model ?? "Codex's default model"}${e.effort ? ` · ${e.effort}` : ''}` : e.model ?? 'the default model'}
                 {!codex && e.effort ? ` · ${e.effort} effort` : ''}
                 {/* Their own model's limit is reached on their account: the office runs them on the next one until it lifts. */}
                 {!codex && live && session?.model && e.model && session.model !== e.model && <span className="k-warn"> · now on {session.model} (a limit of {e.model})</span>}

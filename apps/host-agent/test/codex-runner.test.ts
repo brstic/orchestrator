@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { codexConfig, errorLine, forbidden } from '../src/codex-runner.ts';
+import { codexConfig, errorLine, forbidden, imageOf } from '../src/codex-runner.ts';
 
 /** What a Codex worker is stopped for when it starts it anyway (`codex-runner.ts`, `forbidden`). */
 const scratch = '/tmp/orch-session/codex-scratch';
@@ -48,4 +48,28 @@ test('when Codex stops at once, its own reason is kept — without anything that
   assert.equal(errorLine('\x1b[31mError: ERR unknown configuration field `projects.*.x"` for -c/--config.\x1b[0m'), 'ERR unknown configuration field `projects.*.x"` for -c/--config.');
   assert.equal(errorLine('Error: bad token sk-abcdefghijklmnopqrstuvwxyz0123456789'), 'bad token …');
   assert.equal(errorLine('2026-12-16T16:15:45Z ERROR rmcp::transport::worker: worker quit'), null);
+});
+
+/** A picture Codex made (its `imageGeneration` item): taken from where Codex saved it, or from the item itself. */
+test('a picture Codex made is taken from its own folder or the item, and nothing else is', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-home-'));
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
+  const saved = path.join(home, 'generated_images', 't1', 'exec-1.png');
+  fs.mkdirSync(path.dirname(saved), { recursive: true });
+  fs.writeFileSync(saved, png);
+  assert.deepEqual(imageOf({ type: 'imageGeneration', status: 'completed', savedPath: saved, result: '' }, home), png);
+  // Not saved: the picture in the item.
+  assert.deepEqual(imageOf({ type: 'imageGeneration', status: 'completed', result: png.toString('base64') }, home), png);
+  // A path outside Codex's pictures is not read — not even to a picture.
+  const outside = path.join(home, 'elsewhere.png');
+  fs.writeFileSync(outside, png);
+  assert.equal(imageOf({ type: 'imageGeneration', status: 'completed', savedPath: outside, result: '' }, home), null);
+  assert.equal(imageOf({ type: 'imageGeneration', status: 'completed', savedPath: path.join(home, 'generated_images', '..', 'auth.json'), result: '' }, home), null);
+  // Not a picture, failed, or still being made: nothing.
+  assert.equal(imageOf({ type: 'imageGeneration', status: 'completed', result: Buffer.from('not a picture').toString('base64') }, home), null);
+  assert.equal(imageOf({ type: 'imageGeneration', status: 'failed', result: png.toString('base64') }, home), null);
+  assert.equal(imageOf({ type: 'imageGeneration', status: 'in_progress', result: '' }, home), null);
 });

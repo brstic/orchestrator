@@ -120,6 +120,49 @@ test('an employee is switched from Claude to ChatGPT and back in their profile: 
   assert.ok((await h.apiRaw('PATCH', `/employees/${driven.id}`, { executionMode: 'codex_managed' })).status >= 400);
 });
 
+test('a ChatGPT employee\'s model and effort: chosen from what the machine\'s Codex offers, and Codex is started with them', async () => {
+  // The machine says which models its Codex offers, with the efforts each takes (Codex's own `model/list`).
+  const models = await waitFor(async () => { const x = (await h.state()).hosts.find((y) => y.id === h.hostId)?.info?.codex?.models; return x?.length ? x : null; }, { label: 'the machine lists its Codex models', timeout: 30000 });
+  assert.deepEqual(models.map((m) => m.id), ['fake-pro', 'fake-mini']);
+  assert.deepEqual(models[0]!.efforts.map((x) => x.value), ['low', 'medium', 'high', 'xhigh', 'max', 'ultra']);
+  assert.equal(models[0]!.isDefault, true);
+  // A Claude employee on Opus, switched to ChatGPT: Claude's model does not go with them.
+  const e = await h.employee('Painter', 'reviewer', { workingDir: h.makeRepo('painter'), model: 'opus', effort: 'high' });
+  await h.api('PATCH', `/employees/${e.id}`, { executionMode: 'codex_managed' });
+  let now = (await h.state()).employees.find((x) => x.id === e.id)!;
+  assert.equal(now.model ?? null, null);
+  assert.equal(now.effort ?? null, null);
+  // Chosen: a model it lists and one of its efforts — Codex's own words, not only Claude's five.
+  await h.api('PATCH', `/employees/${e.id}`, { model: 'fake-mini', effort: 'ultra' });
+  now = (await h.state()).employees.find((x) => x.id === e.id)!;
+  assert.equal(now.model, 'fake-mini');
+  assert.equal(now.effort, 'ultra');
+  assert.ok((await h.apiRaw('PATCH', `/employees/${e.id}`, { effort: 'not one word' })).status >= 400);
+  await h.api('POST', `/employees/${e.id}/start`, {});
+  const s = await waitFor(async () => { const x = await h.session(e.id); return x?.status === 'running' && x.mode === 'codex_managed' && x.codexThreadId ? x : null; }, { label: 'they run with ChatGPT', timeout: 30000 });
+  // Codex was started with them (the fake Codex says what it was given).
+  const sent = await h.api('POST', `/employees/${e.id}/message`, { body: 'say your model' });
+  void sent;
+  const said = await waitFor(async () => (await h.api('GET', `/events?employeeId=${e.id}&limit=100`)).find((x: any) => x.type === 'agent.turn_finished' && /^model=/.test(x.data?.lastMessage ?? '')), { label: 'Codex says its model', timeout: 30000 });
+  assert.equal(said.data.lastMessage, 'model=fake-mini effort=ultra');
+  // A project manager may change it too, within what that Codex offers (`set_model`).
+  void s;
+  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const pm = await h.employee('Planner', 'pm', { workingDir: h.makeRepo('planner') });
+  const setModel = async (args: Record<string, unknown>) => {
+    const eng = h.server.engine;
+    const employee = eng.core.employees.require(pm.id);
+    const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'set_model', arguments: { employee: 'Painter', reason: 'The pictures need the stronger one.', ...args } } }, eng.mcp, { employee, session: { id: `none-${pm.id}`, employeeId: pm.id, hostId: employee.hostId } as any });
+    return { text: String(res.body.result?.content?.[0]?.text ?? ''), isError: res.body.result?.isError === true };
+  };
+  assert.match((await setModel({ model: 'opus' })).text, /not a model to choose: fake-pro, fake-mini/);
+  assert.match((await setModel({ model: 'fake-mini', effort: 'max' })).text, /not an effort: low, medium, high, ultra/);
+  const ok = await setModel({ model: 'fake-pro', effort: 'xhigh' });
+  assert.equal(ok.isError, false, ok.text);
+  now = (await h.state()).employees.find((x) => x.id === e.id)!;
+  assert.deepEqual([now.model, now.effort], ['fake-pro', 'xhigh']);
+});
+
 test('a colleague or a visitor cannot connect ChatGPT on the office\'s machines', () => {
   for (const role of ['colleague', 'visitor'] as const) {
     for (const [m, p] of [['POST', `/hosts/${h.hostId}/codex/login`], ['GET', `/hosts/${h.hostId}/codex/login`], ['DELETE', `/hosts/${h.hostId}/codex/login`], ['GET', `/hosts/${h.hostId}/codex/accounts`], ['DELETE', `/hosts/${h.hostId}/codex/accounts`], ['POST', `/hosts/${h.hostId}/codex/accounts/move`]] as const) {

@@ -1,7 +1,9 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline';
+import type { CodexModel } from '@orchestrator/contracts';
 
 /**
  * ChatGPT on this machine, through the Codex CLI (docs/CODEX.md, "Connecting ChatGPT from the office"): where the
@@ -97,4 +99,79 @@ export function installArgv(agentHome: string): string[] {
  */
 export function signInArgv(bin: string): string[] {
   return [bin, 'login', '--device-auth', '-c', 'cli_auth_credentials_store="file"'];
+}
+
+/** Codex's `model/list` answer, as the office keeps it: the models it shows, each with the efforts it takes. */
+export function parseCodexModels(result: unknown): CodexModel[] {
+  const data = (result as { data?: unknown })?.data;
+  if (!Array.isArray(data)) return [];
+  const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, max) : '');
+  const out: CodexModel[] = [];
+  for (const raw of data.slice(0, 60)) {
+    const m = (raw ?? {}) as Record<string, unknown>;
+    const id = text(m.model ?? m.id, 100);
+    // (Only a name the office would take for an employee's model: `cleanModel` on the server.)
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:\[\]@/-]{0,99}$/.test(id) || m.hidden === true) continue;
+    const efforts = (Array.isArray(m.supportedReasoningEfforts) ? m.supportedReasoningEfforts : [])
+      .map((x) => ({ value: text((x as Record<string, unknown>)?.reasoningEffort, 24).toLowerCase(), description: text((x as Record<string, unknown>)?.description, 160) }))
+      .filter((x) => /^[a-z][a-z0-9_-]{0,23}$/.test(x.value));
+    const def = text(m.defaultReasoningEffort, 24).toLowerCase();
+    out.push({ id, name: text(m.displayName, 80) || id, description: text(m.description, 200), efforts, defaultEffort: efforts.some((x) => x.value === def) ? def : null, isDefault: m.isDefault === true });
+  }
+  return out;
+}
+
+/**
+ * Which models this Codex offers to who is signed in, and the efforts each takes — asked of Codex itself
+ * (`codex app-server`, `model/list`), so the office offers only what works on that machine and plan. Asked in a
+ * folder of its own (`<agent home>/codex-models`) that shares the machine's login and nothing of its configuration.
+ * An empty list when Codex does not answer in time.
+ */
+export function listCodexModels(bin: string, agentHome: string, loginHome = codexHome(), timeoutMs = 20_000): Promise<CodexModel[]> {
+  return new Promise((resolve) => {
+    let child: ReturnType<typeof spawn>;
+    try {
+      const home = path.join(agentHome, 'codex-models');
+      fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+      const target = path.join(home, 'auth.json');
+      const source = path.join(loginHome, 'auth.json');
+      fs.rmSync(target, { force: true });
+      if (fs.existsSync(source)) fs.symlinkSync(source, target);
+      child = spawn(bin, ['app-server', '--listen', 'stdio://'], { cwd: home, env: { ...process.env, CODEX_HOME: home }, stdio: ['pipe', 'pipe', 'ignore'], shell: process.platform === 'win32' });
+    } catch {
+      resolve([]);
+      return;
+    }
+    let done = false;
+    const finish = (list: CodexModel[]) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        child.stdin?.end();
+        child.kill();
+      } catch {
+        /* gone */
+      }
+      resolve(list);
+    };
+    const timer = setTimeout(() => finish([]), timeoutMs);
+    child.on('error', () => finish([]));
+    child.on('close', () => finish([]));
+    const send = (m: object) => child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`);
+    readline.createInterface({ input: child.stdout! }).on('line', (line) => {
+      let m: { id?: unknown; result?: unknown; error?: unknown };
+      try {
+        m = JSON.parse(line);
+      } catch {
+        return;
+      }
+      if (m.id === 1) {
+        send({ method: 'initialized' });
+        send({ id: 2, method: 'model/list', params: {} });
+      } else if (m.id === 2) finish(m.error ? [] : parseCodexModels(m.result));
+    });
+    child.stdin?.on('error', () => finish([]));
+    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'orchestrator', title: 'Orchestrator', version: '0.1.0' }, capabilities: { experimentalApi: false } } });
+  });
 }

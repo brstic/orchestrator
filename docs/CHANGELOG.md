@@ -3,8 +3,10 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- ChatGPT employees make pictures: ask for one, and it is given to you at once — in your conversation with them, or on their task — with what Codex made of the request as its caption (`docs/CODEX.md`, "Pictures").
 - Fix: ChatGPT (Codex) employees did not start on a machine with Codex 0.178 — the version the office installs: Codex rejected a setting naming the worker's folder ("exited (1)"). The setting is given so every Codex reads it; when Codex stops at once, its own reason is now shown (`docs/CODEX.md`).
-- Only windows: a narrow window (a permission request, Talk, someone's detail) floats in the middle under the bar instead of standing at the right edge; nothing is docked at the right any more (`docs/UI-REDESIGN.md`).
+- A ChatGPT employee's model and effort are chosen in their profile (and on Hire) from what their machine's Codex offers, with Codex's own description; a project manager can change them too (`docs/CODEX.md`).
+- Small windows (a permission request, Talk, someone's detail) stay at the bottom right but are never taller than three quarters of the screen — a long request scrolls inside — so nothing stands at the right edge like a sidebar (`docs/UI-REDESIGN.md`).
 - Rent and website chats show how an answer goes, like Telegram: a website's visitor sees what the employee does, the clock and each kind of step (never files, commands or thoughts); the owner sees the whole of it — step, thought, tokens — under the conversation in Access → Rent.
 - An employee's Settings say plainly what they think with: Claude or ChatGPT, switched with one click; saving starts them again with the other.
 - Access no longer throws people out: every computer of a member keeps its own way in, a new link (now *Link for another computer*) takes nothing away, and *Sign out everywhere…* is the one act that ends it all. The menu is two columns without holes: Projects and You | Company (with Access) and Office.

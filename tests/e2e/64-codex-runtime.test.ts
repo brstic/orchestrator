@@ -164,3 +164,20 @@ test('a Codex worker writes and reads its folder through the workspace tools, an
   assert.equal(done.data.lastMessage, 'workspace ok');
   assert.equal(fs.readFileSync(path.join(folder, 'from-codex.txt'), 'utf8'), 'hello from codex\n');
 });
+
+test('a ChatGPT employee makes a picture: it reaches the boss in their conversation, shown as a picture', async () => {
+  const box = await h.addHost('codex-painter', { codexBin: fakeCodex });
+  const employee = await h.employee('Painter', 'designer', { executionMode: 'codex_managed', hostId: box.hostId, workingDir: box.root });
+  await h.api('POST', `/employees/${employee.id}/start`, {});
+  await started(employee);
+  await h.api('POST', `/employees/${employee.id}/message`, { body: 'make a picture of a red circle' });
+  const given = await waitFor(async () => (await h.api('GET', `/events?employeeId=${employee.id}&limit=100`)).find((e: any) => e.type === 'agent.file_given'), { label: 'the picture is given', timeout: 30000 });
+  assert.match(given.data.file.mime, /^image\/png$/);
+  assert.equal(given.data.file.name, 'picture-picture-1.png');
+  assert.equal(given.data.caption, 'A red circle on white.');
+  // While it was made, the office saw the step (the live card's "Makes a picture").
+  const events = await h.api('GET', `/events?employeeId=${employee.id}&limit=200`);
+  assert.ok(events.some((e: any) => /ImageGeneration/.test(JSON.stringify(e.data ?? {})) || /picture/i.test(e.summary)), JSON.stringify(events.map((e: any) => e.summary)));
+  // Nothing else goes that way: a picture somewhere else on the machine was refused (the fake Codex says so).
+  await waitFor(async () => (await h.api('GET', `/events?employeeId=${employee.id}&limit=100`)).find((e: any) => e.type === 'agent.turn_finished' && e.data.lastMessage === 'Here is the red circle.'), { label: 'another file was refused', timeout: 30000 });
+});

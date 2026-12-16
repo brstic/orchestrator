@@ -65,6 +65,20 @@ export interface CodexAccount {
   email: string | null;
   /** The ChatGPT plan the login is on (plus, pro, team…), as the token says. */
   plan: string | null;
+  /** The models this Codex offers, as its own `model/list` says (absent: an older agent, or Codex did not answer). */
+  models?: CodexModel[];
+}
+
+/** A model a machine's Codex offers, and the efforts it takes (`model/list` of `codex app-server`). */
+export interface CodexModel {
+  id: string;
+  name: string;
+  description: string;
+  /** The efforts this model takes, from least to most, each with Codex's own one-line description. */
+  efforts: Array<{ value: string; description: string }>;
+  defaultEffort: string | null;
+  /** Codex's own default model. */
+  isDefault: boolean;
 }
 
 /** Who is signed in to one ChatGPT account (a Codex home) of a machine. */
@@ -385,7 +399,8 @@ export interface Employee {
   /** The model their sessions run on: an alias Claude Code keeps current (`fable`, `opus`, `sonnet`, `haiku`) or a model's full name. Null: whatever the account's Claude Code uses by default. */
   model: string | null;
   /** How hard the model works on each turn (`claude --effort`). Null or absent: Claude Code's own default. */
-  effort?: EffortLevel | null;
+  /** For a ChatGPT (Codex) employee: one of the efforts its model takes on that machine (`CodexModel.efforts`). */
+  effort?: EffortLevel | (string & {}) | null;
   projectId: ID | null;
   /**
    * The Claude config folder (CLAUDE_CONFIG_DIR) their sessions use on their machine: a different folder is a

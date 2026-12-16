@@ -49,6 +49,48 @@ changed"); tasks and the office's history stay. *More settings* keeps only **How
 the reasons; in Electron on the development office the choice, the hint, the account field and the save line (the
 session there was mid-turn, so its restart was not watched in the window).
 
+## A ChatGPT employee's model and effort
+
+The owner (2026-12-16): "for ChatGPT, make it easy to change models, effort and so on". The ChatGPT part of an
+employee's **Settings** (and of **Hire** when ChatGPT is chosen) has **Model** and **Effort** beside the account. The
+lists are Codex's own: each machine's agent asks its Codex (`codex app-server`, `model/list`, in a folder of its own
+that shares the machine's login — `listCodexModels` in `apps/host-agent/src/codex-account.ts`) and reports the models
+with the efforts each takes and Codex's line about each (`HostInfo.codex.models`, `CodexModel`); it asks again when
+Codex or who is signed in changes, or after six hours. So only what that machine and plan can run is offered, and the
+efforts are Codex's words (low … max, ultra, persistent…), not Claude's five. *Default* is Codex's own choice (named).
+A model that no longer takes the chosen effort sends it back to the model's default. A machine with an older app lists
+nothing: a model's name can be typed.
+
+The choice wins over the machine's `codexModel` / `codexEffort` in the agent's config, which are now only the default
+for employees with none. Switching between Claude and ChatGPT drops the other's model and effort (Opus means nothing
+to Codex), unless the same change chooses some. A change restarts a running session ("your model or effort was
+changed"). A project manager can change them with `set_model` too, within what that machine's Codex offers.
+
+**Checked:** e2e 79 (the machine's list from a fake Codex's `model/list`; Claude's Opus dropped on the switch; a Codex
+effort `ultra` accepted, a malformed one refused; Codex started with `fake-mini` / `ultra`; `set_model` refuses a model
+or effort not offered and sets an offered one); the real Codex 0.178 listed through `listCodexModels`; in Electron the
+Settings tab with the list. Not checked: a real ChatGPT turn on a chosen model (it spends the owner's plan).
+
+## Pictures
+
+The owner (2026-12-16): "let me make pictures through ChatGPT". A ChatGPT employee has Codex's own image generation
+(`features.image_generation=true`; everything else stays off): ask them for a picture ("make a picture of …") in Talk,
+on Telegram or on a task. While it is made the live card says **Makes a picture**; when it is done the picture is
+**given to you at once** — on their task as evidence, otherwise in their conversation with you (shown as a picture,
+with Download), or to the Rent client they are answering — with Codex's own description of it as the caption.
+
+How: Codex saves each picture in the worker's home (`generated_images/<thread>/<id>.png`) and says so in its
+`imageGeneration` item. The runner takes it from there only (`imageOf`), copies it to the session's own `images`
+folder and calls the office's `attach_file` with that path (`giveImage`). Codex cannot attach files itself; the
+server lets a ChatGPT session's `attach_file` through only for a picture there, and the machine's agent gives a ChatGPT
+session nothing else (`SECURITY.md`, "Codex workers"). A picture uses the ChatGPT plan's image allowance; when that
+is used up Codex says so (`usageLimitExceeded`) and nothing is given.
+
+**Checked:** unit tests (`imageOf`: only its own folder, only a picture, only a finished one); e2e 64 (a fake Codex
+makes a picture → `agent.file_given` with an `image/png` and the caption; a picture elsewhere on the machine refused);
+a real picture made by the real Codex 0.178 on the owner's ChatGPT, read by `imageOf` (654 KB PNG). Not checked: the
+whole way with the real Codex inside the office (it is the same item, read the same way).
+
 ## Several ChatGPT accounts on a machine
 
 The owner's word (2026-12-16): "the same system as Claude, so it can have multiple accounts" — and AI Providers has two tabs, **ChatGPT** and **Claude** (the choice is remembered on that computer).

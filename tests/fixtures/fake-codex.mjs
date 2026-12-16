@@ -8,8 +8,24 @@ if (process.argv.includes('--version')) {
   console.log('codex-cli 0.136.0');
   process.exit(0);
 }
-assert.equal(process.argv[2], 'app-server');
+assert.equal(process.argv.find((a) => a === 'app-server'), 'app-server');
 const config = Object.fromEntries(process.argv.flatMap((arg, i, argv) => arg === '-c' ? [argv[i + 1].split(/=(.*)/s, 2)] : []));
+// What this Codex offers, as `model/list` answers (the machine's agent asks it with no settings at all).
+const EFFORTS = (list) => list.map((reasoningEffort) => ({ reasoningEffort, description: `${reasoningEffort} reasoning` }));
+const MODELS = { data: [
+  { id: 'fake-pro', model: 'fake-pro', displayName: 'Fake Pro', description: 'The capable one.', hidden: false, isDefault: true, defaultReasoningEffort: 'medium', supportedReasoningEfforts: EFFORTS(['low', 'medium', 'high', 'xhigh', 'max', 'ultra']) },
+  { id: 'fake-mini', model: 'fake-mini', displayName: 'Fake Mini', description: 'The fast one.', hidden: false, isDefault: false, defaultReasoningEffort: 'low', supportedReasoningEfforts: EFFORTS(['low', 'medium', 'high', 'ultra']) },
+  { id: 'fake-hidden', model: 'fake-hidden', displayName: 'Hidden', description: '', hidden: true, isDefault: false, defaultReasoningEffort: 'low', supportedReasoningEfforts: [] },
+] };
+if (!Object.keys(config).length) {
+  const lines = readline.createInterface({ input: process.stdin });
+  for await (const line of lines) {
+    const { id, method } = JSON.parse(line);
+    if (method === 'initialize') console.log(JSON.stringify({ jsonrpc: '2.0', id, result: {} }));
+    else if (method === 'model/list') console.log(JSON.stringify({ jsonrpc: '2.0', id, result: MODELS }));
+  }
+  process.exit(0);
+}
 // As the real Codex (0.178): a `-c` key is split at every dot, inside quotes too — a folder in a key stops it at once.
 for (const key of Object.keys(config)) {
   if (key.split('.').some((part) => (part.match(/"/g) ?? []).length % 2)) {
@@ -56,6 +72,7 @@ async function tool(name, args) {
   return (await response.json()).result;
 }
 
+let threadModel = 'fake-codex';
 for await (const line of input) {
   const { id, method, params } = JSON.parse(line);
   switch (method) {
@@ -66,7 +83,8 @@ for await (const line of input) {
     case 'thread/resume':
       assert.equal(params.approvalPolicy, 'never');
       assert.equal(params.sandbox, 'workspace-write');
-      reply(id, { thread: { id: params.threadId ?? randomUUID() }, approvalPolicy: 'never', cwd: params.cwd, sandbox: { type: 'workspaceWrite', networkAccess: false, writableRoots: [], excludeTmpdirEnvVar: true, excludeSlashTmp: true }, model: 'fake-codex' });
+      threadModel = params.model ?? 'fake-codex';
+      reply(id, { thread: { id: params.threadId ?? randomUUID() }, approvalPolicy: 'never', cwd: params.cwd, sandbox: { type: 'workspaceWrite', networkAccess: false, writableRoots: [], excludeTmpdirEnvVar: true, excludeSlashTmp: true }, model: threadModel });
       break;
     case 'turn/start': {
       const { threadId } = params;
@@ -79,6 +97,31 @@ for await (const line of input) {
       }
       reply(id, { turn });
       event('turn/started', { threadId, turn });
+      // A picture, as Codex makes one: saved in its home's `generated_images`, and in the item too.
+      if (prompt.includes('make a picture')) {
+        const { default: fs } = await import('node:fs');
+        const { default: path } = await import('node:path');
+        const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('IHDR fake picture')]);
+        const saved = path.join(process.env.CODEX_HOME, 'generated_images', threadId, 'exec-picture-1.png');
+        fs.mkdirSync(path.dirname(saved), { recursive: true });
+        fs.writeFileSync(saved, png);
+        const item = { type: 'imageGeneration', id: 'exec-picture-1', status: 'in_progress', revisedPrompt: null, result: '' };
+        event('item/started', { threadId, turnId, item });
+        event('item/completed', { threadId, turnId, item: { ...item, status: 'completed', revisedPrompt: 'A red circle on white.', result: png.toString('base64'), savedPath: saved } });
+        // The office's way through for pictures takes nothing else: a picture in another `images` folder is refused by the machine.
+        const elsewhere = path.join(path.dirname(process.env.CODEX_HOME), '..', 'images', 'other.png');
+        fs.mkdirSync(path.dirname(elsewhere), { recursive: true });
+        fs.writeFileSync(elsewhere, png);
+        const sneaked = await tool('attach_file', { path: elsewhere });
+        event('item/completed', { threadId, turnId, item: { type: 'agentMessage', text: sneaked.isError ? 'Here is the red circle.' : `took another file: ${JSON.stringify(sneaked)}` } });
+        event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
+        break;
+      }
+      if (prompt.includes('say your model')) {
+        event('item/completed', { threadId, turnId, item: { type: 'agentMessage', text: `model=${threadModel} effort=${JSON.parse(config.model_reasoning_effort ?? '"default"')}` } });
+        event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
+        break;
+      }
       if (prompt.includes('use the workspace')) {
         const { listed, results } = await workspace([
           ['write_file', { path: 'from-codex.txt', content: 'hello from codex\n' }],

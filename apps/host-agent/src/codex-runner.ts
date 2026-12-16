@@ -237,7 +237,10 @@ export function codexConfig(o: { scratch: string; specPath: string; effort: stri
     'sandbox_workspace_write.exclude_tmpdir_env_var=true', 'sandbox_workspace_write.exclude_slash_tmp=true', 'web_search="disabled"',
     'features.shell_tool=false', 'features.shell_snapshot=false', 'features.hooks=false',
     'features.plugins=false', 'features.apps=false', 'features.multi_agent=false',
-    'features.view_image=false', 'features.image_generation=false', 'features.in_app_browser=false',
+    'features.view_image=false',
+    // Pictures: ChatGPT's own image generation (the owner, 2026-12-16: "let me make pictures through ChatGPT"). What it
+    // makes is saved by Codex in its home; the runner gives each one to the office (`imageOf`, `giveImage`).
+    'features.image_generation=true', 'features.in_app_browser=false',
     'features.computer_use=false', 'features.browser_use=false', 'features.browser_use_external=false',
     'features.remote_plugin=false', 'features.code_mode=false', 'features.workspace_dependencies=false',
     'features.request_permissions_tool=false',
@@ -265,6 +268,42 @@ export function codexConfig(o: { scratch: string; specPath: string; effort: stri
     );
   }
   return config;
+}
+
+/**
+ * The picture an `imageGeneration` item made, or null: read from where Codex saved it — only inside its own
+ * `generated_images` folder of this worker's home, whatever the item says — or else from the item itself. Only a
+ * finished one, only a PNG, JPEG or WebP, at most 25 MB.
+ */
+export function imageOf(item: JsonObject, codexHome: string): Buffer | null {
+  if (item.type !== 'imageGeneration' || item.status !== 'completed') return null;
+  let bytes: Buffer | null = null;
+  const saved = string(item.savedPath);
+  if (saved) {
+    try {
+      const root = fs.realpathSync(path.join(codexHome, 'generated_images'));
+      const real = fs.realpathSync(saved);
+      if (real.startsWith(root + path.sep) && fs.statSync(real).isFile() && fs.statSync(real).size <= 25 * 1024 * 1024) bytes = fs.readFileSync(real);
+    } catch {
+      bytes = null;
+    }
+    if (!bytes) return null;
+  } else {
+    const data = string(item.result);
+    if (!data || data.length > 34 * 1024 * 1024) return null;
+    bytes = Buffer.from(data, 'base64');
+  }
+  const png = bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const webp = bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP';
+  return png || jpeg || webp ? bytes : null;
+}
+
+/** The file name a picture is given under: its kind's ending, from its first bytes. */
+function imageName(id: string, bytes: Buffer): string {
+  const ext = bytes[0] === 0x89 ? 'png' : bytes[0] === 0xff ? 'jpg' : 'webp';
+  // (Codex's ids are `exec-<uuid>`: `picture-<uuid>`, whole — at most 60 characters, as the server takes it.)
+  return `picture-${id.replace(/^exec-/, '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50) || 'made'}.${ext}`;
 }
 
 function workerHome(specPath: string, loginHome?: string): string {
@@ -323,6 +362,37 @@ export async function runCodex(specPath: string): Promise<void> {
   const hook = (event: string, data: JsonObject = {}) => callHost(spec, 'POST', '/hook', {
     hook_event_name: event, session_id: threadId, cwd: spec.cwd, permission_mode: 'read-only', orch_runtime: 'codex', ...data,
   }, 10_000);
+
+  /**
+   * A picture Codex made goes to the office the way an employee gives a file (`attach_file`): on their task as evidence,
+   * otherwise into their conversation with the boss (or the Rent client they are answering). Codex itself has no
+   * `attach_file` — it could name any file — so the runner gives exactly the picture, copied into the session's own
+   * `images` folder, which the machine's agent lets the office take (`getFile`).
+   */
+  async function giveImage(item: JsonObject): Promise<string> {
+    const bytes = imageOf(item, home);
+    if (!bytes) return '  the picture could not be read';
+    if (!spec.mcp) return '  a picture was made, but this session has no way to give it to the office';
+    try {
+      const dir = path.join(path.dirname(specPath), 'images');
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const file = path.join(dir, imageName(string(item.id), bytes));
+      fs.writeFileSync(file, bytes, { mode: 0o600 });
+      const caption = string(item.revisedPrompt).replace(/\s+/g, ' ').trim().slice(0, 300);
+      const res = await fetch(spec.mcp.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${spec.mcp.token}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'attach_file', arguments: { path: file, ...(caption ? { caption } : {}) } } }),
+        signal: AbortSignal.timeout(120_000),
+      });
+      const body = object(await res.json().catch(() => ({})));
+      const result = object(body.result);
+      const text = string(object((Array.isArray(result.content) ? result.content : [])[0]).text);
+      return result.isError || !res.ok ? `  the picture was not given: ${text || res.status}` : `  ${text || 'the picture was given'}`;
+    } catch (e) {
+      return `  the picture was not given: ${(e as Error).message}`;
+    }
+  }
 
   function stopWorker(): void {
     stopping = true;
@@ -458,6 +528,18 @@ export async function runCodex(specPath: string): Promise<void> {
       const said = item.summary.map((x) => (typeof x === 'string' ? x : string(object(x).text))).filter((x) => x.trim());
       if (said.length) turn.thought = said[said.length - 1]!.trim().slice(0, 400);
     }
+    // A picture: the office shows "makes a picture" while it is made, and gets the picture when it is done.
+    if ((method === 'item/started' || method === 'item/completed') && item.type === 'imageGeneration') {
+      const started = method === 'item/started';
+      if (started) say('  making a picture');
+      await hook(started ? 'PreToolUse' : item.status === 'completed' ? 'PostToolUse' : 'PostToolUseFailure', {
+        tool_name: 'ImageGeneration',
+        tool_use_id: item.id,
+        tool_input: { prompt: string(item.revisedPrompt).slice(0, 400) },
+        ...(started ? { orch_said: turn.reply, ...(turn.thought ? { orch_thought: turn.thought } : {}) } : {}),
+      });
+      if (!started) say(await giveImage(item));
+    }
     if (method === 'item/completed' && item.type === 'agentMessage') {
       const reply = string(item.text);
       if (reply) {
@@ -500,6 +582,7 @@ export async function runCodex(specPath: string): Promise<void> {
       approvalPolicy: 'never',
       sandbox: 'workspace-write',
       developerInstructions: `${spec.appendSystemPrompt}
+When you are asked for a picture, make it with your image generation tool: each picture you make is given to the person by the office at once (on your task as evidence, otherwise in your conversation with them), so do not try to save or attach it yourself — say in your reply what you made.
 The native Codex working directory is private scratch space. The employee’s selected workspace is ${spec.cwd}. Use the workspace MCP tools for the selected directory, including write_file when provided. Its file policy is enforced independently of the native sandbox.`,
     };
     let resumed = Boolean(spec.codexThreadId);

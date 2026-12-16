@@ -21,10 +21,11 @@ import type {
   RentFence,
   ContextPack,
   AccountProvider,
+  CodexModel,
 } from '@orchestrator/contracts';
 import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
 import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin } from '@orchestrator/contracts';
-import { codexAccountPath, codexAuth, hasNpm, installArgv, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
+import { codexAccountPath, codexAuth, hasNpm, installArgv, listCodexModels, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
   NESTED_SESSION_ENV,
   PaneStream,
@@ -945,8 +946,9 @@ export class HostAgent {
       codexBin: this.codexBin(),
       cwd: spec.cwd,
       displayName: spec.displayName,
-      model: this.cfg.codexModel?.trim() || spec.model,
-      effort: this.cfg.codexEffort?.trim() || null,
+      // The model and effort chosen for the employee in the office; the machine's own `codexModel` / `codexEffort` when none.
+      model: spec.model || this.cfg.codexModel?.trim() || null,
+      effort: spec.effort || this.cfg.codexEffort?.trim() || null,
       fileDeny: spec.permissions.deny,
       // The office's own files, as for every employee (`officeFiles`) — but the session's own folder too: it holds its tokens.
       officeRoots: [path.dirname(this.p.sessions), ...this.officeServers()],
@@ -1958,7 +1960,10 @@ export class HostAgent {
         return null;
       }
     };
-    const bases = [folder(p.cwd, true), folder(tracked?.cwd, false), folder(tracked?.repoRoot, false), tracked ? folder(path.join(this.p.sessions, tracked.sessionId, 'browser'), false) : null, folder(this.filesRoot(), false), folder(os.tmpdir(), false), folder('/tmp', false)].filter((x): x is string => !!x);
+    // A ChatGPT (Codex) session gives nothing but the pictures it made, which its runner puts into the session's own
+    // `images` folder (codex-runner.ts, `giveImage`): Codex has no file tools of its own on this machine.
+    const pictures = tracked ? folder(path.join(this.p.sessions, tracked.sessionId, 'images'), false) : null;
+    const bases = (tracked?.mode === 'codex_managed' ? [pictures] : [folder(p.cwd, true), folder(tracked?.cwd, false), folder(tracked?.repoRoot, false), tracked ? folder(path.join(this.p.sessions, tracked.sessionId, 'browser'), false) : null, pictures, folder(this.filesRoot(), false), folder(os.tmpdir(), false), folder('/tmp', false)]).filter((x): x is string => !!x);
     const base = bases.filter((r) => real.startsWith(r + path.sep)).sort((x, y) => y.length - x.length)[0];
     const where = [p.cwd ?? tracked?.cwd, 'the folder your browser saves to', 'a temporary folder'].filter(Boolean).join(', ');
     if (!base) {
@@ -2182,7 +2187,19 @@ export class HostAgent {
   private async codexStatus(): Promise<CodexAccount> {
     const bin = this.codexBin();
     const version = await codexVersion(bin);
-    return { installed: !!version, version, own: bin === ownCodexBin(this.p.home), canInstall: await hasNpm(), ...codexAuth() };
+    const auth = codexAuth();
+    return { installed: !!version, version, own: bin === ownCodexBin(this.p.home), canInstall: await hasNpm(), ...auth, ...(version ? { models: await this.codexModels(bin, version, auth.email) } : {}) };
+  }
+
+  /** The models Codex offers here (`listCodexModels`), asked again when Codex or who is signed in changes, or after six hours. */
+  private codexModelList: { key: string; at: number; list: CodexModel[] } | null = null;
+  private async codexModels(bin: string, version: string, email: string | null): Promise<CodexModel[]> {
+    const key = `${bin}\u0000${version}\u0000${email ?? ''}`;
+    const known = this.codexModelList;
+    if (known && known.key === key && Date.now() - known.at < 6 * 3600_000 && known.list.length) return known.list;
+    const list = await listCodexModels(bin, this.p.home);
+    this.codexModelList = { key, at: Date.now(), list: list.length ? list : known?.key === key ? known.list : [] };
+    return this.codexModelList.list;
   }
 
   /** Installing Codex, or signing in to it, from the office: one at a time, in a terminal of its own. */
