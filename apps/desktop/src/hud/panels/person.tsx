@@ -9,7 +9,6 @@ import { useEffect } from 'react';
 import { InBackground, act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { State } from './kit.tsx';
-import { PermissionSwitches } from './permissions.tsx';
 
 /**
  * One person of the team, at the side (docs/UI-REDESIGN.md, flow E): how they are, what they are on, what waits for
@@ -142,8 +141,6 @@ function PersonPanel({ arg, onClose }: { arg: string | null; onClose: () => void
             </>
           )}
         </dl>
-
-        <PermissionSwitches employeeId={e.id} name={e.name} />
 
         {/* Small buttons, as before — as plain words nobody could tell they were to be clicked (the owner, 2026-12-16). */}
         <div className="row row-wrap ps-links">

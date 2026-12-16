@@ -1,4 +1,5 @@
 import { DeskPicker, WherePicker, useHirePlaces, type HirePlace } from './hire-where.tsx';
+import { PermissionSwitches } from './permissions.tsx';
 import { BulkHire } from './bulk-hire.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, Appearance, AutonomyLevel, CommunicationStyle, DeliveryStatus, Employee, ExecutionMode, Host, OrchestratorEvent, Project, XpEntry } from '@orchestrator/contracts';
@@ -1119,6 +1120,8 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
         <div className="k-label">How much they may do without asking</div>
         <AutonomyPicker name={`autonomy-${e.id}`} value={d.autonomy} onChange={(v) => set('autonomy', v)} />
       </div>}
+      {/* What the owner lets them do in their place: switches that act at once and stay on (not part of Save). */}
+      <PermissionSwitches employeeId={e.id} name={e.name} />
       {/* What is rarely changed stays folded away, unless something in it is set. */}
       <details className="pc-more k-more" open={more} onToggle={(ev) => setMore((ev.currentTarget as HTMLDetailsElement).open)}>
         <summary>More settings: what they know, instructions, tools</summary>

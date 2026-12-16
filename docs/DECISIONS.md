@@ -1637,7 +1637,7 @@ phone it still takes the screen under the bar.
 ## Releasing and approving for the boss are switches that stay on (2026-12-16)
 *Let release* (an hour) and *Approve for me* (four hours) were buttons in an employee's Talk. The owner: "move them to
 the profile or settings, make them a toggle — once I switch it on it is always on, not an hour; while it is on they may
-do it". They are now switches under Permissions in the employee's window, owners only: on is `until` = `ALWAYS`
+do it". They are now switches under Permissions in the employee's profile, tab Settings — not on the small window ("in settings / profile, not right there on the small window") — owners only: on is `until` = `ALWAYS`
 (`9999-12-31T23:59:59.000Z`) until an owner switches it off; a release reported on a standing pass does not close it,
 and a few hours given meanwhile on a question do not shorten it. Who may decide is unchanged — the owner chooses the
 employee, as before; only how long it holds changed, on the owner's own word. Everything done on them stays on the

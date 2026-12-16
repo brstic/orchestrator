@@ -188,7 +188,7 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   `manager-approves.test.ts` (two tests, failed before).
 - **An owner can let an employee approve in their place** (`TaskManager.standIn`; the owner, 2026-11-30: "approve for
   me whatever is needed on the board" was refused — after a colleague's review only the boss could). Given by an owner's
-  click: the switch *Approves on the board for you* in the employee's window (on until switched off — `POST /api/employees/:id/stand-in` with `always: true`, owners only; until 2026-12-16 *Approve for me* in Talk, for 4 hours), or the
+  click: the switch *Approves on the board for you* in the employee's profile, tab Settings (on until switched off — `POST /api/employees/:id/stand-in` with `always: true`, owners only; until 2026-12-16 *Approve for me* in Talk, for 4 hours), or the
   choice the employee marked `stand_in: true` on an `ask_boss` question (it says on it what it does). For 4 hours the
   employee's verdicts are the boss's at any step — releases included, opened as an owner's approval would — and the
   history says "in the boss's place, as the boss asked"; never on work it did or helped with. A refusal for want of

@@ -47,8 +47,9 @@ function PermissionSwitch({ title, note, path, read, onWords, offWords, data }: 
 }
 
 /**
- * What an owner lets this employee do in their place, as switches in the employee's window — moved out of Talk, where
- * they were buttons for an hour and for four hours (the owner, 2026-12-16). Everything done on them is on the record as
+ * What an owner lets this employee do in their place, as switches in their profile's Settings tab — moved out of Talk, where
+ * they were buttons for an hour and for four hours, and kept off the small window (the owner, 2026-12-16: "in settings /
+ * profile, not right there on the small window"). Everything done on them is on the record as
  * theirs. Owners only (the office refuses anybody else: `access.ts`).
  */
 export function PermissionSwitches({ employeeId, name }: { employeeId: string; name: string }) {
