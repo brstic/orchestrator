@@ -164,6 +164,8 @@ export class Connection {
       this.ws = null;
       if (ev.code === 4003) return this.setState('unauthorized');
       this.setState('offline');
+      // 4009: an owner changed this person's role — straight back in, as the new role (then the usual retries).
+      if (ev.code === 4009 && !this.closedByUs) return this.connect();
       if (!this.closedByUs) this.schedule();
     };
     ws.onerror = () => undefined;

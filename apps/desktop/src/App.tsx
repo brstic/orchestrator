@@ -19,7 +19,7 @@ import { PanelHost } from './hud/panels/index.tsx';
 import './hud/panels/all.ts';
 // The workspace look (docs/UI-REDESIGN.md): after every other stylesheet, so its tokens and the bar win.
 import './redesign.css';
-import { useTheme } from './lib/theme.ts';
+import { useSideWidth, useTheme } from './lib/theme.ts';
 import { useMemorialViews } from './lib/memorials.ts';
 
 function typing(e: KeyboardEvent): boolean {
@@ -182,6 +182,7 @@ export function App() {
   // On battery, or while the computer runs warm, the office is drawn at the saving pace (Settings → Graphics, “Power”).
   usePowerSaving(prefs.power);
   useTheme(prefs.theme);
+  useSideWidth();
   // Behind a window of the app's own (Tasks, a terminal at a desk) the office is drawn at the resting pace.
   useCoveredOffice(`${s.panel}:${s.cameraMode}`);
   const [saying, setSaying] = useState(false);

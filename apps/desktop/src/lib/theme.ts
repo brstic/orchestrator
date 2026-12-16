@@ -24,3 +24,22 @@ export function useTheme(choice: ThemeChoice): void {
     return () => media?.removeEventListener('change', apply);
   }, [choice]);
 }
+
+/** The side panel's width dragged on this computer (`orch.sideWidth`, kept by the panel's edge), within 360–520. */
+export function sideWidthFrom(stored: string | null): string | null {
+  const n = stored ? Number.parseFloat(stored) : Number.NaN;
+  if (!Number.isFinite(n)) return null;
+  return `${Math.round(Math.min(520, Math.max(360, n)))}px`;
+}
+
+/** Once, as the page starts: the width the person gave the side panel last time. */
+export function useSideWidth(): void {
+  useEffect(() => {
+    try {
+      const w = sideWidthFrom(localStorage.getItem('orch.sideWidth'));
+      if (w) document.documentElement.style.setProperty('--side-w', w);
+    } catch {
+      /* nothing kept: the default */
+    }
+  }, []);
+}

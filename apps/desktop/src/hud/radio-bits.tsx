@@ -25,7 +25,7 @@ export function RadioPillButtons() {
       </button>
       {may(me, 'work', null) && (
         <button className="pill" onClick={() => void stopHiFi().catch((e) => useOffice.getState().toast((e as Error).message, 'error'))} title="Stop the hi-fi for everyone in the office" aria-label="Stop the hi-fi for everyone">
-          <Glyph name="stop" size={12} />
+          <Glyph name="stop" size={12} /> Stop for all
         </button>
       )}
     </>

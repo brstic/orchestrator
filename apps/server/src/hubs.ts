@@ -515,15 +515,23 @@ export class ClientHub {
    * Close a window whose right to be here has ended. A polite close waits for the other side to agree (up to half a
    * minute); until then nothing more is taken from it, and after two seconds the connection is cut.
    */
-  private shut(c: ClientConn, reason: string): void {
+  private shut(c: ClientConn, reason: string, code = 4003): void {
     c.dropped = true;
-    c.ws.close(4003, reason);
+    c.ws.close(code, reason);
     setTimeout(() => c.ws.terminate(), 2000).unref?.();
   }
 
   /** Close every window of a guest whose access was revoked. */
   dropGuest(guestId: string): void {
     for (const c of this.clients.values()) if (c.who.id === guestId) this.shut(c, 'access revoked');
+  }
+
+  /**
+   * A guest's role changed: their windows are closed with "come back" (4009), and each comes straight back in as
+   * the new role — with what that role is sent, and nothing it is not (docs/UI-REDESIGN.md, S10).
+   */
+  rejoinGuest(guestId: string): void {
+    for (const c of this.clients.values()) if (c.who.id === guestId) this.shut(c, 'role changed', 4009);
   }
 
   /** Who is at the door: told to those who may let someone in (owners and colleagues), now and when they walk in. */

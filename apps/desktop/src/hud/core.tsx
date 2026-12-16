@@ -226,17 +226,23 @@ function BarState() {
               <i />
             </span>
           </button>
-          <span>{s.radio.status === 'loading' ? 'Tuning in…' : s.radio.status === 'error' ? 'Radio: cannot play' : (s.radio.nowPlaying ?? s.radio.name)}</span>
+          {/* What plays is everyone's (S13): said in words, not only in the tooltip. */}
+          <span className="truncate">
+            <span className="bar-scope">For everyone · </span>
+            {s.radio.status === 'loading' ? 'Tuning in…' : s.radio.status === 'error' ? 'cannot play on this computer' : (s.radio.nowPlaying ?? s.radio.name)}
+          </span>
           <RadioPillButtons />
         </span>
       )}
       {s.tv.on && s.panel !== 'tv' && (
-        <span className="bar-state" data-top="tv" title={s.tv.page ? `On the TV for everyone: ${s.tv.page.title} — ${s.tv.page.url}` : 'The TV is on'}>
+        <span className="bar-state" data-top="tv" title={s.tv.page ? `On your TV, on this computer only: ${s.tv.page.title} — ${s.tv.page.url}` : 'The TV is on, on this computer only'}>
           <button onClick={() => s.openPanel('tv', null, 'root')} aria-label="Open the TV">
             <Glyph name="monitor" size={14} />
           </button>
-          <span>TV · {s.tv.page?.title || 'on'}</span>
-          <button onClick={() => s.tvOff()} title="Turn the TV off" aria-label="Turn the TV off">
+          <span className="truncate">
+            <span className="bar-scope">On this computer · </span>TV · {s.tv.page?.title || 'on'}
+          </span>
+          <button onClick={() => s.tvOff()} title="Turn the TV off (it is on this computer only)" aria-label="Turn the TV off">
             <Glyph name="stop" size={12} />
           </button>
         </span>
@@ -273,6 +279,9 @@ function OfficeMenu({ onDone, view }: { onDone: () => void; view: 'office' | 'ta
       : []),
     ...MODES.map((m) => ({ id: `camera-${m.id}`, label: m.id === 'command' ? 'Office from above' : `Camera: ${m.label}`, sub: m.hint, also: `camera view ${m.label}`, run: () => (s.openPanel(null), s.setCameraMode(m.id)) })),
     { id: 'chat', label: 'Office chat', sub: 'Say something to everyone here (Enter)', also: 'chat say talk message people', run: () => window.dispatchEvent(new Event('orch:chat')) },
+    // The game's ways stay findable (docs/UI-REDESIGN.md, "First remove the excess"): the city past the terrace's edge.
+    { id: 'city', label: 'Go out to the city', sub: 'Over the terrace with a parachute; back through the door', also: 'city outside parachute walk town', run: () => (s.openPanel(null), s.goOutside()) },
+    { id: 'gestures', label: 'Gestures', sub: `Hold ${(usePrefs.getState().prefs.keybindings.emotes ?? 'KeyB').replace(/^Key/, '')} in the office: wave, dance, clap…`, also: 'emote wave dance clap gesture', run: () => s.openPanel('help', null, 'root') },
     { id: 'theme-system', label: 'Appearance: Match the system', also: 'theme auto', run: () => setPrefs({ theme: 'system' }) },
     { id: 'theme-light', label: 'Appearance: Light', also: 'theme', run: () => setPrefs({ theme: 'light' }) },
     { id: 'theme-dark', label: 'Appearance: Dark', also: 'theme', run: () => setPrefs({ theme: 'dark' }) },

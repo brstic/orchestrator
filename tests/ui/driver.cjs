@@ -1769,7 +1769,7 @@ async function scenario() {
     const other = original === 'low' ? 'medium' : 'low';
     const title = (q) => q[0].toUpperCase() + q.slice(1);
     const radio = (q) => `[...window.__t.scope().querySelectorAll('label.pc-choice')].find((l) => l.textContent.trim().startsWith(${JSON.stringify(title(q))})).querySelector('input')`;
-    if (!(await js(`/kept on this computer/.test(window.__t.scope().textContent) && [...window.__t.scope().querySelectorAll('nav .section-title')].map((e) => e.textContent).join('|') === 'This computer|The office'`))) throw new Error('Settings does not show the two groups "This computer" and "The office"');
+    if (!(await js(`/kept on this computer/.test(window.__t.scope().textContent) && [...window.__t.scope().querySelectorAll('nav .section-title')].map((e) => e.textContent).join('|') === 'This computer|Everyone in this office'`))) throw new Error('Settings does not show the two groups "This computer" and "Everyone in this office"');
     await click(radio(other), title(other));
     await waitFor(`${mine} === ${JSON.stringify(other)} && ${kept} === ${JSON.stringify(other)} && (${radio(other)}).checked`, 8000);
     // Long enough for the office to have answered, had anything been sent to it.
@@ -2476,7 +2476,7 @@ async function scenario() {
     if (!spot) throw new Error('the office has no hi-fi to walk up to');
     await js(`window.__orchPlayer.goto = { x: ${spot.x}, z: ${spot.z}, rot: ${-Math.PI / 2} }; true`); // facing the west wall, where it stands
     await waitFor(`(() => { const n = window.__t.store().nearby; return !!n && n.kind === 'hifi'; })()`, 8000);
-    await waitFor(`[...document.querySelectorAll('.prompt, .glass')].some((e) => /HI-FI/.test(e.textContent))`, 4000);
+    await waitFor(`[...document.querySelectorAll('.prompt, .glass')].some((e) => /hi-fi/i.test(e.textContent))`, 4000);
     await sleep(900);
     await shot('hifi-3d');
     await key('Space', ' ');
@@ -2844,7 +2844,7 @@ async function scenario() {
     await shot('hifi-playing');
     await clickText('✕');
     await waitFor(`!document.querySelector('.win')`, 5000);
-    await waitFor(`!!document.querySelector('.radio-mini') && document.querySelector('.radio-mini').textContent.includes(${JSON.stringify(ctx.radioTitle)})`, 5000);
+    await waitFor(`!!document.querySelector('[data-top=radio]') && document.querySelector('[data-top=radio]').textContent.includes(${JSON.stringify(ctx.radioTitle)})`, 5000);
     // Next to the hi-fi it is as loud as my volume; at the far end of the office it is quiet, not silent.
     const was = await js(`({ x: window.__orchPlayer.x, z: window.__orchPlayer.z, rot: window.__orchPlayer.rot })`);
     const spots = await js(`window.__orchPlayer.spots || []`);
@@ -2858,13 +2858,13 @@ async function scenario() {
     const heard = await js(`window.__orchRadio()`);
     if (!(heard.volume > 0.05) || heard.paused) throw new Error(`far from the hi-fi the music is gone: ${JSON.stringify(heard)}`);
     // Mute is for this computer only: the office's hi-fi stays on, this window stops playing its copy.
-    await click(`document.querySelector('.radio-mini button[aria-label="Mute the hi-fi on this computer"]')`, 'Mute in the top bar');
-    await waitFor(`window.__orchPrefs.getState().prefs.radioMuted === true && window.__orchRadio().loaded === null && !!window.__t.store().hifi && !!document.querySelector('.radio-mini')`, 5000);
-    await click(`document.querySelector('.radio-mini button[aria-label="Unmute the hi-fi on this computer"]')`, 'Unmute in the top bar');
+    await click(`document.querySelector('[data-top=radio] button[aria-label="Mute the hi-fi on this computer"]')`, 'Mute in the top bar');
+    await waitFor(`window.__orchPrefs.getState().prefs.radioMuted === true && window.__orchRadio().loaded === null && !!window.__t.store().hifi && !!document.querySelector('[data-top=radio]')`, 5000);
+    await click(`document.querySelector('[data-top=radio] button[aria-label="Unmute the hi-fi on this computer"]')`, 'Unmute in the top bar');
     await waitFor(`window.__orchPrefs.getState().prefs.radioMuted === false && window.__t.store().radio.status === 'playing'`, 15000);
     // The stop button says what it does, and does it for the office.
-    await click(`document.querySelector('.radio-mini button[aria-label="Stop the hi-fi for everyone"]')`, 'the stop button in the top bar');
-    await waitFor(`!window.__t.store().hifi && window.__t.store().radio.status === 'idle' && !document.querySelector('.radio-mini') && window.__orchRadio().loaded === null`, 5000);
+    await click(`document.querySelector('[data-top=radio] button[aria-label="Stop the hi-fi for everyone"]')`, 'the stop button in the top bar');
+    await waitFor(`!window.__t.store().hifi && window.__t.store().radio.status === 'idle' && !document.querySelector('[data-top=radio]') && window.__orchRadio().loaded === null`, 5000);
     await js(`window.__orchPlayer.goto = { x: ${was.x}, z: ${was.z}, rot: ${was.rot} }; true`);
     return `stations before: ${builtIn}; "${ctx.radioName}" played "${ctx.radioTitle}" for the office; my volume ${mine} (the office's stays ${officeVolume}); at the ${far.kind} spot ${Math.hypot(far.x - hifi.x, far.z - hifi.z).toFixed(0)} m away it was heard at ${(heard.loudness * 100).toFixed(0)}%`;
   });

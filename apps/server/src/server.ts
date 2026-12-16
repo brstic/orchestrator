@@ -779,7 +779,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     api.patch('/guests/:id', async (req) => {
       const guest = guests.update(param(req, 'id'), { role: body(req).role });
-      clients.dropGuest(guest.id); // they come back in with the new role
+      clients.rejoinGuest(guest.id); // they come back in with the new role
       if (guest.role === 'visitor') dropHostsOf(guest.id);
       return guest;
     });

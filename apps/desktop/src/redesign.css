@@ -999,3 +999,19 @@
 :root.r-ui .badge-accent {
   color: var(--r-link);
 }
+/* A section whose change reaches everyone in the office says so above it (docs/UI-REDESIGN.md, flow F). */
+.pc-info.pc-info-shared {
+  border-left: 3px solid var(--r-attn);
+}
+:root.r-ui .pc-choice-on {
+  background: var(--r-selected);
+  border-color: var(--r-link);
+}
+/* A split window (Settings, Context…) as a view of its own fills the height under its head. */
+.side .win-kit .pc-fixed {
+  flex: 1;
+  height: auto;
+}
+.bar-scope {
+  color: var(--r-text-2);
+}

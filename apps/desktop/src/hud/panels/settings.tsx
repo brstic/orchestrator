@@ -18,10 +18,11 @@ import { Select } from '../select.tsx';
 import { Glyph, type GlyphName } from '../glyph.tsx';
 import { Hint } from './kit.tsx';
 
-type SectionId = 'company' | 'surroundings' | 'graphics' | 'controls' | 'sound' | 'account' | 'improve' | 'workers' | 'audit';
+type SectionId = 'company' | 'surroundings' | 'appearance' | 'graphics' | 'controls' | 'sound' | 'account' | 'improve' | 'workers' | 'audit';
 
 /** 'mine': kept on this computer, for whoever sits at it. 'office': the office's own settings, which its owners change. */
 const SECTIONS: Array<{ id: SectionId; icon: GlyphName; label: string; group: 'mine' | 'office'; ownerOnly?: boolean; memberOnly?: boolean }> = [
+  { id: 'appearance', icon: 'eye', label: 'Appearance', group: 'mine' },
   { id: 'graphics', icon: 'monitor', label: 'Graphics', group: 'mine' },
   { id: 'controls', icon: 'keyboard', label: 'Controls', group: 'mine' },
   { id: 'sound', icon: 'sound', label: 'Sound', group: 'mine' },
@@ -35,9 +36,10 @@ const SECTIONS: Array<{ id: SectionId; icon: GlyphName; label: string; group: 'm
   // The audit log is read from the office on request, and only owners may read it.
   { id: 'audit', icon: 'list', label: 'Audit log', group: 'office', ownerOnly: true },
 ];
+// Grouped by whom a change reaches (docs/UI-REDESIGN.md, flow F): yours on this computer, or everyone in this office.
 const GROUPS: Array<{ id: 'mine' | 'office'; label: string }> = [
   { id: 'mine', label: 'This computer' },
-  { id: 'office', label: 'The office' },
+  { id: 'office', label: 'Everyone in this office' },
 ];
 
 type SettingsPatch = Partial<Omit<OwnerSettings, 'selfImprovement'>> & { selfImprovement?: Partial<SelfImprovementSettings> };
@@ -187,6 +189,25 @@ function SurroundingsSection({ settings }: { settings: OwnerSettings }) {
         ))}
       </div>
       <div className="small faint">How much of a place is drawn follows each computer’s own graphics quality (Graphics, under “This computer”): on Low there are fewer trees, cars and flakes.</div>
+    </div>
+  );
+}
+
+/** Light or dark windows (the 3D office is drawn the same in both): seen at once, so nothing is said about it. */
+function AppearanceSection() {
+  const theme = usePrefs((p) => p.prefs.theme);
+  const pick = (t: 'system' | 'light' | 'dark') => setPrefs({ theme: t });
+  return (
+    <div className="col" style={{ gap: 8, maxWidth: 560 }} role="radiogroup" aria-label="Appearance" data-settings-section="appearance">
+      <Choice name="theme" value="system" current={theme} onPick={pick} title="Match the system">
+        Light or dark as this computer is set, and changing with it.
+      </Choice>
+      <Choice name="theme" value="light" current={theme} onPick={pick} title="Light">
+        Light windows and menus.
+      </Choice>
+      <Choice name="theme" value="dark" current={theme} onPick={pick} title="Dark">
+        Dark windows and menus.
+      </Choice>
     </div>
   );
 }
@@ -894,7 +915,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
           {GROUPS.map((g) => (
             <div key={g.id} className="pc-navgroup" role="group" aria-label={g.label}>
               <div className="section-title">{g.label}</div>
-              <div className="small faint pc-navhint">{g.id === 'mine' ? 'Yours, saved on this computer.' : owner ? 'The same for everyone in it.' : 'Changed by its owners.'}</div>
+              <div className="small faint pc-navhint">{g.id === 'mine' ? 'Yours, saved on this computer.' : owner ? 'A change reaches everyone, at once.' : 'Changed by its owners.'}</div>
               {sections
                 .filter((s) => s.group === g.id)
                 .map((s) => (
@@ -911,11 +932,17 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
             <div className="pc-info" style={{ marginBottom: 12 }} data-settings-scope="mine">
               Yours alone, kept on this computer, and the same in every office you open from here.</div>
           )}
+          {current.group === 'office' && !readOnly && section !== 'audit' && (
+            <div className="pc-info pc-info-shared" style={{ marginBottom: 12 }} data-settings-scope="office">
+              <b>Everyone in this office</b> — what you change here changes for everyone in it, at once.
+            </div>
+          )}
           {readOnly && (
             <div className="pc-info" style={{ marginBottom: 12 }} data-settings-scope="office-readonly">
               These settings belong to the office and only its owners can change them — you are here as a {role}, so they are shown as they are.
             </div>
           )}
+          {section === 'appearance' && <AppearanceSection />}
           {section === 'graphics' && <GraphicsSection />}
           {section === 'controls' && <ControlsSection capturing={capturing} setCapturing={setCapturing} />}
           {section === 'sound' && <SoundSection />}

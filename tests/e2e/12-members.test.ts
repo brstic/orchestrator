@@ -634,7 +634,16 @@ test('revoking ends a member’s session and their computer’s place in the off
   const mcp = JSON.parse(fs.readFileSync(mcpFile, 'utf8')).mcpServers.orchestrator as { headers: { Authorization: string } };
   const tools = () => fetch(`${doorUrl}/mcp`, { method: 'POST', headers: { authorization: mcp.headers.Authorization, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }).then((r) => r.status);
   if ((await h.session(lola))?.status === 'running') assert.equal(await tools(), 200);
+  // His office window open while his role changes: it is closed with "come back" (4009), not "access revoked" (4003),
+  // and coming back he is the new role (docs/UI-REDESIGN.md, S10).
+  const open = join(fresh.t);
+  await open.until('ready');
   await h.api('PATCH', `/guests/${guestIds.Jovan}`, { role: 'visitor' });
+  await waitFor(async () => open.closed() !== null, { label: 'the open window is closed on a role change' });
+  assert.equal(open.closed(), 4009, 'closed to come back with the new role, not as revoked');
+  const back = join(fresh.t);
+  assert.equal((await back.until('ready')).me?.role, 'visitor');
+  back.ws.close();
   assert.equal((await door(fresh.t, 'POST', `/api/employees/${alex}/message`, { body: 'x' })).status, 403);
   assert.equal((await h.state()).hosts.find((x) => x.id === jovanHost.hostId)!.status, 'revoked', 'his computer can no longer connect');
   assert.equal(await tools(), 401, 'and a token copied from a session on it no longer opens the office\'s tools');

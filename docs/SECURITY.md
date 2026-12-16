@@ -11,7 +11,7 @@ Orchestrator drives tools that edit files and run commands. These are the bounda
 | Worker (a Claude Code session) | MCP bearer token — per launch, revoked when the session is relaunched | call the Orchestrator MCP tools **as its own employee**. Identity comes from the token, never from tool arguments |
 | Hook process | per-session hook token over a 0600 unix socket | post hook events for its own session |
 
-Unauthenticated requests get `401`; a client WebSocket without the owner token is closed (`4003`); an agent with an unknown or revoked credential is rejected.
+Unauthenticated requests get `401`; a client WebSocket without the owner token is closed (`4003`; a member whose role changed is closed with `4009` and comes back in as the new role, through the same check); an agent with an unknown or revoked credential is rejected.
 
 **Enrollment** is explicit: a one-time token (expiring, single-use, hashed at rest) is created by the owner and traded for a host credential. **Revocation** is immediate: the credential is invalidated and the connection is cut; the host's tmux sessions are untouched.
 

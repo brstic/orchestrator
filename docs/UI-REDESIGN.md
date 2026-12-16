@@ -10,7 +10,7 @@ This page is the rule the office's chrome follows now and the record of the plan
 | --- | --- | --- |
 | A "Menu" tile button at the top left (company name), a camera button beside it | **One bar, 48 px**, across the top: the office's name with a small chevron opens **the menu** | The camera: the menu's box ("camera", "first person", "office from above"), and **C** as before |
 | A row of pills at the top right: "N here", "x/y working", Inbox, Command | **Office · Tasks · Team** in the middle; **Inbox** (a number only when something waits for a decision) and one blue button, **New task** — **Hire employee** while the office has nobody | "x/y working": Team. Command (G): the menu's box ("tell the office"), and G as before. "N here" stays at the left of the bar while someone else is in (it is sharing with others) |
-| Hi-fi and TV in their own bar | Quiet marks at the left of the bar while they play — they play for everyone | Click: the Hi-fi / the TV; stop and mute stay on the mark |
+| Hi-fi and TV in their own bar | Quiet marks at the left of the bar while they play, each saying whose it is: **For everyone · ** the station (the hi-fi plays for the whole office; **Stop for all**), **On this computer · TV** (the TV is this computer's own) | Click: the Hi-fi / the TV; stop and mute stay on the mark |
 | The menu: tiles of every window in seven rows, a line about the pointed one | **Six groups** — Projects, Company, Access, Office, Settings, Help — as plain rows; a box that finds **windows, commands, people, projects and tasks** this person may open | Every old name and its other words still find the window (`ALSO` in `lib/menu.ts`: "quest board", "command center", "kanban", "secrets"…). Tasks and Team: the bar (and the menu on a narrow window) |
 | Windows as modals over a dimmed office, one at a time | **One side panel** at the right (400 px; 360–520 by dragging its left edge; 360 under 1280 px; the whole width under 768): the office stays in view and usable. A wide window (the board, Team, a person's whole record, Settings) is **a view of its own**, the whole width under the bar | — |
 | No way back: a window opened from another replaced it | **Back**: opening something from inside a panel puts it on top; Back (or Escape) returns to the same list with its filter and scroll (what is under stays mounted, unseen). The bar, the menu and the window keys start over | — |
@@ -73,8 +73,8 @@ Measured on the starting commit (19e8453, the development office `scripts/dev-of
 | 1 | Tokens, the bar, the Inbox, a request's detail and Back | Done — see below |
 | 2 | New task, Message, attachments, List and Board, Verification | Done — see below |
 | 3 | Empty office, Hire, Team, Overview, labels in 3D, terminal | Done — see below |
-| 4 | Menu (done early, with the bar), search, settings by scope, collaboration, the game, old paths | Next |
-| 5 | Both themes everywhere, every window, keyboard, Electron, performance | — |
+| 4 | Menu (done early, with the bar), search, settings by scope, collaboration, the game, old paths | Done — see below |
+| 5 | Both themes everywhere, every window, keyboard, Electron, performance | Next |
 
 ### Phase 1, checked
 
@@ -139,6 +139,27 @@ Found on the way and fixed: picking somebody in the assignee field inside a form
 - Electron (`tests/ui`): office loads, every window, the hire form (account/model/effort under More options, the level line, Talk after hiring), hiring for several folders, an employee's settings, a session stopped and started, an empty desk hired for and sat at, who is on what (with "changed" on the row), waiting for a colleague, a background command. Screenshots: `artifacts/ui-review/phase3/S01-S08-S09-S16/after/{1440x900,1024x768}-{dark,light}/`.
 - Unit tests: `labels` (office-3d), `control`, `autonomy`, `my-work` (machine offline).
 - Not done here: a member's own computer (the person panel and Team as a member were seen only through the visitor and owner); a real network cut for the terminal (the state change is unit-tested, the page's reaction was not watched live).
+
+## Phase 4 — settings, sharing, the game, old paths (2026-12-16)
+
+| Before | Now |
+| --- | --- |
+| Settings in two groups, "This computer" and "The office" | **This computer** (Appearance, Graphics, Controls, Sound, Sign-in) and **Everyone in this office** (Company, Surroundings, Growth, Employees, Audit log). Above every section of the second group, for whoever may change it: "**Everyone in this office** — what you change here changes for everyone in it, at once." A colleague still reads "These settings belong to the office…" and the controls are off |
+| The theme only in the menu's box | **Appearance** in Settings too: Match the system, Light, Dark (no toast: the change is seen) |
+| The side panel's width dragged was saved and never read back | It is used again when the page opens (`useSideWidth`, 360–520) |
+| An owner changing a member's role closed their window as if they were thrown out (4003): the page showed the owner-token door until a reload with the link | The window is closed with **"come back" (4009)** and comes straight back in **as the new role**; what the new role may not open closes (the front window, what is under it coming forward: `panelsFor`) and the state is the one sent to that role |
+| The hi-fi mark: the station and a square | "**For everyone** · the station · Mute · **Stop for all**"; the TV's: "**On this computer** · TV · …" (the TV was never shared — the old tooltip said "for everyone") |
+| The city and the gestures only reached by walking or a held key | **Go out to the city** and **Gestures** in the menu's box (with "parachute", "wave", "dance"…) |
+
+Old paths: every name a window had keeps finding it in the menu's box (`ALSO` in `lib/menu.ts`, unchanged since phase 1: "quest board", "command center", "kanban", "secrets"…), and the window keys work as before. The microphone's state was already said in words while it is on, with the key that switches it off.
+
+### Phase 4, checked
+
+- **S10** (Chrome, development office): a member with Projects and the Vault open is made a visitor by an owner → the page is back within seconds as a visitor, both windows closed, no Inbox, no New task; opening the Vault from the store is refused. The e2e test `12-members` checks the close code (4009) and that coming back is the new role (20 of 20 pass).
+- **S13** (Chrome): the hi-fi mark reads "For everyone · MansionNET Radio · Mute · Stop for all" (the stream itself was not played on the shared Mac — its state was set in the page; the UI suite plays a local test station end to end).
+- Settings in Chrome: both groups, the shared line, Appearance switching to Light at once; the chosen card was dark on light — fixed (`--r-selected`).
+- Electron (`tests/ui`): the menu, Settings (owner name, a key binding, graphics quality kept on this computer), Team, right-click menu, the TV and its bar mark, the hi-fi in 3D and from the bar (play, mute, stop for all), My character.
+- Unit tests: `side-width`, `visitor-panels` (`panelsFor`).
 
 ## Where the evidence is
 

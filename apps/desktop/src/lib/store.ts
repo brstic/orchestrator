@@ -1,7 +1,7 @@
 import { goBack, navigate, type PanelEntry } from './panel-nav.ts';
 import { create } from 'zustand';
 import { hearTableNews } from '../arcade/net.ts';
-import { mayOpenPanel } from './visitor-panels.ts';
+import { mayOpenPanel, panelsFor } from './visitor-panels.ts';
 import type { Appearance,
   Memorial,
   ArcadeGame,
@@ -713,7 +713,11 @@ function handle(msg: ServerToClient): void {
       void (window as unknown as { orchestrator?: { updates?: { check?: () => Promise<void> } } }).orchestrator?.updates?.check?.();
       // Answers that came while this window was away (a reload, a lost connection).
       for (const ev of msg.state.events ?? []) if (ev.employeeId && Date.parse(ev.ts) > (useOffice.getState().asks[ev.employeeId]?.at ?? Infinity)) noteReply(ev);
-      useOffice.setState({ me: msg.me ?? { kind: 'owner', role: 'owner', name: msg.state.settings.ownerName }, clientId: msg.clientId, people: [], knocks: [], showcase: !!msg.showcase });
+      {
+        const me = msg.me ?? { kind: 'owner' as const, role: 'owner' as const, name: msg.state.settings.ownerName };
+        // Back with another role (an owner changed it): what this role may not see closes (S10, docs/UI-REDESIGN.md).
+        useOffice.setState((s) => ({ ...panelsFor(me.role, { panel: s.panel, panelArg: s.panelArg, panelBack: s.panelBack }), me, clientId: msg.clientId, people: [], knocks: [], showcase: !!msg.showcase }));
+      }
       break;
     case 'people': {
       // Only the others are drawn from this list; if just my own entry moved, nothing on screen changes.
