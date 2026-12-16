@@ -89,7 +89,29 @@ owner, or the end of the session.
   long think and `trouble: true`. **Not the employee's thoughts** — they reason over the office's instructions too — and
   not the API's own words (they can name the office's account and its limits); no colleague's name either (what they
   wait for is said as "Čeka", not for whom). The office's own turns show only that the employee works, as before. A
-  website's visitors (`EMBED.md`) keep the dots. (`recent`, the steps as words, stays for a portal page opened before.)
+  website's visitors see their own card (below). (`recent`, the steps as words, stays for a portal page opened before.)
+- **Website chat** (`EMBED.md`; `ChatView.tsx`, `LiveBubble`; since 2026-12-16, the owner: "on Rent and on Rent for websites,
+  like Telegram — I see at once what happens"): while the turn in hand is **that visitor's**, the dots become a card in
+  the visitor's language (from their newest messages, as on the portal):
+  ```
+  ● ● ●  Razmišlja                12 s
+  ▸ Pokreće komandu                         ← the kind of step in hand
+  ✓ Čita fajl
+  2 koraka
+  ```
+  The server sends `live` with `GET /embed/v1/:key/chat` (`visitLiveOf` → `VisitLive` in `rent.ts`): the clock, the
+  count, `lang`, `activity`, the last four steps **by their tool alone** (`trail: [{ tool }]`, said with
+  `LIVE_WORDS[lang].plain` — "Reads a file", "Runs a command", "Searches the web"; a step of another tool is only
+  counted) and `trouble: true`. **Less than a client gets**, because visitors are anybody on the web: no file, command,
+  page or pattern, no tokens or phase, nothing written meanwhile, never a thought. Another visitor gets `live: null`.
+  The chat asks every 1.5 s while it is open.
+- **The owner's window** (Access → Rent: a client's **Conversation**, and **Who came** on a website; `turn-live.tsx`,
+  `TurnLive`; since 2026-12-16): under the conversation whose turn is in hand, the Telegram block in full, in English —
+  the employee and what they do, the clock, the step in hand with its file or command, what they wrote meanwhile, **their
+  newest thought** (the owner may read it; the client and the visitor never get it), the steps done, the counts, the API
+  failing. The conversation is asked every 2 s whether the turn is its own (`answering` in
+  `GET /api/rent/clients/:id/chats/:eid` and `GET /api/rent/sites/:id/visitors/:vid`, `RentEngine.answering`); the rest
+  is the session's pulse this window already has, so it moves as Talk does.
 
 ## Who sees it
 
@@ -105,6 +127,8 @@ was sent another member's employee's `saying` as it was). A visitor gets neither
 - `packages/integrations/src/hooks.ts` — `stepOf`, `step` and `thought` of a `PreToolUse`; `test/integrations.test.ts`.
 - `hook-receiver.ts` (the pulse through a turn), `registry.ts` (`pulseOnScreen`), `rent.ts` (`rentLive`),
   `apps/server/src/telegram.ts` (`progress`, `endProgress`), `telegram-progress.ts` (`progressHtml`; `test/telegram-progress.test.ts`), `packages/contracts/src/live-words.ts` (`chatLanguage`, `LIVE_WORDS`, `stepWords`, `stepsNow` — shared by Telegram and the Rent portal), `access.ts` (`sessionFor`).
+- `tests/e2e/76-embed.test.ts` — a visitor's card, in their language, with no file, command, thought or tokens, none
+  for another visitor, `answering` for the owner; `tests/e2e/60-rent.test.ts` — `answering` on a client's conversation.
 - `apps/server/test/access.test.ts` — who is sent what; `tests/e2e/59-telegram.test.ts` — the message on Telegram,
   edited and taken away, none for a quick answer; `tests/e2e/60-rent.test.ts` — the client's own turn, in her language, never a thought,
   nothing of the office's turns; UI steps *a long turn in Talk…* and *Rent: …* (`rent-portal-live.png`).

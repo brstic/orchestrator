@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Rent and website chats show how an answer goes, like Telegram: a website's visitor sees what the employee does, the clock and each kind of step (never files, commands or thoughts); the owner sees the whole of it — step, thought, tokens — under the conversation in Access → Rent.
 - An employee's Settings say plainly what they think with: Claude or ChatGPT, switched with one click; saving starts them again with the other.
 - Access no longer throws people out: every computer of a member keeps its own way in, a new link (now *Link for another computer*) takes nothing away, and *Sign out everywhere…* is the one act that ends it all. The menu is two columns without holes: Projects and You | Company (with Access) and Office.
 - AI Providers has two tabs, ChatGPT and Claude. ChatGPT works like Claude accounts: several ChatGPT accounts per machine (added and signed in to from the window), each ChatGPT employee on one (chosen when hiring and in Settings), Move and Remove like Claude's.

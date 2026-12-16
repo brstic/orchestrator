@@ -375,7 +375,8 @@ export class RentDoor {
     });
     api.get('/rent/clients/:id/chats/:eid', async (req) => {
       if (!engine.rent.get(param(req, 'id'))) throw new EngineError('unknown client', 404);
-      return { lines: this.shown(engine.rent.lines(param(req, 'id'), param(req, 'eid'))) };
+      // `answering`: the employee's turn in hand is this client's own (the owner's window shows it as it goes).
+      return { lines: this.shown(engine.rent.lines(param(req, 'id'), param(req, 'eid'))), answering: engine.rent.answering(param(req, 'eid'), param(req, 'id')) };
     });
     api.get('/rent/clients/:id/chats/:eid/files/:fid', async (req, reply) => {
       if (!engine.rent.fileOf(param(req, 'id'), param(req, 'eid'), param(req, 'fid'))) throw new EngineError('no such file', 404);

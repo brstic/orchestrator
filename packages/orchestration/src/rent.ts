@@ -21,7 +21,7 @@
  * Stop-hook delivery), and the end of that turn carries the client (`clientOfTurn`).
  */
 import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, shortId, truncate, type Employee, type OrchestratorEvent, type RentClient, type RentFence, type RentLine, type RentPerms, type RentSite, type RentVisitor, type Rental, type SaidFile, type SessionPulse } from '@orchestrator/contracts';
-import { LEAD_ROLE, answerInLanguage, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchestrator/contracts';
+import { LEAD_ROLE, LIVE_WORDS, answerInLanguage, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { GOAL_RULES } from './goals.ts';
@@ -74,6 +74,34 @@ export interface RentLive {
   phase: string | null;
   /** The AI service is not answering and it is being tried again (the office's account and its limits are not said). */
   trouble: boolean;
+}
+
+/**
+ * What a website's visitor is shown while the turn in hand is theirs (docs/LIVE.md, "Website chat"): that the
+ * employee works, for how long, what kind of step — said plainly, without the file, command or page it is at — and
+ * that the AI service is slow. Never a thought, nothing written meanwhile, no tokens: visitors are anybody on the web.
+ */
+export interface VisitLive {
+  since: string;
+  steps: number;
+  lang: ChatLang;
+  activity: string | null;
+  /** The last steps by their tool alone (`LIVE_WORDS[lang].plain`); steps of tools without such words are left out. */
+  trail: Array<{ tool: string }>;
+  trouble: boolean;
+}
+
+export function visitLive(p: SessionPulse, lang: ChatLang, activity: string | null): VisitLive {
+  const trail = p.recent
+    .filter((x) => !!x.tool && !!LIVE_WORDS.en.plain[x.tool])
+    .slice(-4)
+    .map((x) => ({ tool: x.tool! }));
+  return { since: p.since, steps: p.steps, lang, activity, trail, trouble: !!p.trouble };
+}
+
+/** Is a session in a turn: one the office knows is in hand, or an activity that is work. */
+function busyOf(s: { inTurn?: boolean | null; activity: string } | null | undefined): boolean {
+  return !!s && (s.inTurn === true || ['thinking', 'reading', 'coding', 'testing', 'debugging', 'running_command', 'researching', 'planning', 'reviewing', 'delegating'].includes(s.activity));
 }
 
 export function rentLive(p: SessionPulse, said: string | null, lang: ChatLang = 'en', activity: string | null = null): RentLive {
@@ -929,6 +957,23 @@ export class Rent {
     return next;
   }
 
+  /** The card a website's visitor sees while the employee answers them (`VisitLive`), or null. */
+  visitLiveOf(client: RentClient, visitorId: string): VisitLive | null {
+    const e = this.siteEmployee(client);
+    const s = e ? this.core.runningSessionOf(e.id) : null;
+    if (!e || !s?.pulse || !busyOf(s) || (e.hostId && !this.core.agents.isOnline(e.hostId))) return null;
+    if (this.clientOfTurn(e.id) !== client.id || this.visitorOfTurn(e.id) !== visitorId) return null;
+    let lang: ChatLang = 'en';
+    for (const l of this.visitLines(client.id, visitorId).filter((x) => x.from === 'client').slice(-5)) lang = chatLanguage(l.text, lang);
+    return visitLive(s.pulse, lang, s.activity);
+  }
+
+  /** Is the employee's turn in hand this conversation's — a client's own (no visitor), or one website visitor's? */
+  answering(employeeId: string, clientId: string, visitorId: string | null = null): boolean {
+    const s = this.core.runningSessionOf(employeeId);
+    return busyOf(s) && this.clientOfTurn(employeeId) === clientId && (this.visitorOfTurn(employeeId) ?? null) === visitorId;
+  }
+
   visitLines(clientId: string, visitorId: string): RentLine[] {
     return this.core.store.kvGet<RentLine[]>(visitKey(clientId, visitorId), []);
   }
@@ -1130,7 +1175,7 @@ export class Rent {
     const s = this.core.runningSessionOf(e.id);
     // (Their machine not connected: a member's own computer that is off. They are away until it is back.)
     const offline = !!e.hostId && !this.core.agents.isOnline(e.hostId);
-    const busy = !!s && (s.inTurn === true || ['thinking', 'reading', 'coding', 'testing', 'debugging', 'running_command', 'researching', 'planning', 'reviewing', 'delegating'].includes(s.activity));
+    const busy = busyOf(s);
     const state = !s ? 'away' : s.activity === 'paused' ? 'paused' : busy ? 'working' : 'available';
     // (`rest`: asleep — the office stopped their session to free memory, and what the client writes wakes them — or waking
     // up now. A field of its own, so that a portal page opened before it existed still reads `state` as it knows it.)

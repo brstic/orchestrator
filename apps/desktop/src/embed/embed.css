@@ -419,3 +419,47 @@ html.oe-page.oe-page-alone #root {
   border-radius: 10px;
   background: var(--oe-surface);
 }
+
+/* The answer as it goes (docs/LIVE.md, "Website chat"). */
+.oe-live {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 190px;
+  max-width: 100%;
+}
+.oe-live-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.oe-live-dots {
+  padding: 0;
+}
+.oe-live-time {
+  margin-left: auto;
+  padding-left: 10px;
+  color: var(--oe-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.oe-live-hand {
+  font-size: 13px;
+}
+.oe-live-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--oe-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+.oe-live-facts {
+  color: var(--oe-muted);
+  font-size: 11px;
+  font-style: italic;
+}
+.oe-live-trouble {
+  color: #b7791f;
+  font-size: 12px;
+}

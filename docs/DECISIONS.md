@@ -1679,3 +1679,12 @@ are only hashes, and each needed a one-time link from an owner.
 The owner: "Office far down under Company looks ugly". Six groups in a two-column grid put each row at the height of
 its taller group. Now four groups in two stacked columns of about the same length (Projects + You | Company + Office);
 Access went into Company, My room / My character / Settings / Help into You.
+
+## A website's visitors see how an answer goes — plainly (2026-12-16)
+The owner: on Rent and on websites, "like Telegram, I see at once what happens and what is being done". Until now a
+website's visitors kept three dots (`LIVE.md`), because they are anybody on the web. They now get a card of their own,
+cut to what says nothing about the office: what the employee does, the clock, and each step by its kind ("Reads a
+file", "Runs a command") — not the file, command or page, not tokens, not what was written meanwhile, never a thought.
+Rejected: the portal's card as it is (it names files and commands; a client is known to the office, a visitor is not).
+The owner sees the whole of it — the Telegram block with the thought — under the conversation in Access → Rent, since
+the owner may read every thought of their employees anyway (Talk).

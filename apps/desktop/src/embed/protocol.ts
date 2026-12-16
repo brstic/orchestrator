@@ -32,6 +32,16 @@ export interface ChatAgent {
 }
 
 /** A line of a visitor's conversation, as the office shows it to them. */
+/** How the employee's answer to this visitor goes (the server's `VisitLive`, docs/LIVE.md "Website chat"). */
+export interface ChatLive {
+  since: string;
+  steps: number;
+  lang: 'en' | 'sr' | 'sr-Cyrl';
+  activity: string | null;
+  trail: Array<{ tool: string }>;
+  trouble: boolean;
+}
+
 export interface ChatLine {
   id: string;
   from: 'visitor' | 'agent' | 'note';

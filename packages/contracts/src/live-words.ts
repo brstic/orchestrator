@@ -58,6 +58,8 @@ export interface LiveWords {
   phase: Record<string, string>;
   trouble: string;
   tool: Record<string, string>;
+  /** A step said without what it was at — for a website's visitors, who are not shown files or commands (docs/LIVE.md). */
+  plain: Record<string, string>;
   /** The Rent portal's card (docs/LIVE.md): its head before anything is known, the tokens, the AI service failing. */
   workingOnIt: string;
   written: (n: string) => string;
@@ -73,6 +75,7 @@ const EN: LiveWords = {
   phase: {},
   trouble: 'The API is not answering — trying again',
   tool: { Read: 'Read', Edit: 'Edit', MultiEdit: 'Edit', Write: 'Write', NotebookEdit: 'Edit', Grep: 'Search', Glob: 'Find files', WebFetch: 'Open', WebSearch: 'Search the web', Bash: 'Run', Task: 'Helper', Agent: 'Helper' },
+  plain: { Read: 'Reads a file', Edit: 'Changes a file', MultiEdit: 'Changes a file', Write: 'Writes a file', NotebookEdit: 'Changes a notebook', Grep: 'Searches', Glob: 'Looks for files', WebFetch: 'Opens a web page', WebSearch: 'Searches the web', Bash: 'Runs a command', Task: 'Asks a helper', Agent: 'Asks a helper' },
   workingOnIt: 'Working on it',
   written: (n) => `${n} tokens written`,
   slow: (name) => `The AI service is slow to answer right now — ${name} keeps trying. Nothing for you to do.`,
@@ -87,6 +90,7 @@ const SR: LiveWords = {
   phase: { 'still thinking': 'i dalje razmišlja', 'thinking more': 'razmišlja duže', 'thinking some more': 'razmišlja još', 'deep in thought': 'duboko zamišljen' },
   trouble: 'API ne odgovara — pokušava ponovo',
   tool: { Read: 'Čita', Edit: 'Menja', MultiEdit: 'Menja', Write: 'Piše', NotebookEdit: 'Menja', Grep: 'Traži', Glob: 'Traži fajlove', WebFetch: 'Otvara', WebSearch: 'Pretražuje web', Bash: 'Pokreće', Task: 'Pomoćnik', Agent: 'Pomoćnik' },
+  plain: { Read: 'Čita fajl', Edit: 'Menja fajl', MultiEdit: 'Menja fajl', Write: 'Piše fajl', NotebookEdit: 'Menja svesku', Grep: 'Pretražuje', Glob: 'Traži fajlove', WebFetch: 'Otvara web stranicu', WebSearch: 'Pretražuje web', Bash: 'Pokreće komandu', Task: 'Pita pomoćnika', Agent: 'Pita pomoćnika' },
   workingOnIt: 'Radi na tome',
   written: (n) => `${n} napisanih tokena`,
   slow: (name) => `AI servis trenutno sporo odgovara — ${name} pokušava ponovo. Ne moraš ništa da radiš.`,
@@ -110,6 +114,7 @@ const SR_CYRL: LiveWords = {
   phase: Object.fromEntries(Object.entries(SR.phase).map(([k, v]) => [k, toCyrillic(v)])),
   trouble: `API ${toCyrillic('ne odgovara — pokušava ponovo')}`,
   tool: Object.fromEntries(Object.entries(SR.tool).map(([k, v]) => [k, toCyrillic(v)])),
+  plain: Object.fromEntries(Object.entries(SR.plain).map(([k, v]) => [k, toCyrillic(v)])),
   workingOnIt: toCyrillic(SR.workingOnIt),
   written: (n) => `${n} ${toCyrillic('napisanih tokena')}`,
   slow: (name) => `AI ${toCyrillic('servis trenutno sporo odgovara')} — ${name} ${toCyrillic('pokušava ponovo. Ne moraš ništa da radiš.')}`,

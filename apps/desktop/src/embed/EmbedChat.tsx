@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChatView } from './ChatView.tsx';
-import { isToChat, mergeLines, withDelivery, type ChatConfig, type ChatLine, type FromChat, type ToChat } from './protocol.ts';
+import { isToChat, mergeLines, withDelivery, type ChatConfig, type ChatLine, type ChatLive, type FromChat, type ToChat } from './protocol.ts';
 
 const keyOf = () => decodeURIComponent(window.location.pathname.split('/')[2] ?? '');
 const store = (k: string) => `orch.embed.${k}`;
@@ -59,6 +59,7 @@ export function EmbedChat() {
   const [ready, setReady] = useState(!framed);
   const [dark, setDark] = useState(() => !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<ChatLive | null>(null);
   const token = useRef<string | null>(null);
   const name = useRef<string | null>(null);
   const page = useRef<string | null>(framed ? null : window.location.href);
@@ -149,12 +150,13 @@ export function EmbedChat() {
       if (gone) return;
       if (token.current) {
         try {
-          const r = await call<{ agent: ChatConfig['agent']; paused: boolean; lines: ChatLine[]; pending: ChatLine[]; whole: boolean }>('GET', `/chat?after=${encodeURIComponent(last.current)}${page.current ? `&page=${encodeURIComponent(page.current.slice(0, 400))}` : ''}`, undefined, token.current);
+          const r = await call<{ agent: ChatConfig['agent']; live?: ChatLive | null; paused: boolean; lines: ChatLine[]; pending: ChatLine[]; whole: boolean }>('GET', `/chat?after=${encodeURIComponent(last.current)}${page.current ? `&page=${encodeURIComponent(page.current.slice(0, 400))}` : ''}`, undefined, token.current);
           if (gone) return;
           const fresh = r.lines;
           if (fresh.length) last.current = fresh[fresh.length - 1]!.id;
           setLines((shown) => withDelivery(mergeLines(shown, fresh, r.whole), r.pending));
           setConfig((c) => (c ? { ...c, agent: r.agent, paused: r.paused } : c));
+          setLive(r.live ?? null);
           // (What came while the chat was shut is counted for the round button; the first answer of all is not news.)
           const theirs = fresh.filter((l) => l.from !== 'visitor');
           if (!r.whole) for (const l of theirs) tell({ orch: 'message', line: { from: l.from as 'agent' | 'note', text: l.text, ts: l.ts } });
@@ -218,6 +220,6 @@ export function EmbedChat() {
 
   if (missing) return <div className="oe-missing">{missing}</div>;
   if (!config) return null;
-  const chat = <ChatView config={config} lines={lines} onSend={send} error={error} dark={dark} busy={busy} standalone={!framed} onClose={framed && mode === 'bubble' ? () => (setOpen(false), tell({ orch: 'close' })) : undefined} />;
+  const chat = <ChatView config={config} lines={lines} live={live} onSend={send} error={error} dark={dark} busy={busy} standalone={!framed} onClose={framed && mode === 'bubble' ? () => (setOpen(false), tell({ orch: 'close' })) : undefined} />;
   return framed ? chat : <div className="oe-alone-wrap">{chat}</div>;
 }

@@ -248,6 +248,7 @@ test('while their own turn goes, the client sees how — since when, the steps, 
   assert.deepEqual([live.lang, live.trail], ['sr', [{ text: 'scripted by test', tool: 'Bash', target: 'true' }]]);
   assert.equal(typeof live.activity, 'string');
   assert.ok(!JSON.stringify(live).includes('secret-thought-5151'), 'a thought reached the client');
+  assert.equal((await h.api<any>('GET', `/rent/clients/${clientId}/chats/${kira.id}`)).answering, true, "the owner's window knows the turn is this conversation's");
   // The owner sees the thought (it is the office's).
   assert.match((await h.session(kira.id))?.pulse?.thought ?? '', /secret-thought-5151/);
   await said(kira.id, /live-done-5252/);

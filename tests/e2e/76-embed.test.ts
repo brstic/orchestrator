@@ -91,6 +91,26 @@ test('two visitors write at once: each gets their own answer, in their own conve
   assert.ok(events.filter((e) => e.type === 'agent.turn_finished' && /size 44|Returns/.test(e.data.lastMessage ?? '')).every((e) => typeof e.data.rentVisitorId === 'string'), "kept out of the owner's Talk");
 });
 
+test('while the employee answers a visitor, that visitor sees how it goes — plainly, in their language, without files, commands or thoughts; the owner sees that it is this conversation', async () => {
+  const mia = await visitor('Mia');
+  const other = await visitor('Other');
+  await call('POST', `/embed/v1/${key()}/chat`, { token: mia, origin: SHOP, body: { text: 'Da li imate broj 44 na stanju? @@fake: think The office rule here is secret-thought-7171.; bash echo secret-cmd-7272; spin 40 1200 deep in thought; sleep 6000; say Imamo, broj 44 je na stanju.@@' } });
+  const live = await waitFor(async () => {
+    const l = (await call('GET', `/embed/v1/${key()}/chat`, { token: mia, origin: SHOP })).body.live;
+    return l?.steps >= 1 ? l : null;
+  }, { label: 'the visitor sees the turn as it goes', timeout: 20000 });
+  assert.deepEqual([live.lang, live.trail, live.trouble, typeof live.since], ['sr', [{ tool: 'Bash' }], false, 'string']);
+  const shown = JSON.stringify(live);
+  for (const secret of ['secret-thought-7171', 'secret-cmd-7272', '1200', 'deep in thought']) assert.ok(!shown.includes(secret), `${secret} reached a visitor`);
+  assert.equal((await call('GET', `/embed/v1/${key()}/chat`, { token: other, origin: SHOP })).body.live, null, 'another visitor sees nothing of it');
+  const visitors = (await h.api<any>('GET', `/rent/sites/${site.id}/visitors`)).visitors;
+  const mine = await h.api<any>('GET', `/rent/sites/${site.id}/visitors/${visitors.find((v: any) => v.name === 'Mia').id}`);
+  const theirs = await h.api<any>('GET', `/rent/sites/${site.id}/visitors/${visitors.find((v: any) => v.name === 'Other').id}`);
+  assert.deepEqual([mine.answering, mine.employeeId, theirs.answering], [true, kira.id, false]);
+  await answered(mia, /broj 44 je na stanju/);
+  assert.equal((await call('GET', `/embed/v1/${key()}/chat`, { token: mia, origin: SHOP })).body.live, null, 'the turn is over');
+});
+
 test("a visitor's token is theirs on this site only; a new key ends every visitor of the old one; a paused chat takes nothing", async () => {
   const ana = await visitor('Ana');
   assert.equal((await call('GET', `/embed/v1/${key()}/chat`, { token: 'ov1.AAAAAAAAAAAAAAAA.' + 'x'.repeat(32), origin: SHOP })).status, 401);

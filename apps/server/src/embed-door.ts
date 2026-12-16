@@ -164,7 +164,7 @@ export class EmbedDoor {
           const seen = after ? all.findIndex((l) => l.id === after) : -1;
           const from = seen >= 0 ? seen + 1 : Math.max(0, all.length - 200);
           const pending = all.filter((l) => l.from === 'client' && l.messageId).slice(-6);
-          return { agent: engine.rent.siteView(client).agent, paused: !!client.site?.paused, visitor: { id: v.id, name: v.name }, lines: this.shown(all.slice(from)), pending: this.shown(pending), whole: seen < 0 };
+          return { agent: engine.rent.siteView(client).agent, live: engine.rent.visitLiveOf(client, v.id), paused: !!client.site?.paused, visitor: { id: v.id, name: v.name }, lines: this.shown(all.slice(from)), pending: this.shown(pending), whole: seen < 0 };
         });
 
         api.post('/:key/chat', { bodyLimit: 16 * 1024 }, async (req) => {
@@ -208,7 +208,9 @@ export class EmbedDoor {
       const c = site(req);
       const v = engine.rent.visitor(c.id, param(req, 'vid'));
       if (!v) throw new EngineError('unknown visitor', 404);
-      return { visitor: v, lines: engine.rent.visitLines(c.id, v.id) };
+      const e = engine.rent.siteEmployee(c);
+      // `answering`: the employee's turn in hand is this visitor's (the owner's window shows it as it goes).
+      return { visitor: v, lines: engine.rent.visitLines(c.id, v.id), answering: !!e && engine.rent.answering(e.id, c.id, v.id), employeeId: e?.id ?? null };
     });
   }
 }

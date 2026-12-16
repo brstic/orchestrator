@@ -18,6 +18,7 @@ import { ActionMenu, EmptyArt, More } from './kit.tsx';
 import { Perms } from './rent.tsx';
 import { ChatView } from '../../embed/ChatView.tsx';
 import type { ChatConfig, ChatLine } from '../../embed/protocol.ts';
+import { TurnLive } from './turn-live.tsx';
 import './rent-sites.css';
 
 interface SiteAgent {
@@ -320,10 +321,16 @@ function Install({ address, site, agent }: { address: string; site: RentSite; ag
 /** What one visitor and the employee said: read-only, asked for again while open. */
 function VisitorTalk({ siteId, visitor, agent }: { siteId: string; visitor: RentVisitor; agent: string }) {
   const [lines, setLines] = useState<RentLine[] | null>(null);
+  // The employee's turn in hand is this visitor's: it is drawn as it goes, under the conversation.
+  const [answering, setAnswering] = useState<string | null>(null);
   useEffect(() => {
-    const load = () => api<{ lines: RentLine[] }>('GET', `/rent/sites/${siteId}/visitors/${visitor.id}`).then((r) => setLines(r.lines), () => undefined);
+    const load = () =>
+      api<{ lines: RentLine[]; answering?: boolean; employeeId?: string | null }>('GET', `/rent/sites/${siteId}/visitors/${visitor.id}`).then(
+        (r) => (setLines(r.lines), setAnswering(r.answering && r.employeeId ? r.employeeId : null)),
+        () => undefined,
+      );
     void load();
-    const t = window.setInterval(load, 4000);
+    const t = window.setInterval(load, 2000);
     return () => window.clearInterval(t);
   }, [siteId, visitor.id]);
   if (!lines) return <div className="k-text rent-convo">Loading…</div>;
@@ -339,6 +346,7 @@ function VisitorTalk({ siteId, visitor, agent }: { siteId: string; visitor: Rent
           {l.from === 'agent' ? <Markdown text={l.text} /> : <div className="pre">{l.text}</div>}
         </div>
       ))}
+      {answering && <TurnLive employeeId={answering} name={agent} />}
     </div>
   );
 }

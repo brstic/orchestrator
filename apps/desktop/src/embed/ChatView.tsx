@@ -5,7 +5,8 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Avatar, Markdown } from '@orchestrator/ui';
-import { answering, inkOn, stateWords, waiting, type ChatConfig, type ChatLine } from './protocol.ts';
+import { LIVE_WORDS, stepsNow, tookFor } from '@orchestrator/contracts';
+import { answering, inkOn, stateWords, waiting, type ChatConfig, type ChatLine, type ChatLive } from './protocol.ts';
 import './embed.css';
 
 export interface ChatViewProps {
@@ -25,11 +26,13 @@ export interface ChatViewProps {
   dark?: boolean;
   /** Something sent from outside (the website's own page, `chat.send(…)`) is being sent. */
   busy?: boolean;
+  /** How the employee's answer to this visitor goes, while it does (docs/LIVE.md, "Website chat"). */
+  live?: ChatLive | null;
 }
 
 const MAX = 2000;
 
-export function ChatView({ config, lines, onSend, error, onClose, preview, standalone, dark, busy }: ChatViewProps) {
+export function ChatView({ config, lines, onSend, error, onClose, preview, standalone, dark, busy, live }: ChatViewProps) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -46,7 +49,7 @@ export function ChatView({ config, lines, onSend, error, onClose, preview, stand
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && stick.current) el.scrollTop = el.scrollHeight;
-  }, [lines.length, typing, inLine, error]);
+  }, [lines.length, typing, inLine, error, live?.steps, !!live]);
   // The box grows with what is written, up to a few lines.
   useLayoutEffect(() => {
     const el = box.current;
@@ -111,11 +114,15 @@ export function ChatView({ config, lines, onSend, error, onClose, preview, stand
         {typing && (
           <div className="oe-row oe-row-agent">
             <span className="oe-mini">{agent?.appearance && <Avatar appearance={agent.appearance} size={22} />}</span>
-            <div className="oe-bubble oe-bubble-agent oe-typing" aria-label={`${agent?.name ?? 'They'} is typing`} data-embed-typing>
-              <i />
-              <i />
-              <i />
-            </div>
+            {live ? (
+              <LiveBubble live={live} name={agent?.name ?? 'They'} />
+            ) : (
+              <div className="oe-bubble oe-bubble-agent oe-typing" aria-label={`${agent?.name ?? 'They'} is typing`} data-embed-typing>
+                <i />
+                <i />
+                <i />
+              </div>
+            )}
           </div>
         )}
         {inLine && (
@@ -163,6 +170,48 @@ export function ChatView({ config, lines, onSend, error, onClose, preview, stand
       <div className="oe-foot">
         {text.length > MAX - 200 ? `${MAX - text.length} characters left` : <>Chat by {config.office}</>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The answer as it goes, in the visitor's language: what they do, for how long, the kind of step in hand and the last
+ * ones done — said plainly (never a file, a command or a thought: the server does not send them).
+ */
+function LiveBubble({ live, name }: { live: ChatLive; name: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const W = LIVE_WORDS[live.lang] ?? LIVE_WORDS.en;
+  const { inHand, done } = stepsNow(live.trail, live.activity);
+  const doing = live.activity && W.doing[live.activity] ? W.doing[live.activity]! : W.workingOnIt;
+  return (
+    <div className="oe-bubble oe-bubble-agent oe-live" aria-label={`${name}: ${doing}`} data-embed-typing data-embed-live data-live-lang={live.lang}>
+      <div className="oe-live-head">
+        <span className="oe-typing oe-live-dots" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+        <b data-live-doing>{doing}</b>
+        <span className="oe-live-time">{tookFor(now - Date.parse(live.since))}</span>
+      </div>
+      {inHand && (
+        <div className="oe-live-hand" data-live-now>
+          ▸ {W.plain[inHand.tool] ?? W.workingOnIt}
+        </div>
+      )}
+      {done.length > 0 && (
+        <ol className="oe-live-steps" data-live-steps>
+          {done.slice(-3).map((step, i) => (
+            <li key={`${i}-${step.tool}`}>✓ {W.plain[step.tool] ?? step.tool}</li>
+          ))}
+        </ol>
+      )}
+      {live.steps > 0 && <span className="oe-live-facts">{W.steps(live.steps)}</span>}
+      {live.trouble && <span className="oe-live-trouble">{W.slow(name)}</span>}
     </div>
   );
 }

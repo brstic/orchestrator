@@ -4,6 +4,8 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**How an answer goes, on Rent and websites** (2026-12-16, `LIVE.md`): the website chat's dots became a card (what they do, the clock, kinds of steps, in the visitor's language — no files, commands, thoughts); Access → Rent shows the Telegram block with the thought under the conversation being answered. e2e 76 6/6, 60 15/15; Electron: the chat at 420 px and the owner's window.
+
 **Claude or ChatGPT in an employee's profile** (2026-12-16, `CODEX.md`): *Thinks with: Claude | ChatGPT* at the top of the Settings tab's thinking part; a switch restarts the session with the other runtime (e2e 79 5/5).
 
 **Access keeps people in** (2026-12-16, `ACCESS.md`, DECISIONS "One person, several computers"): every computer of a member keeps its own credential; *Link for another computer* (was *New link*) takes nothing away; *Sign out everywhere…* (`POST /guests/:id/sign-out`, `pnpm office signout`) ends all of it. e2e 12 20/20, 36 11/11. **The menu**: two columns of four groups, no holes (Projects + You | Company + Office); Electron at 1400 and 760 wide, owner and visitor.

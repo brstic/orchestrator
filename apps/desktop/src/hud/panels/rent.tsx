@@ -19,6 +19,7 @@ import { Select } from '../select.tsx';
 import { SitesView, type SiteRow } from './rent-sites.tsx';
 import { useOffice } from '../../lib/store.ts';
 import { Glyph } from '../glyph.tsx';
+import { TurnLive } from './turn-live.tsx';
 
 interface Agent {
   employeeId: string;
@@ -364,10 +365,12 @@ function Conversation({ clientId, employeeId, client, agent, focus }: { clientId
   useEffect(() => {
     if (focus) setQ(focus.q);
   }, [focus?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The employee's turn in hand is this client's own: it is drawn as it goes, under the conversation.
+  const [answering, setAnswering] = useState(false);
   useEffect(() => {
-    const load = () => api<{ lines: RentLine[] }>('GET', `/rent/clients/${clientId}/chats/${employeeId}`).then((r) => setLines(r.lines), () => undefined);
+    const load = () => api<{ lines: RentLine[]; answering?: boolean }>('GET', `/rent/clients/${clientId}/chats/${employeeId}`).then((r) => (setLines(r.lines), setAnswering(!!r.answering)), () => undefined);
     void load();
-    const t = window.setInterval(load, 4000);
+    const t = window.setInterval(load, 2000);
     return () => window.clearInterval(t);
   }, [clientId, employeeId]);
   const words = searchWords(q);
@@ -413,6 +416,7 @@ function Conversation({ clientId, employeeId, client, agent, focus }: { clientId
           {l.text && (l.from === 'agent' ? <Markdown text={l.text} /> : <div className="pre">{l.text}</div>)}
         </div>
       ))}
+      {answering && !words.length && <TurnLive employeeId={employeeId} name={agent} />}
     </div>
     </div>
   );

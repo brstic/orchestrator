@@ -215,3 +215,76 @@
   background: var(--panel-solid);
   z-index: 1;
 }
+
+/* A turn as it goes, under a conversation in the owner's window (turn-live.tsx, docs/LIVE.md). */
+.turn-live {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--r-edge, rgba(127, 127, 127, 0.25));
+  border-radius: 10px;
+  background: var(--r-surface-2, rgba(127, 127, 127, 0.08));
+  font-size: 13px;
+  line-height: 18px;
+  min-width: 0;
+}
+.turn-live-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.turn-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--r-link, #4f8cff);
+  animation: turn-live-beat 1.2s infinite ease-in-out;
+}
+@keyframes turn-live-beat {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-live-dot {
+    animation: none;
+  }
+}
+.turn-live-time {
+  margin-left: auto;
+  color: var(--r-text-2, inherit);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.turn-live-hand code,
+.turn-live-steps code {
+  font-size: 12px;
+}
+.turn-live-said,
+.turn-live-thought {
+  overflow-wrap: anywhere;
+}
+.turn-live-thought {
+  font-style: italic;
+  color: var(--r-text-2, inherit);
+  border-left: 2px solid var(--r-edge, rgba(127, 127, 127, 0.4));
+  padding-left: 8px;
+}
+.turn-live-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--r-text-2, inherit);
+  font-size: 12px;
+}
+.turn-live-facts {
+  color: var(--r-text-2, inherit);
+  font-size: 11px;
+  font-style: italic;
+}
+.turn-live-trouble {
+  color: #b7791f;
+  font-size: 12px;
+}
