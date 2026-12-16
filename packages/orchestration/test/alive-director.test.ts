@@ -297,3 +297,36 @@ test('natural: "later" puts it off, "skip" lets it go for good; no answer in tim
   eng.alive.tick(T + 3 * 3600_000 + 121_000);
   assert.equal(eng.alive.active().find((i) => i.actorId === id.Bo)!.reason, 'did not decide in time');
 });
+
+test('reasons besides news: a hand offered to a stuck teammate, small talk, and a coffee that takes both to the break room', () => {
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
+  task('t1', 'Ava', 'DONE', T - 3 * 3600_000); // (no news)
+  // Bo is stuck (and waits on the boss): Ava, on the same project, goes over to offer a hand.
+  task('t2', 'Bo', 'BLOCKED', T - 60_000);
+  eng.core.put('session', { ...eng.core.sessions.get('s-Bo')!, waitingOn: { kind: 'answer' } } as any);
+  eng.alive.tick(T);
+  const help = cue('Ava')!;
+  assert.equal(help.targetId, id.Bo);
+  eng.alive.arrived('w1', help.id, help.revision, help.leaseId!, T + 3000);
+  assert.deepEqual((said as SaidLine[]).map((l) => l.text), ['Bo, I saw "Checkout t2" is stuck — want a hand?']);
+  eng.alive.tick(T + 20_000);
+  // Later, both idle a long while: small talk about Bo's work, or a coffee — whichever matters more to them.
+  session('Bo');
+  eng.core.put('session', { ...eng.core.sessions.get('s-Bo')!, waitingOn: null } as any);
+  task('t2', 'Bo', 'IN_PROGRESS', T + 3 * 3600_000);
+  eng.core.put('task', { ...eng.core.tasks.require('t2'), status: 'REVIEW' } as never);
+  const later = T + 3 * 3600_000 + 30 * 60_000;
+  const reasons = eng.alive.inspect(later).candidates.map((c) => c.causeId.split(':')[0]);
+  assert.ok(reasons.includes('topic') && reasons.includes('pause'), reasons.join(','));
+  // A coffee: said, Bo nods, both go to the break room for coffee once it has been said.
+  eng.core.put('task', { ...eng.core.tasks.require('t2'), status: 'DONE', updatedAt: new Date(T - 86400_000).toISOString() } as never);
+  eng.alive.tick(later);
+  const c = cue('Ava') ?? cue('Bo')!;
+  const walker = cue('Ava') ? 'Ava' : 'Bo';
+  const other = walker === 'Ava' ? 'Bo' : 'Ava';
+  eng.alive.arrived('w1', c.id, c.revision, c.leaseId!, later + 4000);
+  assert.match((said as SaidLine[]).at(-1)!.text, /, coffee\?$/);
+  assert.equal(eng.core.employees.require(id[other]!).gesture?.name, 'nod');
+  eng.alive.tick(later + 20_000);
+  for (const who of [walker, other]) assert.deepEqual([eng.core.employees.require(id[who]!).doing?.kind, eng.core.employees.require(id[who]!).doing?.act], ['break', 'coffee']);
+});

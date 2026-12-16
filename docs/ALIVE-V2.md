@@ -47,6 +47,21 @@ any text (`GET /api/alive`), and changes nothing in the office.
    on the spot (0.7 s) and walks back to what the picture shows. Before setting off it turns toward where it goes
    (0.4 s). While a visit is under way v1 does not ask that employee about its free time, and it is not sent on a break.
 
+## Other reasons (2026-12-16)
+
+Besides news and promises the office finds, from real state (`AliveDirector.socialReasons`):
+
+- **A hand offered** (`question`, 60): a teammate's task went BLOCKED in the last two hours — a free colleague on the
+  same project goes over: *"Bo, I saw "Checkout" is stuck — want a hand?"* The stuck one usually waits on an answer;
+  that does not count against being visited for this (it does for anything else).
+- **Small talk** (`topic`, 40): somebody who has had nothing social for 20 minutes, to a teammate about the task they
+  work on: *"Bo, how is "Checkout" going?"* — once a day per task.
+- **A coffee** (`pause`, 15 — so only a sociable one who has waited, or two who know each other, gets past silence):
+  two teammates both with nothing social for 20 minutes: *"Bo, coffee?"* — the colleague nods, and once it has been
+  said both go to the break room for coffee (`doing: break, coffee`). Once every three hours per pair at most.
+
+On Natural and Social the employee is asked about these as about news (the question says what the reason is).
+
 ## Promises
 
 An employee can promise a colleague to tell them something in person when it holds — the plan's *"I'll let you know
@@ -104,10 +119,10 @@ is told they are angry, sad or tired. **How well two know each other** counts th
 
 ## What is not built yet
 
-- Reasons other than news and promises (a question, a topic, a pause have points but no source yet).
 - The plan's `character/reactions.ts` as its own layer: v1's body turns to whoever talks to it and reacts to words; v2
   adds the glances, the hold before setting off and the turn back.
-- A personality an owner can see or set (it comes from who they are; not shown anywhere yet).
+- A personality an owner can set: it comes from who they are; an employee's profile shows it in words (Overview →
+  *Style*: e.g. "sociable · a person of few words"; only what stands out, "even-keeled" otherwise).
 
 Where this differs from the plan's files: the cue type is in `contracts/src/entities.ts`; style and pace in
 `contracts/src/alive.ts`; there is no `events.ts` — the director reads tasks directly; `director.ts` also holds the
@@ -139,6 +154,8 @@ projection to `Employee.alive`.
 | Dev office: colleagues at their desks while Noor walks past; the visitor level with the chair | seen (Electron captures) |
 | `alive-director.test.ts` — Natural: asked once (an `alive:` conversation), nothing to decide before, its own decision's turn does not cancel it, its own words said on arrival without the quotes, the turn's end never said out loud; Calm: straight off without asking. *later*, *skip* (never asked again), no answer in two minutes (put off) | 2 pass (8 in the file) |
 | `contracts/test/alive.test.ts` — personality the same for the same employee, in range, people differ, a role leans; familiarity halves in 14 days; the budget per intensity | 2 pass |
+| `alive-director.test.ts` — a hand offered to a stuck teammate who waits on the boss; small talk and a coffee as reasons; the coffee said, the colleague nods, both go to the break room for coffee | 1 pass (9 in the file) |
+| `apps/desktop/test/team.test.ts` — style in words, no feeling words; the profile's *Style* row seen in the dev office | 1 pass, seen |
 | A real employee's model answering `choose_alive_action` | **not run** — it would spend an owner's usage; the tool path is tested through the MCP handler |
 | A visit resumed and finished in a real window after the minute | not seen in a window (in the director test only) |
 | Two windows at once, member rooms, a browser tab, the server office | not checked by hand; the cue is plain state every window gets, the lease picker excludes visitors |

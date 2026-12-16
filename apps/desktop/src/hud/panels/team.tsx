@@ -3,7 +3,7 @@ import { PermissionSwitches } from './permissions.tsx';
 import { BulkHire } from './bulk-hire.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, Appearance, AutonomyLevel, CommunicationStyle, DeliveryStatus, Employee, ExecutionMode, Host, OrchestratorEvent, Project, XpEntry } from '@orchestrator/contracts';
-import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, ROLE_CATALOGUE, memberSeatOf, roleByKey } from '@orchestrator/contracts';
+import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, ROLE_CATALOGUE, memberSeatOf, personalityOf, roleByKey } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Field, Progress, Provenance, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
 import { api, connection } from '../../lib/api.ts';
 import { autonomySentence } from '../../lib/autonomy.ts';
@@ -12,7 +12,7 @@ import { act } from '../core.tsx';
 import { useAccess } from '../../lib/access.ts';
 import { mayKeep, scoped, whoseEmployee, whoseLabel } from '../../lib/mine.ts';
 import { byAttention, employeeState } from '../../lib/my-work.ts';
-import { byProject, levelLine, teamLine } from '../../lib/team.ts';
+import { byProject, levelLine, styleWords, teamLine } from '../../lib/team.ts';
 import { byDay, oneLine } from '../../lib/inbox.ts';
 import { EmptyArt, More, PickMany, State } from './kit.tsx';
 import { Glyph } from '../glyph.tsx';
@@ -2196,6 +2196,10 @@ function OverviewTab({ e, onTab }: { e: Employee; onTab: (tab: TabId) => void })
                 <dd>{e.skills.join(' · ')}</dd>
               </div>
             )}
+            <div style={{ gridColumn: '1 / -1' }} data-employee-style>
+              <dt>Style</dt>
+              <dd title="How they come across in the office — the same in every window (docs/ALIVE-V2.md, Personality). Not a feeling: they always work at full.">{styleWords(personalityOf(e.id, e.roleKey))}</dd>
+            </div>
           </dl>
         </section>
       </div>
@@ -2361,3 +2365,4 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
   );
 }
 registerPanel('employee', EmployeePanel);
+

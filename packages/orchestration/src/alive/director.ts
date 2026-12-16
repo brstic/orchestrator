@@ -81,6 +81,8 @@ export class AliveDirector {
 
   /** Something to keep changed since the last save; visits brought back from before a restart, not yet looked at. */
   private dirty = false;
+  /** Two who agreed on a coffee: they go to the break room once the line has been said. */
+  private afterPause: Array<{ ids: string[]; at: number }> = [];
   private restored = false;
 
   constructor(eng: Engine) {
@@ -157,14 +159,20 @@ export class AliveDirector {
     this.asks.push(now);
     this.move(i, { kind: 'ask', now });
     const p = personalityOf(a.id, a.roleKey);
-    const task = this.eng.core.tasks.get(i.causeId.startsWith('c:') ? (this.commitmentOf(i)?.taskId ?? '') : i.causeId.split(':')[0]);
+    const task = this.eng.core.tasks.get(i.causeId.startsWith('c:') ? (this.commitmentOf(i)?.taskId ?? '') : /^(help|topic):/.test(i.causeId) ? i.causeId.split(':')[1] : i.causeId.split(':')[0]);
     const why =
-      kind === 'promise'
+      kind === 'question'
+        ? `${b.name} is stuck on "${task?.title ?? 'a task'}" — you work on the same project; you could offer a hand.`
+        : kind === 'topic'
+          ? `You have not talked with ${b.name} for a while; they work on "${task?.title ?? 'something'}" — you could ask how it is going.`
+          : kind === 'pause'
+            ? `You and ${b.name} have both had nothing to do for a while: you could ask them for a coffee (then you both go to the break room).`
+            : kind === 'promise'
         ? `You promised ${b.name} to tell them when "${task?.title ?? 'a task'}" ${this.commitmentOf(i)?.condition === 'check_passed' ? 'passed its check' : 'was done'} — and it has.`
         : `"${task?.title ?? 'A task of yours'}" ${task?.status === 'DONE' ? 'is done' : 'is ready for review'} — ${b.name} works on the same project.`;
     const style = p.conciseness > 0.65 ? ' (you are a person of few words)' : p.conciseness < 0.35 ? ' (you may say a little more, as you like to)' : '';
     const body = [
-      `Something you could tell a colleague in person: ${why} ${b.name} is at their desk and free now.`,
+      `Something you could say to a colleague in person: ${why} ${b.name} is at their desk and free now.`,
       `Decide as you would yourself, with choose_alive_action: "go" — you walk over to them and, once you are there, say "line": your own words, one or two short sentences${style}, for example: ${i.line} — or "later" (not now; you may be reminded), or "skip" (not worth it).`,
       'That is all this turn is for: call the tool once, then end with NO_REPLY. Nothing you end this turn with is said to anyone.',
     ].join('\n');
@@ -319,6 +327,46 @@ export class AliveDirector {
         });
       }
     }
+    out.push(...this.socialReasons(now));
+    return out;
+  }
+
+  /**
+   * Reasons people have besides news (the plan's table): a teammate stuck on something (`question`: offer a hand), a
+   * teammate not talked to for a while (`topic`: how is it going), and two with nothing to do (`pause`: a coffee — both
+   * go to the break room). Each from real state; each said once per its cause.
+   */
+  private socialReasons(now: number): Candidate[] {
+    const out: Candidate[] = [];
+    const tasks = this.eng.core.tasks;
+    const week = tasks.filter((t) => !!t.assigneeId && now - Date.parse(t.updatedAt) < 7 * 86400_000);
+    const projectsOf = new Map<string, Set<string>>();
+    for (const t of week) projectsOf.set(t.assigneeId!, (projectsOf.get(t.assigneeId!) ?? new Set()).add(t.projectId));
+    const teammates = (a: string, b: string) => [...(projectsOf.get(a) ?? [])].some((p) => projectsOf.get(b)?.has(p));
+    const live = this.eng.core.employees.filter((e) => !e.archived && !!this.eng.core.runningSessionOf(e.id));
+    const first = (e: Employee) => e.name.split(' ')[0] ?? e.name;
+    const waited = (id: string) => now - (this.chanceAt.get(id) ?? now - 30 * 60_000);
+    const push = (actor: Employee, target: Employee, kind: Candidate['kind'], causeId: string, line: string) => {
+      if (this.delivered.has(`${causeId}|${target.id}`)) return;
+      out.push({ actorId: actor.id, targetId: target.id, kind, causeId, line, waitedMs: waited(actor.id), pairRecent: now - (this.pairAt.get(pairKey(actor.id, target.id)) ?? -Infinity) < PAIR_REST_MS, style: this.styleOf(actor, target.id, now) });
+    };
+    for (const t of tasks.filter((x) => x.status === 'BLOCKED' && !!x.assigneeId && now - Date.parse(x.updatedAt) < 2 * 3600_000)) {
+      const target = this.eng.core.employees.get(t.assigneeId!);
+      if (!target || target.archived) continue;
+      for (const actor of live) if (actor.id !== target.id && teammates(actor.id, target.id)) push(actor, target, 'question', `help:${t.id}`, `${first(target)}, I saw "${t.title.slice(0, 70)}" is stuck — want a hand?`);
+    }
+    const day = Math.floor(now / 86400_000);
+    const slot = Math.floor(now / (3 * 3600_000));
+    for (const actor of live) {
+      // (Only somebody who has had nothing social for a while starts small talk.)
+      if (waited(actor.id) < 20 * 60_000) continue;
+      for (const target of live) {
+        if (target.id === actor.id || !teammates(actor.id, target.id)) continue;
+        const theirs = week.filter((t) => t.assigneeId === target.id).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
+        if (theirs && theirs.status !== 'DONE') push(actor, target, 'topic', `topic:${theirs.id}:${day}`, `${first(target)}, how is "${theirs.title.slice(0, 70)}" going?`);
+        if (waited(target.id) >= 20 * 60_000) push(actor, target, 'pause', `pause:${pairKey(actor.id, target.id)}:${slot}`, `${first(target)}, coffee?`);
+      }
+    }
     return out;
   }
 
@@ -376,6 +424,14 @@ export class AliveDirector {
   }
 
   private tickOnce(now: number): void {
+    for (const p of this.afterPause.filter((x) => now >= x.at)) {
+      const since = new Date(now).toISOString();
+      for (const id of p.ids) {
+        const e = this.eng.core.employees.get(id);
+        if (e && !e.archived) this.eng.core.put('employee', { ...e, doing: { kind: 'break', act: 'coffee', since } });
+      }
+    }
+    this.afterPause = this.afterPause.filter((x) => now < x.at);
     for (const c of this.commitments.values()) {
       if (!isLive(c)) continue;
       const t = this.eng.core.tasks.get(c.taskId);
@@ -405,7 +461,14 @@ export class AliveDirector {
   private refusal(c: Candidate, now: number): string | null {
     const a = this.eng.core.employees.get(c.actorId);
     const b = this.eng.core.employees.get(c.targetId);
-    return a && b ? visitRefused(this.facts(a, now), this.facts(b, now)) : 'gone';
+    return a && b ? visitRefused(this.facts(a, now), this.targetFacts(b, c.causeId, now)) : 'gone';
+  }
+
+  /** The colleague's facts for a visit about `causeId`: somebody stuck waits on an answer — they may still be offered a hand. */
+  private targetFacts(b: Employee, causeId: string, now: number): Facts {
+    const f = this.facts(b, now);
+    if (causeId.startsWith('help:')) f.waiting = false;
+    return f;
   }
 
   private free(c: Candidate, now: number): boolean {
@@ -448,7 +511,7 @@ export class AliveDirector {
     const b = this.eng.core.employees.get(i.targetId);
     if (!a || !b) return void this.move(i, { kind: 'revoked', now, reason: 'gone' });
     const fa = this.facts(a, now);
-    const fb = this.facts(b, now);
+    const fb = this.targetFacts(b, i.causeId, now);
     // (Speaking, the line it said itself makes it "in a conversation": that is this visit, not an interruption.)
     if (i.phase === 'speaking') fa.chatting = fb.chatting = false;
     if (ACTIVE.has(i.phase)) {
@@ -477,6 +540,12 @@ export class AliveDirector {
       this.pairAt.set(pairKey(i.actorId, i.targetId), now);
       const k = pairKey(i.actorId, i.targetId);
       this.pairVisits.set(k, [...(this.pairVisits.get(k) ?? []), now].slice(-12));
+      // A coffee asked for: when the line has been said, both go to the break room for it.
+      if (i.causeId.startsWith('pause:')) {
+        this.afterPause.push({ ids: [a.id, b.id], at: now + speakHold(i.line) });
+        // (The colleague's answer is their body's: a nod.)
+        this.eng.core.put('employee', { ...b, gesture: { name: 'nod', at: new Date(now + 1200).toISOString() } });
+      }
       this.dirty = true;
     }
   }

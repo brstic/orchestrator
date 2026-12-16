@@ -40,3 +40,10 @@ export function levelLine(level: number, xp: number, next: number | null): strin
   const n = (v: number) => Math.round(v).toLocaleString('en-US');
   return next == null ? `Level ${level} · ${n(xp)} XP · top level` : `Level ${level} · ${n(xp)} XP · ${n(Math.max(0, next - xp))} to level ${level + 1}`;
 }
+
+/** Their style in words (Alive's four values, `personalityOf`; docs/ALIVE-V2.md "Personality"): only what stands out either way. */
+export function styleWords(p: { sociability: number; expressiveness: number; focus: number; conciseness: number }): string {
+  const say = (v: number, hi: string, lo: string) => (v >= 0.62 ? hi : v <= 0.38 ? lo : null);
+  const words = [say(p.sociability, 'sociable', 'keeps to themselves'), say(p.expressiveness, 'expressive', 'reserved'), say(p.focus, 'deep in their work', 'easily looks up'), say(p.conciseness, 'a person of few words', 'likes to talk')].filter(Boolean);
+  return words.length ? words.join(' · ') : 'even-keeled';
+}

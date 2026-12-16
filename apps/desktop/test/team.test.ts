@@ -21,3 +21,10 @@ test('the window’s one line, and the line about a level', () => {
   assert.equal(levelLine(3, 1420, 1500), 'Level 3 · 1,420 XP · 80 to level 4');
   assert.equal(levelLine(9, 99000, null), 'Level 9 · 99,000 XP · top level');
 });
+
+test('a style in words: only what stands out, never a feeling (docs/ALIVE-V2.md "Personality")', async () => {
+  const { styleWords } = await import('../src/lib/team.ts');
+  assert.equal(styleWords({ sociability: 0.8, expressiveness: 0.5, focus: 0.2, conciseness: 0.7 }), 'sociable · easily looks up · a person of few words');
+  assert.equal(styleWords({ sociability: 0.5, expressiveness: 0.5, focus: 0.5, conciseness: 0.5 }), 'even-keeled');
+  assert.doesNotMatch(styleWords({ sociability: 0, expressiveness: 0, focus: 0, conciseness: 0 }), /angry|sad|tired|mood/);
+});
