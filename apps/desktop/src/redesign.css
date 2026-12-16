@@ -299,15 +299,22 @@
 .side-narrow {
   width: var(--side-w);
 }
-/* A wide window (a board, a list of everyone, a person's whole record) is a view of its own: the whole width under the
-   bar. The office behind it is covered, so it is drawn rarely meanwhile (lib/power.ts). */
+/* A wide window (a board, a list of everyone, a person's whole record) floats over the office with the office
+   around it — not the whole screen (the owner's word of 2026-12-16: "the whole UI is full screen, I don't like it").
+   As wide as it asks for, at most the screen less a margin; centred under the bar. */
 .side-wide {
+  top: calc(var(--r-bar-h) + 16px);
+  bottom: 20px;
   left: 0;
-  width: auto;
+  right: 0;
+  margin-inline: auto;
+  width: min(max(var(--want, 1100px), 1100px), calc(100vw - 48px));
 }
 .side-wide > .win.win-side {
-  border-left: 0;
-  box-shadow: none;
+  border: 1px solid var(--r-line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 @keyframes side-in {
   from {
@@ -1107,5 +1114,18 @@
   }
   .side .ov-people th:nth-child(2) {
     width: 34%;
+  }
+}
+/* A phone (or 200 % zoom) has no room for a margin around a wide window: it takes the screen under the bar. */
+@media (max-width: 767px) {
+  .side-wide {
+    top: var(--r-bar-h);
+    bottom: 0;
+    width: 100%;
+  }
+  .side-wide > .win.win-side {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 }

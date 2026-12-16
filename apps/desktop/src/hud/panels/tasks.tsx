@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tasksViewFrom, type TasksView } from '../../lib/tasks-view.ts';
 import { reviewFound } from '../../lib/reviews.ts';
 import type { Task, TaskPriority, TaskStatus } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Progress, Window, timeAgo, type Tone } from '@orchestrator/ui';
@@ -131,13 +132,12 @@ function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) =>
   );
 }
 
-type TasksView = 'list' | 'board';
 const VIEW_KEY = 'orch.tasksView';
 function readView(): TasksView {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list';
+    return tasksViewFrom(localStorage.getItem(VIEW_KEY));
   } catch {
-    return 'list';
+    return 'board';
   }
 }
 function writeView(v: TasksView): void {

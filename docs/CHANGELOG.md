@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Wide windows (Tasks, Projects, Team, Settings…) float over the office with the office around them, not the whole screen; Tasks opens as the board with its coloured columns, List beside it (`docs/UI-REDESIGN.md`).
 - `dev-office.ts --sdk <folder>`: SDK-managed employees in the development office with the test Agent SDK (`docs/DEVELOPMENT.md`).
 - The Overview's people on a phone or at 200 %: who, state and task — no sideways table (`docs/UI-REDESIGN.md`).
 - **Redesign, final pass** (`docs/UI-REDESIGN.md`): New task opened again is a new, empty form (it kept the old one, still saying "It was created"); a terminal without a connection says "No connection — nothing you type is sent" instead of "someone else is typing", and does not offer the keyboard. The UI suite's prompts follow the sentence case of phase 1. Checked through a proxy that really cuts the network (S03, S09), a real local stream in two windows (S13), and the whole UI suite (180/180).
