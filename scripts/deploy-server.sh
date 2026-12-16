@@ -92,3 +92,10 @@ if [ -n "$DMG" ]; then
   remote "set -e; cd $D; mv .incoming.dmg '$NAME'; printf '%s' '{\"mac\":{\"file\":\"$NAME\",\"version\":\"$VERSION\",\"build\":\"$BUILD\",\"arch\":\"$ARCH\",\"sha256\":\"$SUM\"},\"windows\":[$WINJSON]}' > latest.json.new; mv latest.json.new latest.json; for f in Orchestrator-*.dmg; do [ \"\$f\" = '$NAME' ] || rm -f \"\$f\"; done; for f in orchestrator-desktop-*-windows-*.zip; do [ -e \"\$f\" ] || continue; case ' $WINNAMES ' in *\" \$f \"*) ;; *) rm -f \"\$f\";; esac; done"
 fi
 remote "set -e; cd ~/$DIR; rm -rf app.new; mkdir app.new; tar xzf /tmp/orchestrator-office.tar.gz -C app.new --strip-components=1; echo '$BUILD' > app.new/BUILD; rm -rf app.old; mv app app.old; mv app.new app; rm -f /tmp/orchestrator-office.tar.gz; systemctl --user restart $UNIT; if systemctl --user is-enabled orchestrator-demo >/dev/null 2>&1; then systemctl --user restart orchestrator-demo; echo 'demo office restarted'; fi; $UP; $STATUS"
+# What earlier deploys built here goes once this one is on the server: each left ~1.2 GB (a disk image, two Windows
+# zips, the folders they were made from) and nothing removed them — on 2026-12-16 they had filled the Mac's disk (15 GB).
+if [ "$OUT" = release-download ]; then
+  for f in "$OUT"/*; do
+    case "$(basename "$f")" in *"$VERSION"*|Orchestrator.app) ;; *orchestrator*|*Orchestrator-*) rm -rf -- "$f" ;; esac
+  done
+fi

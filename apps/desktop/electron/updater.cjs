@@ -56,48 +56,73 @@ function installedAt(execPath = process.execPath, platform = process.platform) {
 const q = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 const pq = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-/** The script that swaps a new macOS app in from its disk image, once the app (pid) is gone. */
+/**
+ * The script that swaps a new macOS app in from its disk image, once the app (pid) is gone. Whatever the swap did, an
+ * app that is to come back comes back: a failure leaves the old app in place, and opens that one (it used to stop at
+ * the failure, and the person's app stayed closed).
+ */
 function macScript({ pid, dmg, app, reopen, log }) {
   return [
     '#!/bin/bash',
     `exec >>${q(log)} 2>&1`,
     `echo "$(date) update: waiting for the app to close"`,
     `for i in $(seq 1 600); do kill -0 ${Number(pid)} 2>/dev/null || break; sleep 0.5; done`,
-    `MNT="$(mktemp -d)"`,
-    `hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$MNT" ${q(dmg)} || exit 1`,
-    `NEW="$(ls -d "$MNT"/*.app | head -1)"`,
-    `[ -d "$NEW" ] || { hdiutil detach "$MNT" -force; exit 1; }`,
-    `rm -rf ${q(`${app}.new`)} ${q(`${app}.old`)}`,
-    `ditto "$NEW" ${q(`${app}.new`)} || { hdiutil detach "$MNT" -force; exit 1; }`,
-    `hdiutil detach "$MNT" -force`,
-    `xattr -dr com.apple.quarantine ${q(`${app}.new`)} 2>/dev/null`,
-    `mv ${q(app)} ${q(`${app}.old`)} && mv ${q(`${app}.new`)} ${q(app)} || { [ -d ${q(app)} ] || mv ${q(`${app}.old`)} ${q(app)}; exit 1; }`,
-    `rm -rf ${q(`${app}.old`)} ${q(dmg)}`,
-    `echo "$(date) update: in place"`,
+    'put_in_place() {',
+    `  MNT="$(mktemp -d)"`,
+    `  hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$MNT" ${q(dmg)} || return 1`,
+    `  NEW="$(ls -d "$MNT"/*.app | head -1)"`,
+    `  [ -d "$NEW" ] || { hdiutil detach "$MNT" -force; return 1; }`,
+    `  rm -rf ${q(`${app}.new`)} ${q(`${app}.old`)}`,
+    `  ditto "$NEW" ${q(`${app}.new`)} || { hdiutil detach "$MNT" -force; return 1; }`,
+    `  hdiutil detach "$MNT" -force`,
+    `  xattr -dr com.apple.quarantine ${q(`${app}.new`)} 2>/dev/null`,
+    `  mv ${q(app)} ${q(`${app}.old`)} && mv ${q(`${app}.new`)} ${q(app)} || { [ -d ${q(app)} ] || mv ${q(`${app}.old`)} ${q(app)}; return 1; }`,
+    `  rm -rf ${q(`${app}.old`)} ${q(dmg)}`,
+    `  echo "$(date) update: in place"`,
+    '}',
+    `put_in_place || { rm -rf ${q(`${app}.new`)}; echo "$(date) update: failed — the app as it was"; }`,
     reopen ? `open ${q(app)}` : '',
+    'exit 0',
   ]
     .filter(Boolean)
     .join('\n');
 }
 
-/** The PowerShell script that swaps a new Windows app in from its zip, once the app (pid) is gone. */
+/**
+ * The PowerShell script that swaps a new Windows app in from its zip, once the app (pid) is gone — and the app's own
+ * helpers from its folder (its office, its agent), which can hold files a moment longer. Unzipped with .NET, not
+ * Expand-Archive (minutes over a 170 MB zip on Windows PowerShell 5: the app looked dead meanwhile). An app that is to
+ * come back is started in `finally`: a failure leaves the old app — running, not closed (the owner, 2026-12-16).
+ */
 function winScript({ pid, zip, dir, reopen, log }) {
+  const exe = path.win32.join(dir, 'Orchestrator.exe');
   return [
     `$ErrorActionPreference = 'Stop'`,
     `Start-Transcript -Append -Path ${pq(log)} | Out-Null`,
-    `try { Wait-Process -Id ${Number(pid)} -Timeout 300 -ErrorAction SilentlyContinue } catch {}`,
-    `Start-Sleep -Seconds 1`,
-    `$tmp = Join-Path $env:TEMP ('orchestrator-update-' + [guid]::NewGuid())`,
-    `Expand-Archive -LiteralPath ${pq(zip)} -DestinationPath $tmp -Force`,
+    `$tmp = $null`,
+    `try {`,
+    `  try { Wait-Process -Id ${Number(pid)} -Timeout 300 -ErrorAction SilentlyContinue } catch {}`,
+    `  $own = { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like (${pq(dir)} + '\*') }) }`,
+    `  for ($i = 0; $i -lt 30 -and (& $own).Count -gt 0; $i++) { Start-Sleep -Seconds 1 }`,
+    `  & $own | Stop-Process -Force -ErrorAction SilentlyContinue`,
+    `  Start-Sleep -Seconds 1`,
+    `  $tmp = Join-Path $env:TEMP ('orchestrator-update-' + [guid]::NewGuid())`,
+    `  Add-Type -AssemblyName System.IO.Compression.FileSystem`,
+    `  [System.IO.Compression.ZipFile]::ExtractToDirectory(${pq(zip)}, $tmp)`,
     // The zip holds one folder (orchestrator-desktop-<version>-windows-<arch>) with Orchestrator.exe in it.
-    `$src = (Get-ChildItem -LiteralPath $tmp -Directory | Select-Object -First 1).FullName`,
-    `if (-not (Test-Path (Join-Path $src 'Orchestrator.exe'))) { throw 'not an Orchestrator app' }`,
-    `robocopy $src ${pq(dir)} /E /R:5 /W:1 /NFL /NDL /NJH /NJS | Out-Null`,
-    `if ($LASTEXITCODE -ge 8) { throw "copy failed: $LASTEXITCODE" }`,
-    `Remove-Item -LiteralPath $tmp -Recurse -Force`,
-    `Remove-Item -LiteralPath ${pq(zip)} -Force`,
-    reopen ? `Start-Process -FilePath ${pq(path.win32.join(dir, 'Orchestrator.exe'))}` : '',
-    `Stop-Transcript | Out-Null`,
+    `  $src = (Get-ChildItem -LiteralPath $tmp -Directory | Select-Object -First 1).FullName`,
+    `  if (-not (Test-Path (Join-Path $src 'Orchestrator.exe'))) { throw 'not an Orchestrator app' }`,
+    `  robocopy $src ${pq(dir)} /E /R:30 /W:2 /NFL /NDL /NJH /NJS | Out-Null`,
+    `  if ($LASTEXITCODE -ge 8) { throw "copy failed: $LASTEXITCODE" }`,
+    `  Remove-Item -LiteralPath ${pq(zip)} -Force`,
+    `  Write-Output "update: in place"`,
+    `} catch {`,
+    `  Write-Output "update: failed — the app as it was: $_"`,
+    `} finally {`,
+    `  if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }`,
+    reopen ? `  Start-Process -FilePath ${pq(exe)}` : '',
+    `  Stop-Transcript | Out-Null`,
+    `}`,
   ]
     .filter(Boolean)
     .join('\r\n');
@@ -204,7 +229,7 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
       if (!needsUpdate(asset, ownBuild)) return;
       if (!writable) return set({ state: 'error', version: asset.version, build: commitOf(asset.build), reason: `A newer Orchestrator is out, but this app cannot replace itself where it is (${at}). Download it from the office's front page.` });
       fs.mkdirSync(dir, { recursive: true });
-      for (const f of fs.readdirSync(dir)) if (f !== asset.file) fs.rmSync(path.join(dir, f), { force: true, recursive: true });
+      for (const f of fs.readdirSync(dir)) if (f !== asset.file && f !== 'update.log') fs.rmSync(path.join(dir, f), { force: true, recursive: true });
       const file = path.join(dir, asset.file);
       set({ state: 'downloading', version: asset.version, build: commitOf(asset.build), reason: null });
       if (!fs.existsSync(file)) await download(`${office.url}/download/${encodeURIComponent(asset.file)}`, office.pin, file, asset.sha256);

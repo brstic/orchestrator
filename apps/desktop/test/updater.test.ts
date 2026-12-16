@@ -40,11 +40,46 @@ test('what this system takes from the office, and only another real build', () =
 test('the Windows script: waits for the app, unpacks, copies over without deleting, opens it again only when asked', () => {
   const s = up.winScript({ pid: 4242, zip: "C:\\Users\\o'neil\\u.zip", dir: 'C:\\Apps\\Orchestrator', reopen: true, log: 'C:\\l.log' });
   assert.match(s, /Wait-Process -Id 4242/);
-  assert.match(s, /Expand-Archive -LiteralPath 'C:\\Users\\o''neil\\u\.zip'/, 'a quote in a path is doubled, not a way out');
+  assert.match(s, /ExtractToDirectory\('C:\\Users\\o''neil\\u\.zip'/, 'a quote in a path is doubled, not a way out');
   assert.match(s, /robocopy \$src 'C:\\Apps\\Orchestrator' \/E /);
   assert.doesNotMatch(s, /\/MIR|\/PURGE/);
   assert.match(s, /Start-Process -FilePath 'C:\\Apps\\Orchestrator\\Orchestrator\.exe'/);
   assert.doesNotMatch(up.winScript({ pid: 1, zip: 'z', dir: 'd', reopen: false, log: 'l' }), /Start-Process/);
+});
+
+test('Windows: the app comes back even when putting the update in place fails, and nothing waits minutes on a slow unzip', () => {
+  const s = up.winScript({ pid: 4242, zip: 'C:\\u.zip', dir: 'C:\\Apps\\Orchestrator', reopen: true, log: 'C:\\l.log' });
+  assert.doesNotMatch(s, /Expand-Archive/, 'Windows PowerShell 5 takes minutes over a 170 MB zip');
+  assert.match(s, /ZipFile\]::ExtractToDirectory/);
+  // The app's own helpers (its office, its agent) out of its folder before anything is copied over them.
+  assert.match(s, /Get-Process[^\n]*\.Path[^\n]*-like/);
+  assert.match(s, /robocopy [^\n]*\/R:30 \/W:2/);
+  // Reopened in `finally`: a failed copy leaves the app as it was — and running, not closed.
+  const fin = s.indexOf('finally');
+  assert.ok(fin > 0 && s.indexOf('Start-Process', fin) > fin, 'Start-Process is in the finally block');
+  assert.ok(s.indexOf('Start-Process') > fin, 'and only there');
+});
+
+test('macOS: the app comes back even when putting the update in place fails', () => {
+  const s = up.macScript({ pid: 4242, dmg: '/u.dmg', app: '/Applications/Orchestrator.app', reopen: true, log: '/l.log' });
+  assert.doesNotMatch(s, /exit 1/, 'no step leaves the script before the reopen');
+  const open = s.lastIndexOf("open '/Applications/Orchestrator.app'");
+  assert.ok(open > s.indexOf('put_in_place ||'), 'the reopen comes after the swap, whatever it did');
+});
+
+test('macOS, for real: a disk image that cannot be used leaves the old app in place, and the script ends well', { skip: process.platform !== 'darwin' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-upd-'));
+  const app = path.join(dir, 'Apps', 'Orchestrator.app');
+  fs.mkdirSync(path.join(app, 'Contents'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'Contents', 'which'), 'old');
+  const dmg = path.join(dir, 'broken.dmg');
+  fs.writeFileSync(dmg, 'not a disk image');
+  const script = path.join(dir, 'apply.sh');
+  fs.writeFileSync(script, up.macScript({ pid: 999999, dmg, app, reopen: false, log: path.join(dir, 'update.log') }), { mode: 0o700 });
+  const r = spawnSync('/bin/bash', [script], { encoding: 'utf8', timeout: 60_000 });
+  assert.equal(r.status, 0);
+  assert.equal(fs.readFileSync(path.join(app, 'Contents', 'which'), 'utf8'), 'old');
+  assert.match(fs.readFileSync(path.join(dir, 'update.log'), 'utf8'), /update: failed/);
 });
 
 test('macOS, for real: the new app goes in place from its disk image once the old one is gone', { skip: process.platform !== 'darwin' }, async () => {
