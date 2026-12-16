@@ -82,6 +82,8 @@ sh scripts/deploy-server.sh --rollback    # put app.old back and restart
 
 Another server: `ORCH_DEPLOY_HOST=user@host ORCH_DEPLOY_PORT=22 pnpm deploy:server` (first-time setup: `INSTALL.md` section 0).
 
+**From the office itself — Put live** (`docs/plans/BUILDERS.md`, phase 5): an owner presses *Put live* in a Builder's window, and the server builds that Builder's clone and swaps it in by itself (`scripts/self-update.sh`, run as a transient `systemd-run --user` service so the office's restart does not stop it). Same swap as above (`app.old` kept), and if the new version does not answer within three minutes the old one is put back and the office restarted again. What it did: `~/.orchestrator-office/server/release.json` and `release.log`. A release built on the server makes no new Mac or Windows download (those need a Mac): the apps get the new UI from the server, the installers stay at the last version deployed from a Mac.
+
 By hand, if the script cannot be used:
 
 ```sh

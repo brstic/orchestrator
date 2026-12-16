@@ -70,8 +70,10 @@ export function ConversationTab({ e }: { e: Employee }) {
   };
   const interrupt = () => void act(() => api('POST', `/employees/${e.id}/interrupt`, {}), `${e.name} interrupted`);
 
+  const owner = useOffice((s) => s.me?.role === 'owner');
   return (
     <div className="conv" data-conversation>
+      {e.roleKey === 'builder' && owner && <PutLive e={e} />}
       <div
         className="conv-list"
         ref={list}
@@ -206,6 +208,76 @@ function FolderConversations({ e }: { e: Employee }) {
           Start a new conversation
         </Button>
       </div>
+    </div>
+  );
+}
+
+type Release = { phase: string; step: string; version: string; build: string; startedAt: string; endedAt: string | null };
+const PHASE: Record<string, string> = { building: 'Building', swapping: 'Swapping in', checking: 'Checking', live: 'Live', 'rolled-back': 'Taken back', failed: 'Failed' };
+
+/**
+ * Put live (docs/plans/BUILDERS.md, phase 5): the version the office runs, how the last release went, and the button
+ * that builds the Builder's clone on the server and swaps it in — the old version comes back if the new one does not
+ * answer. The owners' alone.
+ */
+function PutLive({ e }: { e: Employee }) {
+  const [r, setR] = useState<{ live: { version: string | null; build: string | null }; status: Release | null; log: string[]; cannot: string | null } | null>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    let stop = false;
+    const pull = () =>
+      api<NonNullable<typeof r>>('GET', `/builders/release?employeeId=${e.id}`).then(
+        (x) => !stop && setR(x),
+        () => undefined,
+      );
+    void pull();
+    const t = setInterval(pull, 4000);
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
+  }, [e.id]);
+  if (!r) return null;
+  const going = !!r.status && !r.status.endedAt;
+  const go = async () => {
+    setAsking(false);
+    await act(() => api('POST', '/builders/release', { employeeId: e.id }), 'Putting a new version live: the office restarts when it is built');
+  };
+  return (
+    <div className="conv-live" data-put-live>
+      <div className="conv-live-row">
+        <span className="conv-live-label">Live</span>
+        <b>{r.live.version ?? 'from source'}</b>
+        {r.live.build && <span className="conv-live-meta">{r.live.build}</span>}
+        <span className="conv-live-gap" />
+        {r.status && (
+          <span className={`conv-live-phase conv-live-${r.status.phase}`} title={r.status.step}>
+            {PHASE[r.status.phase] ?? r.status.phase} · {r.status.step}
+          </span>
+        )}
+        {asking ? (
+          <>
+            <span className="conv-live-meta">Build {e.name}'s clone and restart the office with it?</span>
+            <Button small onClick={() => void go()}>
+              Yes, put it live
+            </Button>
+            <Button small variant="ghost" onClick={() => setAsking(false)}>
+              No
+            </Button>
+          </>
+        ) : (
+          <Button small onClick={() => setAsking(true)} disabled={going || !!r.cannot} title={r.cannot ?? 'Build this clone on the server and swap it in; the version before comes back if it does not answer'}>
+            {going ? 'Putting live…' : 'Put live'}
+          </Button>
+        )}
+      </div>
+      {r.cannot && !going && <div className="conv-live-meta">{r.cannot}</div>}
+      {r.log.length > 0 && (
+        <details className="conv-live-log">
+          <summary>What it did</summary>
+          <pre>{r.log.join('\n')}</pre>
+        </details>
+      )}
     </div>
   );
 }

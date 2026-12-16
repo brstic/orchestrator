@@ -100,6 +100,8 @@ function stagePayload(dest) {
   copy('apps/desktop/dist');
   copy('scripts/start-local.mjs');
   copy('scripts/office-admin.mjs');
+  // Put live swaps a version in with the copy of this script in the running program (docs/plans/BUILDERS.md).
+  copy('scripts/self-update.sh');
   copy('README.md');
   copy('LICENSE');
   copy('NOTICE');

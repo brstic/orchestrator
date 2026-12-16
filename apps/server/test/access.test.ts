@@ -354,6 +354,11 @@ test('Builders develop the office itself: only an owner hires one, makes someone
   assert.equal(call(ana, 'POST', '/tasks', { title: 'x', projectId: 'p-shared', assigneeId: 'e-builder' }), false);
   for (const who of [root, vera]) assert.ok(call(who, 'POST', '/employees', { name: 'B', roleKey: 'builder', hostId: 'h-shared' }) && call(who, 'POST', '/employees/e-builder/message', { body: 'hi' }));
   assert.ok(call(ana, 'POST', '/employees/e-shared/message', { body: 'hi' }), 'everyone else as before');
+  // A folder's conversations and going on with one: whoever works with that employee (phase 4); a Builder's, owners.
+  assert.ok(call(ana, 'GET', '/employees/e-shared/conversations') && call(ana, 'POST', '/employees/e-shared/conversations/33333333-3333-4333-8333-333333333333/adopt'));
+  assert.ok(!call(mila, 'POST', '/employees/e-shared/conversations/33333333-3333-4333-8333-333333333333/adopt') && !call(ana, 'POST', '/employees/e-builder/conversations/x/adopt'));
+  // Put live (phase 5): the owners' alone.
+  assert.ok(!call(ana, 'POST', '/builders/release', { employeeId: 'e-builder' }) && !call(ana, 'GET', '/builders/release') && call(vera, 'POST', '/builders/release', { employeeId: 'e-builder' }) && call(root, 'GET', '/builders/release'));
   // What it says and is told is the owners' (as a member's own computer is that member's).
   const m = { id: 'm1', channel: 'direct', toEmployeeId: 'e-builder', from: { kind: 'owner', id: 'owner' } } as any;
   assert.deepEqual([mayReadMessage(engine, ana, m), mayReadMessage(engine, root, m), mayDrive(engine, ana, 's-builder'), mayDrive(engine, vera, 's-builder')], [false, true, false, true]);

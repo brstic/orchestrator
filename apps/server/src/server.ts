@@ -6,6 +6,7 @@ import { Door, inviteCode } from './door.ts';
 import { Guests, whoIs, type Who } from './guests.ts';
 import { Invites, inviteLink, invitePage } from './invites.ts';
 import { downloadPath, latest } from './downloads.ts';
+import { cannotRelease, liveVersion, releaseStatus, startRelease } from './release.ts';
 import { PHONE_MESSAGE, isPhone, phonePage } from './phone.ts';
 import { Logins, SESSION_DAYS } from './logins.ts';
 import { Knocks, type Admission } from './knocks.ts';
@@ -969,6 +970,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       await engine.sessions.stop(param(req, 'id'), { reason: 'stopped by the owner' });
       return { ok: true };
     });
+    // Put live (docs/plans/BUILDERS.md, phase 5): what runs, how the last release went, and starting one.
+    api.get('/builders/release', async (req) => {
+      const builder = String((req.query as Record<string, unknown>).employeeId ?? '');
+      return { live: liveVersion(), ...releaseStatus(opts.dataDir), cannot: builder ? cannotRelease(engine, builder, opts.dataDir) : null };
+    });
+    api.post('/builders/release', async (req) => startRelease(engine, String((req.body as Record<string, unknown> | null)?.employeeId ?? ''), { dataDir: opts.dataDir, port: opts.port, actor: actorOf(req) }));
     api.get('/employees/:id/conversations', async (req) => engine.sessions.conversations(param(req, 'id')));
     api.post('/employees/:id/conversations/:cid/adopt', async (req) => engine.sessions.adoptConversation(param(req, 'id'), param(req, 'cid'), actorOf(req)));
     api.post('/employees/:id/interrupt', async (req) => {

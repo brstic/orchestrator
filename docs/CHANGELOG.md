@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Builders, phase 5: *Put live* — a Builder's clone on the server is built and swapped in by the office itself (`scripts/self-update.sh`, as a service of its own); the version before comes back if the new one does not answer. Owners only.
+- Access: `POST /employees/:id/conversations/:cid/adopt` matched nothing for colleagues (a rule pattern with `:cid`); fixed, with a test.
 - Builders, phase 4: someone not running shows the Claude Code conversations of their folder in the Conversation tab; *Go on with this* makes one theirs and resumes it. A Builder moves with the repository (a git bundle), not the folder. A transcript that is gone is no error any more.
 - Builders, phase 3: an employee's **Conversation** tab — their Claude Code conversation as it reads in Claude Code, with a box to write in and Esc to interrupt.
 - Builders, phase 2: the Builder role (owners only), the Builders room (shut to everyone but owners), a three-screen desk, and helpers that walk to the room's free desks, work there, wave and walk off.

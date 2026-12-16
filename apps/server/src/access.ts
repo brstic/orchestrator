@@ -132,7 +132,10 @@ const RULES: Rule[] = [
   rule('POST', '/employees/:id/interrupt', 'work', path('employee')),
   // A folder's Claude Code conversations, and taking one up: for whoever may work with that employee.
   rule('GET', '/employees/:id/conversations', 'work', path('employee')),
-  rule('POST', '/employees/:id/conversations/:cid/adopt', 'work', path('employee')),
+  rule('POST', '/employees/:id/conversations/[0-9a-f-]+/adopt', 'work', path('employee')),
+  // Put live (docs/plans/BUILDERS.md, phase 5): a new version of the office itself — the owners' alone.
+  rule('GET', '/builders/release', 'admin'),
+  rule('POST', '/builders/release', 'admin'),
   rule('POST', '/employees/:id/resume', 'work', path('employee')),
   rule('POST', '/employees/:id/message', 'work', path('employee')),
   // A goal (like Claude Code's /goal): whoever may give the employee work. Its command to check by runs on their

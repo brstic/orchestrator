@@ -29,6 +29,8 @@ export type EventType =
   | 'terminal.control_acquired'
   | 'terminal.control_released'
   | 'terminal.interrupt'
+  /** Put live: a new version of the office being built and swapped in on its server (docs/plans/BUILDERS.md). */
+  | 'office.release'
   | 'terminal.input_blocked'
   | 'terminal.resubmitted'
   | 'task.created'

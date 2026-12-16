@@ -4723,3 +4723,58 @@ button.ops-row:hover {
   color: #7d8799;
   font-size: 11.5px;
 }
+/* Put live, at the top of a Builder's conversation (docs/plans/BUILDERS.md, phase 5). */
+.conv-live {
+  border-bottom: 1px solid #232a36;
+  background: #121826;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.conv-live-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.conv-live-label {
+  color: #7d8799;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 10.5px;
+}
+.conv-live-meta {
+  color: #8a93a6;
+}
+.conv-live-gap {
+  flex: 1;
+}
+.conv-live-phase {
+  color: #d29922;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-live-live {
+  color: #3fb950;
+}
+.conv-live-rolled-back,
+.conv-live-failed {
+  color: #f85149;
+}
+.conv-live-log pre {
+  max-height: 200px;
+  overflow: auto;
+  background: #0b0e14;
+  padding: 6px 8px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  font-size: 11px;
+}
+.conv-live-log summary {
+  cursor: pointer;
+  color: #8a93a6;
+}
