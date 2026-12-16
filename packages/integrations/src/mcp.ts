@@ -355,6 +355,20 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     inputSchema: { type: 'object', properties: { name: { type: 'string', enum: [...GESTURES] } }, required: ['name'] },
   },
   {
+    name: 'promise_to_tell',
+    description:
+      'Promise a colleague to tell them, in person, when a task is done or its check passes — as people say "I\'ll let you know when the test passes". The office keeps the promise for you: when it holds and you are both free, you walk over to their desk and say it (two days at most; said once). Only for a colleague in your room, and only when they really wait for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        colleague: str('Their name'),
+        task: str('The task\'s id, or its exact title'),
+        when: { type: 'string', enum: ['done', 'check_passes'], description: 'When to tell them: the task is done, or its check passes' },
+      },
+      required: ['colleague', 'task', 'when'],
+    },
+  },
+  {
     name: 'message_client',
     description:
       'Write to a client who rents you, in your conversation with them on the Rent portal, when you are not answering a message of theirs: the boss asks you to tell or ask them something, or news comes that they wait for (the boss\'s answer, a colleague\'s result). It is there at once, marked new, without waiting for them to write first. When you are answering their message, just reply — that already goes to them. Only what is for the client: nothing of the office they should not see.',

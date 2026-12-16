@@ -349,6 +349,16 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       }
     },
 
+    promise_to_tell: async (a, { employee }) => {
+      const many = tooMany(employee, 'promise', 10);
+      if (many) return err(many);
+      try {
+        return eng.alive.promise(employee, String(a.colleague ?? ''), String(a.task ?? ''), String(a.when ?? 'done'));
+      } catch (e) {
+        return err((e as Error).message);
+      }
+    },
+
     message_client: async (a, { employee }) => {
       const many = tooMany(employee, 'message to a client', 20);
       if (many) return err(many);
@@ -822,7 +832,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const leadTools = new Set(LEAD_TOOLS.map((t) => t.name));
   // What a lead is shown besides its own tools: how it asks its boss and hears back, and how colleagues reach it. Nothing
   // about tasks of its own — it has none — so that its every turn carries as little as possible.
-  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'go', 'gesture', 'check_messages', 'respond_to_request', 'get_task_files']);
+  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'go', 'gesture', 'promise_to_tell', 'check_messages', 'respond_to_request', 'get_task_files']);
   const boardTools = new Set(BOARD_TOOLS.map((t) => t.name));
   const memoryTools = new Set(MEMORY_TOOLS.map((t) => t.name));
   return {
@@ -833,6 +843,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     tools: [...ORCHESTRATOR_TOOLS, ...BOARD_TOOLS, ...FILE_TOOLS, ...VAULT_TOOLS, ...MEMORY_TOOLS, ...LEAD_TOOLS],
     handlers,
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'promise_to_tell' || eng.core.settings.aliveV2 === true) && (tool.name !== 'report_released' || eng.release.on()) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

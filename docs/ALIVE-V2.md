@@ -20,7 +20,7 @@ any text (`GET /api/alive`), and changes nothing in the office.
    talking on breaks on, not let go, not rented, session up, not in a meeting, not working, no task going, not waiting
    on somebody, not on its way to a person, not already in a conversation, somebody in the office who would see it, and
    both in the same room (the office's own, or one member's own computer). It answers with the reason why not.
-3. **What matters** (`alive/attention.ts`): each reason has points (news 80, a direct question 60, a topic 40, a pause
+3. **What matters** (`alive/attention.ts`): each reason has points (a kept promise 80, news 60, a direct question 60, a topic 40, a pause
    15), staying quiet is worth 20 and always possible, the same pair lately −35, up to +12 for having waited long. Each
    employee weighs its best three free reasons; one meeting per pair, nobody in two; the office's list order never
    decides (ties: who waited longest, then ids). At most **one new visit in 15 s** in the whole office.
@@ -47,10 +47,24 @@ any text (`GET /api/alive`), and changes nothing in the office.
    on the spot (0.7 s) and walks back to what the picture shows. Before setting off it turns toward where it goes
    (0.4 s). While a visit is under way v1 does not ask that employee about its free time, and it is not sent on a break.
 
-## What is not built yet (the plan's PR 4 and later)
+## Promises
 
-- **Promises with a condition** (`commitments.ts`): an employee saying *"I'll tell you when the test passes"* and the
-  office keeping that until the condition is met. What is kept now is narrower — see "Across a restart".
+An employee can promise a colleague to tell them something in person when it holds — the plan's *"I'll let you know
+when the test passes"*: the MCP tool **`promise_to_tell {colleague, task, when: done | check_passes}`**
+(`alive/commitments.ts`, `AliveDirector.promise`). It is offered only while v2 is on.
+
+- The office keeps it (open, two days at most; five open per employee) and looks at the task on every tick: *done* holds
+  when the task is DONE; *check_passes* when its own check passed (`evidence.verification.passed`) or it is DONE.
+- When it holds it is **ready**, and the strongest reason there is (80 points, before news); the employee walks over
+  as in any visit and says *"Bo, as promised: "Checkout" passed its check."* Plain news about the same task to the same
+  colleague is left to the promise, so it is never said twice in two ways.
+- Interrupted, the promise goes back to ready and the visit is kept; said, it is **delivered**. Ready but never said
+  in six hours, it runs out; a task that is gone cancels it. Promises are kept across a restart like the visits.
+- Refused, with the reason, when: v2 is off, the colleague is not known or works in another room, the task is not known,
+  the condition holds already (then: tell them now), or the employee has five open.
+
+## What is not built yet (the plan's PR 5 and later)
+
 - **The model choosing** (`choose_alive_action`, a bounded tool), so the shared budget (24 autonomous turns an hour)
   and the intensity setting (Calm / Natural / Social) are not needed yet: v2 makes no model turns at all.
 - **Personality** (sociability, expressiveness, focus, conciseness) and the pair history that fades in 14 days;
@@ -65,7 +79,7 @@ yet); there is no `events.ts` — the director reads tasks directly; `director.t
 
 ## For developers
 
-- Files: `packages/orchestration/src/alive/{intent,policy,attention,director}.ts`; `Engine.alive`; the window side in
+- Files: `packages/orchestration/src/alive/{intent,policy,attention,commitments,director}.ts`; `Engine.alive`; the window side in
   `packages/office-3d/src/People.tsx` (look for `alive`), the message in `apps/server/src/hubs.ts` (`alive.arrived`),
   and the lease picker (`engine.alive.pickWindow`) beside it.
 - `GET /api/alive` (an owner): on or watching, the visits under way, every possible visit with its points and why it is
@@ -83,5 +97,7 @@ yet); there is no `events.ts` — the director reads tasks directly; `director.t
 | Dev office with `--alive-v2`, Electron captures: Noor walks to Ava's chair, stops beside it facing her, says it, stays, goes on | seen |
 | The same with an urgent task given to Ava while Noor walks: Noor stops, turns back, sits at her own desk; the log says `deferred … has a task going` | seen |
 | `alive-director.test.ts` — a restart while walking: the visit is kept, put off, taken up again with a new window and said; the news said before the restart is not said again (failed first: a new office started a second visit) | 1 pass (5 in the file) |
+| `alive-intent.test.ts` — promises: open → ready only when the condition holds, *done* waits for DONE, run out, cancelled with the task, queued / back to ready / delivered once | 1 pass (7 in the file) |
+| `alive-director.test.ts` — a promise through the tool: not offered while off, refused for unknown colleague / a task done already, the same promise twice is one; holds when the check passes in review; walks over, interrupted (the promise waits), taken up again, said *as promised* once, no plain news about it after | 1 pass (6 in the file) |
 | A visit resumed and finished in a real window after the minute | not seen in a window (in the director test only) |
 | Two windows at once, member rooms, a browser tab, the server office | not checked by hand; the cue is plain state every window gets, the lease picker excludes visitors |

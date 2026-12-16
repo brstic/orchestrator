@@ -111,3 +111,25 @@ test('A chooses B, B chooses A, C chooses B: one meeting, nobody in two; the lis
   assert.equal(choose(many).length, 1);
   assert.ok(PER_ACTOR >= 1);
 });
+
+test('promises: open until the condition holds, then ready; said once; run out; a task that is gone cancels them', async () => {
+  const { OPEN_MS, READY_MS, delivered, promiseLine, queued, requeue, watch } = await import('../src/alive/commitments.ts');
+  const c = { id: 'p1', ownerId: 'ana', toId: 'bo', taskId: 't1', condition: 'check_passed' as const, status: 'open' as const, createdAt: T };
+  const inReview = { status: 'REVIEW', checkPassed: false };
+  assert.equal(watch(c, inReview, T + 1000), c, 'nothing yet');
+  assert.equal(watch(c, { status: 'REVIEW', checkPassed: true }, T + 2000).status, 'ready');
+  assert.equal(watch(c, { status: 'DONE', checkPassed: false }, T + 2000).outcome, 'passed', 'done means its checks passed');
+  assert.equal(watch({ ...c, condition: 'task_closed' }, { status: 'REVIEW', checkPassed: true }, T + 2000).status, 'open', '"done" waits for done');
+  assert.equal(watch(c, inReview, T + OPEN_MS + 1).status, 'expired');
+  assert.equal(watch(c, null, T + 1).status, 'cancelled');
+  const ready = watch(c, { status: 'DONE', checkPassed: true }, T + 2000);
+  assert.equal(watch(ready, null, T + 3000).status, 'cancelled');
+  assert.equal(watch(ready, inReview, T + 2000 + READY_MS + 1).status, 'expired');
+  const q = queued(ready, 'v1');
+  assert.equal(q.status, 'queued');
+  assert.equal(requeue(q).status, 'ready');
+  assert.equal(delivered(q).status, 'delivered');
+  assert.equal(delivered(delivered(q)).status, 'delivered');
+  assert.equal(queued(c, 'v1'), c, 'not before it holds');
+  assert.equal(promiseLine('Bo Lane', 'Checkout', 'passed'), 'Bo, as promised: "Checkout" passed its check.');
+});

@@ -165,3 +165,52 @@ test('a restart forgets nothing: what was said is not said again, and a visit un
   again.alive.tick(T + 301_000 + DEFER_MS + 60_000);
   assert.equal(heard.length, 1);
 });
+
+test('a promise with a condition: kept by the office, said in person when it holds — before plain news, and once', async () => {
+  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const tool = async (name: string, args: Record<string, unknown>) => {
+    const employee = eng.core.employees.require(id.Ava!);
+    const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, eng.mcp, { employee, session: { id: 's-Ava', employeeId: employee.id, hostId: 'box' } as any });
+    return { text: String(res.body.result?.content?.[0]?.text ?? JSON.stringify(res.body)), isError: res.body.result?.isError === true };
+  };
+  const listed = async () => {
+    const employee = eng.core.employees.require(id.Ava!);
+    const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, eng.mcp, { employee, session: { id: 's-Ava', employeeId: employee.id, hostId: 'box' } as any });
+    return (res.body.result?.tools ?? []).map((t: { name: string }) => t.name) as string[];
+  };
+  task('t1', 'Ava', 'DONE', T - 2 * 3600_000); // (no other news)
+  task('t5', 'Ava', 'IN_PROGRESS', T);
+  assert.ok(!(await listed()).includes('promise_to_tell'), 'not offered while v2 is off');
+  assert.equal((await tool('promise_to_tell', { colleague: 'Bo', task: 't5', when: 'check_passes' })).isError, true);
+  eng.core.updateSettings({ aliveV2: true });
+  assert.ok((await listed()).includes('promise_to_tell'));
+  const made = await tool('promise_to_tell', { colleague: 'bo', task: 'Checkout t5', when: 'check_passes' });
+  assert.equal(made.isError, false, made.text);
+  assert.match(made.text, /walk over to Bo/);
+  assert.match((await tool('promise_to_tell', { colleague: 'Bo', task: 't5', when: 'check_passes' })).text, /already/);
+  assert.equal((await tool('promise_to_tell', { colleague: 'Nobody', task: 't5', when: 'done' })).isError, true);
+  assert.match((await tool('promise_to_tell', { colleague: 'Bo', task: 't2', when: 'done' })).text, /already: tell Bo now/);
+  // Nothing yet: the check has not passed (and Ava has her task going).
+  eng.alive.tick(T + 1000);
+  assert.equal(cue('Ava'), null);
+  assert.equal(eng.alive.promises()[0]!.status, 'open');
+  // Handed in, its check passed: the promise holds — said as promised, not as plain "ready for review" news.
+  eng.core.put('task', { ...eng.core.tasks.require('t5'), status: 'REVIEW', updatedAt: new Date(T + 60_000).toISOString(), evidence: { verification: { passed: true } } } as never);
+  eng.alive.tick(T + 60_000);
+  assert.equal(eng.alive.promises()[0]!.status, 'queued');
+  const w = cue('Ava')!;
+  assert.equal(w.targetId, id.Bo);
+  // Bo gets busy on the way: the promise waits for the next chance, the visit is kept.
+  session('Bo', 'working', true);
+  eng.alive.tick(T + 62_000);
+  assert.equal(eng.alive.promises()[0]!.status, 'ready');
+  session('Bo');
+  eng.alive.tick(T + 62_000 + DEFER_MS + 1);
+  const again = cue('Ava')!;
+  assert.equal(again.id, w.id);
+  eng.alive.arrived('w1', again.id, again.revision, again.leaseId!, T + 62_000 + DEFER_MS + 3000);
+  assert.deepEqual(said.map((l) => l.text), ['Bo, as promised: "Checkout t5" passed its check.']);
+  assert.equal(eng.alive.promises().length, 0, 'kept');
+  for (let k = 1; k <= 4; k++) eng.alive.tick(T + 62_000 + DEFER_MS + k * START_EVERY_MS);
+  assert.equal(said.length, 1, 'not again, and no plain news about it either');
+});

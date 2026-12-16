@@ -5,10 +5,10 @@
  * office's list of employees never decides.
  */
 
-export type ReasonKind = 'news' | 'question' | 'topic' | 'pause';
+export type ReasonKind = 'promise' | 'news' | 'question' | 'topic' | 'pause';
 
 /** Starting weights (the plan's table; to be tuned on recorded scenarios). */
-export const POINTS: Record<ReasonKind, number> = { news: 80, question: 60, topic: 40, pause: 15 };
+export const POINTS: Record<ReasonKind, number> = { promise: 80, news: 60, question: 60, topic: 40, pause: 15 };
 /** Staying quiet is always possible and worth this much. */
 export const SILENCE = 20;
 /** The same pair talked lately about the same thing. */

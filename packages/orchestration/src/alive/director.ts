@@ -3,6 +3,7 @@ import type { Engine } from '../engine.ts';
 import { choose, pairKey, score, type Candidate } from './attention.ts';
 import { ACTIVE, isOver, propose, step, type Intent, type IntentEvent } from './intent.ts';
 import { interruption, visitRefused, type Facts } from './policy.ts';
+import { MAX_OPEN, delivered as deliveredC, isLive, promiseLine, queued, requeue, watch, type Commitment, type Condition } from './commitments.ts';
 
 /**
  * Alive v2's director (docs/ALIVE-V2.md; the owner's plan "Alive Engine v2"): the one place that decides that an
@@ -22,7 +23,7 @@ import { interruption, visitRefused, type Facts } from './policy.ts';
 /** A line of the director's log: what was decided and why, never what anyone said. */
 export interface AliveLogLine {
   at: number;
-  what: 'would-visit' | 'propose' | 'phase' | 'refused' | 'arrived-ignored';
+  what: 'would-visit' | 'propose' | 'phase' | 'refused' | 'arrived-ignored' | 'promise';
   actorId?: string;
   targetId?: string;
   intentId?: string;
@@ -48,6 +49,7 @@ interface Kept {
   intents: Intent[];
   delivered: Array<[string, number]>;
   pairAt: Array<[string, number]>;
+  commitments?: Commitment[];
 }
 /** What was said is remembered this long (a task's news is news for 30 minutes; a little more is kept). */
 export const REMEMBER_MS = 6 * 3600_000;
@@ -58,6 +60,8 @@ export const RETURN_MS = 4000;
 export class AliveDirector {
   private readonly eng: Engine;
   private intents = new Map<string, Intent>();
+  /** Promises employees made to colleagues (`promise_to_tell`), until said or run out (and a while after). */
+  private commitments = new Map<string, Commitment>();
   /** What was already said to whom (cause | target → when): said once. */
   private delivered = new Map<string, number>();
   /** When each pair last had a visit, and when each employee last had a chance. */
@@ -85,6 +89,7 @@ export class AliveDirector {
       for (const i of kept.intents ?? []) this.intents.set(i.id, i);
       for (const [k, at] of kept.delivered ?? []) this.delivered.set(k, at);
       for (const [k, at] of kept.pairAt ?? []) this.pairAt.set(k, at);
+      for (const c of kept.commitments ?? []) this.commitments.set(c.id, c);
       this.restored = this.intents.size > 0;
     }
     const t = setInterval(() => this.tick(), TICK_MS);
@@ -110,13 +115,50 @@ export class AliveDirector {
   }
 
   /** What it sees (GET /api/alive): on or watching, the visits under way, every possible visit with why it is not free, and the log. */
-  inspect(now = Date.now()): { on: boolean; active: Intent[]; candidates: Array<{ actorId: string; targetId: string; causeId: string; score: number; refused: string | null }>; log: AliveLogLine[] } {
+  inspect(now = Date.now()): { on: boolean; active: Intent[]; candidates: Array<{ actorId: string; targetId: string; causeId: string; score: number; refused: string | null }>; commitments: Commitment[]; log: AliveLogLine[] } {
     const cands = this.candidates(now).map((c) => {
       const a = this.eng.core.employees.get(c.actorId);
       const b = this.eng.core.employees.get(c.targetId);
       return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: a && b ? visitRefused(this.facts(a, now), this.facts(b, now)) : 'gone' };
     });
-    return { on: this.on, active: this.active(), candidates: cands, log: this.log.slice(-60) };
+    return { on: this.on, active: this.active(), candidates: cands, commitments: [...this.commitments.values()], log: this.log.slice(-60) };
+  }
+
+  private commitmentOf(i: Intent): Commitment | undefined {
+    return i.causeId.startsWith('c:') ? this.commitments.get(i.causeId.slice(2)) : undefined;
+  }
+
+  /** Live promises (for tests and the developer's view). */
+  promises(): Commitment[] {
+    return [...this.commitments.values()].filter(isLive);
+  }
+
+  /**
+   * `promise_to_tell`: `owner` promises to tell a colleague when a task is done or its check passes. Kept by the
+   * office; when it holds, the owner walks over (Alive v2). Returns what to tell the owner; throws a reason it cannot.
+   */
+  promise(owner: Employee, colleague: string, taskRef: string, when: string, now = Date.now()): string {
+    if (!this.on) throw new Error('Promises to colleagues are kept only while Alive v2 is on (Settings → Employees). Tell them with send_message when it happens.');
+    const wanted = colleague.trim().toLowerCase();
+    if (!wanted) throw new Error('Whom: a colleague\'s name.');
+    const live = this.eng.core.employees.filter((e) => !e.archived && e.id !== owner.id);
+    const to = live.find((e) => e.name.toLowerCase() === wanted) ?? live.find((e) => e.name.toLowerCase().split(' ')[0] === wanted.split(' ')[0]);
+    if (!to) throw new Error(`No colleague called "${colleague}". who_is_here and your team list the names.`);
+    if (this.room(to) !== this.room(owner)) throw new Error(`${to.name} works in another room: you cannot walk over. Tell them with send_message when it happens.`);
+    const ref = taskRef.trim().replace(/^#/, '');
+    const task = this.eng.core.tasks.get(ref) ?? this.eng.core.tasks.find((t) => t.id.startsWith(ref) && ref.length >= 6) ?? this.eng.core.tasks.find((t) => t.title.toLowerCase() === ref.toLowerCase());
+    if (!task) throw new Error(`No task "${taskRef}". Give its id or its exact title.`);
+    const condition: Condition = /check|test|pass/i.test(when) ? 'check_passed' : 'task_closed';
+    if (task.status === 'DONE' || (condition === 'check_passed' && task.evidence?.verification?.passed === true)) throw new Error(`"${task.title}" ${task.status === 'DONE' ? 'is done' : 'passed its check'} already: tell ${to.name} now (send_message, or go over: go).`);
+    const mine = this.promises().filter((c) => c.ownerId === owner.id);
+    if (mine.some((c) => c.toId === to.id && c.taskId === task.id && c.condition === condition)) return `You promised that already: when "${task.title}" ${condition === 'check_passed' ? 'passes its check' : 'is done'}, you go over to ${to.name} and tell them.`;
+    if (mine.length >= MAX_OPEN) throw new Error(`You have ${MAX_OPEN} promises open already; keep those first.`);
+    const c: Commitment = { id: `p${now.toString(36)}${(++this.n).toString(36)}`, ownerId: owner.id, toId: to.id, taskId: task.id, condition, status: 'open', createdAt: now };
+    this.commitments.set(c.id, c);
+    this.dirty = true;
+    this.note({ what: 'promise', actorId: owner.id, targetId: to.id, phase: 'open' }, now);
+    this.save(now);
+    return `Kept. When "${task.title}" ${condition === 'check_passed' ? 'passes its check' : 'is done'}, you will walk over to ${to.name} and tell them — the office remembers it for you (for two days), and waits until you are both free.`;
   }
 
   /** The intents under way or put off (for tests and the developer's view). */
@@ -158,6 +200,26 @@ export class AliveDirector {
   candidates(now = Date.now()): Candidate[] {
     const out: Candidate[] = [];
     const tasks = this.eng.core.tasks;
+    // A promise whose condition is met: the strongest reason there is.
+    const promised = new Set<string>();
+    for (const c of this.commitments.values()) {
+      // (Its task's plain news is left to the promise.)
+      if (isLive(c) || c.status === 'delivered') promised.add(`${c.taskId}|${c.toId}`);
+      if (c.status !== 'ready') continue;
+      const actor = this.eng.core.employees.get(c.ownerId);
+      const target = this.eng.core.employees.get(c.toId);
+      const task = this.eng.core.tasks.get(c.taskId);
+      if (!actor || !target || !task || actor.archived || target.archived) continue;
+      out.push({
+        actorId: actor.id,
+        targetId: target.id,
+        kind: 'promise',
+        causeId: `c:${c.id}`,
+        line: promiseLine(target.name, task.title, c.outcome ?? 'done'),
+        waitedMs: now - (this.chanceAt.get(actor.id) ?? now - 30 * 60_000),
+        pairRecent: false,
+      });
+    }
     const recent = tasks.filter((t) => (t.status === 'DONE' || t.status === 'REVIEW') && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
     for (const t of recent) {
       const actor = this.eng.core.employees.get(t.assigneeId!);
@@ -167,7 +229,7 @@ export class AliveDirector {
         const target = this.eng.core.employees.get(id);
         if (!target || target.archived) continue;
         const causeId = `${t.id}:${t.status}`;
-        if (this.delivered.has(`${causeId}|${id}`)) continue;
+        if (this.delivered.has(`${causeId}|${id}`) || promised.has(`${t.id}|${id}`)) continue;
         const first = target.name.split(' ')[0] ?? target.name;
         out.push({
           actorId: actor.id,
@@ -188,6 +250,9 @@ export class AliveDirector {
     if (next !== i) {
       this.intents.set(i.id, next);
       this.dirty = true;
+      // A visit carrying a promise that ends without saying it: the promise waits for the next chance.
+      const c = this.commitmentOf(next);
+      if (c && (next.phase === 'cancelled' || next.phase === 'deferred')) this.commitments.set(c.id, requeue(c));
       this.note({ what: 'phase', intentId: i.id, actorId: i.actorId, targetId: i.targetId, phase: next.phase, revision: next.revision, ...(next.reason && next.reason !== i.reason ? { reason: next.reason } : {}) }, ev.now);
     }
     return next;
@@ -228,11 +293,22 @@ export class AliveDirector {
     this.dirty = false;
     for (const [k, at] of this.delivered) if (now - at > REMEMBER_MS) this.delivered.delete(k);
     for (const [k, at] of this.pairAt) if (now - at > PAIR_REST_MS) this.pairAt.delete(k);
-    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt] };
+    for (const [id, c] of this.commitments) if (!isLive(c) && now - (c.readyAt ?? c.createdAt) > REMEMBER_MS) this.commitments.delete(id);
+    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()] };
     this.eng.core.store.kvSet(KEPT_KEY, kept);
   }
 
   private tickOnce(now: number): void {
+    for (const c of this.commitments.values()) {
+      if (!isLive(c)) continue;
+      const t = this.eng.core.tasks.get(c.taskId);
+      const next = watch(c, t ? { status: t.status, checkPassed: t.evidence?.verification?.passed === true } : null, now);
+      if (next !== c) {
+        this.commitments.set(c.id, next);
+        this.dirty = true;
+        this.note({ what: 'promise', actorId: c.ownerId, targetId: c.toId, phase: next.status }, now);
+      }
+    }
     if (!this.on) {
       // Off: whatever was under way ends, and what it would do is only noted.
       for (const i of this.active()) this.move(i, { kind: 'revoked', now, reason: 'Alive v2 switched off' });
@@ -277,6 +353,8 @@ export class AliveDirector {
       this.chanceAt.set(a.id, now);
       const i = propose({ id: `v${now.toString(36)}${(++this.n).toString(36)}`, actorId: a.id, targetId: b.id, causeId: c.causeId, line: c.line, now });
       this.intents.set(i.id, i);
+      const promise = this.commitmentOf(i);
+      if (promise) this.commitments.set(promise.id, queued(promise, i.id));
       this.note({ what: 'propose', intentId: i.id, actorId: a.id, targetId: b.id, reason: c.kind }, now);
       this.advance(this.move(i, { kind: 'reserve', now, ok: true }), now);
       return;
@@ -310,6 +388,8 @@ export class AliveDirector {
       i = this.move(i, { kind: 'speak', now, holdMs: speakHold(i.line) });
       this.eng.officeChat.say(a, i.line, now);
       this.delivered.set(`${i.causeId}|${i.targetId}`, now);
+      const promise = this.commitmentOf(i);
+      if (promise) this.commitments.set(promise.id, deliveredC(promise));
       this.pairAt.set(pairKey(i.actorId, i.targetId), now);
       this.dirty = true;
     }
