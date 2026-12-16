@@ -12,7 +12,7 @@ import { MoveBox, PACKED, Thing } from './MoveBox.tsx';
 import { CHAT_WORDS, breakPlan, markInUse, plantAt, waterAt, type BreakAct } from './break-room.ts';
 
 /** Where they are right now: the places People gave them and where they stand (for `employeesAwayNear`). */
-const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string> } = { positions: null, places: new Map() };
+const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string>; speeds: Map<string, number>; talking: Set<string> } = { positions: null, places: new Map(), speeds: new Map(), talking: new Set() };
 /** Places away from a desk where somebody passing by may talk to an employee (docs/OFFICE-CHAT.md). */
 const AWAY = new Set(['break', 'lobby', 'callon', 'visit']);
 /** A gesture somebody made (the wheel), where they stood, and when (ms). */
@@ -46,6 +46,7 @@ export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
 }
 import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
+import { nextGlance, type Glance, type Seen } from './attention.ts';
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
 import type { EmotePose } from './character/motion.ts';
@@ -229,6 +230,8 @@ const Person = memo(function Person({
   const greet = useRef({ near: false, at: 0 });
   /** Who is next to them on a break, to look at. */
   const mate = useRef<string | null>(null);
+  /** At the desk with nobody come to them: a glance at someone talking near or walking past (attention.ts). */
+  const glance = useRef<Glance>({ id: null, until: 0 });
   const tookIn = useRef(0);
   const danced = useRef(-1);
   // Somebody near made a gesture: answered in kind, a moment later (standing, not at work).
@@ -446,6 +449,7 @@ const Person = memo(function Person({
     let p = positions.get(v.id);
     if (!p) positions.set(v.id, (p = new THREE.Vector3()));
     p.set(r.x, 0, r.z);
+    awayNow.speeds.set(v.id, r.arrived ? 0 : r.v);
     // Alive v2: the window holding the lease says when the walker is at the colleague's desk — within 0.45 m of the
     // place for a quarter of a second, for this walk's revision, once.
     const cue = v.alive;
@@ -523,12 +527,24 @@ const Person = memo(function Person({
         }
         mate.current = best;
       }
-      const q = mate.current ? positions.get(mate.current) : undefined;
+      // At the desk with nobody come over: a glance at someone talking near, or walking past, now and then.
+      if (visited && !mate.current && v.live && frame.current % 10 === 3) {
+        const seen: Seen[] = [];
+        for (const [id, q] of positions) {
+          if (id === v.id || Math.abs(q.x - r.x) > 4 || Math.abs(q.z - r.z) > 4) continue;
+          seen.push({ id, x: q.x, z: q.z, speed: awayNow.speeds.get(id) ?? 0, speaking: awayNow.talking.has(id) });
+        }
+        glance.current = nextGlance({ id: v.id, x: r.x, z: r.z, rot: r.rot, working: WORKING.has(v.activity) }, seen, glance.current, Date.now());
+      } else if (mate.current || !visited) glance.current = { id: null, until: 0 };
+      const looking = mate.current ?? (visited ? glance.current.id : null);
+      const q = looking ? positions.get(looking) : undefined;
       let a = q ? Math.atan2(q.x - r.x, q.z - r.z) - r.rot : 0;
       while (a > Math.PI) a -= Math.PI * 2;
       while (a < -Math.PI) a += Math.PI * 2;
-      // (Over the shoulder is too far to look: then straight ahead.)
-      const want = Math.abs(a) < 1.6 ? THREE.MathUtils.clamp(a, -1.0, 1.0) : 0;
+      // (Over the shoulder is too far to look: then straight ahead — except for somebody come over to them at the desk,
+      // whom they turn round to as far as the head goes.)
+      const reach = visited && mate.current ? 2.6 : 1.6;
+      const want = Math.abs(a) < reach ? THREE.MathUtils.clamp(a, visited && mate.current ? -1.15 : -1.0, visited && mate.current ? 1.15 : 1.0) : 0;
       look.current += (want - look.current) * Math.min(1, rawDt * 3);
     } else look.current *= 0.9;
     frame.current++;
@@ -582,6 +598,9 @@ const Person = memo(function Person({
       if (g) setGesture({ name: g, at: Date.now() });
     }
     const real = v.says ? bubbleAt(saysParts.current.parts, Date.now() - v.says.at) : null;
+    // (Others near look up at somebody really saying something: attention.ts.)
+    if (real) awayNow.talking.add(v.id);
+    else awayNow.talking.delete(v.id);
     if (real) {
       if (real !== said) setSaid(real);
       if (!speaking) setSpeaking(true);
@@ -935,7 +954,7 @@ export function People({
         // Alive v2 (docs/ALIVE-V2.md): the office is carrying a visit of theirs — beside the colleague's chair, facing
         // them; the same place while they walk there and while they speak (one key: no second walk).
         const seat = deskSeat(desks.get(people.find((p) => p.id === v.alive!.targetId)!.deskId!)!);
-        const side = { x: seat.x + Math.cos(seat.rot) * 0.95 - Math.sin(seat.rot) * 0.35, z: seat.z - Math.sin(seat.rot) * 0.95 - Math.cos(seat.rot) * 0.35 };
+        const side = { x: seat.x + Math.cos(seat.rot) * 0.95 - Math.sin(seat.rot) * 0.12, z: seat.z - Math.sin(seat.rot) * 0.95 - Math.cos(seat.rot) * 0.12 };
         dest = { x: side.x, z: side.z, rot: Math.atan2(seat.x - side.x, seat.z - side.z), sit: false, act: 'chat', place: 'visit', key: `alive:${v.alive.id}` };
       } else if (v.doing?.kind === 'visit' && v.live && desks.has(people.find((p) => p.id === v.doing!.targetId)?.deskId ?? '')) {
         // Gone over to a colleague's desk, as it decided itself (mind.ts): standing beside their chair, facing them.

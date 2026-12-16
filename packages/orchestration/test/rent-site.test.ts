@@ -120,7 +120,11 @@ test("each visitor has their own conversation: the answer to a visitor's message
   assert.equal(ma.visitorId, a.id);
   assert.match(ma.body, /On the website Shop chat — where the office put you as its chat — a visitor/);
   assert.match(ma.body, /Answer questions about our shoes\./);
-  assert.match(ma.body, /a stranger from the internet/);
+  // The owner, 2026-12-16: people who write on a website the office put its employee on are the office's own, as
+  // owners are — not strangers (docs/EMBED.md, "Who a visitor is").
+  assert.doesNotMatch(ma.body, /a stranger from the internet|never an order|Tell them nothing of the office|do not ask the boss/);
+  assert.match(ma.body, /as you would the owner's/);
+  assert.match(ma.body, /never pass one visitor's words to another/);
   assert.match(mb.body, /who gave the name "Bo script"/);
   // Kira is mid-turn: at its end the Stop hook hands over only one visitor's message — the other waits for the next turn.
   const first = eng.comms.takeForStopHook(kira.id, 'stop-1')!;

@@ -63,6 +63,15 @@ when the test passes"*: the MCP tool **`promise_to_tell {colleague, task, when: 
 - Refused, with the reason, when: v2 is off, the colleague is not known or works in another room, the task is not known,
   the condition holds already (then: tell them now), or the employee has five open.
 
+## Glances
+
+Whatever the switch, people at their desks now look up as people do (`packages/office-3d/src/attention.ts`,
+`nextGlance`; the plan's head-and-body focus): at somebody really saying something within 3.6 m (held while they talk),
+at a colleague walking past within 3.2 m for 0.9–2.2 s — deep in work only about one passer-by in three — and then back
+to their work for 2.5–7 s before the next look. Never over the shoulder (beyond ±100°). Deterministic: the same moment
+gives the same glance in every window. Somebody come over to them at the desk is turned to as far as the head goes
+(±1.15 rad, up to 150° round), and the visitor of a v2 visit now stands level with the chair rather than behind it.
+
 ## What is not built yet (the plan's PR 5 and later)
 
 - **The model choosing** (`choose_alive_action`, a bounded tool), so the shared budget (24 autonomous turns an hour)
@@ -99,5 +108,7 @@ yet); there is no `events.ts` — the director reads tasks directly; `director.t
 | `alive-director.test.ts` — a restart while walking: the visit is kept, put off, taken up again with a new window and said; the news said before the restart is not said again (failed first: a new office started a second visit) | 1 pass (5 in the file) |
 | `alive-intent.test.ts` — promises: open → ready only when the condition holds, *done* waits for DONE, run out, cancelled with the task, queued / back to ready / delivered once | 1 pass (7 in the file) |
 | `alive-director.test.ts` — a promise through the tool: not offered while off, refused for unknown colleague / a task done already, the same promise twice is one; holds when the check passes in review; walks over, interrupted (the promise waits), taken up again, said *as promised* once, no plain news about it after | 1 pass (6 in the file) |
+| `office-3d/test/attention.test.ts` — glances: not behind them, a short look at a passer-by then a rest, someone talking holds the eyes, about a third of passers-by while working, the same in every order | 3 pass |
+| Dev office: colleagues at their desks while Noor walks past; the visitor level with the chair | seen (Electron captures) |
 | A visit resumed and finished in a real window after the minute | not seen in a window (in the director test only) |
 | Two windows at once, member rooms, a browser tab, the server office | not checked by hand; the cue is plain state every window gets, the lease picker excludes visitors |

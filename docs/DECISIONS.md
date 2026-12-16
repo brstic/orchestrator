@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-16 — A website's visitors are not strangers
+
+The employee on a website was told that a visitor is a stranger from the internet: requests, never orders; nothing of
+the office; never ask the boss. The owner: *"this is wrong, they are not strangers — the people who use Rent are the same
+as owners in the office."* Asked whether that holds for everybody who writes in a website's chat, where nobody signs in
+(rather than only signed-in Rent clients, or only a gentler tone), they chose everybody. The words to the employee now
+say to take what a visitor asks as the owner's. The walls in code stay: the website's switches (off at the start), one
+conversation never passed to another, no approving held steps (the 2026-12-06 decision on who approves is not widened
+by this), the limits, no secrets written out. Rejected by the owner: treating only signed-in Rent clients so; only a
+gentler tone. `EMBED.md`, "Who a visitor is".
+
 ## 2026-12-16 — Alive v2 starts with the office deciding, not the model
 
 The owner's plan for Alive v2 orders the work: first a visit that the office carries through on its own (behind a switch
