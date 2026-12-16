@@ -281,6 +281,8 @@ export interface OfficeState {
    * Open a panel. From inside a panel the new one goes on top and Back returns (`push`, the default); the bar, the menu
    * and the window keys start over (`root`).
    */
+  /** How often New task was opened: each time it is a new, empty form (`entryKey`). */
+  formSeq: number;
   openPanel: (panel: PanelId | null, arg?: string | null, how?: 'push' | 'root' | 'replace') => void;
   /** Back in the side panel: what was open before, or close it when nothing was. */
   backPanel: () => void;
@@ -557,6 +559,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
   panel: null,
   panelArg: null,
   panelBack: [],
+  formSeq: 0,
   cameraMode: 'ceo',
   previousCameraMode: 'ceo',
   overviewFrom: null,
@@ -589,7 +592,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
     if (panel && !mayOpenPanel(get().me?.role, panel)) return;
     const s = get();
     const next = navigate({ cur: s.panel ? { panel: s.panel, arg: s.panelArg } : null, back: s.panelBack }, panel ? { panel, arg } : null, how);
-    set({ panel: next.cur?.panel ?? null, panelArg: next.cur?.arg ?? null, panelBack: next.back });
+    set({ panel: next.cur?.panel ?? null, panelArg: next.cur?.arg ?? null, panelBack: next.back, ...(panel === 'task' && arg === 'new' ? { formSeq: s.formSeq + 1 } : {}) });
     // Opening the conversation is reading the answer.
     if (panel === 'talk' && arg) get().readReply(arg);
   },

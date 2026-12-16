@@ -3,6 +3,7 @@ import { Button, PanelFrame, Window, WindowIcon } from '@orchestrator/ui';
 import { Icon } from '../menu.tsx';
 import { HUE } from '../../lib/menu.ts';
 import { officeWasUpdated } from '../../lib/page-version.ts';
+import { entryKey } from '../../lib/panel-nav.ts';
 import { useOffice, type PanelId } from '../../lib/store.ts';
 import { Boundary, errorLine } from '../boundary.tsx';
 import { QuestionBody } from '../core.tsx';
@@ -145,6 +146,7 @@ export function PanelHost() {
   const panel = useOffice((s) => s.panel);
   const arg = useOffice((s) => s.panelArg);
   const back = useOffice((s) => s.panelBack);
+  const formSeq = useOffice((s) => s.formSeq);
   const backPanel = useOffice((s) => s.backPanel);
   const opener = useRef<HTMLElement | null>(null);
   const front = panel ? `${panel}:${arg ?? ''}` : '';
@@ -172,7 +174,7 @@ export function PanelHost() {
       {entries.map((en, i) => {
         const top = i === entries.length - 1;
         // Keyed by what it shows: the same entry stays mounted as the stack changes above it.
-        return <PanelEntryView key={`${en.panel}:${en.arg ?? ''}`} panel={en.panel} arg={en.arg} active={top} onBack={top && back.length ? backPanel : undefined} />;
+        return <PanelEntryView key={entryKey(en, formSeq)} panel={en.panel} arg={en.arg} active={top} onBack={top && back.length ? backPanel : undefined} />;
       })}
     </>
   );

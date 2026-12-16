@@ -40,3 +40,11 @@ test('a form that has done its work is replaced: Back skips it', () => {
   assert.deepEqual(s.cur, { panel: 'task', arg: 't-11' });
   assert.deepEqual(s.back, [{ panel: 'tasks', arg: null }], 'Back goes to the list, not to the filled form');
 });
+
+test('a form opened again is a new, empty one; any other window keeps its place (S03: New task after "It was created")', async () => {
+  const { entryKey } = await import('../src/lib/panel-nav.ts');
+  const form = { panel: 'task' as const, arg: 'new' };
+  assert.notEqual(entryKey(form, 1), entryKey(form, 2), 'New task pressed again starts an empty form');
+  assert.equal(entryKey({ panel: 'tasks' as const, arg: null }, 1), entryKey({ panel: 'tasks' as const, arg: null }, 2), 'the task list keeps its filter');
+  assert.equal(entryKey({ panel: 'task' as const, arg: 'T-1' }, 1), entryKey({ panel: 'task' as const, arg: 'T-1' }, 2));
+});

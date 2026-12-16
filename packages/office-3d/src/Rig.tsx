@@ -242,6 +242,10 @@ export function Rig({
     lookAt: 0,
   });
   const camPos = useMemo(() => new THREE.Vector3(), []);
+  // (Read by checks: does opening and closing windows leave the camera where it was? `__orchScene.camera.position`.)
+  useEffect(() => {
+    sceneProbe().camera = camera;
+  }, [camera]);
   const camLook = useMemo(() => new THREE.Vector3(), []);
   const curLook = useRef(new THREE.Vector3(world.spawn.x, 1.4, world.spawn.z));
   // How the avatar's body moved this frame, in its own frame of reference. Read by the character every frame; never React state.

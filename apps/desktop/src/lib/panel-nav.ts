@@ -41,3 +41,13 @@ export function goBack(s: PanelNav): PanelNav {
   if (!s.back.length) return { cur: null, back: [] };
   return { cur: s.back.at(-1)!, back: s.back.slice(0, -1) };
 }
+
+/**
+ * What a mounted window is known by (`PanelHost`'s key). A window is the same window while it stays in the stack, so a
+ * list keeps its filter and scroll. New task is a form: opened again (the bar's button, the menu), it is a new, empty
+ * one — not the old one still saying "It was created: T-12" (S03). `formSeq` counts how often it was opened.
+ */
+export function entryKey(en: PanelEntry, formSeq: number): string {
+  const base = `${en.panel}:${en.arg ?? ''}`;
+  return en.panel === 'task' && en.arg === 'new' ? `${base}#${formSeq}` : base;
+}

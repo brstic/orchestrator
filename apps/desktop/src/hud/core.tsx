@@ -20,6 +20,7 @@ import { arcadeStands } from '../arcade/stands.ts';
 import { TerminalView } from '../terminal/TerminalView.tsx';
 import { More } from './panels/kit.tsx';
 import { Glyph, type GlyphName } from './glyph.tsx';
+import { controlWords } from '../lib/control.ts';
 
 /** Run an API call and surface failures as a toast instead of swallowing them. */
 export async function act<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined> {
@@ -1551,7 +1552,6 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
 }
 
 /** What the terminal's state means, in the words a person would use. */
-const CONTROL_LABEL: Record<string, string> = { AGENT_CONTROLLED: 'working on their own', HUMAN_OBSERVING: 'someone is watching', HUMAN_CONTROLLED: 'someone else is typing', PAUSED: 'paused', DISCONNECTED: 'not running' };
 const CONTROL_TIP: Record<string, string> = {
   AGENT_CONTROLLED: 'The session works by itself. You are watching; what you type here goes nowhere until you take the keyboard.',
   HUMAN_OBSERVING: 'The session works by itself while people watch.',
@@ -1587,6 +1587,7 @@ export function Workstation() {
   const questions = openQuestionsOf(s.questions, e.id);
   const activity = activityOf(session);
   const paused = controlState === 'PAUSED';
+  const words = controlWords({ conn: s.conn, state: controlState, mine });
   const leave = () => {
     if (session && mine) connection.send({ t: 'control.release', sessionId: session.id });
     s.leaveWorkstation();
@@ -1601,10 +1602,10 @@ export function Workstation() {
           <span className="small ws-machine">{s.hosts[e.hostId ?? '']?.name ?? 'No machine'}{machineOffline(s.hosts, e) ? ' · Machine offline' : ''}</span>
           <span className="muted small truncate grow mono">{session ? `${session.cwd}${session.branch ? ` · ${session.branch}` : ''}` : 'no session'}</span>
           <span className={`ws-state ws-state-${controlState}`} title={codex ? undefined : CONTROL_TIP[controlState]}>
-            {mine ? 'You are typing' : (CONTROL_LABEL[controlState] ?? controlState.replace(/_/g, ' ').toLowerCase())}
+            {words.label}
           </span>
           {session && live && !mine && !mayTakeKeyboard && <span className="small muted">{codex ? 'Read-only transcript' : 'watching only'}</span>}
-          {session && live && !mine && mayTakeKeyboard && (
+          {session && live && !mine && mayTakeKeyboard && words.mayTake && (
             <Button variant="primary" small onClick={() => connection.send({ t: 'control.acquire', sessionId: session.id })} title="Type into their terminal yourself. Orchestrator sends them nothing while you do.">
               Take the keyboard
             </Button>

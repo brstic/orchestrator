@@ -804,9 +804,10 @@ async function scenario() {
       await js(`window.__orchPlayer.goto = { x: ${seat.x + 0.2}, z: ${seat.z - 0.9}, rot: 0 }; true`);
       await waitFor(`window.__t.store().nearby && window.__t.store().nearby.kind === 'seat'`, 8000);
       const asked = await js(`document.querySelector('.prompt').textContent`);
-      if (!/SOFA — SIT DOWN/.test(asked)) throw new Error(`in front of the sofa the prompt reads "${asked}"`);
+      // (Prompts are in sentence case since the redesign, docs/UI-REDESIGN.md.)
+      if (!/Sofa — sit down/i.test(asked)) throw new Error(`in front of the sofa the prompt reads "${asked}"`);
       await key('Space');
-      await waitFor(`window.__orchPlayer.sit === 'break-sofa:0' && /STAND UP/.test(document.querySelector('.prompt').textContent)`, 8000);
+      await waitFor(`window.__orchPlayer.sit === 'break-sofa:0' && /stand up/i.test(document.querySelector('.prompt').textContent)`, 8000);
       const sat = await me();
       if (Math.hypot(sat.x - seat.x, sat.z - seat.z) > 0.02 || Math.abs(Math.cos(sat.rot) - Math.cos(seat.rot)) > 0.05) throw new Error(`seated at ${JSON.stringify(sat)}, the seat is ${JSON.stringify(seat)}`);
       await owait(`(() => { const h = ${seen}; return h && h.sit && Math.hypot(h.x - ${seat.x}, h.z - ${seat.z}) < 0.1; })()`, 15000, 'me, sitting on the sofa');
@@ -2250,6 +2251,9 @@ async function scenario() {
 
   await step('Tasks: typing in the search box narrows the list', async () => {
     await open('tasks');
+    // (The Board step before chose the Board, and the choice is kept on this computer: the list is asked for here.)
+    await click(`[...window.__t.scope().querySelectorAll('button')].find((b) => b.textContent.trim() === 'List')`, 'List');
+    await waitFor(`!!window.__t.scope().querySelector('[data-task-row]')`, 4000);
     const all = await js(`window.__t.scope().querySelectorAll('[data-task-row]').length`);
     await type(`window.__t.scope().querySelector('input[aria-label="Search tasks"]')`, 'UI-created marker');
     await waitFor(`window.__t.scope().querySelectorAll('[data-task-row]').length === 1`, 5000);
@@ -2498,7 +2502,7 @@ async function scenario() {
     if (!spot) throw new Error('the office has no vault to walk up to');
     await js(`window.__orchPlayer.goto = { x: ${spot.x}, z: ${spot.z}, rot: ${-Math.PI / 2} }; true`); // facing the server room's west wall, where it stands
     await waitFor(`(() => { const n = window.__t.store().nearby; return !!n && n.kind === 'vault' && n.label === 'VAULT — PASSWORDS AND KEYS'; })()`, 8000);
-    await waitFor(`[...document.querySelectorAll('.prompt')].some((e) => e.textContent.replace(/ +/g, ' ').trim() === 'SpaceVAULT — PASSWORDS AND KEYS')`, 4000);
+    await waitFor(`[...document.querySelectorAll('.prompt')].some((e) => /^SpaceVault — passwords and keys$/i.test(e.textContent.replace(/ +/g, ' ').trim()))`, 4000);
     // The picture: from inside the room (in front of the racks), the safe's door and one side. The owner takes half
     // a step to the hinge side and turns to the wheel, so as not to stand between the camera and the door; that is
     // still in front of the vault, and the prompt stays.
@@ -2531,7 +2535,7 @@ async function scenario() {
     const [first, second] = await desks();
     await standAt(first);
     await waitFor(`(() => { const n = window.__t.store().nearby; return !!n && n.kind === 'desk' && n.id === ${JSON.stringify(first)}; })()`, 8000);
-    await waitFor(`/EMPTY DESK/.test((document.querySelector('.prompt') || {}).textContent || '')`, 4000);
+    await waitFor(`/Empty desk/i.test((document.querySelector('.prompt') || {}).textContent || '')`, 4000);
     await shot('empty-desk');
     await key('Space', ' ');
     await waitFor(`window.__t.store().panel === 'seat' && document.querySelectorAll('.win .choice').length === 3`, 8000);
@@ -2546,7 +2550,7 @@ async function scenario() {
     await waitFor(`window.__t.store().movingEmployeeId === window.__t.emp('Ava').id`, 4000);
     await camera('CEO');
     await standAt(second);
-    await waitFor(`/SEAT AVA HERE/.test((document.querySelector('.prompt') || {}).textContent || '')`, 8000);
+    await waitFor(`/seat Ava here/i.test((document.querySelector('.prompt') || {}).textContent || '')`, 8000);
     await shot('moving-someone');
     await key('Space', ' ');
     await waitFor(`window.__t.emp('Ava').deskId === ${JSON.stringify(second)} && window.__t.store().movingEmployeeId === null`, 8000);
@@ -2557,7 +2561,7 @@ async function scenario() {
     await js(`window.__t.store().setMoving(window.__t.emp('Ava').id)`);
     const revDesk = await deskOf('Rev');
     await standAt(revDesk);
-    await waitFor(`/SWAP SEATS WITH REV/.test((document.querySelector('.prompt') || {}).textContent || '')`, 8000);
+    await waitFor(`/swap seats with Rev/i.test((document.querySelector('.prompt') || {}).textContent || '')`, 8000);
     await key('Space', ' ');
     await waitFor(`window.__t.emp('Ava').deskId === ${JSON.stringify(revDesk)} && window.__t.emp('Rev').deskId === ${JSON.stringify(second)}`, 8000);
     return `Scribe seated at ${first}; Ava moved to ${second}, then swapped with Rev (${revDesk})`;
