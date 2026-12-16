@@ -624,9 +624,11 @@ test('revoking ends a member’s session and their computer’s place in the off
   await h.api('DELETE', `/guests/${guestIds.Mila}`);
   await waitFor(async () => mila.closed() !== null, { label: 'the revoked member is disconnected' });
   assert.equal((await door(invites.Mila!.t, 'GET', '/api/me')).status, 401);
+  // Signed out everywhere: what he came in with stops working; a new link brings him back.
+  await h.api('POST', `/guests/${guestIds.Jovan}/sign-out`, {});
+  assert.equal((await door(invites.Jovan!.t, 'GET', '/api/me')).status, 401, 'the old invitation no longer works');
   const again = await h.api<any>('POST', `/guests/${guestIds.Jovan}/reissue`, {});
   const fresh = decode(again.invite);
-  assert.equal((await door(invites.Jovan!.t, 'GET', '/api/me')).status, 401, 'the old invitation no longer works');
   assert.equal((await door(fresh.t, 'GET', '/api/me')).body.role, 'colleague');
   // What his employee's session was given to call the office's tools with lies in a file on his computer. While he
   // is a colleague and the session runs, it works; once he is made a visitor it opens nothing.
@@ -692,9 +694,16 @@ test('the office is run from a terminal on its own machine: open, invite the fir
   assert.equal((await door(invite.t, 'GET', '/api/audit')).status, 403);
   assert.match(await admin('status'), /Petra Petrovic\s+visitor/);
   const second = /https:\/\/office\.example\.test:4610\/join\/\S+/.exec(await admin('reinvite', 'Petra', 'Petrovic'))![0];
-  assert.equal((await door(invite.t, 'GET', '/api/me')).status, 401, 'what they had stops working as soon as a new link is made');
+  assert.equal((await door(invite.t, 'GET', '/api/me')).status, 200, 'a new link takes nothing away');
   const again = (await redeem(second)).invite;
   assert.equal((await door(again.t, 'GET', '/api/me')).status, 200);
+  assert.equal((await door(invite.t, 'GET', '/api/me')).status, 200, 'both computers are in');
+  assert.match(await admin('signout', 'Petra', 'Petrovic'), /signed out on every computer/);
+  assert.equal((await door(invite.t, 'GET', '/api/me')).status, 401);
+  assert.equal((await door(again.t, 'GET', '/api/me')).status, 401);
+  const third = (await redeem(/https:\/\/office\.example\.test:4610\/join\/\S+/.exec(await admin('reinvite', 'Petra', 'Petrovic'))![0])).invite;
+  assert.equal((await door(third.t, 'GET', '/api/me')).status, 200, 'and a new link brings them back');
+  assert.equal((await door(again.t, 'GET', '/api/me')).status, 401);
   assert.match(await admin('revoke', 'Petra', 'Petrovic'), /can no longer come in/);
   assert.equal((await door(again.t, 'GET', '/api/me')).status, 401);
   assert.match(await admin('revoke', 'Nobody'), /FAILED[\s\S]*no member called "Nobody"/);
@@ -735,11 +744,25 @@ test('with the office’s address set, an invitation is a short link: its code i
   assert.equal((await listed('Lena')).inviteExpiresAt, null);
   assert.ok((await h.api<any[]>('GET', '/audit?limit=50')).some((a) => a.action === 'guest.joined' && a.detail.name === 'Lena'));
 
-  // A new link: what she had stops working at once, and only the new link brings her back.
+  // A new link is for another computer of hers: making it and using it leaves the one she is on working (the owner's
+  // word of 2026-12-16: the access system "keeps throwing people out").
+  const open = join(got.invite.t);
+  await open.until('ready');
   const again = await h.api<any>('POST', `/guests/${made.guest.id}/reissue`, {});
-  assert.equal((await door(got.invite.t, 'GET', '/api/me')).status, 401);
+  assert.equal((await door(got.invite.t, 'GET', '/api/me')).status, 200, 'a new link takes nothing away');
   const back = await redeem(again.invite);
   assert.equal((await door(back.invite.t, 'GET', '/api/me')).body.name, 'Lena');
+  assert.equal((await door(got.invite.t, 'GET', '/api/me')).status, 200, 'her first computer is still in after the second came in');
+  await sleep(300);
+  assert.equal(open.closed(), null, 'and its open window was not closed');
+  // Signing her out everywhere is what ends all of them, and her open window.
+  await h.api('POST', `/guests/${made.guest.id}/sign-out`, {});
+  assert.equal((await door(got.invite.t, 'GET', '/api/me')).status, 401);
+  assert.equal((await door(back.invite.t, 'GET', '/api/me')).status, 401);
+  await waitFor(async () => open.closed() !== null, { label: 'her open window is closed' });
+  assert.equal((await listed('Lena')).revokedAt, null, 'she is still a member: a new link brings her back');
+  const home = await redeem((await h.api<any>('POST', `/guests/${made.guest.id}/reissue`, {})).invite);
+  assert.equal((await door(home.invite.t, 'GET', '/api/me')).body.name, 'Lena');
 
   // Someone removed before they used their link: the link is worth nothing.
   const gone = await h.api<any>('POST', '/guests', { name: 'Gone', role: 'visitor' });

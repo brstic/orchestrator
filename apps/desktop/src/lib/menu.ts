@@ -50,13 +50,16 @@ export const HUE: Partial<Record<PanelId, string>> = {
  * here: they are the bar's own views — the menu finds them when typed for, and on a narrow window, where the bar's
  * views do not fit, it shows them first (`VIEWS`). Help's list of what is what is made from the same groups.
  */
-export const GROUPS: Array<{ title: string; ids: PanelId[] }> = [
-  { title: 'Projects', ids: ['projects', 'mine', 'reports', 'meetings', 'context', 'growth'] },
-  { title: 'Company', ids: ['overview', 'hosts', 'vault'] },
-  { title: 'Access', ids: ['people', 'myroom'] },
-  { title: 'Office', ids: ['map', 'office', 'wall', 'radio', 'tv', 'arcade'] },
-  { title: 'Settings', ids: ['settings', 'character'] },
-  { title: 'Help', ids: ['help'] },
+/**
+ * The menu's groups, in two columns (`col`) that hold about as much, each column one group under the other — so no
+ * group waits below a hole beside a longer one (the owner, 2026-12-16: "Office far down under Company looks ugly").
+ * On a phone they are one column in this order.
+ */
+export const GROUPS: Array<{ title: string; col: 0 | 1; ids: PanelId[] }> = [
+  { title: 'Projects', col: 0, ids: ['projects', 'mine', 'reports', 'meetings', 'context', 'growth'] },
+  { title: 'Company', col: 1, ids: ['overview', 'hosts', 'people', 'vault'] },
+  { title: 'Office', col: 1, ids: ['map', 'office', 'wall', 'radio', 'tv', 'arcade'] },
+  { title: 'You', col: 0, ids: ['myroom', 'character', 'settings', 'help'] },
 ];
 
 /** The bar's views, in the menu where the bar has no room for them. */

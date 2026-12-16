@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- An employee's Settings say plainly what they think with: Claude or ChatGPT, switched with one click; saving starts them again with the other.
+- Access no longer throws people out: every computer of a member keeps its own way in, a new link (now *Link for another computer*) takes nothing away, and *Sign out everywhere…* is the one act that ends it all. The menu is two columns without holes: Projects and You | Company (with Access) and Office.
 - AI Providers has two tabs, ChatGPT and Claude. ChatGPT works like Claude accounts: several ChatGPT accounts per machine (added and signed in to from the window), each ChatGPT employee on one (chosen when hiring and in Settings), Move and Remove like Claude's.
 - AI Providers → ChatGPT: an owner sees and can connect members' computers too (install Codex, sign in), not only the office's machines.
 - ChatGPT from the office: Company → AI Providers (was *Claude*) → Connect ChatGPT… installs Codex when the machine has none and signs in with a code from the window; the machine can take ChatGPT employees at once, and Hire opens the form with ChatGPT chosen. The runtime is called "ChatGPT (OpenAI Codex)" in the hire form.

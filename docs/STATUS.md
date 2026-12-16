@@ -4,6 +4,10 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Claude or ChatGPT in an employee's profile** (2026-12-16, `CODEX.md`): *Thinks with: Claude | ChatGPT* at the top of the Settings tab's thinking part; a switch restarts the session with the other runtime (e2e 79 5/5).
+
+**Access keeps people in** (2026-12-16, `ACCESS.md`, DECISIONS "One person, several computers"): every computer of a member keeps its own credential; *Link for another computer* (was *New link*) takes nothing away; *Sign out everywhere…* (`POST /guests/:id/sign-out`, `pnpm office signout`) ends all of it. e2e 12 20/20, 36 11/11. **The menu**: two columns of four groups, no holes (Projects + You | Company + Office); Electron at 1400 and 760 wide, owner and visitor.
+
 **Several ChatGPT accounts, ChatGPT | Claude tabs** (2026-12-16, `CODEX.md` "Several ChatGPT accounts on a machine"): AI Providers has a ChatGPT and a Claude tab; the ChatGPT tab is built like the Claude one — per machine its accounts (`~/.codex`, `~/.codex-2`, …) by email and plan, who works on each, Add an account / Sign in / Move / Remove; each ChatGPT employee works on one account (hire and Settings). No meters and no failover by itself (Codex reports no allowance): Move. e2e 79 4/4, Electron with a fake Codex.
 
 **ChatGPT is connected from the office** (2026-12-16, `CODEX.md` "Connecting ChatGPT from the office"): Company → **AI Providers** (the *Claude* tab renamed) → ChatGPT → **Connect ChatGPT…**: the office installs Codex into its agent's folder when the machine has none, then runs Codex's device-code sign-in and shows the page and the code; the machine takes ChatGPT employees at once, and **Hire** opens the hire form with ChatGPT chosen. e2e 79 3/3, unit tests; in Electron the real Codex 0.178.0 installed and the real sign-in page and code shown. Not done: a real ChatGPT sign-in through it (the owner's account), Windows.

@@ -227,7 +227,7 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                   {made.link ? 'Copy link' : 'Copy'}
                 </Button>
               </div>
-              <div className="small faint">It is shown only now. If it gets lost, make another with New link.</div>
+              <div className="small faint">It is shown only now. If it gets lost, make another: Link for another computer, in their row. Nobody is signed out by it.</div>
             </div>
           )}
           {!made && saved && <div className="small faint">Or give them only the address: they type it into the app, and you let them in at the door.</div>}
@@ -268,19 +268,18 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                   label={`More for ${g.name}`}
                   items={[
                     {
-                      label: 'New link',
+                      label: 'Link for another computer',
                       icon: 'link',
                       disabled: busy || !!cannotInvite,
-                      title: cannotInvite ?? 'A new invitation link for them; what they have now stops working',
+                      title: cannotInvite ?? `A one-time link that brings ${g.name} in on another computer, or again after a new install. Where they are in now stays as it is.`,
                       onClick: async () => {
-                        // Someone who is already in loses that access until they use the new link: say so first.
-                        if (g.lastSeenAt && !(await ask({ title: `Give ${g.name} a new link?`, body: `${g.name} is disconnected at once and comes back in only with the new link.`, ok: 'Make a new link' }))) return;
                         const res = await run(() => api<Made>('POST', `/guests/${g.id}/reissue`, {}));
                         if (res) setMade(res);
                       },
                     },
                     { label: g.hasPassword ? 'Password ✓' : 'Password…', icon: 'key', disabled: busy, title: g.hasPassword ? `${g.name} can sign in with their name and a password. Set a new one, or remove it.` : `Let ${g.name} sign in at the office's address with their name and a password.`, onClick: () => setPasswordFor(passwordFor === g.id ? null : g.id) },
                     { label: 'Remember…', icon: 'flag', hidden: memorials.some((m) => m.memberId === g.id), disabled: busy, title: `${g.name} has left: keep their room in the office, with their picture, candles and flowers at the door`, onClick: () => void run(() => api('POST', '/memorials', { memberId: g.id, words: 'Forever in our hearts' }), `${g.name} is remembered in the office`) },
+                    { label: 'Sign out everywhere…', icon: 'out', disabled: busy, title: `For a lost computer, or a link that went to the wrong place: ${g.name} stays a member and comes back with a new link`, onClick: () => void ask({ title: `Sign ${g.name} out everywhere?`, body: `Every computer and browser ${g.name} is in with is signed out at once${g.hasPassword ? ', and their password is removed' : ''}. They stay a member: Link for another computer brings them back.`, ok: 'Sign out everywhere', danger: true }).then((yes) => { if (yes) void run(() => api('POST', `/guests/${g.id}/sign-out`, {}), `${g.name} is signed out everywhere`); }) },
                     { label: 'Revoke…', icon: 'out', danger: true, disabled: busy, onClick: () => void ask({ title: `Take away ${g.name}'s access?`, body: 'They are disconnected at once and their invitation stops working.', ok: 'Take away access', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/guests/${g.id}`), `${g.name} can no longer come in`); }) },
                   ]}
                 />

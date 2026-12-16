@@ -37,3 +37,15 @@ export function chatgptAccountName(a: Pick<CodexAccountLogin, 'dir' | 'signedIn'
   if (a.unknown) return a.dir ?? "The machine's own login";
   return 'Not signed in yet';
 }
+
+/**
+ * Why an employee cannot be put on ChatGPT (their profile's "Thinks with"), or null when they can. A self-driven
+ * employee picks up work by themselves, which a ChatGPT employee does not do; and the machine must have ChatGPT
+ * connected. (The office refuses the same on saving; a rented employee is refused there, in its words.)
+ */
+export function chatgptRefusal(e: { selfDriven?: boolean }, host: Pick<Host, 'name' | 'info'> | undefined): string | null {
+  if (e.selfDriven) return 'This employee takes work by themselves; a ChatGPT employee works only on what they are given. Turn that off first.';
+  if (!host) return 'Choose the machine first.';
+  if (!host.info?.runtimes?.includes('codex_managed')) return `${host.name} has no ChatGPT connected: connect it in Company → AI Providers.`;
+  return null;
+}

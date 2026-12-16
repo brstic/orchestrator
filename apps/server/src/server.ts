@@ -769,13 +769,19 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     api.post('/guests/:id/reissue', async (req) => {
       needDoor();
+      // For another computer of theirs: nothing they are in with now is taken away (signing out is the next route).
       const { guest, token } = guests.reissue(param(req, 'id'), 'owner', { credential: !officeAddress() });
-      // A new invitation is how an owner takes back what a member came in with — all of it. A password is one of
-      // those ways in (and whoever held the member's credential could have set one), so it goes too.
+      return { guest, ...invite(guest, token) };
+    });
+    // Sign a member out everywhere: how an owner takes back what a member came in with — all of it, on every computer
+    // and browser. A password is one of those ways in (and whoever held the member's credential could have set one),
+    // so it goes too. They stay a member: a new link brings them back.
+    api.post('/guests/:id/sign-out', async (req) => {
+      const guest = guests.signOutEverywhere(param(req, 'id'), actorOf(req));
       logins.clear(guest.id, actorOf(req));
       invites.drop(guest.id);
       clients.dropGuest(guest.id);
-      return { guest, ...invite(guest, token) };
+      return { ok: true };
     });
     api.patch('/guests/:id', async (req) => {
       const guest = guests.update(param(req, 'id'), { role: body(req).role });

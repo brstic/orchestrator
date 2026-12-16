@@ -6,7 +6,8 @@
  *   open [--port 4610] [--address <url>] open the door to members (TLS) and remember it
  *   close                                close it
  *   invite <name> [--role owner|colleague|visitor]   make an invitation link (printed once)
- *   reinvite <name>                      a new invitation for a member; the old one stops working
+ *   reinvite <name>                      a new link for a member's other computer; nothing they are in with stops working
+ *   signout <name>                       sign a member out everywhere (lost computer); they stay a member
  *   password <name> [--remove]           let a member sign in with a name and password (the password is read from standard input)
  *   role <name> <role>                   change what a member may do
  *   revoke <name>                        take a member's access away
@@ -113,6 +114,12 @@ switch (command) {
   case 'reinvite':
     printInvite(await api('POST', `/guests/${(await member(positional.join(' '))).id}/reissue`, {}));
     break;
+  case 'signout': {
+    const g = await member(positional.join(' '));
+    await api('POST', `/guests/${g.id}/sign-out`, {});
+    console.log(`${g.name} is signed out on every computer and browser (a password too). They stay a member: \`reinvite\` brings them back.`);
+    break;
+  }
   case 'role': {
     const role = positional.pop();
     if (!ROLES.includes(role)) die(`pnpm office role <name> <${ROLES.join('|')}>`);

@@ -34,10 +34,13 @@ test('every window in the menu has the colour of its family (its tile, and the p
   for (const id of Object.keys(LABEL)) assert.match(HUE[id as keyof typeof HUE] ?? '', /^#[0-9a-f]{6}$/, id);
 });
 
-test('the menu has at most six groups, and no window is in two of them', async () => {
+test('the menu has four groups in two columns that hold about as much, and no window is in two of them', async () => {
   const { GROUPS, VIEWS } = await import('../src/lib/menu.ts');
-  assert.ok(GROUPS.length <= 6);
-  assert.deepEqual(GROUPS.map((g) => g.title), ['Projects', 'Company', 'Access', 'Office', 'Settings', 'Help']);
+  // The owner (2026-12-16): the menus should join up, not Office far down under Company.
+  assert.deepEqual(GROUPS.map((g) => g.title), ['Projects', 'Company', 'Office', 'You']);
+  const size = (col: number) => GROUPS.filter((g) => g.col === col).reduce((n, g) => n + g.ids.length + 1, 0);
+  assert.ok(Math.abs(size(0) - size(1)) <= 2, `columns of ${size(0)} and ${size(1)} lines`);
+  assert.ok(GROUPS.find((g) => g.title === 'Company')!.ids.includes('people'), 'Access is with the company');
   const all = [...GROUPS.flatMap((g) => g.ids), ...VIEWS];
   assert.equal(new Set(all).size, all.length);
 });

@@ -100,11 +100,15 @@ export class Guests {
     return { guest, token };
   }
 
-  /** The member's invitation link was used: their app is given a credential to keep. Any earlier one stops working. */
+  /**
+   * The member's invitation link was used: that computer is given a credential of its own to keep. What their other
+   * computers and browsers came in with keeps working — one person, several devices (the owner's word of 2026-12-16:
+   * access "keeps throwing people out"; it did, because every new device ended all the others). Ending them all is
+   * `signOutEverywhere`, said in words.
+   */
   issue(id: string): { guest: Guest; token: string } {
     const guest = this.require(id);
     if (guest.revokedAt) throw new EngineError(`${guest.name}'s access was revoked; invite them again`);
-    this.engine.core.store.revokeCredentialsFor('guest', id);
     const token = generateToken('orch_guest');
     this.engine.core.store.addCredential('guest', token, { refId: id, label: guest.name });
     this.engine.core.audit(`member:${guest.name}`, 'guest.joined', id, { name: guest.name, role: guest.role });
@@ -140,15 +144,25 @@ export class Guests {
     return [...this.guests.values()].filter((g) => !g.revokedAt && !!g.expiresAt && Date.parse(g.expiresAt) <= now);
   }
 
-  /** A new invitation for an existing guest; the old one stops working. (`credential: false`: as in `invite`.) */
+  /**
+   * A new invitation for an existing member — for another computer of theirs, or one that was lost track of. Nothing
+   * they are in with now stops working. (`credential: false`: as in `invite`.)
+   */
   reissue(id: string, actor = 'owner', opts: { credential?: boolean } = {}): { guest: Guest; token: string } {
     const guest = this.require(id);
     if (guest.revokedAt) throw new EngineError(`${guest.name}'s access was revoked; invite them again`);
-    this.engine.core.store.revokeCredentialsFor('guest', id);
     const token = opts.credential === false ? '' : generateToken('orch_guest');
     if (token) this.engine.core.store.addCredential('guest', token, { refId: id, label: guest.name });
     this.engine.core.audit(actor, 'guest.reissued', id, { name: guest.name });
     return { guest, token };
+  }
+
+  /** Everything the member came in with stops working, on every computer and browser; they stay a member. */
+  signOutEverywhere(id: string, actor = 'owner'): Guest {
+    const guest = this.require(id);
+    this.engine.core.store.revokeCredentialsFor('guest', id);
+    this.engine.core.audit(actor, 'guest.signed_out', id, { name: guest.name });
+    return guest;
   }
 
   update(id: string, patch: { role?: string }, actor = 'owner'): Guest {

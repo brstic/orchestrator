@@ -105,6 +105,21 @@ test('several ChatGPT accounts on one machine: a new one is signed in to from th
   for (const bad of ['~/.ssh', '../x', '~/.codex-2/../../etc']) assert.ok((await h.apiRaw('POST', `/hosts/${h.hostId}/codex/login`, { op: 'start', dir: bad })).status >= 400, bad);
 });
 
+test('an employee is switched from Claude to ChatGPT and back in their profile: their session starts again with the other one', async () => {
+  const e = await h.employee('Switcher', 'reviewer', { workingDir: h.makeRepo('switcher') });
+  await h.api('POST', `/employees/${e.id}/start`, {});
+  const first = await waitFor(async () => { const s = await h.session(e.id); return s?.status === 'running' ? s : null; }, { label: 'they run with Claude', timeout: 30000 });
+  assert.equal(first.mode, 'interactive_cli');
+  await h.api('PATCH', `/employees/${e.id}`, { executionMode: 'codex_managed' });
+  const codex = await waitFor(async () => { const s = await h.session(e.id); return s?.status === 'running' && s.mode === 'codex_managed' && s.codexThreadId ? s : null; }, { label: 'they run with ChatGPT', timeout: 30000 });
+  assert.notEqual(codex.id, first.id, 'a new session, not the old one');
+  await h.api('PATCH', `/employees/${e.id}`, { executionMode: 'interactive_cli' });
+  await waitFor(async () => { const s = await h.session(e.id); return s?.status === 'running' && s.mode === 'interactive_cli' ? s : null; }, { label: 'and with Claude again', timeout: 30000 });
+  // A self-driven employee is not put on ChatGPT (it takes no work by itself).
+  const driven = await h.employee('Driven', 'reviewer', { workingDir: h.makeRepo('driven'), selfDriven: true });
+  assert.ok((await h.apiRaw('PATCH', `/employees/${driven.id}`, { executionMode: 'codex_managed' })).status >= 400);
+});
+
 test('a colleague or a visitor cannot connect ChatGPT on the office\'s machines', () => {
   for (const role of ['colleague', 'visitor'] as const) {
     for (const [m, p] of [['POST', `/hosts/${h.hostId}/codex/login`], ['GET', `/hosts/${h.hostId}/codex/login`], ['DELETE', `/hosts/${h.hostId}/codex/login`], ['GET', `/hosts/${h.hostId}/codex/accounts`], ['DELETE', `/hosts/${h.hostId}/codex/accounts`], ['POST', `/hosts/${h.hostId}/codex/accounts/move`]] as const) {

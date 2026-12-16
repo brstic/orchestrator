@@ -53,9 +53,10 @@ import {
 } from './company-shared.tsx';
 import { Select } from '../select.tsx';
 import { ChatGPTAccountField } from './chatgpt.tsx';
+import { chatgptRefusal } from '../../lib/chatgpt.ts';
 
 /** The worker runtime choice, with what the chosen machine can actually provide. */
-function RuntimeField({ value, onChange, host, allowCodex }: { value: ExecutionMode; onChange: (v: ExecutionMode) => void; host: Host | undefined; allowCodex: boolean }) {
+function RuntimeField({ value, onChange, host, allowCodex, claudeOnly = false }: { value: ExecutionMode; onChange: (v: ExecutionMode) => void; host: Host | undefined; allowCodex: boolean; /** in a profile, where Claude or ChatGPT is chosen above: only how Claude runs */ claudeOnly?: boolean }) {
   const runtimes = host?.info?.runtimes;
   const sdkHere = !!runtimes?.includes('managed_sdk');
   const codexHere = !!runtimes?.includes('codex_managed');
@@ -72,7 +73,7 @@ function RuntimeField({ value, onChange, host, allowCodex }: { value: ExecutionM
             : `${host.name} does not report the Agent SDK${runtimes ? '' : ' (its agent has not reported its runtimes yet)'}. Until it is installed there (orchestrator-agent sdk install), this employee starts as an interactive worker and the office says so.`
         : 'The real Claude Code terminal UI in tmux. Messages are typed into it; approvals go through hooks.';
   return (
-    <Field label="Runtime" hint={hint}>
+    <Field label={claudeOnly ? 'How Claude runs' : 'Runtime'} hint={hint}>
       <Select value={value} onChange={(ev) => onChange(ev.target.value as ExecutionMode)}>
         <option value="interactive_cli">Interactive Claude Code (terminal)</option>
         <option value="managed_sdk">SDK-managed (Claude Agent SDK){host && !sdkHere ? ' — not available on this machine' : ''}</option>
@@ -843,7 +844,7 @@ function AccountField({ hostId, host, value, onChange }: { hostId: string; host:
 }
 
 /** What was changed, in the words of the form and not of the record. */
-const FIELD_WORD: Record<string, string> = { folder: 'folder', roleKey: 'role', specialization: 'specialisation', allowedTools: 'allowed tools', disallowedTools: 'denied tools', autonomy: 'level', executionMode: 'runtime', projectId: 'project', alsoProjectIds: 'other projects', hostId: 'machine', workingDir: 'folder', claudeConfigDir: 'Claude account', codexHome: 'ChatGPT account' };
+const FIELD_WORD: Record<string, string> = { folder: 'folder', roleKey: 'role', specialization: 'specialisation', allowedTools: 'allowed tools', disallowedTools: 'denied tools', autonomy: 'level', executionMode: 'Claude or ChatGPT', projectId: 'project', alsoProjectIds: 'other projects', hostId: 'machine', workingDir: 'folder', claudeConfigDir: 'Claude account', codexHome: 'ChatGPT account' };
 const changedWords = (patch: object): string =>
   Object.keys(patch)
     .map((k) => FIELD_WORD[k] ?? k)
@@ -1010,6 +1011,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
 
   const host = d.hostId ? hostsById[d.hostId] : undefined;
   const switchingCodex = codex && (d.executionMode !== e.executionMode || d.hostId !== e.hostId);
+  const chatgptNo = chatgptRefusal(e, host);
   const valid = !!d.name.trim() && !!d.title.trim() && (!codex || allowCodex)
     && (!switchingCodex || !!host?.info?.runtimes?.includes('codex_managed'));
   // The projects one can be put on as a shared project: not the one that is only their own folder.
@@ -1039,8 +1041,10 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
   // Open from the start when something in it is set, and then as the person leaves it.
   const [more, setMore] = useState(() => !!(e.instructions || e.allowedTools.length || e.disallowedTools.length || e.executionMode !== 'interactive_cli'));
   // What the office starts their session again for by itself, and what waits for the next start.
-  const restartsNow = live && ('autonomy' in patch || 'model' in patch || 'effort' in patch || 'claudeConfigDir' in patch || 'codexHome' in patch);
-  const restartSensitive = live && ('instructions' in patch || 'allowedTools' in patch || 'disallowedTools' in patch || 'roleKey' in patch || 'executionMode' in patch);
+  // Between Claude and ChatGPT the office starts the session again by itself (as for a level or an account).
+  const providerSwitch = 'executionMode' in patch && (patch.executionMode === 'codex_managed' || e.executionMode === 'codex_managed');
+  const restartsNow = live && ('autonomy' in patch || 'model' in patch || 'effort' in patch || 'claudeConfigDir' in patch || 'codexHome' in patch || providerSwitch);
+  const restartSensitive = live && ('instructions' in patch || 'allowedTools' in patch || 'disallowedTools' in patch || 'roleKey' in patch || ('executionMode' in patch && !providerSwitch));
 
   return (
     <div className="k-stack pf-form" data-profile-settings>
@@ -1123,6 +1127,41 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
         )}
       </div>
 
+      {/* Claude or ChatGPT, said plainly where the rest of their thinking is set (the owner, 2026-12-16). */}
+      <div data-settings-thinks-with>
+        <div className="k-label">Thinks with</div>
+        <div className="field field-wide">
+          <div className="tk-seg" role="radiogroup" aria-label="Thinks with">
+            <button type="button" role="radio" aria-checked={!codex} className={!codex ? 'on' : ''} data-thinks-with="claude" onClick={() => set('executionMode', e.executionMode !== 'codex_managed' ? e.executionMode : 'interactive_cli')}>
+              Claude
+            </button>
+            <button type="button" role="radio" aria-checked={codex} className={codex ? 'on' : ''} data-thinks-with="chatgpt" disabled={!codex && !!chatgptNo} title={!codex ? (chatgptNo ?? undefined) : undefined} onClick={() => set('executionMode', 'codex_managed')}>
+              ChatGPT
+            </button>
+          </div>
+          <span className="field-hint">
+            {!codex && chatgptNo ? (
+              <>
+                {chatgptNo}
+                {!e.selfDriven && host && (
+                  <>
+                    {' '}
+                    <button type="button" className="fp-link" data-thinks-with-connect onClick={() => useOffice.getState().openPanel('overview', 'usage', 'root')}>
+                      Open AI Providers
+                    </button>
+                  </>
+                )}
+              </>
+            ) : d.executionMode !== e.executionMode ? (
+              `${live ? 'Their session starts again' : 'They start'} with ${codex ? 'ChatGPT' : 'Claude'} once you save. Their tasks and history in the office stay with them.`
+            ) : codex ? (
+              'Through OpenAI Codex, with a ChatGPT account of this machine; they work only in their folder, through the office’s file tools.'
+            ) : (
+              'Claude Code, with a Claude account of this machine.'
+            )}
+          </span>
+        </div>
+      </div>
       {codex && d.hostId && (
         <div data-settings-chatgpt>
           <div className="k-label">ChatGPT</div>
@@ -1168,7 +1207,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
                 ))}
               </Select>
             </Field>
-            <RuntimeField value={d.executionMode} onChange={(v) => set('executionMode', v)} host={host} allowCodex={allowCodex} />
+            {!codex && <RuntimeField value={d.executionMode} onChange={(v) => set('executionMode', v)} host={host} allowCodex={false} claudeOnly />}
           </div>
       {role && (
         <div className="small faint">
@@ -1225,6 +1264,8 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
               : 'Nothing is changed. Changes take effect the next time their session is started.'
             : !live
               ? `Unsaved: ${changedWords(patch)}. Takes effect the next time their session is started.`
+              : providerSwitch
+                ? `Unsaved: ${changedWords(patch)}. Saving starts ${e.name} again with ${codex ? 'ChatGPT' : 'Claude'}, in a new conversation — now if they are between turns, otherwise when their turn ends. Their tasks and history in the office stay with them.`
               : restartsNow
                 ? `Unsaved: ${changedWords(patch)}. Saving starts ${e.name}'s session again with the same conversation — now if they are between turns, otherwise when their turn ends.${restartSensitive ? ' Role, instructions and tools come with that start too.' : ''}`
                 : restartSensitive

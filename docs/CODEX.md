@@ -34,6 +34,21 @@ The machine can take ChatGPT employees **at once**: the agent's answer carries i
 
 **Checked:** `tests/e2e/79-connect-chatgpt.test.ts` (a fake Codex: without it no ChatGPT employees; with it the sign-in shows the page and the code, ends by itself, the machine takes ChatGPT employees at once, no token in any answer or in the office's state, the audit, a colleague and a visitor refused); `apps/host-agent/test/codex-account.test.ts`; `apps/desktop/test/chatgpt.test.ts`. In Electron on the development office: a machine without Codex → **Install Codex** installed the **real** Codex 0.178.0 from npm into the agent's folder (a throwaway home) → the sign-in started by itself and the sheet showed the real page and a real code; with a login in place the line says *connected*, and **Hire a ChatGPT employee** opened the hire form on that machine with *ChatGPT (OpenAI Codex)* chosen; a member sees only their own computer, a visitor no ChatGPT part. **Not done:** signing in on the page with a real ChatGPT account through this sheet (that is the owner's account), and Codex on a Windows machine.
 
+## Claude or ChatGPT, in the employee's profile
+
+The owner (2026-12-16): "in an agent's profile, set whether they use Claude or ChatGPT". An employee's **Settings** tab
+starts its thinking part with **Thinks with: Claude | ChatGPT**; under it, the Claude part (account, model, effort,
+level) or the ChatGPT part (account). ChatGPT is not offered — with the reason and **Open AI Providers** — when the
+machine has no ChatGPT connected, or for a self-driven employee (a ChatGPT employee works only on what it is given);
+the office refuses both on saving too, and a rented employee. Saving a switch starts the session again with the other
+one, in a new conversation — at once between turns, else when the turn ends (`restartForChange`, "your runtime was
+changed"); tasks and the office's history stay. *More settings* keeps only **How Claude runs** (terminal or Agent SDK).
+
+**Checked:** `tests/e2e/79-connect-chatgpt.test.ts` switches a running Claude employee to ChatGPT (a new
+`codex_managed` session) and back (`interactive_cli`), and refuses a self-driven one; `apps/desktop/test/chatgpt.test.ts`
+the reasons; in Electron on the development office the choice, the hint, the account field and the save line (the
+session there was mid-turn, so its restart was not watched in the window).
+
 ## Several ChatGPT accounts on a machine
 
 The owner's word (2026-12-16): "the same system as Claude, so it can have multiple accounts" — and AI Providers has two tabs, **ChatGPT** and **Claude** (the choice is remembered on that computer).

@@ -26,3 +26,12 @@ test('a ChatGPT account is called by who is signed in to it', () => {
   assert.equal(chatgptAccountName({ dir: '~/.codex-3', signedIn: false, via: null, email: null }), 'Not signed in yet');
   assert.equal(chatgptAccountName({ dir: '~/.codex-3', signedIn: false, via: null, email: null, unknown: true }), '~/.codex-3');
 });
+
+test('why an employee cannot be put on ChatGPT, in words — or nothing when they can', async () => {
+  const { chatgptRefusal } = await import('../src/lib/chatgpt.ts');
+  const host = (runtimes: string[] | null) => ({ name: 'Box', info: runtimes ? { runtimes } : null }) as never;
+  assert.equal(chatgptRefusal({ selfDriven: false }, host(['interactive_cli', 'codex_managed'])), null);
+  assert.match(chatgptRefusal({ selfDriven: true }, host(['codex_managed']))!, /takes work by themselves/);
+  assert.match(chatgptRefusal({ selfDriven: false }, host(['interactive_cli']))!, /Box has no ChatGPT.*AI Providers/);
+  assert.match(chatgptRefusal({ selfDriven: false }, undefined)!, /machine first/);
+});

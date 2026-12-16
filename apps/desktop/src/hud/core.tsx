@@ -265,7 +265,7 @@ function OfficeMenu({ onDone, view }: { onDone: () => void; view: 'office' | 'ta
   const mineCount = hasRoom ? Object.values(s.employees).filter((e) => !e.archived && !!e.hostId && s.hosts[e.hostId]?.memberId === s.me!.id).length : 0;
   const suggestions = Object.values(s.improvements).filter((i) => i.status === 'proposed').length + Object.values(s.lessons).filter((l) => l.status === 'proposed').length;
   const count: Partial<Record<PanelId, number>> = { myroom: mineCount, growth: suggestions, reports: Object.keys(s.artifacts).length, people: Math.max(0, s.people.length - 1) };
-  const groups = GROUPS.map((g) => ({ title: g.title, ids: g.ids.filter(there) })).filter((g) => g.ids.length);
+  const groups = GROUPS.map((g, order) => ({ title: g.title, col: g.col, order, ids: g.ids.filter(there) })).filter((g) => g.ids.length);
   const windows = [...VIEWS, ...GROUPS.flatMap((g) => g.ids)].filter(there).map((id) => ({ id, label: LABEL[id] ?? id }));
   if (!visitor) windows.push({ id: 'notifications', label: 'Inbox' });
   const commands: Array<Command & { run: () => void }> = [
@@ -376,10 +376,16 @@ function OfficeMenu({ onDone, view }: { onDone: () => void; view: 'office' | 'ta
             </button>
             {VIEWS.filter(there).map(row)}
           </div>
-          {groups.map((g) => (
-            <div key={g.title} className="mnu-group" role="group" aria-label={g.title}>
-              <div className="mnu-title">{g.title}</div>
-              {g.ids.map(row)}
+          {[0, 1].map((col) => (
+            <div key={col} className="mnu-col">
+              {groups
+                .filter((g) => g.col === col)
+                .map((g) => (
+                  <div key={g.title} className="mnu-group" role="group" aria-label={g.title} style={{ order: g.order }}>
+                    <div className="mnu-title">{g.title}</div>
+                    {g.ids.map(row)}
+                  </div>
+                ))}
             </div>
           ))}
         </div>

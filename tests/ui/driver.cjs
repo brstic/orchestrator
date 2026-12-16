@@ -380,12 +380,12 @@ async function scenario() {
     return `hired ${names.filter((n) => n !== 'ClientNotes').join(', ')} and Scribe (renamed from ClientNotes); no session started`;
   });
 
-  await step('the menu opens from the office\'s name: six groups, a box that finds windows, commands, people and tasks, Escape closes it, and it leads where it says', async () => {
+  await step('the menu opens from the office\'s name: four groups in two columns without holes, a box that finds windows, commands, people and tasks, Escape closes it, and it leads where it says', async () => {
     if (await js(`!!document.querySelector('.mnu')`)) throw new Error('the menu should be closed until asked for');
     await click(`document.querySelector('.brand-btn')`, 'the menu button');
     await waitFor(`!!document.querySelector('.mnu')`, 3000);
-    const shape = await js(`(() => { const m = document.querySelector('.mnu'); const d = m.getBoundingClientRect(); const groups = [...m.querySelectorAll('.mnu-group')].filter((g) => getComputedStyle(g).display !== 'none').map((g) => g.querySelector('.mnu-title').textContent); return { groups, items: m.querySelectorAll('.mnu-groups [role=menuitem]').length, bottom: Math.round(d.bottom), height: innerHeight }; })()`);
-    if (shape.groups.join('|') !== 'Projects|Company|Access|Office|Settings|Help' || shape.bottom > shape.height) throw new Error(`the menu's shape: ${JSON.stringify(shape)}`);
+    const shape = await js(`(() => { const m = document.querySelector('.mnu'); const d = m.getBoundingClientRect(); const shown = [...m.querySelectorAll('.mnu-group')].filter((g) => getComputedStyle(g).display !== 'none'); const groups = shown.map((g) => g.querySelector('.mnu-title').textContent); const box = (t) => shown[groups.indexOf(t)].getBoundingClientRect(); return { groups, hole: Math.round(box('Office').top - box('Company').bottom), sideBySide: Math.abs(box('Company').top - box('Projects').top) < 4, items: m.querySelectorAll('.mnu-groups [role=menuitem]').length, bottom: Math.round(d.bottom), height: innerHeight }; })()`);
+    if (shape.groups.join('|') !== 'Projects|You|Company|Office' || !shape.sideBySide || shape.hole > 12 || shape.bottom > shape.height) throw new Error(`the menu's shape: ${JSON.stringify(shape)}`);
     await shot('menu');
     // The box at the top has the keyboard: a word finds a window, an old name too, and Enter opens the first.
     if (!(await js(`document.activeElement === document.querySelector('.mnu .mn-find')`))) throw new Error('the search box does not have the keyboard when the menu opens');
@@ -1477,7 +1477,7 @@ async function scenario() {
       folder: ${folder}.value, locked: ${folder}.disabled, browse: [...w.querySelectorAll('[data-settings-folder] button')].some((b) => /Browse/.test(b.textContent) && !b.disabled),
       shared: w.querySelector('select[aria-label="Shared project"]').selectedOptions[0].textContent,
     }; })()`);
-    if (lay.order.slice(0, 4).join('|') !== 'Who they are|Their folder|Claude|How much they may do without asking') throw new Error(`the order of the settings: ${lay.order.join(', ')}`);
+    if (lay.order.slice(0, 5).join('|') !== 'Who they are|Their folder|Thinks with|Claude|How much they may do without asking') throw new Error(`the order of the settings: ${lay.order.join(', ')}`);
     if (lay.who.join('|') !== 'Name|Role|Title' || lay.home.join('|') !== 'On|Folder they live in|…or a shared project' || lay.claude.join('|') !== 'Account|Model|Effort') throw new Error(`the fields: ${lay.who.join(', ')} / ${lay.home.join(', ')} / ${lay.claude.join(', ')}`);
     // Hired into a folder: it is shown as their folder (not as a project of that name), and can be browsed for.
     if (lay.folder !== ctx.hireFolder || lay.locked || !lay.browse || !/^None/.test(lay.shared)) throw new Error(`their folder: "${lay.folder}" (locked ${lay.locked}, Browse ${lay.browse}), shared project "${lay.shared}"`);

@@ -491,6 +491,11 @@
   padding: 4px 8px 12px;
   overflow: auto;
 }
+.mnu-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
 .mnu-group {
   display: flex;
   flex-direction: column;
@@ -561,9 +566,15 @@
 @media (max-width: 767px) {
   .mnu-views {
     display: flex;
+    order: -1;
   }
   .mnu-groups {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+  }
+  /* One column: the groups in the menu's own order (Projects, Company, Office, You). */
+  .mnu-col {
+    display: contents;
   }
 }
 
