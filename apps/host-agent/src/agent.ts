@@ -24,7 +24,7 @@ import type {
 } from '@orchestrator/contracts';
 import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
 import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin } from '@orchestrator/contracts';
-import { codexAuth, hasNpm, installArgv, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
+import { codexAccountPath, codexAuth, hasNpm, installArgv, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
   NESTED_SESSION_ENV,
   PaneStream,
@@ -936,7 +936,11 @@ export class HostAgent {
 
   private planCodexLaunch(spec: LaunchSpec, sessionId: string, sessionDir: string, hookToken: string, hookLaunch: string): ClaudeLaunchPlan {
     const specPath = path.join(sessionDir, 'codex.json');
+    // Their ChatGPT account: the office's folder they were put on, or the machine's own login.
+    const loginHome = codexAccountPath(spec.env?.ORCH_CODEX_HOME || null);
+    if (spec.env?.ORCH_CODEX_HOME && !fs.existsSync(path.join(loginHome, 'auth.json'))) throw new Error(`nobody is signed in to the ChatGPT account ${spec.env.ORCH_CODEX_HOME} on this machine: sign in from Company → AI Providers`);
     const managed: CodexSpec = {
+      loginHome,
       sessionId,
       codexBin: this.codexBin(),
       cwd: spec.cwd,
@@ -1372,6 +1376,9 @@ export class HostAgent {
         return { account: this.setAccountProvider(rpc.params) };
       case 'codex.login':
         return this.codexLogin(rpc.params);
+      case 'codex.accounts':
+        // Who is signed in to each ChatGPT account (Codex home) asked about: the machine's own (null) and the office's folders.
+        return { accounts: (rpc.params.dirs ?? [null]).map((dir: string | null) => { try { return { dir, ...codexAuth(codexAccountPath(dir)) }; } catch (e) { return { dir, signedIn: false, via: null, email: null, plan: null, error: (e as Error).message }; } }) };
       case 'fs.inspect':
         return inspectPath(this.assertAllowed(rpc.params.path));
       case 'fs.browse': {
@@ -2179,7 +2186,7 @@ export class HostAgent {
   }
 
   /** Installing Codex, or signing in to it, from the office: one at a time, in a terminal of its own. */
-  private codexJob: { name: string; pane: string; at: number; what: 'install' | 'sign-in' } | null = null;
+  private codexJob: { name: string; pane: string; at: number; what: 'install' | 'sign-in'; dir: string | null } | null = null;
 
   /**
    * Connecting ChatGPT from the office (docs/CODEX.md). `install` puts Codex into the agent's own folder with npm;
@@ -2188,7 +2195,10 @@ export class HostAgent {
    * server, never taken for an employee's session, and is put away after thirty minutes nobody finished it in. The
    * answer carries the machine's runtimes as they are now, so the office knows at once that it can hire for ChatGPT.
    */
-  private async codexLogin(p: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string }): Promise<CodexLogin> {
+  private async codexLogin(p: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string; dir?: string | null }): Promise<CodexLogin> {
+    // Which ChatGPT account: the machine's own Codex home (null) or one of the office's (`~/.codex-…`, made here, 700).
+    const dir = p.dir ?? null;
+    const accountHome = codexAccountPath(dir);
     const name = 'orch-login-codex';
     if (this.codexJob && Date.now() - this.codexJob.at > 30 * 60_000) {
       await this.loginTmux.killSession(this.codexJob.name).catch(() => undefined);
@@ -2203,11 +2213,12 @@ export class HostAgent {
       } else {
         const bin = this.codexBin();
         if (!(await codexVersion(bin))) throw new Error('Codex is not installed on this machine yet');
+        if (dir) fs.mkdirSync(accountHome, { recursive: true, mode: 0o700 });
         argv = signInArgv(bin);
       }
       await this.loginTmux.killSession(name).catch(() => undefined);
-      const pane = await this.loginTmux.newSession({ name, cwd: os.homedir(), cols: 160, rows: 40, argv });
-      this.codexJob = { name, pane: pane.paneId, at: Date.now(), what: p.op === 'install' ? 'install' : 'sign-in' };
+      const pane = await this.loginTmux.newSession({ name, cwd: os.homedir(), cols: 160, rows: 40, argv, env: p.op === 'start' && dir ? { CODEX_HOME: accountHome } : {} });
+      this.codexJob = { name, pane: pane.paneId, at: Date.now(), what: p.op === 'install' ? 'install' : 'sign-in', dir };
     } else if (p.op === 'input' && this.codexJob) {
       const named = LOGIN_KEYS[String(p.key ?? '')];
       if (named) await this.loginTmux.sendKeys(this.codexJob.pane, [named]);
@@ -2235,7 +2246,9 @@ export class HostAgent {
       if (codex.installed) runtimes.push('codex_managed');
       this.info = { ...this.info, runtimes, codex };
     }
-    return { what: job?.what ?? null, running, lines, codex, runtimes: this.info?.runtimes ?? [] };
+    // (The account this sign-in is for: its own state, beside the machine's.)
+    const account = { dir, ...codexAuth(accountHome) };
+    return { what: job?.what ?? null, running: running && (job?.what === 'install' || job?.dir === dir), lines: job?.what === 'install' || job?.dir === dir ? lines : [], codex, account, runtimes: this.info?.runtimes ?? [] };
   }
 
   /** Who is logged in to Claude Code in this config folder (or the default one), from its own config file. */

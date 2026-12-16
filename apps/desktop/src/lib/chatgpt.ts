@@ -1,4 +1,4 @@
-import type { CodexAccount, Host } from '@orchestrator/contracts';
+import type { CodexAccount, CodexAccountLogin, Host } from '@orchestrator/contracts';
 
 /**
  * What Codex's device-code sign-in shows, read from its terminal: the page to open and the one-time code to enter
@@ -29,4 +29,11 @@ export function chatgptLine(host: Host): { state: 'connected' | 'signed-out' | '
   }
   if (c.installed) return { state: 'signed-out', text: 'Codex is installed; nobody is signed in' };
   return { state: 'missing', text: c.canInstall ? 'Codex is not installed — the office can install it' : 'Codex is not installed, and there is no npm to install it with' };
+}
+
+/** A ChatGPT account by who is signed in to it, as Claude accounts are called by their e-mail address. */
+export function chatgptAccountName(a: Pick<CodexAccountLogin, 'dir' | 'signedIn' | 'via' | 'email'> & { unknown?: boolean }): string {
+  if (a.signedIn) return a.via === 'api-key' ? 'An OpenAI API key' : a.email ?? 'A ChatGPT account';
+  if (a.unknown) return a.dir ?? "The machine's own login";
+  return 'Not signed in yet';
 }

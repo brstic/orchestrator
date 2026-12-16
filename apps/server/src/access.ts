@@ -179,6 +179,9 @@ const RULES: Rule[] = [
   onOwn(rule('POST', '/hosts/:id/codex/login', 'work', path('host'))),
   onOwn(rule('GET', '/hosts/:id/codex/login', 'work', path('host'))),
   onOwn(rule('DELETE', '/hosts/:id/codex/login', 'work', path('host'))),
+  onOwn(rule('GET', '/hosts/:id/codex/accounts', 'work', path('host'))),
+  onOwn(rule('DELETE', '/hosts/:id/codex/accounts', 'work', path('host'))),
+  onOwn(rule('POST', '/hosts/:id/codex/accounts/move', 'work', path('host'))),
   // Deleting an employee for good: an owner anywhere, a colleague only their own employee on their own computer.
   onOwn(rule('DELETE', '/employees/:id', 'work', path('employee'))),
   rule('POST', '/tasks', 'work', inBody('project', 'projectId'), inBody('employee', 'assigneeId')),

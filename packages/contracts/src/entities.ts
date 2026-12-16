@@ -67,6 +67,27 @@ export interface CodexAccount {
   plan: string | null;
 }
 
+/** Who is signed in to one ChatGPT account (a Codex home) of a machine. */
+export interface CodexAccountLogin {
+  /** `~/.codex-…`, or null: the machine's own Codex login. */
+  dir: string | null;
+  signedIn: boolean;
+  via: 'chatgpt' | 'api-key' | null;
+  email: string | null;
+  plan: string | null;
+  error?: string;
+}
+
+/** A ChatGPT account of a machine as the AI Providers tab shows it: who is signed in, and who works on it. */
+export interface ChatGPTAccountRow extends CodexAccountLogin {
+  hostId: string;
+  /** On the office's list for this machine (it can be taken off it); false for the machine's own login. */
+  listed: boolean;
+  employeeIds: string[];
+  /** Not asked: the machine is offline (or its app is too old to say). */
+  unknown?: boolean;
+}
+
 /** Connecting ChatGPT on a machine from the office: installing Codex, or its device-code sign-in, as its terminal shows them. */
 export interface CodexLogin {
   /** What is (or was last) running: the install, the sign-in, or nothing. */
@@ -74,6 +95,8 @@ export interface CodexLogin {
   running: boolean;
   lines: string[];
   codex: CodexAccount;
+  /** The account the sign-in is for (null: the machine's own Codex login). Absent from the first agents. */
+  account?: CodexAccountLogin;
   runtimes: ExecutionMode[];
 }
 
@@ -122,6 +145,8 @@ export interface Host {
    * moved off one that has run out.
    */
   claudeAccounts?: string[];
+  /** The ChatGPT accounts the office made on this machine: Codex homes `~/.codex-…` (the machine's own login is always there besides). */
+  codexAccounts?: string[];
   /**
    * A personal host: the computer of a member of the office, connected while they are in it. Everything on it
    * (employees, sessions, folders) is that member's, not shared. Null or absent: a shared machine.
@@ -367,6 +392,8 @@ export interface Employee {
    * different Claude login. Null = the machine's default account.
    */
   claudeConfigDir?: string | null;
+  /** Their ChatGPT account, for a ChatGPT (Codex) employee: a Codex home `~/.codex-…` of the office on their machine; null/absent: the machine's own login. */
+  codexHome?: string | null;
   /** Other projects this employee may also be given tasks from (their main project stays `projectId`). */
   alsoProjectIds?: ID[];
   workingDir: string | null;

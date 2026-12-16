@@ -52,6 +52,7 @@ import {
   type PanelProps,
 } from './company-shared.tsx';
 import { Select } from '../select.tsx';
+import { ChatGPTAccountField } from './chatgpt.tsx';
 
 /** The worker runtime choice, with what the chosen machine can actually provide. */
 function RuntimeField({ value, onChange, host, allowCodex }: { value: ExecutionMode; onChange: (v: ExecutionMode) => void; host: Host | undefined; allowCodex: boolean }) {
@@ -202,7 +203,7 @@ function ModelEffortFields({ model, effort, onModel, onEffort, host }: { model: 
  * `self`: not an employee to give work to but the person's own Claude Code session at that desk — it is named
  * after them, started at once, and its terminal opens with the keyboard in their hands.
  */
-function HireForm({ onDone, place, desk, self, first = 1, runtime }: { onDone: (createdId?: string) => void; place: HirePlace; desk?: string; self?: boolean; /** The number of its first part: 2 when "Where do they work?" came before it. */ first?: number; /** Hiring for ChatGPT (from Company → AI Providers): the runtime chosen, and shown. */ runtime?: ExecutionMode }) {
+function HireForm({ onDone, place, desk, self, first = 1, runtime, codexAccount }: { onDone: (createdId?: string) => void; place: HirePlace; desk?: string; self?: boolean; /** The number of its first part: 2 when "Where do they work?" came before it. */ first?: number; /** Hiring for ChatGPT (from Company → AI Providers): the runtime chosen, and shown. */ runtime?: ExecutionMode; /** …and on that ChatGPT account. */ codexAccount?: string }) {
   const hostsById = useOffice((s) => s.hosts);
   const projectsById = useOffice((s) => s.projects);
   const hosts = useMemo(() => Object.values(hostsById).filter((h) => h.status !== 'revoked').sort(byName), [hostsById]);
@@ -232,6 +233,8 @@ function HireForm({ onDone, place, desk, self, first = 1, runtime }: { onDone: (
   const [effort, setEffort] = useState('');
   // '' = the machine's default login.
   const [claudeConfigDir, setClaudeConfigDir] = useState('');
+  // '' = the machine's own Codex login.
+  const [codexHome, setCodexHome] = useState(codexAccount ?? '');
   const [executionMode, setExecutionMode] = useState<ExecutionMode>(runtime ?? 'interactive_cli');
   const [instructions, setInstructions] = useState('');
   // Hiring gives someone a desk; their session starts when you first talk to them, give them a task, or press Start.
@@ -274,6 +277,7 @@ function HireForm({ onDone, place, desk, self, first = 1, runtime }: { onDone: (
         style,
         ...(!codex ? { model: model.trim() || null, effort: effort || null } : {}),
         ...(!codex && claudeConfigDir.trim() ? { claudeConfigDir: claudeConfigDir.trim() } : {}),
+        ...(codex && codexHome ? { codexHome } : {}),
         executionMode,
         instructions,
         ...(self ? { selfDriven: true } : {}),
@@ -393,6 +397,11 @@ function HireForm({ onDone, place, desk, self, first = 1, runtime }: { onDone: (
       {more && (
         <div className="col hire-more" style={{ gap: 14 }}>
           {/* What they think with: which Claude account of that machine, which model, how hard. */}
+          {codex && hostId && (
+            <div className="grid3" data-hire-chatgpt>
+              <ChatGPTAccountField hostId={hostId} value={codexHome} onChange={setCodexHome} />
+            </div>
+          )}
           {!codex && (
             <div className="grid3" data-hire-claude>
               <AccountField hostId={hostId} host={host} value={claudeConfigDir} onChange={setClaudeConfigDir} />
@@ -462,7 +471,8 @@ function TeamPanel({ arg, onClose }: PanelProps) {
   // `hire@<desk>` and `me@<desk>` come from an empty desk: hire for that desk, or sit there oneself.
   const atDesk = arg && /^(hire|me)@/.test(arg) ? arg.slice(arg.indexOf('@') + 1) : undefined;
   // `hire-chatgpt:<machine>` comes from Company → AI Providers once ChatGPT is connected there: that machine, ChatGPT chosen.
-  const chatgptOn = arg?.startsWith('hire-chatgpt:') ? arg.slice('hire-chatgpt:'.length) : undefined;
+  // (`hire-chatgpt:<machine>:<account folder>`: on that ChatGPT account too.)
+  const [chatgptOn, chatgptAccount] = arg?.startsWith('hire-chatgpt:') ? (arg.slice('hire-chatgpt:'.length).split(':') as [string, string | undefined]) : [undefined, undefined];
   const self = !!arg?.startsWith('me@');
   const [hiring, setHiring] = useState<false | 'one' | 'many'>(arg === 'hire' || atDesk || chatgptOn ? 'one' : arg === 'hire-many' ? 'many' : false);
   // Step one of hiring: the shared office or my own room. Chosen by the person, unless there is only one place.
@@ -549,7 +559,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
           (hiring === 'many' ? (
             <BulkHire key={place.host.id} onlyHostId={place.host.id} onDone={() => setHiring(false)} />
           ) : (
-            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} first={places.length > 1 ? 2 : 1} runtime={chatgptOn && place.host.id === chatgptOn ? 'codex_managed' : undefined} onDone={(id) => (self ? sitDown(id) : id ? useOffice.getState().openPanel('talk', id, 'replace') : atDesk ? onClose() : setHiring(false))} />
+            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} first={places.length > 1 ? 2 : 1} runtime={chatgptOn && place.host.id === chatgptOn ? 'codex_managed' : undefined} codexAccount={chatgptOn && place.host.id === chatgptOn ? chatgptAccount : undefined} onDone={(id) => (self ? sitDown(id) : id ? useOffice.getState().openPanel('talk', id, 'replace') : atDesk ? onClose() : setHiring(false))} />
           ))}
       </Window>
     );
@@ -729,6 +739,7 @@ interface Draft {
   hostId: string;
   workingDir: string;
   claudeConfigDir: string;
+  codexHome: string;
 }
 
 function draftOf(e: Employee, projects: Record<string, Project>): Draft {
@@ -754,6 +765,7 @@ function draftOf(e: Employee, projects: Record<string, Project>): Draft {
     hostId: e.hostId ?? '',
     workingDir: home.folder,
     claudeConfigDir: e.claudeConfigDir ?? '',
+    codexHome: e.codexHome ?? '',
   };
 }
 
@@ -787,6 +799,7 @@ function patchOf(e: Employee, d: Draft, projects: Record<string, Project>): Reco
   // Their folder, or the shared project they are on: asked for the way hiring asks (`folder`), or as a project.
   Object.assign(p, homePatch(e, projects, { shared: d.projectId, folder: d.workingDir }));
   if (!codex && (d.claudeConfigDir.trim() || null) !== (e.claudeConfigDir ?? null)) p.claudeConfigDir = d.claudeConfigDir.trim() || null;
+  if (codex && (d.codexHome || null) !== (e.codexHome ?? null)) p.codexHome = d.codexHome || null;
   return p;
 }
 
@@ -830,7 +843,7 @@ function AccountField({ hostId, host, value, onChange }: { hostId: string; host:
 }
 
 /** What was changed, in the words of the form and not of the record. */
-const FIELD_WORD: Record<string, string> = { folder: 'folder', roleKey: 'role', specialization: 'specialisation', allowedTools: 'allowed tools', disallowedTools: 'denied tools', autonomy: 'level', executionMode: 'runtime', projectId: 'project', alsoProjectIds: 'other projects', hostId: 'machine', workingDir: 'folder', claudeConfigDir: 'Claude account' };
+const FIELD_WORD: Record<string, string> = { folder: 'folder', roleKey: 'role', specialization: 'specialisation', allowedTools: 'allowed tools', disallowedTools: 'denied tools', autonomy: 'level', executionMode: 'runtime', projectId: 'project', alsoProjectIds: 'other projects', hostId: 'machine', workingDir: 'folder', claudeConfigDir: 'Claude account', codexHome: 'ChatGPT account' };
 const changedWords = (patch: object): string =>
   Object.keys(patch)
     .map((k) => FIELD_WORD[k] ?? k)
@@ -1026,7 +1039,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
   // Open from the start when something in it is set, and then as the person leaves it.
   const [more, setMore] = useState(() => !!(e.instructions || e.allowedTools.length || e.disallowedTools.length || e.executionMode !== 'interactive_cli'));
   // What the office starts their session again for by itself, and what waits for the next start.
-  const restartsNow = live && ('autonomy' in patch || 'model' in patch || 'effort' in patch || 'claudeConfigDir' in patch);
+  const restartsNow = live && ('autonomy' in patch || 'model' in patch || 'effort' in patch || 'claudeConfigDir' in patch || 'codexHome' in patch);
   const restartSensitive = live && ('instructions' in patch || 'allowedTools' in patch || 'disallowedTools' in patch || 'roleKey' in patch || 'executionMode' in patch);
 
   return (
@@ -1110,6 +1123,14 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
         )}
       </div>
 
+      {codex && d.hostId && (
+        <div data-settings-chatgpt>
+          <div className="k-label">ChatGPT</div>
+          <div className="grid3">
+            <ChatGPTAccountField hostId={d.hostId} value={d.codexHome} onChange={(v) => set('codexHome', v)} />
+          </div>
+        </div>
+      )}
       {!codex && <div data-settings-claude>
         <div className="k-label">Claude</div>
         <div className="grid3">

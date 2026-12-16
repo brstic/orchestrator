@@ -8,6 +8,8 @@ import { randomUUID } from 'node:crypto';
 
 export interface CodexSpec {
   sessionId: string;
+  /** The Codex home whose login the worker uses (its ChatGPT account); absent: the machine's own. */
+  loginHome?: string;
   codexBin: string;
   cwd: string;
   displayName: string;
@@ -206,16 +208,22 @@ export function forbidden(item: JsonObject, scratch: string | string[]): string 
   return null;
 }
 
-function workerHome(specPath: string): string {
+function workerHome(specPath: string, loginHome?: string): string {
   const home = path.join(path.dirname(specPath), 'codex-home');
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
-  // Share the operator's file-backed login and its refreshes without importing their configuration.
-  const source = path.resolve(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json');
+  // Share the account's file-backed login and its refreshes without importing its configuration.
+  const source = path.resolve(loginHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json');
   const target = path.join(home, 'auth.json');
+  // (Started again on another account: the link is pointed at that one.)
+  let now: string | null = null;
   try {
+    now = fs.readlinkSync(target);
+  } catch {
+    /* not there yet */
+  }
+  if (now !== source) {
+    fs.rmSync(target, { force: true });
     fs.symlinkSync(source, target);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   }
   return home;
 }
@@ -238,7 +246,7 @@ export async function runCodex(specPath: string): Promise<void> {
   let finished: () => void = () => {};
   const done = new Promise<void>((resolve) => { finished = resolve; });
   let events = Promise.resolve();
-  const home = workerHome(specPath);
+  const home = workerHome(specPath, spec.loginHome);
   const emptyThread = path.join(home, 'empty-thread');
   const scratch = path.join(path.dirname(specPath), 'codex-scratch');
   fs.mkdirSync(scratch, { recursive: true, mode: 0o700 });

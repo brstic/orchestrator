@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chatgptLine, deviceSignIn, planName } from '../src/lib/chatgpt.ts';
+import { chatgptAccountName, chatgptLine, deviceSignIn, planName } from '../src/lib/chatgpt.ts';
 
 test('the page and the one-time code, read from what Codex prints', () => {
   const lines = ['Welcome to Codex [v0.155.1]', "OpenAI's command-line coding agent", '', 'Follow these steps to sign in with ChatGPT using device code authorization:', '1. Open this link in your browser and sign in to your account', '   https://auth.openai.com/codex/device', '', '2. Enter this one-time code (expires in 15 minutes)', '   4R9Q-EXYGP', '', 'Continue only if you started this login in Codex.'];
@@ -18,4 +18,11 @@ test('who is signed in, in one line', () => {
   assert.equal(chatgptLine(host({ installed: false, canInstall: true })).text, 'Codex is not installed — the office can install it');
   assert.equal(chatgptLine(host(undefined)).state, 'unknown');
   assert.deepEqual([planName('pro'), planName('team'), planName('plus'), planName(null)], ['Pro', 'Team', 'Plus', null]);
+});
+
+test('a ChatGPT account is called by who is signed in to it', () => {
+  assert.equal(chatgptAccountName({ dir: '~/.codex-2', signedIn: true, via: 'chatgpt', email: 'b@x.test' }), 'b@x.test');
+  assert.equal(chatgptAccountName({ dir: null, signedIn: true, via: 'api-key', email: null }), 'An OpenAI API key');
+  assert.equal(chatgptAccountName({ dir: '~/.codex-3', signedIn: false, via: null, email: null }), 'Not signed in yet');
+  assert.equal(chatgptAccountName({ dir: '~/.codex-3', signedIn: false, via: null, email: null, unknown: true }), '~/.codex-3');
 });

@@ -180,7 +180,9 @@ export type AgentRpc =
    */
   | { method: 'claude.login'; params: { op: 'start' | 'screen' | 'input' | 'stop'; dir: string | null; text?: string; key?: string; email?: string } }
   /** ChatGPT on this machine (docs/CODEX.md): `install` puts Codex into the agent's own folder, `start` runs its device-code sign-in, `screen` shows it, `input` presses one named key, `stop` ends it. Answers with `CodexLogin`. */
-  | { method: 'codex.login'; params: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string } }
+  | { method: 'codex.login'; params: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string; dir?: string | null } }
+  /** Who is signed in to each of these ChatGPT accounts (Codex homes; null: the machine's own). Answers with `{ accounts: CodexAccountLogin[] }`. */
+  | { method: 'codex.accounts'; params: { dirs: Array<string | null> } }
   /** Make a config folder an account of another service (Z.AI): its address and key go into that folder's own settings, on the machine. Answers with `{ account: AccountInfo }`. */
   | { method: 'claude.provider'; params: { dir: string; provider: ServiceProvider; token: string; baseUrl?: string; models?: { opus?: string; sonnet?: string; haiku?: string } } }
   /** A piece of a file for an employee on this machine (a task's attachment). Kept in the agent's own folder; answers with its path there. */

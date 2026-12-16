@@ -1656,3 +1656,11 @@ every machine, members' computers included — at first an owner was shown only 
 sign-ins, a member's computer theirs to arrange), and the owner asked the same day to install Codex on the other
 machines too. Nothing of the login leaves the
 machine but the email and plan.
+
+## Several ChatGPT accounts, as Codex homes (2026-12-16)
+The owner: "tabs to choose between ChatGPT and Claude, and the same system for ChatGPT as Claude, with multiple accounts".
+A Claude account is a config folder; a ChatGPT account is, the same way, a **Codex home** (`~/.codex-2`…), whose
+`auth.json` the worker's private Codex home links to. The office names the folders (`~/.codex-<name>` only — nothing
+else of the machine can be named through this), keeps them on `Host.codexAccounts`, and each ChatGPT employee has
+`codexHome`. What is **not** copied from Claude: meters and moving people by themselves — Codex tells the office nothing
+about an allowance yet, so a guess would be "something mocked presented as a feature"; Move is by hand.

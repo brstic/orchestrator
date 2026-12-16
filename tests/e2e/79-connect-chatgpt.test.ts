@@ -60,9 +60,9 @@ test('with Codex there, the owner signs in from the office: the page and the cod
   assert.equal(shown.codex.signedIn, false);
 
   const done = await waitFor(async () => { const l = await screen(); return l.codex.signedIn && !l.running ? l : null; }, { label: 'signed in', timeout: 15000 });
-  assert.deepEqual([done.codex.via, done.codex.email, done.codex.plan], ['chatgpt', 'chatgpt@example.test', 'plus']);
+  assert.deepEqual([done.codex.via, done.codex.email, done.codex.plan], ['chatgpt', 'codex@example.test', 'plus']);
   const info = (await host()).info!;
-  assert.deepEqual([info.codex?.signedIn, info.codex?.email], [true, 'chatgpt@example.test']);
+  assert.deepEqual([info.codex?.signedIn, info.codex?.email], [true, 'codex@example.test']);
   // No token of the login left the machine: not in the answer, not in the office's state.
   const all = JSON.stringify([done, await h.state()]);
   for (const secret of ['secret-access', 'secret-refresh']) assert.equal(all.includes(secret), false, secret);
@@ -73,9 +73,41 @@ test('with Codex there, the owner signs in from the office: the page and the cod
   assert.ok(audit.some((a) => a.action === 'codex.login_started' && a.target === h.hostId));
 });
 
+test('several ChatGPT accounts on one machine: a new one is signed in to from the office, an employee works on it, and is moved off it', async () => {
+  const started = await h.api<any>('POST', `/hosts/${h.hostId}/codex/login`, { op: 'start', fresh: true });
+  assert.equal(started.account.dir, '~/.codex-2');
+  assert.deepEqual((await host()).codexAccounts, ['~/.codex-2']);
+  await waitFor(async () => { const l = await h.api<any>('GET', `/hosts/${h.hostId}/codex/login?dir=${encodeURIComponent('~/.codex-2')}`); return l.account.signedIn && !l.running ? l : null; }, { label: 'the second account signed in', timeout: 15000 });
+  assert.equal(fs.statSync(path.join(home, '.codex-2')).mode & 0o777, 0o700);
+  const rows = await h.api<any[]>('GET', `/hosts/${h.hostId}/codex/accounts`);
+  assert.deepEqual(rows.map((r) => [r.dir, r.email, r.listed]), [[null, 'codex@example.test', false], ['~/.codex-2', 'codex-2@example.test', true]]);
+
+  // A ChatGPT employee hired on the second account works with its login.
+  const e = await h.employee('Second Reviewer', 'reviewer', { executionMode: 'codex_managed', workingDir: h.makeRepo('second-account'), codexHome: '~/.codex-2' });
+  assert.equal(e.codexHome, '~/.codex-2');
+  await h.api('POST', `/employees/${e.id}/start`, {});
+  await waitFor(async () => { const s = await h.session(e.id); return s?.status === 'running' && s.codexThreadId ? s : null; }, { label: 'the ChatGPT employee runs', timeout: 30000 });
+  const link = await waitFor(async () => {
+    const found = (await import('node:child_process')).execFileSync('find', [h.tmp, home, '-path', '*codex-home/auth.json'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
+    return found[0] ? fs.readlinkSync(found[0]) : null;
+  }, { label: 'its login', timeout: 10000 });
+  assert.equal(link, path.join(home, '.codex-2', 'auth.json'));
+  assert.deepEqual((await h.api<any[]>('GET', `/hosts/${h.hostId}/codex/accounts`)).find((r) => r.dir === '~/.codex-2').employeeIds, [e.id]);
+
+  // Not taken off the list while somebody is on it; moved to the machine's own account, then it can be.
+  const refused = await h.apiRaw('DELETE', `/hosts/${h.hostId}/codex/accounts?dir=${encodeURIComponent('~/.codex-2')}`);
+  assert.ok(refused.status >= 400 && /Second Reviewer/.test(JSON.stringify(refused.body)));
+  assert.deepEqual(await h.api('POST', `/hosts/${h.hostId}/codex/accounts/move`, { from: '~/.codex-2', to: null }), { moved: 1 });
+  assert.equal((await h.state()).employees.find((x) => x.id === e.id)!.codexHome ?? null, null);
+  await h.api('DELETE', `/hosts/${h.hostId}/codex/accounts?dir=${encodeURIComponent('~/.codex-2')}`);
+  assert.deepEqual((await host()).codexAccounts, []);
+  // A folder that is not an account folder is refused.
+  for (const bad of ['~/.ssh', '../x', '~/.codex-2/../../etc']) assert.ok((await h.apiRaw('POST', `/hosts/${h.hostId}/codex/login`, { op: 'start', dir: bad })).status >= 400, bad);
+});
+
 test('a colleague or a visitor cannot connect ChatGPT on the office\'s machines', () => {
   for (const role of ['colleague', 'visitor'] as const) {
-    for (const [m, p] of [['POST', `/hosts/${h.hostId}/codex/login`], ['GET', `/hosts/${h.hostId}/codex/login`], ['DELETE', `/hosts/${h.hostId}/codex/login`]] as const) {
+    for (const [m, p] of [['POST', `/hosts/${h.hostId}/codex/login`], ['GET', `/hosts/${h.hostId}/codex/login`], ['DELETE', `/hosts/${h.hostId}/codex/login`], ['GET', `/hosts/${h.hostId}/codex/accounts`], ['DELETE', `/hosts/${h.hostId}/codex/accounts`], ['POST', `/hosts/${h.hostId}/codex/accounts/move`]] as const) {
       assert.equal(mayCall(h.server.engine, { kind: 'guest', id: 'm1', name: 'M', role }, m, p, { op: 'install' }).ok, false, `${role} ${m} ${p}`);
     }
   }

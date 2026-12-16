@@ -104,6 +104,21 @@ type CompanyTab = 'now' | 'projects' | 'usage' | 'history' | 'record';
  * what happened, and the record. (The CEO desk in the office opens the same window.)
  */
 function OverviewPanel({ arg, onClose }: PanelProps) {
+  const [provider, setProvider] = useState<'chatgpt' | 'claude'>(() => {
+    try {
+      return localStorage.getItem('orch.aiProvider') === 'chatgpt' ? 'chatgpt' : 'claude';
+    } catch {
+      return 'claude';
+    }
+  });
+  const chooseProvider = (p: 'chatgpt' | 'claude') => {
+    setProvider(p);
+    try {
+      localStorage.setItem('orch.aiProvider', p);
+    } catch {
+      /* not kept */
+    }
+  };
   const [tab, setTab] = useState<CompanyTab>(arg === 'projects' || arg === 'usage' || arg === 'history' || arg === 'record' ? arg : 'now');
   const [away, setAway] = useState<CommandResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -288,16 +303,27 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
         {tab === 'projects' && <Portfolio />}
         {tab === 'usage' && (
           <div className="col" style={{ gap: 14 }}>
-            <ChatGPTAccounts />
-            <div className="k-label section-title" style={{ margin: 0 }}>
-              Claude
-            </div>
-            <ClaudeAccounts />
-            <WhoUsesWhat />
-            <details className="pc-details">
-              <summary>Tokens used by the sessions</summary>
-              <Usage untitled />
-            </details>
+            {/* Which AI provider: ChatGPT or Claude, each with its accounts (the owner's word of 2026-12-16). Remembered. */}
+            <Tabs<'chatgpt' | 'claude'>
+              value={provider}
+              onChange={chooseProvider}
+              tabs={[
+                { id: 'chatgpt', label: 'ChatGPT' },
+                { id: 'claude', label: 'Claude' },
+              ]}
+            />
+            {provider === 'chatgpt' ? (
+              <ChatGPTAccounts />
+            ) : (
+              <>
+                <ClaudeAccounts />
+                <WhoUsesWhat />
+                <details className="pc-details">
+                  <summary>Tokens used by the sessions</summary>
+                  <Usage untitled />
+                </details>
+              </>
+            )}
           </div>
         )}
         {tab === 'history' && (

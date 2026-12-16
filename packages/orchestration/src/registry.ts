@@ -2,6 +2,8 @@ import path from 'node:path';
 import type {
   AccountInfo,
   AccountLogin,
+  ChatGPTAccountRow,
+  CodexAccountLogin,
   CodexLogin,
   AccountUsage,
   MemberRoomPrefs,
@@ -68,6 +70,14 @@ const TERMINAL_OUTPUT_EVERY_MS = 60_000;
 const podOf = (deskId: string): string => deskId.replace(/-[a-z]$/, '');
 
 /** The folder of a Claude account as an employee's record keeps it: null for the machine's default login; refused when it is not a path. */
+/** A ChatGPT account folder as the office names it: `~/.codex-<name>`, or null for the machine's own Codex login. */
+function codexDirOf(raw: unknown): string | null {
+  const dir = stripEnd(String(raw ?? '').trim(), '/');
+  if (!dir) return null;
+  if (!/^~\/\.codex-[A-Za-z0-9_-]{1,40}$/.test(dir)) throw new EngineError('a ChatGPT account folder is ~/.codex-<name>, like ~/.codex-2');
+  return dir;
+}
+
 function accountDirOf(raw: unknown): string | null {
   const dir = stripEnd(String(raw ?? '').trim(), '/');
   if (dir && (!/^(~\/|\/)[A-Za-z0-9._ \/@+-]+$/.test(dir) || dir.includes('..'))) throw new EngineError('the Claude account folder must be a path like ~/.claude-work');
@@ -481,11 +491,12 @@ function cleanEffort(effort: string | null | undefined): EffortLevel | null {
 }
 
 /** The most characters (for lists: entries) an employee's fields may have. */
-const EMPLOYEE_SIZES: Record<string, number> = { name: 80, title: 160, department: 80, roleKey: 80, specialization: 4000, instructions: 50_000, model: 120, effort: 40, workingDir: 1024, claudeConfigDir: 1024, skills: 100, allowedTools: 200, disallowedTools: 200, alsoProjectIds: 100 };
+const EMPLOYEE_SIZES: Record<string, number> = { name: 80, title: 160, department: 80, roleKey: 80, specialization: 4000, instructions: 50_000, model: 120, effort: 40, workingDir: 1024, claudeConfigDir: 1024, codexHome: 100, skills: 100, allowedTools: 200, disallowedTools: 200, alsoProjectIds: 100 };
 
 export interface EmployeeInput {
   name: string;
   claudeConfigDir?: string | null;
+  codexHome?: string | null;
   alsoProjectIds?: string[];
   roleKey?: string | null;
   title?: string;
@@ -713,6 +724,8 @@ export class EmployeeRegistry {
       ...(input.selfDriven ? { selfDriven: true } : {}),
       // Which Claude account of their machine they run on, when the hire names one (else the machine's default login).
       ...(accountDirOf(input.claudeConfigDir) ? { claudeConfigDir: accountDirOf(input.claudeConfigDir) } : {}),
+      // Which ChatGPT account, for a ChatGPT employee, when the hire names one (else the machine's own Codex login).
+      ...(codexDirOf(input.codexHome) && (this.core.hosts.get(input.hostId ?? '')?.codexAccounts ?? []).includes(codexDirOf(input.codexHome)!) ? { codexHome: codexDirOf(input.codexHome) } : {}),
     };
     this.core.put('employee', employee);
     this.core.audit(actor, 'employee.created', employee.id, { name, role: employee.roleKey });
@@ -784,6 +797,9 @@ export class EmployeeRegistry {
       // A folder the office may not have asked about yet: asked now, so that the account has its name at once.
       if (other && dir && e.hostId) void this.eng.sessions.learnAccounts(e.hostId, [dir]).catch(() => undefined);
     }
+    if (patch.codexHome !== undefined) e.codexHome = codexDirOf(patch.codexHome);
+    // A ChatGPT account is a folder of one machine: on another machine without it, they are on that machine's own login.
+    if (e.codexHome && !(this.core.hosts.get(e.hostId ?? '')?.codexAccounts ?? []).includes(e.codexHome)) e.codexHome = null;
     if (patch.alsoProjectIds !== undefined) {
       const ids = [...new Set((Array.isArray(patch.alsoProjectIds) ? patch.alsoProjectIds : []).map(String))].filter((p) => p !== e.projectId);
       for (const p of ids) if (!this.core.projects.get(p)) throw new EngineError('unknown project in the additional assignments');
@@ -820,6 +836,7 @@ export class EmployeeRegistry {
       was.executionMode !== e.executionMode && (e.executionMode === 'codex_managed' || was.executionMode === 'codex_managed') ? 'your runtime was changed' : '',
       e.executionMode !== 'codex_managed' && was.autonomy !== e.autonomy ? `your level is now ${LEVEL[e.autonomy] ?? e.autonomy}` : '',
       e.executionMode !== 'codex_managed' && (was.claudeConfigDir ?? null) !== (e.claudeConfigDir ?? null) ? 'you were put on another Claude account' : '',
+      e.executionMode === 'codex_managed' && (was.codexHome ?? null) !== (e.codexHome ?? null) ? 'you were put on another ChatGPT account' : '',
       e.executionMode !== 'codex_managed' && ((was.model ?? null) !== (e.model ?? null) || (was.effort ?? null) !== (e.effort ?? null)) ? 'your model or effort was changed' : '',
     ].filter(Boolean);
     this.core.put('employee', e);
@@ -1938,13 +1955,25 @@ export class SessionRegistry {
    * sign-in. Whether the machine can now run ChatGPT employees is taken from the answer at once, not at the
    * machine's next connection.
    */
-  async codexLogin(hostId: string, p: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string }, actor = 'owner'): Promise<CodexLogin> {
+  async codexLogin(hostId: string, p: { op: 'install' | 'start' | 'screen' | 'input' | 'stop'; key?: string; dir?: string | null; fresh?: boolean }, actor = 'owner'): Promise<CodexLogin> {
     const host = this.core.hosts.require(hostId);
     if (!this.core.agents.isOnline(hostId)) throw new EngineError(`${host.name} is offline`);
     if (!['install', 'start', 'screen', 'input', 'stop'].includes(p.op)) throw new EngineError('unknown step');
+    // Which ChatGPT account: the machine's own (null), one of the office's, or — `fresh` — a new one, whose folder the
+    // office chooses (`~/.codex-2`, `-3`, …) and puts on the machine's list.
+    let dir = codexDirOf(p.dir);
+    if (p.op === 'start' && p.fresh && !dir) {
+      const taken = new Set<string>([...(host.codexAccounts ?? []), ...this.core.employees.filter((e) => e.hostId === hostId && !!e.codexHome).map((e) => e.codexHome!)]);
+      for (let i = 2; ; i++) if (!taken.has((dir = `~/.codex-${i}`))) break;
+    }
+    if (p.op === 'start' && dir && !(host.codexAccounts ?? []).includes(dir)) {
+      host.codexAccounts = [...(host.codexAccounts ?? []), dir];
+      this.core.put('host', host);
+      this.core.audit(actor, 'codex.account_added', hostId, { dir });
+    }
     let res: CodexLogin;
     try {
-      res = await this.core.agents.rpc<CodexLogin>(hostId, { method: 'codex.login', params: { op: p.op, ...(p.key ? { key: String(p.key).slice(0, 20) } : {}) } }, 20_000);
+      res = await this.core.agents.rpc<CodexLogin>(hostId, { method: 'codex.login', params: { op: p.op, dir, ...(p.key ? { key: String(p.key).slice(0, 20) } : {}) } }, 20_000);
     } catch (e) {
       if (/unknown|unsupported|not implemented/i.test((e as Error).message)) throw new EngineError(`${host.name} runs an older agent that cannot connect ChatGPT from the office: update the app there, or sign in to Codex on that machine`);
       throw e;
@@ -1954,8 +1983,75 @@ export class SessionRegistry {
       this.core.put('host', host);
     }
     if (p.op === 'install') this.core.audit(actor, 'codex.install_started', hostId, {});
-    if (p.op === 'start') this.core.audit(actor, 'codex.login_started', hostId, {});
-    return res;
+    if (p.op === 'start') this.core.audit(actor, 'codex.login_started', hostId, { dir: dir ?? 'default' });
+    // (An agent from before several accounts answers without `account`: it is the machine's own.)
+    return { ...res, account: res.account ?? { dir: null, signedIn: res.codex.signedIn, via: res.codex.via, email: res.codex.email, plan: res.codex.plan } };
+  }
+
+  /**
+   * The ChatGPT accounts of the machines (Company → AI Providers → ChatGPT): on each, the machine's own Codex login and
+   * the office's folders on its list or that somebody is on — who is signed in (asked of the machine when it is in the
+   * office) and who works on each.
+   */
+  async chatgptAccounts(hostIds: string[]): Promise<ChatGPTAccountRow[]> {
+    const rows: ChatGPTAccountRow[] = [];
+    await Promise.all(hostIds.map(async (hostId) => {
+      const host = this.core.hosts.get(hostId);
+      if (!host) return;
+      const codex = this.core.employees.filter((e) => !e.archived && e.hostId === hostId && e.executionMode === 'codex_managed');
+      const dirs: Array<string | null> = [null, ...new Set([...(host.codexAccounts ?? []), ...codex.map((e) => e.codexHome ?? null).filter((d): d is string => !!d)])];
+      let known: CodexAccountLogin[] | null = null;
+      if (this.core.agents.isOnline(hostId) && host.info?.codex) {
+        try {
+          known = (await this.core.agents.rpc<{ accounts: CodexAccountLogin[] }>(hostId, { method: 'codex.accounts', params: { dirs } }, 10_000)).accounts;
+        } catch {
+          known = null;
+        }
+      }
+      for (const dir of dirs) {
+        const k = known?.find((a) => (a.dir ?? null) === dir);
+        // (An agent that knows only the machine's own login still says who that is.)
+        const own = !k && dir === null && host.info?.codex ? { signedIn: host.info.codex.signedIn, via: host.info.codex.via, email: host.info.codex.email, plan: host.info.codex.plan } : null;
+        rows.push({
+          hostId,
+          dir,
+          listed: !!dir && (host.codexAccounts ?? []).includes(dir),
+          signedIn: k?.signedIn ?? own?.signedIn ?? false,
+          via: k?.via ?? own?.via ?? null,
+          email: k?.email ?? own?.email ?? null,
+          plan: k?.plan ?? own?.plan ?? null,
+          ...(k?.error ? { error: k.error } : {}),
+          ...(!k && !own ? { unknown: true } : {}),
+          employeeIds: codex.filter((e) => (e.codexHome ?? null) === dir).map((e) => e.id),
+        });
+      }
+    }));
+    return rows;
+  }
+
+  /** Takes a ChatGPT account the office made off a machine's list — nobody may be on it. Nothing on the machine is deleted. */
+  removeChatGPTAccount(hostId: string, rawDir: string, actor = 'owner'): void {
+    const host = this.core.hosts.require(hostId);
+    const dir = codexDirOf(rawDir);
+    if (!dir || !(host.codexAccounts ?? []).includes(dir)) throw new EngineError('that account is not on the list of this machine');
+    const on = this.core.employees.filter((e) => !e.archived && e.hostId === hostId && e.executionMode === 'codex_managed' && e.codexHome === dir);
+    if (on.length) throw new EngineError(`${on.map((e) => e.name).join(', ')} ${on.length === 1 ? 'works' : 'work'} on it: put them on another account first`);
+    host.codexAccounts = (host.codexAccounts ?? []).filter((d) => d !== dir);
+    this.core.put('host', host);
+    this.core.audit(actor, 'codex.account_removed', hostId, { dir });
+  }
+
+  /** Puts everybody on one ChatGPT account of a machine on another of the same machine (their sessions start again there). */
+  moveChatGPTAccount(hostId: string, rawFrom: string | null, rawTo: string | null, actor = 'owner'): number {
+    const host = this.core.hosts.require(hostId);
+    const from = codexDirOf(rawFrom);
+    const to = codexDirOf(rawTo);
+    if (from === to) throw new EngineError('that is the same account');
+    if (to && !(host.codexAccounts ?? []).includes(to)) throw new EngineError('that account is not on the list of this machine');
+    const on = this.core.employees.filter((e) => !e.archived && e.hostId === hostId && e.executionMode === 'codex_managed' && (e.codexHome ?? null) === from);
+    for (const e of on) this.eng.employees.update(e.id, { codexHome: to }, actor);
+    this.core.audit(actor, 'codex.account_moved', hostId, { from: from ?? 'default', to: to ?? 'default', employees: on.map((e) => e.name) });
+    return on.length;
   }
 
   /**
@@ -2574,6 +2670,8 @@ export class SessionRegistry {
         EMAIL: `${slugify(employee.name)}@orchestrator.local`,
         // Their own Claude login, if they were given one.
         ...(!codex && employee.claudeConfigDir ? { CLAUDE_CONFIG_DIR: employee.claudeConfigDir } : {}),
+        // Their ChatGPT account (a Codex home of the office on their machine), if they were put on one.
+        ...(codex && employee.codexHome ? { ORCH_CODEX_HOME: employee.codexHome } : {}),
         // Let ask_boss hold a tool call open while the owner decides, and a wait for a colleague while they work.
         CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: String(Math.max(600_000, Math.max(this.core.timings.askBossWaitMs, this.core.timings.colleagueWaitMs) * 2)),
         MCP_TOOL_TIMEOUT: String(Math.max(900_000, Math.max(this.core.timings.askBossWaitMs, this.core.timings.colleagueWaitMs) * 3)),

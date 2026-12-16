@@ -1,117 +1,202 @@
-import { useEffect, useRef, useState } from 'react';
-import type { CodexLogin, Host } from '@orchestrator/contracts';
-import { Badge, Button } from '@orchestrator/ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChatGPTAccountRow, CodexLogin, Host } from '@orchestrator/contracts';
+import { Avatar, Badge, Button } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { useAccess } from '../../lib/access.ts';
-import { chatgptLine, deviceSignIn, planName } from '../../lib/chatgpt.ts';
+import { chatgptAccountName, chatgptLine, deviceSignIn, planName } from '../../lib/chatgpt.ts';
 import { copyText } from './company-shared.tsx';
+import { useAction } from './tasks.tsx';
+
+type Sheet = { hostId: string; dir: string | null; fresh: boolean; again: boolean };
 
 /**
- * ChatGPT in Company → AI Providers (docs/CODEX.md, "Connecting ChatGPT from the office"): on each machine one may set
- * up — every machine for an owner (the office's, theirs and members' computers: the owner's word of 2026-12-16), one's
- * own computer for a member — whether ChatGPT is
- * connected, and **Connect ChatGPT…**: Codex installed by the office if it is missing, then Codex's own sign-in with
- * a code, all from this window.
+ * Company → AI Providers → ChatGPT (docs/CODEX.md, "Connecting ChatGPT from the office"): the ChatGPT accounts of every
+ * machine one may set up — every machine for an owner (the office's, theirs and members' computers: the owner's word
+ * of 2026-12-16), one's own computer for a member — the way the Claude tab shows Claude accounts: on each machine its
+ * own Codex login and the accounts the office added (`~/.codex-2`, …), who is signed in, who works on each; **Add an
+ * account…**, **Sign in…**, **Move … to …**, **Remove from the list**; Codex installed by the office where it is missing.
  */
 export function ChatGPTAccounts() {
   const hosts = useOffice((s) => s.hosts);
+  const employees = useOffice((s) => s.employees);
   const can = useAccess();
+  const [busy, run] = useAction();
+  const [rows, setRows] = useState<Record<string, ChatGPTAccountRow[]>>({});
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  if (can.visitor) return null;
   const mine = (h: Host) => !!can.me?.id && h.memberId === can.me.id;
   const rank = (h: Host) => (!h.memberId ? 0 : mine(h) ? 1 : 2);
   const list = Object.values(hosts)
     .filter((h) => h.status !== 'revoked' && (can.admin || mine(h)))
     // The office's machines, then one's own computer, then members' computers; online first.
     .sort((a, b) => rank(a) - rank(b) || Number(b.status === 'online') - Number(a.status === 'online') || a.name.localeCompare(b.name));
-  const host = open ? hosts[open] : undefined;
+  const ids = list.map((h) => `${h.id}:${h.status}:${h.info?.codex?.installed ? 1 : 0}`).join(',');
+  const load = useCallback(async () => {
+    const got = await Promise.all(list.map(async (h) => [h.id, await api<ChatGPTAccountRow[]>('GET', `/hosts/${h.id}/codex/accounts`).catch(() => [] as ChatGPTAccountRow[])] as const));
+    setRows(Object.fromEntries(got));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const then = async (fn: () => Promise<unknown>, ok: string) => {
+    await run(fn, ok);
+    await load();
+  };
+  if (can.visitor) return null;
+
   return (
-    <section className="k-section" data-chatgpt>
-      <div className="k-label section-title" style={{ margin: 0 }}>
-        ChatGPT
-      </div>
+    <div className="col" style={{ gap: 14 }} data-chatgpt>
       <div className="k-sub" style={{ whiteSpace: 'normal' }}>
-        Employees who think with your ChatGPT subscription, through OpenAI&apos;s Codex. Connect it once on a machine, then hire for it there.
+        Employees who think with a ChatGPT subscription, through OpenAI&apos;s Codex. A machine can have several ChatGPT accounts; each ChatGPT employee works on one (chosen when you hire them, and in their Settings).
       </div>
-      {list.length === 0 ? (
-        <div className="k-sub">{can.admin ? 'No machine of the office is in the office yet.' : 'Your computer is not in the office yet: set it up under My room first.'}</div>
-      ) : (
-        <div className="k-group">
-          {list.map((h) => {
-            const line = chatgptLine(h);
-            const online = h.status === 'online';
-            const canHire = line.state === 'connected' && !!h.info?.runtimes?.includes('codex_managed');
-            return (
-              <div key={h.id} className="k-row k-row-sm" data-chatgpt-host={h.id} data-chatgpt-state={line.state}>
-                <span className="k-main">
-                  <span className="k-title k-title-sm">
-                    {h.name}
-                    {mine(h) ? <span className="k-sub"> · your computer</span> : h.memberId && !(h.memberName && h.name.includes(h.memberName)) ? <span className="k-sub"> · {h.memberName ? `${h.memberName}'s computer` : "a member's computer"}</span> : null}
-                    {!online ? <span className="k-sub"> · offline</span> : null}
-                  </span>
-                  <span className="k-sub">{line.text}</span>
-                </span>
-                <span className="row" style={{ gap: 6, flexShrink: 0 }}>
-                  {line.state === 'connected' && <Badge tone="good">connected</Badge>}
-                  {canHire && (
-                    <Button small onClick={() => useOffice.getState().openPanel('team', `hire-chatgpt:${h.id}`, 'root')} data-chatgpt-hire>
-                      Hire
-                    </Button>
-                  )}
-                  <Button
-                    small
-                    variant={line.state === 'connected' ? undefined : 'primary'}
-                    disabled={!online || line.state === 'unknown'}
-                    title={!online ? `${h.name} is offline` : line.state === 'unknown' ? line.text : undefined}
-                    onClick={() => setOpen(h.id)}
-                    data-chatgpt-connect
-                  >
-                    {line.state === 'connected' ? 'Sign in again…' : 'Connect ChatGPT…'}
-                  </Button>
-                </span>
+      {list.length === 0 && <div className="k-sub">{can.admin ? 'No machine is in the office yet.' : 'Your computer is not in the office yet: set it up under My room first.'}</div>}
+      {list.map((h) => {
+        const line = chatgptLine(h);
+        const online = h.status === 'online';
+        const installed = !!h.info?.codex?.installed;
+        const accounts = rows[h.id] ?? [];
+        const whose = mine(h) ? 'your computer' : h.memberId && !(h.memberName && h.name.includes(h.memberName)) ? (h.memberName ? `${h.memberName}'s computer` : "a member's computer") : null;
+        const version = h.info?.codex?.version?.replace(/^codex-cli\s*/, '');
+        return (
+          <div key={h.id} data-chatgpt-host={h.id} data-chatgpt-state={line.state}>
+            <div className="row" style={{ marginBottom: 6, gap: 8 }}>
+              <span className={`dot${online ? ' dot-good' : ''}`} />
+              <span className="strong">{h.name}</span>
+              <span className="small faint grow">{[whose, !online ? 'offline' : null, installed ? `Codex${version ? ` ${version}` : ''}` : line.text].filter(Boolean).join(' · ')}</span>
+              {installed && accounts.some((a) => a.signedIn) && (
+                <Button small onClick={() => useOffice.getState().openPanel('team', `hire-chatgpt:${h.id}`, 'root')} data-chatgpt-hire>
+                  Hire
+                </Button>
+              )}
+              {installed ? (
+                <Button small disabled={!online} title={!online ? `${h.name} is offline` : 'Another ChatGPT account on this machine, signed in to from here'} onClick={() => (setOpen(null), setSheet({ hostId: h.id, dir: null, fresh: true, again: false }))} data-chatgpt-add>
+                  Add an account…
+                </Button>
+              ) : (
+                <Button small variant="primary" disabled={!online || line.state === 'unknown'} title={!online ? `${h.name} is offline` : line.state === 'unknown' ? line.text : undefined} onClick={() => setSheet({ hostId: h.id, dir: null, fresh: false, again: false })} data-chatgpt-connect>
+                  Connect ChatGPT…
+                </Button>
+              )}
+            </div>
+            {sheet?.hostId === h.id && <ConnectChatGPT key={`${sheet.dir ?? 'own'}-${sheet.fresh}-${sheet.again}`} host={h} dir={sheet.dir} fresh={sheet.fresh} again={sheet.again} onSignedIn={() => void load()} onClose={() => (setSheet(null), void load())} />}
+            {installed && (
+              <div className="cl-table">
+                <div className="cl-row cl-head cl-row-chatgpt">
+                  <span>Account</span>
+                  <span>Plan</span>
+                  <span>Employees</span>
+                  <span />
+                </div>
+                {accounts.length === 0 && (
+                  <div className="cl-row cl-row-chatgpt">
+                    <span className="small muted">{online ? 'Asking the machine…' : 'Offline: not known now.'}</span>
+                  </div>
+                )}
+                {accounts.map((a) => {
+                  const key = `${h.id}|${a.dir ?? 'own'}`;
+                  const isOpen = open === key;
+                  const who = a.employeeIds.map((id) => employees[id]).filter((e): e is NonNullable<typeof e> => !!e);
+                  const others = accounts.filter((x) => x.dir !== a.dir && x.signedIn);
+                  return (
+                    <div key={key} className={`claude-account${isOpen ? ' cl-open' : ''}`} data-chatgpt-account={a.dir ?? 'own'}>
+                      <div className="cl-row cl-row-chatgpt cl-click" role="button" tabIndex={0} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)} onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && (ev.preventDefault(), setOpen(isOpen ? null : key))}>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="row" style={{ gap: 6 }}>
+                            <span className="strong truncate">{chatgptAccountName(a)}</span>
+                            {!a.signedIn && !a.unknown && <Badge tone="warn">nobody signed in</Badge>}
+                          </div>
+                          <div className="small faint truncate">{a.dir ?? "the machine's own Codex login"}</div>
+                        </div>
+                        <span className="small">{a.unknown ? <span className="muted">not known now</span> : planName(a.plan) ?? (a.via === 'api-key' ? 'API key' : '—')}</span>
+                        <div className="cl-people" title={who.map((e) => e.name).join(', ') || 'Nobody is on this account'}>
+                          {who.slice(0, 5).map((e) => (
+                            <Avatar key={e.id} appearance={e.appearance} size={22} />
+                          ))}
+                          <span className={`small ${who.length ? 'muted' : 'faint'}`}>{who.length > 5 ? `+${who.length - 5}` : who.length === 0 ? 'nobody' : ''}</span>
+                        </div>
+                        <span className="cl-chevron" aria-hidden />
+                      </div>
+                      {isOpen && (
+                        <div className="cl-detail col" style={{ gap: 6 }}>
+                          <div className="small">
+                            <span className="muted">Used by</span> {who.length ? who.map((e) => e.name).join(', ') : 'nobody'}
+                          </div>
+                          {a.error && <div className="small warn">{a.error}</div>}
+                          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                            <Button small variant={a.signedIn ? undefined : 'primary'} disabled={!online || busy} onClick={() => setSheet({ hostId: h.id, dir: a.dir, fresh: false, again: true })} data-chatgpt-sign-in>
+                              {a.signedIn ? 'Sign in again…' : 'Sign in…'}
+                            </Button>
+                            {who.length > 0 &&
+                              others.map((o) => (
+                                <Button key={o.dir ?? 'own'} small disabled={busy} title="Puts everybody on this account on that one; their sessions start again there" onClick={() => void then(() => api('POST', `/hosts/${h.id}/codex/accounts/move`, { from: a.dir, to: o.dir }), 'Moved to another account')} data-chatgpt-move>
+                                  Move {who.length === 1 ? who[0]!.name : `these ${who.length}`} to {chatgptAccountName(o)}
+                                </Button>
+                              ))}
+                            {a.listed && who.length === 0 && (
+                              <Button small variant="ghost" disabled={busy} title="Takes the account off the office's list. Nothing on the machine is deleted." onClick={() => void then(() => api('DELETE', `/hosts/${h.id}/codex/accounts?dir=${encodeURIComponent(a.dir!)}`), 'Account removed from the list')} data-chatgpt-remove>
+                                Remove from the list
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      )}
-      {host && <ConnectChatGPT key={host.id} host={host} onClose={() => setOpen(null)} />}
-    </section>
+            )}
+          </div>
+        );
+      })}
+      <div className="small faint">ChatGPT reports no allowance to the office, so there are no meters here and nobody is moved to another account by themselves: use Move when an account runs out.</div>
+    </div>
   );
 }
 
 /**
- * Connecting ChatGPT on one machine. Codex missing: one button installs it (into the agent's own folder, with npm).
- * Then Codex's own device-code sign-in runs there: this shows the page and the code; the person signs in on the
- * page, Codex finishes by itself, and the machine can take ChatGPT employees at once.
+ * Connecting one ChatGPT account on a machine: Codex installed first if the machine has none (into the agent's own
+ * folder, with npm), then Codex's own device-code sign-in for that account — the page and the code shown here; the
+ * person signs in on the page and Codex finishes by itself. `fresh`: a new account, whose folder the office chooses;
+ * `again`: sign in to an account that may be signed in already.
  */
-function ConnectChatGPT({ host, onClose }: { host: Host; onClose: () => void }) {
+function ConnectChatGPT({ host, dir, fresh, again, onClose, onSignedIn }: { host: Host; dir: string | null; fresh: boolean; again: boolean; onClose: () => void; onSignedIn?: () => void }) {
   const [login, setLogin] = useState<CodexLogin | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The sign-in starts by itself once: when this opens on a machine with Codex and nobody signed in, or when the install ends.
+  // The sign-in starts by itself once, when Codex is there; after that, until it ends, its steps are shown.
   const started = useRef(false);
-  const step = async (op: 'install' | 'start') => {
+  const [begun, setBegun] = useState(false);
+  const at = useRef<string | null>(dir);
+  const q = () => (at.current ? `?dir=${encodeURIComponent(at.current)}` : '');
+  const post = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
-      setLogin(await api<CodexLogin>('POST', `/hosts/${host.id}/codex/login`, { op }));
+      const res = await api<CodexLogin>('POST', `/hosts/${host.id}/codex/login`, body);
+      if (body.op === 'start') {
+        at.current = res.account?.dir ?? at.current;
+        setBegun(true);
+      }
+      setLogin(res);
       setError(null);
     } catch (e) {
       setError((e as Error).message);
     }
     setBusy(false);
   };
+  const start = (first: boolean) => post({ op: 'start', dir: at.current, fresh: first && fresh && !at.current });
   useEffect(() => {
     let over = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const look = async () => {
       try {
-        const res = await api<CodexLogin>('GET', `/hosts/${host.id}/codex/login`);
+        const res = await api<CodexLogin>('GET', `/hosts/${host.id}/codex/login${q()}`);
         if (over) return;
         setLogin(res);
-        if (!started.current && res.codex.installed && !res.codex.signedIn && !res.running) {
+        if (!started.current && res.codex.installed && !res.running) {
           started.current = true;
-          void step('start');
+          if (fresh || again || !res.account?.signedIn) void start(true);
         }
       } catch (e) {
         if (!over) setError((e as Error).message);
@@ -122,25 +207,32 @@ function ConnectChatGPT({ host, onClose }: { host: Host; onClose: () => void }) 
     return () => {
       over = true;
       if (timer) clearTimeout(timer);
-      void api('DELETE', `/hosts/${host.id}/codex/login`).catch(() => undefined);
+      void api('DELETE', `/hosts/${host.id}/codex/login${q()}`).catch(() => undefined);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [host.id]);
 
   const c = login?.codex;
+  const account = login?.account;
   const installing = login?.what === 'install' && login.running;
   const signingIn = login?.what === 'sign-in';
   const { link, code } = deviceSignIn(signingIn ? login!.lines : []);
-  // Signed in, and no sign-in running (one started for another account shows its steps until it ends).
-  const connected = !!c?.signedIn && !login?.running;
-  const signInEnded = signingIn && !login!.running && !c?.signedIn;
+  // Signed in, and no sign-in of this sheet running (none was asked for when the account was signed in already).
+  const connected = !!account?.signedIn && !login?.running && (begun || !(fresh || again));
+  const signInEnded = signingIn && !login!.running && !account?.signedIn;
   const installFailed = login?.what === 'install' && !login.running && !c?.installed;
   const terminal = (login?.lines ?? []).filter((l, i, all) => l.trim() || (all[i - 1] ?? '').trim()).slice(-12).join('\n');
+  // The table under the sheet says so too, as soon as it is true.
+  useEffect(() => {
+    if (connected) onSignedIn?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected]);
+  const title = fresh ? `A new ChatGPT account on ${host.name}` : dir ? `Sign in to ${dir} on ${host.name}` : `ChatGPT on ${host.name}`;
 
   return (
-    <div className="k-sheet" data-chatgpt-connect-sheet={host.id} style={{ marginTop: 10 }}>
+    <div className="k-sheet" data-chatgpt-connect-sheet={host.id} style={{ marginBottom: 10 }}>
       <div className="k-sheet-head">
-        <div className="k-title">Connect ChatGPT on {host.name}</div>
+        <div className="k-title">{title}</div>
         <Button small variant="ghost" onClick={onClose}>
           {connected ? 'Done' : 'Cancel'}
         </Button>
@@ -151,14 +243,11 @@ function ConnectChatGPT({ host, onClose }: { host: Host; onClose: () => void }) 
       ) : connected ? (
         <div className="col" style={{ gap: 10 }} data-chatgpt-connected>
           <div className="k-text">
-            <b>{c!.via === 'api-key' ? 'An OpenAI API key' : c!.email ?? 'Your ChatGPT account'}</b> is signed in{planName(c!.plan) ? ` (${planName(c!.plan)})` : ''}. {host.name} can now take employees who work with ChatGPT.
+            <b>{account!.via === 'api-key' ? 'An OpenAI API key' : account!.email ?? 'A ChatGPT account'}</b> is signed in{planName(account!.plan) ? ` (${planName(account!.plan)})` : ''}{account!.dir ? `, in ${account!.dir}` : ''}. {host.name} can take employees who work with it.
           </div>
           <div className="row" style={{ gap: 6 }}>
-            <Button small variant="primary" onClick={() => useOffice.getState().openPanel('team', `hire-chatgpt:${host.id}`, 'root')} data-chatgpt-hire-now>
+            <Button small variant="primary" onClick={() => useOffice.getState().openPanel('team', `hire-chatgpt:${host.id}${account!.dir ? `:${account!.dir}` : ''}`, 'root')} data-chatgpt-hire-now>
               Hire a ChatGPT employee
-            </Button>
-            <Button small variant="ghost" disabled={busy} onClick={() => void step('start')} data-chatgpt-other>
-              Sign in with another account
             </Button>
           </div>
         </div>
@@ -170,7 +259,7 @@ function ConnectChatGPT({ host, onClose }: { host: Host; onClose: () => void }) 
             </span>
             {c!.canInstall ? (
               <span className="row" style={{ gap: 6 }}>
-                <Button small variant="primary" disabled={busy || installing} onClick={() => void step('install')} data-chatgpt-install>
+                <Button small variant="primary" disabled={busy || installing} onClick={() => void post({ op: 'install' })} data-chatgpt-install>
                   {installing ? 'Installing…' : installFailed ? 'Try again' : 'Install Codex'}
                 </Button>
               </span>
@@ -190,7 +279,7 @@ function ConnectChatGPT({ host, onClose }: { host: Host; onClose: () => void }) 
         <ol className="cl-steps">
           <li className={link ? 'cl-step-on' : ''}>
             <span>
-              <b>Open the sign-in page</b> in your browser and sign in with your ChatGPT account.
+              <b>Open the sign-in page</b> in your browser and sign in with the ChatGPT account you want here.
             </span>
             {link ? (
               <span className="row" style={{ gap: 6 }}>
@@ -235,12 +324,12 @@ function ConnectChatGPT({ host, onClose }: { host: Host; onClose: () => void }) 
           </pre>
           <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
             {c?.installed && !login.running && (
-              <Button small disabled={busy} onClick={() => void step('start')} data-chatgpt-restart>
+              <Button small disabled={busy} onClick={() => void start(false)} data-chatgpt-restart>
                 {signInEnded ? 'Start the sign-in again' : 'Start the sign-in'}
               </Button>
             )}
             {c?.installed && c.canInstall && !login.running && (
-              <Button small variant="ghost" disabled={busy} title="Installs the newest Codex into the office's folder on that machine (an old Codex may not know the sign-in with a code)" onClick={() => void step('install')}>
+              <Button small variant="ghost" disabled={busy} title="Installs the newest Codex into the office's folder on that machine (an old Codex may not know the sign-in with a code)" onClick={() => void post({ op: 'install' })}>
                 Install the newest Codex
               </Button>
             )}
@@ -250,6 +339,37 @@ function ConnectChatGPT({ host, onClose }: { host: Host; onClose: () => void }) 
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Which ChatGPT account of their machine a ChatGPT employee works on (hiring, and their Settings). '' = the machine's own login. */
+export function ChatGPTAccountField({ hostId, value, onChange }: { hostId: string; value: string; onChange: (dir: string) => void }) {
+  const [accounts, setAccounts] = useState<ChatGPTAccountRow[] | null>(null);
+  useEffect(() => {
+    let over = false;
+    void api<ChatGPTAccountRow[]>('GET', `/hosts/${hostId}/codex/accounts`).then(
+      (r) => !over && setAccounts(r),
+      () => !over && setAccounts([]),
+    );
+    return () => {
+      over = true;
+    };
+  }, [hostId]);
+  const choices = (accounts ?? []).filter((a) => a.signedIn || (a.dir ?? '') === value);
+  if (!choices.some((a) => (a.dir ?? '') === value)) choices.unshift({ hostId, dir: value || null, listed: false, signedIn: false, via: null, email: null, plan: null, employeeIds: [], unknown: true });
+  return (
+    <div className="field">
+      <span className="field-label">ChatGPT account</span>
+      <select value={value} onChange={(ev) => onChange(ev.target.value)} aria-label="ChatGPT account" data-chatgpt-account-field>
+        {choices.map((a) => (
+          <option key={a.dir ?? 'own'} value={a.dir ?? ''}>
+            {chatgptAccountName(a)}
+            {a.dir ? '' : " (the machine's own)"}
+          </option>
+        ))}
+      </select>
+      <span className="field-hint">Accounts are added and signed in to in Company → AI Providers → ChatGPT.</span>
     </div>
   );
 }

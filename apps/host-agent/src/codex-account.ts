@@ -32,6 +32,16 @@ export function codexHome(): string {
   return process.env.CODEX_HOME?.trim() || path.join(os.homedir(), '.codex');
 }
 
+/** A ChatGPT account of the office on a machine is a Codex home of its own: `~/.codex-2`, `~/.codex-work`… (null: the machine's own). */
+export const CODEX_ACCOUNT = /^~\/\.codex-[A-Za-z0-9_-]{1,40}$/;
+
+/** Where an account's Codex home is on this machine: null → the machine's own; else a folder `~/.codex-…` of this user. */
+export function codexAccountPath(dir: string | null | undefined): string {
+  if (!dir) return codexHome();
+  if (!CODEX_ACCOUNT.test(dir)) throw new Error(`a ChatGPT account folder is ~/.codex-<name>, not ${dir}`);
+  return path.join(os.homedir(), dir.slice(2));
+}
+
 function claimsOf(jwt: unknown): Record<string, unknown> | null {
   if (typeof jwt !== 'string') return null;
   const part = jwt.split('.')[1];

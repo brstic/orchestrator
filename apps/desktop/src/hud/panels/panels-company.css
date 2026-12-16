@@ -548,6 +548,10 @@ fieldset.pc-plain {
   align-items: center;
   padding: 10px 12px;
 }
+.cl-row.cl-row-chatgpt {
+  /* A ChatGPT account: who, plan, employees — no meters (ChatGPT reports no allowance). */
+  grid-template-columns: minmax(200px, 2fr) minmax(80px, 0.6fr) 132px 14px;
+}
 .cl-head {
   padding: 7px 12px;
   font-size: 11px;
@@ -647,6 +651,9 @@ fieldset.pc-plain {
   }
   .cl-people {
     grid-column: 1 / 3;
+  }
+  .cl-row.cl-row-chatgpt {
+    grid-template-columns: 1fr 1fr 14px;
   }
 }
 
