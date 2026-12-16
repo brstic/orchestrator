@@ -125,7 +125,8 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       ...(e.callingOn && s.me?.id && e.callingOn.personId === s.me.id ? { facesYou: true } : {}),
       swingAt: s.employeeSwings[e.id],
       // What it decided itself (mind.ts): where it went, a gesture.
-      doing: live && e.doing && e.doing.kind !== 'person' ? { kind: e.doing.kind, targetId: e.doing.targetId } : null,
+      doing: live && e.doing && e.doing.kind !== 'person' ? { kind: e.doing.kind, targetId: e.doing.targetId, act: e.doing.act } : null,
+      alive: live && e.alive ? { id: e.alive.id, revision: e.alive.revision, action: e.alive.action, targetId: e.alive.targetId, holder: e.alive.holder, leaseId: e.alive.leaseId } : null,
       gestureAt: e.gesture ? { name: e.gesture.name, at: Date.parse(e.gesture.at) || 0 } : null,
     });
   }

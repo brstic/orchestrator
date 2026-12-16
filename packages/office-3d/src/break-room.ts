@@ -7,20 +7,83 @@
  * Who is at what right now is told to the things they use (`markInUse` / `inUse`): the coffee machine pours and
  * steams, the tap runs, the fridge door opens and its light comes on — only while somebody is there.
  */
-export type BreakAct = 'tv' | 'coffee' | 'sink' | 'fridge' | 'chat';
+export type BreakAct = 'tv' | 'coffee' | 'sink' | 'fridge' | 'chat' | 'darts' | 'water' | 'plant' | 'phone';
 
 /** How long one activity lasts before they go to another (ms), and how much that differs between people. */
 export const BREAK_TURN_MS = 32_000;
 
-const lastUse: Record<BreakAct, number> = { tv: 0, coffee: 0, sink: 0, fridge: 0, chat: 0 };
-/** Somebody is at this, this frame (called from their frame loop while they are there). */
-export function markInUse(act: BreakAct): void {
-  lastUse[act] = performance.now();
+const lastUse = new Map<string, number>();
+/** Somebody is at this, this frame (called from their frame loop while they are there). `slot`: which of two places for the same thing (the two at the dartboard). */
+export function markInUse(act: BreakAct, slot?: number): void {
+  const t = performance.now();
+  lastUse.set(act, t);
+  if (slot !== undefined) lastUse.set(`${act}:${slot}`, t);
 }
-/** Whether somebody is at this now (marked within the last moment). */
-export function inUse(act: BreakAct): boolean {
-  return performance.now() - lastUse[act] < 400;
+/** Whether somebody is at this now (marked within the last moment); with `slot`, at that place of it. */
+export function inUse(act: BreakAct, slot?: number): boolean {
+  return performance.now() - (lastUse.get(slot === undefined ? act : `${act}:${slot}`) ?? -1e9) < 400;
 }
+
+// ── darts: two stand at the line and take turns, three darts each ──
+
+/** One round of darts (seconds): the first player's turn, then the second's. */
+export const DARTS_ROUND = 12;
+/** Where in a player's turn each of the three throws begins (seconds), and how long a throw takes. */
+export const DART_THROWS = [0.8, 2.5, 4.2] as const;
+export const DART_THROW = 1.3;
+/** When in a throw the dart leaves the hand, and how long it flies. */
+export const DART_RELEASE = 0.5;
+export const DART_FLIGHT = 0.14;
+
+/**
+ * Where the player at `slot` (0 or 1) is in the game at clock time `t` (seconds): whether it is their turn, how far
+ * into the throw now going they are (0…1, −1 between throws), whether the dart is still in their hand, and how many of
+ * their darts are in the board.
+ */
+export function dartsAt(t: number, slot: number): { mine: boolean; k: number; holding: boolean; landed: number } {
+  const half = DARTS_ROUND / 2;
+  const at = (((t - slot * half) % DARTS_ROUND) + DARTS_ROUND) % DARTS_ROUND;
+  if (at >= half) return { mine: false, k: -1, holding: false, landed: 3 };
+  let k = -1;
+  let landed = 0;
+  let thrown = 0;
+  for (const start of DART_THROWS) {
+    const into = at - start;
+    if (into >= 0 && into < DART_THROW) k = into / DART_THROW;
+    if (into >= DART_RELEASE) thrown++;
+    if (into >= DART_RELEASE + DART_FLIGHT) landed++;
+  }
+  return { mine: true, k, holding: thrown < 3, landed };
+}
+
+/** Where a dart of a turn lands on the board, as a point on its face (metres from the centre): near the middle, not always. */
+export function dartSpot(slot: number, round: number, i: number): [number, number] {
+  const h = hash(`${slot}:${round}:${i}`);
+  const r = ((h % 1000) / 1000) ** 1.6 * 0.17;
+  const a = ((h >>> 10) % 628) / 100;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+}
+
+// ── the water cooler, the plant, the phone ──
+
+/** At the water cooler, a cycle of this many seconds: the cup under the tap, filling, a drink, holding it, another drink. */
+export const WATER_CYCLE = 14;
+export function waterAt(t: number, ph: number): { phase: 'fill' | 'drink' | 'hold'; k: number } {
+  const c = (((t + ph * 3.1) % WATER_CYCLE) + WATER_CYCLE) % WATER_CYCLE;
+  if (c < 4.2) return { phase: 'fill', k: c / 4.2 };
+  if ((c >= 4.6 && c < 6.2) || (c >= 9.2 && c < 10.6)) return { phase: 'drink', k: c < 6.2 ? (c - 4.6) / 1.6 : (c - 9.2) / 1.4 };
+  return { phase: 'hold', k: 0 };
+}
+
+/** Watering the plant: pouring for a while, then a look at it with the can down and a hand on a leaf. */
+export const PLANT_CYCLE = 11;
+export function plantAt(t: number, ph: number): { stage: 'pour' | 'look'; pouring: boolean; k: number } {
+  const c = (((t + ph * 2.3) % PLANT_CYCLE) + PLANT_CYCLE) % PLANT_CYCLE;
+  return c < 6 ? { stage: 'pour', pouring: c > 0.8 && c < 5.4, k: c / 6 } : { stage: 'look', pouring: false, k: (c - 6) / (PLANT_CYCLE - 6) };
+}
+
+/** On the phone: scrolling, and now and then something on it is funny (a chuckle) — once in this many seconds. */
+export const PHONE_CYCLE = 9;
 
 export interface BreakPlace {
   x: number;
@@ -42,10 +105,11 @@ function hash(s: string): number {
 /**
  * Who is at which place of the break room now. `who`: the people on a break (in a stable order); `places`: the room's
  * places. Each person's turn changes every `BREAK_TURN_MS` (offset per person, so they do not all move at once); in
- * each turn they want the places in an order of their own, and take the first free one. The two places to talk are
+ * each turn they want the places in an order of their own, and take the first free one — except whoever went there to
+ * do something they chose (`wants`: the `go` tool's "darts", "coffee"…), who gets a place for that first. The two places to talk are
  * taken together by two people or not at all — nobody talks to the air. Returns place index per person (or -1).
  */
-export function breakPlan(who: string[], places: BreakPlace[], now: number, talking: string[] = []): Map<string, number> {
+export function breakPlan(who: string[], places: BreakPlace[], now: number, talking: string[] = [], wants: Map<string, BreakAct> = new Map()): Map<string, number> {
   const out = new Map<string, number>();
   const taken = new Set<number>();
   const chat = places.map((p, i) => (p.act === 'chat' ? i : -1)).filter((i) => i >= 0);
@@ -59,8 +123,10 @@ export function breakPlan(who: string[], places: BreakPlace[], now: number, talk
   }
   // Two of them talk when at least two are there and it is their turn to, by the clock: a talk lasts a turn too.
   const turn = Math.floor(now / BREAK_TURN_MS);
-  if (!taken.size && who.length >= 2 && chat.length === 2) {
-    const ranked = [...who].sort((a, b) => ((hash(a) + turn * 977) % 1009) - ((hash(b) + turn * 977) % 1009));
+  // (Not those who came for something of their own: they do that.)
+  const free = who.filter((id) => !wants.has(id));
+  if (!taken.size && free.length >= 2 && chat.length === 2) {
+    const ranked = [...free].sort((a, b) => ((hash(a) + turn * 977) % 1009) - ((hash(b) + turn * 977) % 1009));
     // (Not in every turn: about two turns of three.)
     if ((hash(ranked[0]!) + turn) % 3 !== 0) {
       out.set(ranked[0]!, chat[0]!);
@@ -68,6 +134,15 @@ export function breakPlan(who: string[], places: BreakPlace[], now: number, talk
       taken.add(chat[0]!);
       taken.add(chat[1]!);
     }
+  }
+  // Who went there for something of their own choosing (a game of darts, a coffee) gets a place for that first.
+  for (const id of who) {
+    const want = wants.get(id);
+    if (out.has(id) || !want) continue;
+    const i = places.findIndex((p, k) => p.act === want && !taken.has(k));
+    if (i < 0) continue;
+    taken.add(i);
+    out.set(id, i);
   }
   for (const id of who) {
     if (out.has(id)) continue;

@@ -411,6 +411,8 @@ export type ClientToServer =
   | { t: 'breakChat'; a: string; b: string }
   /** This person walked up to an employee standing away from its desk (mind.ts: it reacts as it likes). */
   | { t: 'approach'; employeeId: string }
+  /** Alive v2: the window holding a visit's lease says the walker is at the colleague's desk (docs/ALIVE-V2.md). */
+  | { t: 'alive.arrived'; intentId: string; revision: number; leaseId: string }
   /**
    * Cracking the whip: at an employee, or at another person standing next to one (`personId`: their window).
    * Everyone in the office sees it. At an employee who is waiting for a permission it also approves that request —
@@ -444,6 +446,15 @@ export type ClientToServer =
 export const EMOTES = ['wave', 'dance', 'clap', 'thumbsUp', 'shrug', 'point', 'cheer', 'bow'] as const;
 export type EmoteName = (typeof EMOTES)[number];
 export const isEmote = (name: unknown): name is EmoteName => typeof name === 'string' && (EMOTES as readonly string[]).includes(name);
+/**
+ * Everything an employee's character can do as a gesture (docs/ALIVE.md): the wheel's gestures, and the small things
+ * people do without thinking about it — a nod, shaking the head, a laugh, a facepalm, a stretch, a hand on the chin, a
+ * look at the watch. An employee makes them by its own decision (`gesture` tool), and by itself as it lives (alive.ts:
+ * someone who waits looks at the watch).
+ */
+export const GESTURES = [...EMOTES, 'nod', 'headShake', 'laugh', 'facepalm', 'stretch', 'think', 'checkWatch'] as const;
+export type GestureName = (typeof GESTURES)[number];
+export const isGesture = (name: unknown): name is GestureName => typeof name === 'string' && (GESTURES as readonly string[]).includes(name);
 
 /** Who a connected person is: the owner, or a guest with a role. */
 export interface Me {

@@ -1,0 +1,82 @@
+# Alive v2 — visits the office carries through
+
+The owner's plan *"Alive Engine v2 — an office that remembers what it started"* (2026-12-16) asks for employees who
+do not only move nicely but **follow something through**: one goes over to a colleague with news, is interrupted on the
+way when the colleague gets urgent work, turns back, and comes again later — the news said once, only when there, the
+same in every window, without asking a model for every step. This page is what of that plan is built, how it works,
+and what is not built yet. `ALIVE.md` is v1 (free time, the body); v1 runs unchanged next to this.
+
+**State: in development, behind a switch that is off.** Settings → Employees → *Alive v2 (in development)*
+(`OwnerSettings.aliveV2`, absent = off). Off, v2 only watches: it works out what it would do and keeps a log without
+any text (`GET /api/alive`), and changes nothing in the office.
+
+## What it does (on)
+
+1. **A reason, from what really happened.** An employee's task was finished (DONE) or handed to review in the last 30
+   minutes, in a project a colleague has also worked on this week: that is news for the colleague
+   (`AliveDirector.candidates`). The sentence is the office's own — *"Bo, "Checkout" is done."* — so a visit costs no
+   turn of anyone's Claude. The model chooses nothing in this version.
+2. **Who is free** is one check for everything (`alive/policy.ts`, `unavailable` / `visitRefused`): free time on,
+   talking on breaks on, not let go, not rented, session up, not in a meeting, not working, no task going, not waiting
+   on somebody, not on its way to a person, not already in a conversation, somebody in the office who would see it, and
+   both in the same room (the office's own, or one member's own computer). It answers with the reason why not.
+3. **What matters** (`alive/attention.ts`): each reason has points (news 80, a direct question 60, a topic 40, a pause
+   15), staying quiet is worth 20 and always possible, the same pair lately −35, up to +12 for having waited long. Each
+   employee weighs its best three free reasons; one meeting per pair, nobody in two; the office's list order never
+   decides (ties: who waited longest, then ids). At most **one new visit in 15 s** in the whole office.
+4. **A visit is a little state machine** (`alive/intent.ts`): proposed → reserved → walking → arrived → speaking →
+   done, or deferred / cancelled. Every change is a new `revision`.
+   - **walking**: one window — given a *lease* — says when the walker is there (`alive.arrived {intentId, revision,
+     leaseId}`); the window is one that is in use (`here`) and sees that room, the same one every time (lowest id).
+     Visitors' windows are never given it. No window: it does not set off.
+   - **arrived** counts only from the window holding the lease, for this revision, within 30 s; the window reports when
+     the walker has stood within 0.45 m of the place for 250 ms (`People.tsx`).
+   - **speaking**: the office checks once more that both are still free, then says the line in the office chat
+     (`officeChat.say`) and remembers it was said (cause + colleague: said once). The speaker stays while the line is
+     read (`speakHold`, 4–9 s), then goes on its way. Interrupted now, it is over — never said a second time.
+   - **deferred**: either got work (or anything in point 2) on the way. The visit is kept (45 min at most, 4 tries at
+     most) and taken up again no sooner than a minute later, when both are free — the same visit, the same sentence, a
+     new revision and a new lease. A right that is gone (let go, switched off, different rooms) cancels it.
+5. **Every window draws the same**: `Employee.alive` is an `AliveCue {id, revision, action: walk|speak|return,
+   targetId, holder, leaseId}`. `walk`/`speak`: the walker's place is beside the colleague's chair, facing them (one key
+   for walking and speaking, so no second walk). `return`: for 4 s after a deferral — the walker slows to a stop, turns
+   on the spot (0.7 s) and walks back to what the picture shows. Before setting off it turns toward where it goes
+   (0.4 s). While a visit is under way v1 does not ask that employee about its free time, and it is not sent on a break.
+
+## What is not built yet (the plan's PR 4 and later)
+
+- **Promises kept across a restart** (`commitments.ts`): intents and what was already said live in memory. After a
+  restart of the office a task finished in the last 30 minutes may be brought over once more.
+- **The model choosing** (`choose_alive_action`, a bounded tool), so the shared budget (24 autonomous turns an hour)
+  and the intensity setting (Calm / Natural / Social) are not needed yet: v2 makes no model turns at all.
+- **Personality** (sociability, expressiveness, focus, conciseness) and the pair history that fades in 14 days;
+  reasons other than news (questions, topics, pauses have points but no source yet).
+- **Head and body focus as its own layer** (the plan's `office-3d/attention.ts` and `character/reactions.ts`, PR 2):
+  v1's body already turns to whoever talks to it and reacts to words; v2 adds only the hold before setting off and the
+  turn back.
+
+Where this differs from the plan's files: the cue type is in `contracts/src/entities.ts` (no `contracts/src/alive.ts`
+yet); there is no `events.ts` — the director reads tasks directly; `director.ts` also holds the projection to
+`Employee.alive`.
+
+## For developers
+
+- Files: `packages/orchestration/src/alive/{intent,policy,attention,director}.ts`; `Engine.alive`; the window side in
+  `packages/office-3d/src/People.tsx` (look for `alive`), the message in `apps/server/src/hubs.ts` (`alive.arrived`),
+  and the lease picker (`engine.alive.pickWindow`) beside it.
+- `GET /api/alive` (an owner): on or watching, the visits under way, every possible visit with its points and why it is
+  not free now, and the last 60 lines of the log (what was decided and why — never what anyone said).
+- `node scripts/dev-office.ts --alive-v2` turns it on in the dev office and gives Ava a short task in Noor's project:
+  once both are done, one walks over to the other. A window counts as somebody in the office only when focused and
+  used (`here.ts`), which a hidden capture window is not — the captures below faked `document.hasFocus`.
+
+## What was checked (2026-12-16)
+
+| Check | Result |
+| --- | --- |
+| `alive-intent.test.ts` — the state machine (a whole visit, arrival only for this revision / lease / in time, interrupted → kept → taken up again, kept only so long, said once), who is free, the ranking (A↔B and C→B give one meeting, order never decides) | 6 pass |
+| `alive-director.test.ts` — off only watches (no text in the log); one visit, one interruption: walk, turn back, taken up again a minute later, said once on arrival, stays while read; no window → does not set off; nobody in → nothing; switched off → ends; a busy colleague does not hide a free one (failed first: the busiest-sorted colleague was chosen and refused) | 4 pass |
+| Dev office with `--alive-v2`, Electron captures: Noor walks to Ava's chair, stops beside it facing her, says it, stays, goes on | seen |
+| The same with an urgent task given to Ava while Noor walks: Noor stops, turns back, sits at her own desk; the log says `deferred … has a task going` | seen |
+| A visit resumed and finished in a real window after the minute | not seen in a window (in the director test only) |
+| Two windows at once, member rooms, a browser tab, the server office | not checked by hand; the cue is plain state every window gets, the lease picker excludes visitors |

@@ -35,7 +35,9 @@ export function gestureFor(text: string, seed: number): EmotePose | null {
   if (/\b(hi|hello|hey|zdravo|ćao|cao|hej|bye|vidimo se|see you)\b/.test(t)) return 'wave';
   if (/\b(this|that|there|ovde|tamo|ovo|ono|look|vidi|pogledaj)\b/.test(t)) return seed % 2 === 0 ? 'point' : null;
   if (/\b(sorry|izvini|ne znam|don't know|dunno|nisam siguran|not sure)\b/.test(t)) return 'shrug';
-  return null;
+  // Beyond the wheel: a laugh at one's own joke, a hand to the chin over "hmm"…
+  const r = reactionTo(t, seed);
+  return r && r !== 'nod' && r !== 'headShake' ? (seed % 2 === 0 ? r : null) : null;
 }
 
 /** How long a break's visit to a colleague's desk lasts at most: a new choice every this long. */
@@ -121,6 +123,9 @@ export function listenerTakes(text: string, seed: number): EmotePose | null {
   if (g === 'cheer' || g === 'thumbsUp') return seed % 2 ? 'clap' : 'thumbsUp';
   if (g === 'wave') return 'wave';
   if (g === 'shrug') return seed % 3 === 0 ? 'shrug' : null;
+  // A joke is laughed at, agreement nodded to, bad news met with a shake of the head or a facepalm.
+  const r = reactionTo(text, seed);
+  if (r && r !== 'think') return r;
   return seed % 5 === 0 ? 'thumbsUp' : null;
 }
 
@@ -128,4 +133,60 @@ export function listenerTakes(text: string, seed: number): EmotePose | null {
 export const DANCE_TURN_MS = 40_000;
 export function dancesNow(seed: number, now: number): boolean {
   return seedOf(`${seed}:${Math.floor(now / DANCE_TURN_MS)}`) % 3 === 0;
+}
+
+/** What a person is about at the moment, for the small things they do without thinking (`fidgetFor`). */
+export interface FidgetState {
+  /** Seated (at the desk, on the sofa, in a meeting). */
+  sitting: boolean;
+  /** At work: their session is doing something. */
+  working: boolean;
+  /** Waiting on somebody (an answer, a permission). */
+  waiting: boolean;
+  /** Busy with something in the break room (coffee, darts…): the hands are not free. */
+  busy: boolean;
+}
+
+/** A new chance for a small unthinking gesture comes every this long, at a moment of each person's own. */
+export const FIDGET_TURN_MS = 20_000;
+
+/**
+ * The small things people do without thinking, now and then — the body's own life between decisions: someone waiting
+ * looks at the watch, someone at work puts a hand to the chin over a hard bit or stretches, someone standing about
+ * nods along or thinks. (Never tiredness: they always work at full — the owner, 2026-12-16.) One chance every
+ * `FIDGET_TURN_MS` (each person's turns fall at their own moments), and mostly nothing. Null: not this turn. The same
+ * in every window (only the clock and who they are decide it).
+ */
+export function fidgetFor(id: string, now: number, s: FidgetState): { name: EmotePose; turn: number } | null {
+  if (s.busy) return null;
+  const off = seedOf(`${id}:fidget`) % FIDGET_TURN_MS;
+  const turn = Math.floor((now + off) / FIDGET_TURN_MS);
+  const h = seedOf(`${id}:${turn}`);
+  const roll = (h % 1000) / 1000;
+  const pick = <T>(list: T[]): T => list[(h >>> 11) % list.length]!;
+  let chance: number;
+  let from: EmotePose[];
+  if (s.waiting) {
+    chance = 0.4;
+    from = ['checkWatch', 'checkWatch', 'think', 'stretch'];
+  } else if (s.working) {
+    // At work: mostly just working; a hand to the chin over a hard bit, a stretch now and then.
+    chance = 0.1;
+    from = ['think', 'think', 'stretch', 'nod'];
+  } else {
+    chance = 0.16;
+    from = s.sitting ? ['stretch', 'think', 'nod'] : ['checkWatch', 'stretch', 'think', 'nod'];
+  }
+  return roll < chance ? { name: pick(from), turn } : null;
+}
+
+/** A word that goes with how someone reacts to what is said near them, beyond the gestures of the wheel: a laugh at a joke, a nod at agreement. */
+export function reactionTo(text: string, seed: number): EmotePose | null {
+  const t = text.toLowerCase();
+  if (/(haha|hehe|😂|🤣|😄|lol|smešno|smesno|funny|joke|vic)/.test(t)) return seed % 3 === 0 ? 'nod' : 'laugh';
+  if (/\b(da|yes|yeah|tačno|tacno|right|exactly|slažem|slazem|agree|ok|okej|sure)\b/.test(t)) return seed % 2 ? 'nod' : null;
+  if (/\b(ne|no|nope|nikako|wrong|pogrešno|pogresno)\b/.test(t)) return seed % 2 ? 'headShake' : null;
+  if (/\b(ugh|uf|joj|bug|broken|pao|failed|ne radi|doesn't work|again)\b/.test(t)) return seed % 2 ? 'facepalm' : 'headShake';
+  if (/\b(hmm|hm|maybe|možda|mozda|think|mislim|razmisli)\b/.test(t)) return 'think';
+  return null;
 }

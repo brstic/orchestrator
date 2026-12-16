@@ -135,6 +135,9 @@ export interface OfficeSceneProps {
   onLeaveWorkstation: () => void;
   /** Two employees stand to talk in the break room: let them talk in the office chat (docs/OFFICE-CHAT.md). */
   onBreakPair?: (a: string, b: string) => void;
+  /** Alive v2: this window's id, and how it says a walker it holds the lease for is there (docs/ALIVE-V2.md). */
+  clientId?: string;
+  onAliveArrived?: (intentId: string, revision: number, leaseId: string) => void;
   /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
   calls?: Record<string, { x: number; z: number }>;
   /** The newest gesture somebody made in the office (the wheel), and where: employees standing near answer it. */
@@ -288,7 +291,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       <Rooms world={world} board={props.board} wall={props.wall} ceo={props.ceo} hosts={props.hosts} subscribe={props.subscribeScreen} unlocked={unlocked} whiteboard={props.whiteboard} onOpenMeeting={props.onOpenMeeting} onOpenArcade={props.onOpenArcade} award={props.award ?? null} onOpenAward={props.onOpenAward} player={player} overview={overview} />
       <SceneProbe zones={props.zones} surroundings={surroundings} />
       {props.talkMarks && props.talkMarks.length > 0 && props.cameraMode !== 'workstation' && <TalkMarks marks={props.talkMarks} positions={positions} onOpen={props.onOpenTalk ?? (() => undefined)} />}
-      <People people={props.people} whips={props.whips} world={world} walks={props.walks} player={player} selectedId={props.selectedId} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} onBreakPair={props.onBreakPair} calls={props.calls} lastGesture={props.lastGesture} music={props.music} />
+      <People people={props.people} whips={props.whips} world={world} walks={props.walks} player={player} selectedId={props.selectedId} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} onBreakPair={props.onBreakPair} clientId={props.clientId} onAliveArrived={props.onAliveArrived} calls={props.calls} lastGesture={props.lastGesture} music={props.music} />
       {(props.leads ?? []).map((lead) => (
         <Walker key={lead.id} walker={lead} people={props.people} world={world} selected={props.selectedId === lead.id} cutaway={cutaway} hideLabels={props.cameraMode === 'workstation'} onSelect={props.onSelect} onContext={props.onContext} positions={positions} />
       ))}

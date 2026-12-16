@@ -343,6 +343,7 @@ export function App() {
   const unlocked = useMemo(() => unlockedUpgrades(s.milestones), [s.milestones]);
   // Two employees standing to talk on a break: the office decides whether they really talk (docs/OFFICE-CHAT.md).
   const breakPair = useCallback((a: string, b: string) => connection.send({ t: 'breakChat', a, b }), []);
+  const aliveArrived = useCallback((intentId: string, revision: number, leaseId: string) => connection.send({ t: 'alive.arrived', intentId, revision, leaseId }), []);
   // Walking up to an employee who stands away from its desk: it is told, and reacts as it likes (docs/ALIVE.md). Once
   // when you come within reach and stop — not again until you have stepped away.
   useEffect(() => {
@@ -481,6 +482,8 @@ export function App() {
       <div className="scene">
         <OfficeScene
           onBreakPair={s.me?.role === 'visitor' ? undefined : breakPair}
+          clientId={s.clientId}
+          onAliveArrived={aliveArrived}
           calls={calls}
           lastGesture={lastGesture}
           music={s.radio.status === 'playing'}

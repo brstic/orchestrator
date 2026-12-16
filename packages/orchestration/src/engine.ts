@@ -25,6 +25,7 @@ import { Background } from './background.ts';
 import { Goals } from './goals.ts';
 import { Rent } from './rent.ts';
 import { Mind } from './mind.ts';
+import { AliveDirector } from './alive/director.ts';
 import { CallOn } from './call-on.ts';
 import { OfficeChat } from './office-chat.ts';
 import { Moves } from './move.ts';
@@ -73,6 +74,8 @@ export class Engine {
   readonly officeChat: OfficeChat;
   readonly callOn: CallOn;
   readonly mind: Mind;
+  /** Alive v2 (docs/ALIVE-V2.md): visits the office carries through, behind `OwnerSettings.aliveV2`. */
+  readonly alive: AliveDirector;
   readonly release: Release;
   readonly followUp: FollowUp;
   /** What every employee always knows (context.ts, `docs/CONTEXT.md`). */
@@ -109,6 +112,7 @@ export class Engine {
     this.officeChat = new OfficeChat(this);
     this.callOn = new CallOn(this);
     this.mind = new Mind(this);
+    this.alive = new AliveDirector(this);
     this.release = new Release(this);
     this.followUp = new FollowUp(this);
     this.context = new CentralContext(this);

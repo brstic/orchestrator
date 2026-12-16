@@ -465,10 +465,32 @@ export interface Employee {
    * Where the employee decided to go on its own free time (`go` tool, mind.ts; docs/ALIVE.md): the break room, a
    * colleague's desk, a person, or back to its desk. Over after a few minutes; null/absent: the picture places it.
    */
-  doing?: { kind: 'break' | 'visit' | 'person' | 'desk'; targetId?: string; targetName?: string; since: ISODate } | null;
+  doing?: { kind: 'break' | 'visit' | 'person' | 'desk'; targetId?: string; targetName?: string; /** In the break room: what it went there to do (`BREAK_ACTIVITIES`). */ act?: BreakActivity; since: ISODate } | null;
   /** A gesture it decided to make (`gesture` tool): every window plays it once on its character. */
   gesture?: { name: string; at: ISODate } | null;
+  /** Alive v2 (docs/ALIVE-V2.md): a visit the office is carrying it through — every window draws the same from it. */
+  alive?: AliveCue | null;
 }
+
+/**
+ * What every window draws of an Alive v2 visit (docs/ALIVE-V2.md): `walk` to the colleague's desk (the window that
+ * `holder` names says when it is there, with `leaseId`, for this `revision`), `speak` there, or `return` — put off on
+ * the way, it turns back. The outcome is the office's; a window never starts or ends a visit by itself.
+ */
+export interface AliveCue {
+  id: string;
+  revision: number;
+  action: 'walk' | 'speak' | 'return';
+  targetId: string;
+  /** The window (its `clientId`) that reports the arrival; null: none (no window reports). */
+  holder: string | null;
+  leaseId: string | null;
+  since: ISODate;
+}
+
+/** What an employee can do in the break room, by the names the `go` tool takes and the picture plays. */
+export const BREAK_ACTIVITIES = ['coffee', 'tv', 'fridge', 'sink', 'darts', 'water', 'plant', 'phone'] as const;
+export type BreakActivity = (typeof BREAK_ACTIVITIES)[number];
 
 /**
  * A goal (like Claude Code's `/goal`): a condition the employee keeps working toward, turn after turn, until it holds.
@@ -2339,6 +2361,12 @@ export interface OwnerSettings {
    * up to it (docs/ALIVE.md, the owner of 2026-12-13). Each is a turn of its own Claude, within limits. Absent: on.
    */
   freeTime?: boolean;
+  /**
+   * Alive v2 (docs/ALIVE-V2.md, the owner's plan "Alive Engine v2"): employees go over to a colleague with news of
+   * their own — a visit the office carries through, puts off when either gets work, and takes up again. In
+   * development: absent or false, it only watches and keeps a log without text; v1 (free time) runs as before.
+   */
+  aliveV2?: boolean;
   /**
    * A Project Manager gives the boss's verdict on work it put on the board, and hands it to the boss when unsure
    * (`Task.approverId`). Absent or true: on. False: every such verdict is the boss's, as before.

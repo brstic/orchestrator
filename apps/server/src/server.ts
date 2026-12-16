@@ -899,6 +899,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return { ok: true };
     });
     api.get('/radio', async () => ({ radio: hifi.current }));
+    // Alive v2 (docs/ALIVE-V2.md): on or only watching, what is under way, why each possible visit is or is not free, and the log (no text in it).
+    api.get('/alive', async () => engine.alive.inspect());
     api.post('/radio/play', async (req) => {
       const who = whoOf(req);
       const now = hifi.play({ stationId: body(req).stationId, url: body(req).url }, { id: who.id, name: who.name });

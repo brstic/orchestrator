@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMOTES } from '@orchestrator/contracts';
+import { EMOTES, GESTURES } from '@orchestrator/contracts';
 // (By file, not through the package: its front door brings the 3D scene with it, which only a browser can load.)
 import { EMOTE_SECONDS } from '../../../packages/office-3d/src/character/motion.ts';
 import { VOICE_FAR, VOICE_NEAR, voiceFalloff } from '../../../packages/office-3d/src/voice-sound.ts';
@@ -27,7 +27,8 @@ test('the gesture wheel: the direction of the mouse picks a slice, the middle pi
 
 test('every gesture of the wheel is one the characters can make, and none lasts for ever', () => {
   for (const name of EMOTES) assert.ok(EMOTE_SECONDS[name] >= 1.5 && EMOTE_SECONDS[name] <= 8, name);
-  assert.deepEqual(Object.keys(EMOTE_SECONDS).sort(), [...EMOTES].sort());
+  // (The characters know more than the wheel offers: the employees' own gestures — docs/ALIVE.md.)
+  assert.deepEqual(Object.keys(EMOTE_SECONDS).sort(), [...GESTURES].sort());
 });
 
 test('who the whip is for among people: the nearest within reach, not someone behind one\'s back', () => {

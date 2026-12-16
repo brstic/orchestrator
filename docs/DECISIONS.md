@@ -2,6 +2,24 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-16 — Alive v2 starts with the office deciding, not the model
+
+The owner's plan for Alive v2 orders the work: first a visit that the office carries through on its own (behind a switch
+that is off), then promises kept across restarts, and only then a bounded model choice. Built that way: the first
+version's reason is a real event (a teammate's task finished) and its sentence is the office's own, so a visit costs no
+turn and can be checked exactly in tests. The outcome is the server's: windows only draw `Employee.alive` and one of
+them — the one holding a lease — reports arrival; a late or foreign report does nothing because every change is a new
+revision. The lease goes to the lowest-id window in use that sees that room, so it does not hop; no such window means
+the visit does not set off (nothing is said that nobody could see arrive). Once said a visit never goes back to
+"deferred", so a line is never said twice. Rejected: letting the model pick visits now (cost, and no way to test it
+exactly), the first window to report arrival winning (two windows would race), a new visit per resumption (the same
+visit keeps its id, so what was meant stays one thing). Known gap, written in `ALIVE-V2.md`: intents live in memory
+until the plan's commitments part.
+
+## 2026-12-16 — Alive without moods or tiredness
+
+Employees were being given feelings worked out from real signals (energy falling with hours of work, mood from tasks done or failing) that would slow their walk, slump them and make them yawn. The owner stopped it the same hour: *"drop the feelings and the energy that drops, they should always work at full."* So the body's life is gestures, attention, small unthinking movements (a look at the watch while waiting, a hand to the chin at work), reactions to words, and things to do in the break room — never a sign of being worn out, and no yawning gesture at all. Their own plan for what comes next (Alive Engine v2) says the same: do not claim an employee is angry, sad or tired (`docs/ALIVE.md`, "More life in the body").
+
 ## 2026-12-16 — The office's chrome is one bar and one side panel
 
 The owner's redesign specification (`UI-REDESIGN.md`) asks for a calm workspace: one bar, a menu behind the office's name, one side panel with history, the Inbox a queue of decisions only. Decided while doing it:

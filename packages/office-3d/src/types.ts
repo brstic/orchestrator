@@ -59,7 +59,9 @@ export interface PersonView {
   /** Waiting for a person (an answer, a permission) since (ms): after a while they get up and walk about rather than sit and wait. */
   waitingSince?: number | null;
   /** Where it decided to go on its own free time (docs/ALIVE.md): the break room, a colleague's desk, or back to its desk. */
-  doing?: { kind: 'break' | 'visit' | 'person' | 'desk'; targetId?: string } | null;
+  doing?: { kind: 'break' | 'visit' | 'person' | 'desk'; targetId?: string; /** In the break room: what it went to do (darts, coffee…). */ act?: string } | null;
+  /** Alive v2 (docs/ALIVE-V2.md): a visit the office carries it through — walk to `targetId`'s desk, speak there, or turn back. */
+  alive?: { id: string; revision: number; action: 'walk' | 'speak' | 'return'; targetId: string; holder: string | null; leaseId: string | null } | null;
   /** A gesture it decided to make (ms): played once when it is new. */
   gestureAt?: { name: string; at: number } | null;
 }

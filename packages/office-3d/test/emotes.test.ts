@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMOTES } from '@orchestrator/contracts';
+import { EMOTES, GESTURES } from '@orchestrator/contracts';
 import { EMOTE_SECONDS, POSE_KEYS, STAND_Y, emote, isEmotePose, newPose, type EmotePose, type Pose } from '../src/character/motion.ts';
 
 /** Someone standing with their arms at their sides: what a gesture is laid over. */
@@ -9,12 +9,13 @@ const LEGS: (keyof Pose)[] = ['hL', 'aL', 'yL', 'kL', 'fL', 'hR', 'aR', 'yR', 'k
 const differs = (a: Pose, b: Pose) => POSE_KEYS.filter((k) => Math.abs(a[k] - b[k]) > 1e-9);
 
 test('the gestures the office passes around are the ones the characters know', () => {
-  for (const name of EMOTES) assert.ok(isEmotePose(name), name);
+  for (const name of GESTURES) assert.ok(isEmotePose(name), name);
+  for (const name of EMOTES) assert.ok((GESTURES as readonly string[]).includes(name), `the wheel's ${name} is one of them`);
   for (const name of ['walk', 'whip', 'ouch', 'jump', '', 'constructor']) assert.equal(isEmotePose(name), false, name);
 });
 
 test('a gesture grows out of how the person stood and settles back into it', () => {
-  for (const name of EMOTES as readonly EmotePose[]) {
+  for (const name of GESTURES as readonly EmotePose[]) {
     const len = EMOTE_SECONDS[name];
     const before = standing();
     emote(before, name, 0);
@@ -37,7 +38,7 @@ test('a gesture grows out of how the person stood and settles back into it', () 
 });
 
 test('gestures are made with the arms, the trunk and the head: the legs and the height of the hips are the gait\'s', () => {
-  for (const name of EMOTES as readonly EmotePose[]) {
+  for (const name of GESTURES as readonly EmotePose[]) {
     for (let t = 0; t <= EMOTE_SECONDS[name]; t += 0.05) {
       const p = standing();
       emote(p, name, t);

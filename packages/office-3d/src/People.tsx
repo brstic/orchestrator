@@ -9,7 +9,7 @@ import { Lineup } from './character/Lineup.tsx';
 import type { PersonView, WalkRequest } from './types.ts';
 import { deskSeat, type World } from './world.ts';
 import { MoveBox, PACKED, Thing } from './MoveBox.tsx';
-import { CHAT_WORDS, breakPlan, markInUse, type BreakAct } from './break-room.ts';
+import { CHAT_WORDS, breakPlan, markInUse, plantAt, waterAt, type BreakAct } from './break-room.ts';
 
 /** Where they are right now: the places People gave them and where they stand (for `employeesAwayNear`). */
 const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string> } = { positions: null, places: new Map() };
@@ -27,6 +27,8 @@ const lastSaid = new Map<string, { text: string; at: number }>();
 
 /** Within this many metres, an employee talking with the boss turns to them. */
 const FACE_REACH = 8;
+/** The activity states of a session at work (as `WORKING_STATES` in contracts). */
+const WORKING = new Set(['thinking', 'reading', 'coding', 'testing', 'debugging', 'running_command', 'researching', 'planning', 'reviewing', 'delegating', 'meeting']);
 
 /**
  * The employees within `reach` metres of (x, z) who are away from their desks — on a break, or with no desk — nearest
@@ -42,9 +44,9 @@ export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
     .sort((a, b) => a.d - b.d)
     .map((p) => p.id);
 }
-import { coffeeAt, isEmotePose, sipping } from './character/motion.ts';
+import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
-import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
+import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
 import type { EmotePose } from './character/motion.ts';
 
@@ -57,6 +59,8 @@ interface Dest {
   place: 'desk' | 'meeting' | 'break' | 'visit' | 'lobby' | 'board' | 'pack' | 'callon';
   /** In the break room: what they do at this place (`break-room.ts`). */
   act?: BreakAct;
+  /** Which of the places for the same thing (the two at the dartboard take turns by it). */
+  slot?: number;
   /** Sent back with the whip: at a run. */
   run?: boolean;
 }
@@ -163,6 +167,7 @@ function turnToward(r: { rot: number }, want: number, dt: number): number {
 // One person is gone through again only when something about that person changed, not whenever anyone's did.
 const Person = memo(function Person({
   v,
+  reportArrival,
   whippedAt,
   world,
   dest,
@@ -177,6 +182,8 @@ const Person = memo(function Person({
   music,
 }: {
   v: PersonView;
+  /** Alive v2: this window holds the lease for this person's walk — it says when they are there. */
+  reportArrival?: (intentId: string, revision: number, leaseId: string) => void;
   whippedAt: number;
   /** The newest gesture somebody made in the office (the wheel), and where: those standing near answer it. */
   lastGesture: Gesture | null;
@@ -194,7 +201,9 @@ const Person = memo(function Person({
 }) {
   const group = useRef<THREE.Group>(null);
   const { camera } = useThree();
-  const rt = useRef({ x: dest.x, z: dest.z, rot: dest.rot, v: 0, path: [] as Array<[number, number]>, key: dest.key, tx: dest.x, tz: dest.z, trot: dest.rot, arrived: true });
+  const rt = useRef({ x: dest.x, z: dest.z, rot: dest.rot, v: 0, path: [] as Array<[number, number]>, key: dest.key, tx: dest.x, tz: dest.z, trot: dest.rot, arrived: true, holdUntil: 0 });
+  /** Alive v2: how long the walker has stood at the place (ms), and which walk was already reported. */
+  const there = useRef({ ms: 0, told: '' });
   const [moving, setMoving] = useState(false);
   // Come up to somebody — a colleague at their desk, the one to talk with on a break, the boss: a wave as they get there.
   const wasMoving = useRef(false);
@@ -208,6 +217,7 @@ const Person = memo(function Person({
   const saysParts = useRef<{ text: string; parts: string[] }>({ text: '', parts: [] });
   // As a living person (alive.ts): their own pace, a wave when the boss comes near, a gesture with what they say.
   const pace = useMemo(() => walkPace(hash(`${v.id}:pace`)), [v.id]);
+  const fidgetTurn = useRef(-1);
   const [gesture, setGesture] = useState<{ name: EmotePose; at: number } | null>(null);
   const acts = useActs({ emote: gesture, whipAt: v.swingAt });
   // A gesture it decided to make itself (mind.ts): played once, if it is fresh.
@@ -350,6 +360,10 @@ const Person = memo(function Person({
     if (Date.now() < closingUntil.current) return;
     // A new place to be — or the same place moved (the owner rearranged the desks): walk there.
     if (r.key === dest.key && Math.abs(r.tx - dest.x) < 1e-3 && Math.abs(r.tz - dest.z) < 1e-3) return;
+    // Alive v2 (docs/ALIVE-V2.md): a look toward where they are going comes before the first step; turned back on the
+    // way, they slow, stop a moment and turn on the planted foot before walking off the other way.
+    const wasAlive = r.key.startsWith('alive:');
+    if (dest.key.startsWith('alive:') || (wasAlive && !r.arrived)) r.holdUntil = performance.now() + (wasAlive && !r.arrived ? 700 : 400);
     r.key = dest.key;
     r.tx = dest.x;
     r.tz = dest.z;
@@ -363,7 +377,17 @@ const Person = memo(function Person({
     const r = rt.current;
     const g = group.current;
     if (!g) return;
-    if (!r.arrived) {
+    if (!r.arrived && performance.now() < r.holdUntil) {
+      // Holding a moment before setting off: slowing to a stop, turning toward the way they will go.
+      const dt = Math.min(rawDt, 0.05);
+      r.v = Math.max(0, r.v - WALK_ACCEL * 2 * dt);
+      const next = r.path[0] ?? [r.tx, r.tz];
+      if (r.v > 0.05) {
+        r.x += Math.sin(r.rot) * r.v * dt;
+        r.z += Math.cos(r.rot) * r.v * dt;
+      }
+      if (Math.hypot(next[0] - r.x, next[1] - r.z) > 0.05) turnToward(r, Math.atan2(next[0] - r.x, next[1] - r.z), dt * 0.6);
+    } else if (!r.arrived) {
       const dt = Math.min(rawDt, 0.05);
       if (!r.path.length) {
         // There: turn to face the way this place is used before sitting down (or standing) at it. (The place this walk
@@ -422,6 +446,18 @@ const Person = memo(function Person({
     let p = positions.get(v.id);
     if (!p) positions.set(v.id, (p = new THREE.Vector3()));
     p.set(r.x, 0, r.z);
+    // Alive v2: the window holding the lease says when the walker is at the colleague's desk — within 0.45 m of the
+    // place for a quarter of a second, for this walk's revision, once.
+    const cue = v.alive;
+    if (reportArrival && cue && cue.action === 'walk' && cue.leaseId && dest.key === `alive:${cue.id}`) {
+      const near = Math.hypot(r.x - dest.x, r.z - dest.z) < 0.45;
+      there.current.ms = near ? there.current.ms + rawDt * 1000 : 0;
+      const k = `${cue.id}:${cue.revision}`;
+      if (there.current.ms >= 250 && there.current.told !== k) {
+        there.current.told = k;
+        reportArrival(cue.id, cue.revision, cue.leaseId);
+      }
+    } else there.current.ms = 0;
     // The boss near: standing away from the desk, they look at them and greet them as they come; at the desk, a glance up.
     const toBoss = Math.hypot(player.x - r.x, player.z - r.z);
     const away = r.arrived && !dest.sit && (dest.place === 'break' || dest.place === 'lobby' || dest.place === 'callon' || dest.place === 'visit');
@@ -449,6 +485,21 @@ const Person = memo(function Person({
       if (music && dest.place === 'break' && dest.act !== 'chat' && !v.chatting && (!gesture || t - gesture.at > 30_000) && dancesNow(hash(v.id), t) && Math.floor(t / 40_000) !== danced.current) {
         danced.current = Math.floor(t / 40_000);
         setGesture({ name: 'dance', at: t });
+      }
+    }
+    // The small things the body does by itself (alive.ts, `fidgetFor`): a look at the watch while waiting, a hand to
+    // the chin over a hard bit, a stretch… Not while walking, being talked to, or with the hands full.
+    if (v.live && r.arrived && frame.current % 30 === 7 && !packing && !carrying && !v.chatting && !v.facesYou) {
+      const t = Date.now();
+      const f = fidgetFor(v.id, t, {
+        sitting: dest.sit,
+        working: WORKING.has(v.activity),
+        waiting: v.attention === 'question' || v.attention === 'approval' || !!v.waitingSince,
+        busy: !!dest.act && dest.act !== 'tv',
+      });
+      if (f && f.turn !== fidgetTurn.current && (!gesture || t - gesture.at > 8000) && (!dest.sit || SEATED_GESTURES.has(f.name))) {
+        fidgetTurn.current = f.turn;
+        setGesture({ name: f.name, at: t });
       }
     }
     // Someone who needs the boss, or is talking with them, or has just noticed them, looks toward the boss.
@@ -534,9 +585,12 @@ const Person = memo(function Person({
     if (real) {
       if (real !== said) setSaid(real);
       if (!speaking) setSpeaking(true);
-      if ((dest.place === 'break' || dest.place === 'visit') && dest.act && r.arrived) markInUse(dest.act);
+      if ((dest.place === 'break' || dest.place === 'visit') && dest.act && r.arrived) markInUse(dest.act, dest.slot);
     } else if ((dest.place === 'break' || dest.place === 'visit') && dest.act && r.arrived) {
-      markInUse(dest.act);
+      markInUse(dest.act, dest.slot);
+      // (The cooler bubbles while the cup is under its tap; the can pours while it is tipped: `BreakThings`.)
+      if (dest.act === 'water' && waterAt(_s.clock.elapsedTime, phase).phase === 'fill') markInUse('water', 1);
+      if (dest.act === 'plant' && plantAt(_s.clock.elapsedTime, phase).pouring) markInUse('plant', 1);
       if (v.chatting) {
         // Listening, or thinking of an answer: no made-up words in between real ones.
         if (speaking) setSpeaking(false);
@@ -562,7 +616,7 @@ const Person = memo(function Person({
   // At something in the break room (`break-room.ts`): standing at the counter, the fridge, or talking; or on the sofa.
   const act = dest.place === 'break' && !moving ? dest.act : undefined;
   const usual: PoseName = moving ? 'walk' : dest.sit ? (act === 'tv' ? 'watching' : seatedPose(v, dest.place)) : v.live || carrying || packing ? 'stand' : 'doze';
-  const pose: PoseName = ouch && !moving ? 'ouch' : acts.pose && !moving && (!dest.sit || acts.pose === 'whip') && v.live ? acts.pose : usual;
+  const pose: PoseName = ouch && !moving ? 'ouch' : acts.pose && !moving && (!dest.sit || acts.pose === 'whip' || (isEmotePose(acts.pose) && SEATED_GESTURES.has(acts.pose))) && v.live ? acts.pose : usual;
   const cls = STATE_CLASS[v.activity] ?? 'unknown';
   const labelY = moving || !dest.sit ? 1.95 : 1.62;
 
@@ -581,7 +635,7 @@ const Person = memo(function Person({
         onPointerOver={() => (document.body.style.cursor = 'pointer')}
         onPointerOut={() => (document.body.style.cursor = '')}
       >
-        <Character appearance={v.appearance} pose={pose} cue={acts.cue ?? whippedAt} whip={acts.whipping} offline={!v.live && !packing && !carrying} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} speaking={speaking} />
+        <Character appearance={v.appearance} pose={pose} cue={acts.cue ?? whippedAt} whip={acts.whipping} offline={!v.live && !packing && !carrying} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} actSlot={dest.slot ?? 0} speaking={speaking} />
       </group>
       {(atBox || (carrying && (closing || moving || !dest.sit))) && (
         // One box: on the desk in front of them, open and filling, then closed there; then in both hands in front of the chest.
@@ -709,6 +763,8 @@ export function People({
   onContext,
   positions,
   onBreakPair,
+  clientId,
+  onAliveArrived,
   calls,
   lastGesture,
   music,
@@ -728,6 +784,9 @@ export function People({
   positions: Map<string, THREE.Vector3>;
   /** Two employees stand to talk in the break room (docs/OFFICE-CHAT.md). */
   onBreakPair?: (a: string, b: string) => void;
+  /** Alive v2 (docs/ALIVE-V2.md): this window's id; how it says a walker it holds the lease for is there. */
+  clientId?: string;
+  onAliveArrived?: (intentId: string, revision: number, leaseId: string) => void;
   /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
   calls?: Record<string, { x: number; z: number; walk?: boolean }>;
   /** The newest gesture somebody made in the office, and where (docs/OFFICE-CHAT.md, "Living people"). */
@@ -824,6 +883,8 @@ export function People({
         // In the middle of a conversation (they think about their answer): they stay where they are.
         if (v.chatting && awayNow.places.get(v.id) === 'break') return true;
         if (walks.some((w) => w.fromId === v.id) || v.meetingSeat != null || v.atBoard) return false;
+        // Carried through a visit by the office (Alive v2): that, not a break.
+        if (v.alive && v.alive.action !== 'return') return false;
         // What it decided itself (mind.ts): the break room, or its own desk.
         if (v.doing?.kind === 'break') return true;
         if (v.doing) return false;
@@ -840,6 +901,8 @@ export function People({
       world.breakSpots,
       now,
       people.filter((v) => v.chatting).map((v) => v.id),
+      // What some went there to do, as they decided themselves (mind.ts, `go`): darts, coffee, the sofa…
+      new Map(people.filter((v) => v.doing?.kind === 'break' && v.doing.act).map((v) => [v.id, v.doing!.act as BreakAct])),
     );
     for (const v of people) {
       const desk = v.deskId ? desks.get(v.deskId) : undefined;
@@ -868,6 +931,12 @@ export function People({
         const x = call.x + ((from.x - call.x) / d) * 1.2;
         const z = call.z + ((from.z - call.z) / d) * 1.2;
         dest = { x, z, rot: Math.atan2(call.x - x, call.z - z), sit: false, place: 'callon', run: !call.walk, key: `callon:${call.x}:${call.z}` };
+      } else if (v.alive && v.alive.action !== 'return' && v.live && desks.has(people.find((p) => p.id === v.alive!.targetId)?.deskId ?? '')) {
+        // Alive v2 (docs/ALIVE-V2.md): the office is carrying a visit of theirs — beside the colleague's chair, facing
+        // them; the same place while they walk there and while they speak (one key: no second walk).
+        const seat = deskSeat(desks.get(people.find((p) => p.id === v.alive!.targetId)!.deskId!)!);
+        const side = { x: seat.x + Math.cos(seat.rot) * 0.95 - Math.sin(seat.rot) * 0.35, z: seat.z - Math.sin(seat.rot) * 0.95 - Math.cos(seat.rot) * 0.35 };
+        dest = { x: side.x, z: side.z, rot: Math.atan2(seat.x - side.x, seat.z - side.z), sit: false, act: 'chat', place: 'visit', key: `alive:${v.alive.id}` };
       } else if (v.doing?.kind === 'visit' && v.live && desks.has(people.find((p) => p.id === v.doing!.targetId)?.deskId ?? '')) {
         // Gone over to a colleague's desk, as it decided itself (mind.ts): standing beside their chair, facing them.
         const seat = deskSeat(desks.get(people.find((p) => p.id === v.doing!.targetId)!.deskId!)!);
@@ -891,7 +960,8 @@ export function People({
         const i = plan.get(v.id)!;
         const spot = world.breakSpots[i]!;
         breakTaken.add(i);
-        dest = { x: spot.x, z: spot.z, rot: spot.rot, sit: spot.sit, act: spot.act, place: 'break', key: `break:${i}` };
+        const slot = world.breakSpots.slice(0, i).filter((x) => x.act === spot.act).length;
+        dest = { x: spot.x, z: spot.z, rot: spot.rot, sit: spot.sit, act: spot.act, slot, place: 'break', key: `break:${i}` };
         // Now and then, instead, over to a colleague at their desk for a word (`alive.ts`).
         const mate = spot.act !== 'chat' && !v.chatting ? visitWhom(v.id, people.filter((p) => p.id !== v.id && p.live && p.deskId && desks.has(p.deskId) && !onBreak.includes(p.id) && p.meetingSeat == null).map((p) => p.id), now) : null;
         const mateDesk = mate ? desks.get(people.find((p) => p.id === mate)!.deskId!) : undefined;
@@ -940,7 +1010,7 @@ export function People({
   return (
     <group>
       {people.map((v) => (
-        <Person key={v.id} v={v} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} lastGesture={lastGesture ?? null} music={!!music} />
+        <Person key={v.id} v={v} reportArrival={v.alive?.action === 'walk' && !!clientId && v.alive.holder === clientId ? onAliveArrived : undefined} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} lastGesture={lastGesture ?? null} music={!!music} />
       ))}
       <Lineup />
     </group>

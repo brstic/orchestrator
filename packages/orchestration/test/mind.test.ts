@@ -123,3 +123,30 @@ test('a person walks up to an employee: it is told who, and reacts as it likes �
   eng.core.updateSettings({ freeTime: false } as any);
   assert.equal(eng.mind.approached({ id: 'g-ana', name: 'Ana', owner: true, boss: false }, id.Ava!, T0), false);
 });
+
+test('go: something to do in the break room — darts, coffee, the plant…; the picture puts it there, and it is reminded next time what it did', async () => {
+  assert.match((await tool('Ava', 'go', { where: 'darts' })).text, /dartboard/);
+  assert.equal(emp('Ava').doing?.kind, 'break');
+  assert.equal(emp('Ava').doing?.act, 'darts');
+  assert.match((await tool('Bo', 'go', { where: 'water the plant' })).text, /water the big plant/);
+  assert.equal(emp('Bo').doing?.act, 'plant', '"water the plant" is the plant, not the cooler');
+  assert.equal((await tool('Bo', 'go', { where: 'kafa' })).isError, false);
+  assert.equal(emp('Bo').doing?.act, 'coffee');
+  assert.equal((await tool('Bo', 'go', { where: 'break room' })).isError, false);
+  assert.equal(emp('Bo').doing?.act, undefined, 'just the break room: the picture chooses what it does there');
+  // Next free time, Ava is told who is in the break room and at what, and what it did itself last time.
+  await tool('Bo', 'go', { where: 'darts' });
+  const prompt = eng.mind.freeTimePrompt(emp('Ava'), Date.now() + 5 * 60_000);
+  assert.match(prompt, /In the break room now: Bo \(darts\)/);
+  assert.match(prompt, /What you did with your last free time: played darts in the break room \(5 min ago\)/);
+});
+
+test('gesture: the small things people do too — a nod, a laugh, a look at the watch; nothing that is not one', async () => {
+  for (const name of ['nod', 'laugh', 'headShake', 'facepalm', 'stretch', 'think', 'checkWatch']) {
+    const r = await tool('Ava', 'gesture', { name });
+    assert.equal(r.isError, false, name);
+    assert.equal(emp('Ava').gesture?.name, name);
+  }
+  assert.match((await tool('Ava', 'gesture', { name: 'checkWatch' })).text, /look at your watch/);
+  assert.equal((await tool('Ava', 'gesture', { name: 'yawn' })).isError, true, 'no tired looks: they work at full (the owner, 2026-12-16)');
+});

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PHONE_CYCLE, dartsAt, plantAt, waterAt, type BreakAct } from '../break-room.ts';
 
 /**
  * How a character moves: the poses of someone seated (functions of time), the gait of someone on their feet (feet
@@ -30,10 +31,18 @@ export type PoseName =
   /** A gesture a person asked their character to make (the wheel), layered over the standing body for a few seconds. */
   | EmotePose;
 
-/** The gestures of the wheel, by the names the office passes around (`EMOTES` in contracts). */
-export type EmotePose = 'wave' | 'dance' | 'clap' | 'thumbsUp' | 'shrug' | 'point' | 'cheer' | 'bow';
+/**
+ * The gestures, by the names the office passes around: the wheel's (`EMOTES` in contracts) and the small things people
+ * do without thinking (`GESTURES`: a nod, a laugh, a stretch… docs/ALIVE.md).
+ */
+export type EmotePose = 'wave' | 'dance' | 'clap' | 'thumbsUp' | 'shrug' | 'point' | 'cheer' | 'bow' | 'nod' | 'headShake' | 'laugh' | 'facepalm' | 'stretch' | 'think' | 'checkWatch';
 /** How long each gesture lasts, in seconds: it eases in, plays, and eases back into standing by itself. */
-export const EMOTE_SECONDS: Record<EmotePose, number> = { wave: 2.6, dance: 6.5, clap: 2.8, thumbsUp: 2.2, shrug: 1.9, point: 2.2, cheer: 2.8, bow: 2.3 };
+export const EMOTE_SECONDS: Record<EmotePose, number> = {
+  wave: 2.6, dance: 6.5, clap: 2.8, thumbsUp: 2.2, shrug: 1.9, point: 2.2, cheer: 2.8, bow: 2.3,
+  nod: 1.6, headShake: 1.8, laugh: 2.6, facepalm: 2.4, stretch: 3.4, think: 3.8, checkWatch: 2.4,
+};
+/** The gestures that only move the head and the arms above a desk: they may be made sitting down, at work, too. */
+export const SEATED_GESTURES: ReadonlySet<EmotePose> = new Set<EmotePose>(['nod', 'headShake', 'laugh', 'facepalm', 'stretch', 'think', 'checkWatch', 'thumbsUp', 'wave', 'shrug', 'clap']);
 export const isEmotePose = (name: string): name is EmotePose => Object.prototype.hasOwnProperty.call(EMOTE_SECONDS, name);
 
 /** How a character on its feet is moving, in its own frame of reference. Written by the owner of the transform, read here every frame. */
@@ -1407,6 +1416,43 @@ export function ouch(o: Pose, tau: number): void {
 }
 
 /**
+ * A point of the head (in the head's own frame, from the joint at the top of the neck: +y up, +z the way the face
+ * looks) relative to the hip centre, for a spine pitched by `lean` — as `chinAt`, for any point of the face.
+ */
+function headPoint(o: Pose, lean: number, px: number, py: number, pz: number): [number, number, number] {
+  let x = px;
+  let y = py;
+  let z = pz;
+  const cr = Math.cos(o.headRoll);
+  const sr = Math.sin(o.headRoll);
+  [x, y] = [x * cr - y * sr, x * sr + y * cr];
+  const cy = Math.cos(o.headYaw);
+  const sy = Math.sin(o.headYaw);
+  [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+  const cp = Math.cos(o.headPitch);
+  const sp = Math.sin(o.headPitch);
+  [y, z] = [y * cp - z * sp, y * sp + z * cp];
+  y += HEAD_Y;
+  z += -0.002;
+  const cl = Math.cos(lean);
+  const sl = Math.sin(lean);
+  return [x, y * cl - z * sl, y * sl + z * cl];
+}
+
+const IK = newPose();
+const REACH_L: (keyof Pose)[] = ['sLx', 'sLz', 'tL', 'eL'];
+const REACH_R: (keyof Pose)[] = ['sRx', 'sRz', 'tR', 'eR'];
+/**
+ * Bring a hand to a point (relative to the hip centre, as `restArm` takes it), eased in by `w`: the arm is solved on
+ * a copy of the pose and the joints move toward that by the gesture's weight, so the hand travels there and back.
+ */
+function reach(o: Pose, left: boolean, w: number, wx: number, wy: number, wz: number, near: readonly [number, number, number]): void {
+  Object.assign(IK, o);
+  restArm(IK, left, o.lean, wx, wy, wz, 0, near);
+  for (const k of left ? REACH_L : REACH_R) o[k] = lerp(o[k], IK[k], w);
+}
+
+/**
  * A gesture, layered over the standing body: `tau` seconds since it began. It eases in over a fifth of a second and
  * out over the last third, so it grows out of however the person stood and settles back into it. Only the upper
  * body, the head and the sway of the hips are touched: the feet stay where the gait put them.
@@ -1533,6 +1579,94 @@ export function emote(o: Pose, name: EmotePose, tau: number): void {
       to('sRx', lerp(o.sRx, 0.1, down));
       break;
     }
+    case 'nod': {
+      // Three nods, each a little smaller: yes, yes, yes.
+      // (Leaning in a little, attentively, for the whole of it.)
+      const n = Math.max(0, s(tau * TAU * 1.9)) * (1 - tau / len);
+      o.headPitch += (0.04 + n * 0.2) * w;
+      o.lean += (0.02 + n * 0.02) * w;
+      break;
+    }
+    case 'headShake': {
+      // No: the head turns side to side, quickly, dying away; the eyes a little down.
+      const k = s(tau * TAU * 2.4) * (1 - smooth(0.6, len, tau) * 0.7);
+      o.headYaw += k * 0.3 * w;
+      o.headPitch += 0.06 * w;
+      o.headRoll += k * 0.03 * w;
+      break;
+    }
+    case 'laugh': {
+      // Head thrown back, the shoulders shaking with it, a hand to the belly; then forward with the last of it.
+      const shake = Math.abs(s(tau * TAU * 4.6));
+      const back = smooth(0.05, 0.4, tau) * (1 - smooth(1.5, 2.2, tau));
+      const fwd = smooth(1.6, 2.0, tau);
+      o.headPitch += (-0.24 * back + 0.12 * fwd + shake * 0.05) * w;
+      o.lean += (-0.07 * back + 0.08 * fwd + shake * 0.02) * w;
+      o.shrug += shake * 0.02 * w;
+      o.side += s(tau * 2.1) * 0.03 * w;
+      // (The forearm level across the belly, the hand flat on it: the wrist at the side, the elbow back by the ribs.)
+      reach(o, false, w, -0.13, 0.2 + shake * 0.01, 0.16, [-0.23, 0.2, -0.02]);
+      o.wfR += 0.3 * w;
+      to('sLx', -0.15);
+      to('eL', -0.35 - shake * 0.15);
+      break;
+    }
+    case 'facepalm': {
+      // Oh no: the head drops into the right hand, the palm over the eyes; a slow shake in it; then up again.
+      const into = smooth(0.15, 0.6, tau);
+      o.headPitch += (0.18 + s(tau * TAU * 1.2) * 0.02) * into * w;
+      o.headYaw += s(tau * TAU * 1.1) * 0.08 * into * w;
+      o.lean += 0.06 * into * w;
+      o.shrug += 0.012 * w;
+      // (The wrist in front of the nose, the forearm up from it: the hand goes up over the eyes and the forehead.)
+      const [hx, hy, hz] = headPoint(o, o.lean, -0.01, 0.09, 0.15);
+      reach(o, false, w, hx, hy, hz, [-0.1, hy - 0.24, hz - 0.02]);
+      o.wrR += 0.9 * w;
+      o.wfR += -0.85 * w;
+      break;
+    }
+    case 'stretch': {
+      // Arms straight up over the head, the back arched, a lean to one side and to the other; then down again.
+      const up = smooth(0.1, 0.8, tau) * (1 - smooth(2.6, len, tau));
+      const sway = s((tau - 0.8) * TAU * 0.45) * smooth(0.8, 1.2, tau);
+      to('sLx', lerp(o.sLx, -2.95, up));
+      to('sLz', lerp(o.sLz, -0.12, up));
+      to('tL', lerp(o.tL, 0, up));
+      to('eL', lerp(o.eL, -0.25, up));
+      to('sRx', lerp(o.sRx, -2.95, up));
+      to('sRz', lerp(o.sRz, 0.12, up));
+      to('tR', lerp(o.tR, 0, up));
+      to('eR', lerp(o.eR, -0.25, up));
+      o.lean += -0.1 * up * w;
+      o.side += sway * 0.12 * up * w;
+      o.headPitch += -0.18 * up * w;
+      o.shrug += 0.03 * up * w;
+      break;
+    }
+    case 'think': {
+      // Hmm: the chin in the right hand, the left forearm across the waist under that elbow, eyes up and aside.
+      const look = s(tau * 0.9) * 0.18;
+      o.headPitch += -0.1 * w;
+      o.headYaw += (0.12 + look) * w;
+      o.headRoll += 0.08 * w;
+      const [cx, cy, cz] = chinAt(o, o.lean);
+      reach(o, false, w, cx - 0.01 + s(tau * 9) * 0.004 * smooth(1.2, 1.4, tau), cy - 0.037, cz + 0.051, [-0.075, 0.23, 0.27]);
+      reach(o, true, w, -0.02, 0.2, 0.2, [0.17, 0.13, 0.07]);
+      o.wrR += 1.2 * w;
+      o.wfR += -1.3 * w;
+      o.wrL += -1.6 * w;
+      o.wfL += 0.25 * w;
+      break;
+    }
+    case 'checkWatch': {
+      // The left wrist up in front of the chest, turned to read the watch; a look down at it, and back up.
+      const at = smooth(0.15, 0.6, tau) * (1 - smooth(1.7, 2.2, tau));
+      reach(o, true, w, 0.02, 0.34, 0.27, [0.24, 0.24, 0.12]);
+      o.wrL += -1.3 * w;
+      o.headPitch += 0.45 * at * w;
+      o.headYaw += 0.18 * at * w;
+      break;
+    }
   }
 }
 
@@ -1601,7 +1735,7 @@ export const sipping = (c: number): boolean => c > 0.7 && c < 0.94;
  * at the fridge (one hand holding the door, the other reaching in, looking along the shelves); talking (one hand
  * going with the words, the head too) or listening (a nod now and then). `w` 0…1 eases it in and out.
  */
-export function breakArms(o: Pose, t: number, ph: number, act: 'coffee' | 'sink' | 'fridge' | 'chat', speaking: boolean, w: number): void {
+export function breakArms(o: Pose, t: number, ph: number, act: Exclude<BreakAct, 'tv'>, speaking: boolean, w: number, slot = 0): void {
   if (w <= 0) return;
   const s = Math.sin;
   const to = (k: keyof Pose, v: number) => (o[k] += (v - o[k]) * w);
@@ -1693,6 +1827,92 @@ export function breakArms(o: Pose, t: number, ph: number, act: 'coffee' | 'sink'
         to('eR', -0.9);
         o.headPitch += Math.max(0, s(t * 1.6 + ph)) ** 6 * 0.18 * w;
       }
+      break;
+    }
+    case 'darts': {
+      const d = dartsAt(t, slot);
+      if (!d.mine) {
+        // The other one's turn: arms folded, watching the board, a little sway.
+        reach(o, true, w, -0.11, 0.25, 0.19, [0.24, 0.2, 0.1]);
+        reach(o, false, w, 0.11, 0.23, 0.2, [-0.24, 0.18, 0.1]);
+        o.headPitch += -0.04 * w;
+        o.side += s(t * 0.6 + ph) * 0.02 * w;
+        break;
+      }
+      // Their turn: the dart up by the eye, aimed; drawn back a little, snapped forward, the arm following through.
+      const k = d.k;
+      // (Aimed: the dart a forearm's length in front of the right eye, the elbow up and forward under it.)
+      let z = 0.3;
+      let y = 0.6;
+      if (k >= 0) {
+        const back = smooth(0.15, 0.45, k) * (1 - smooth(0.45, 0.5, k));
+        const snap = smooth(0.45, 0.52, k) * (1 - smooth(0.7, 1, k));
+        z = 0.3 - 0.09 * back + 0.18 * snap;
+        y = 0.6 - 0.02 * back - 0.05 * snap * smooth(0.55, 0.75, k);
+        o.lean += 0.05 * snap * w;
+      }
+      reach(o, false, w, -0.13, y, z, [-0.22, 0.44, 0.24]);
+      to('sLx', -0.35);
+      to('sLz', 0.25);
+      to('eL', -0.6);
+      o.headPitch += -0.06 * w;
+      o.twist += 0.08 * w;
+      break;
+    }
+    case 'water': {
+      const wa = waterAt(t, ph);
+      if (wa.phase === 'fill') {
+        // The cup under the cooler's tap, the other hand on the tap; bent a little, watching it fill.
+        const r = smooth(0, 0.18, wa.k) * (1 - smooth(0.9, 1, wa.k));
+        reach(o, false, w * r, -0.04, 0.02, 0.4, [-0.2, 0.15, 0.2]);
+        reach(o, true, w * r, 0.03, 0.12, 0.43, [0.2, 0.2, 0.25]);
+        o.lean += 0.16 * r * w;
+        o.headPitch += 0.42 * r * w;
+      } else if (wa.phase === 'drink') {
+        // A drink: the cup to the mouth, the head back.
+        const r = smooth(0, 0.25, wa.k) * (1 - smooth(0.75, 1, wa.k));
+        o.headPitch += -0.16 * r * w;
+        const [mx, my, mz] = headPoint(o, o.lean, 0, -0.01, 0.1);
+        reach(o, false, w * r, mx - 0.01, my - 0.07, mz + 0.05, [-0.18, my - 0.25, mz - 0.05]);
+        reach(o, false, w * (1 - r), -0.08, 0.24, 0.26, [-0.22, 0.12, 0.1]);
+      } else {
+        // Holding the cup in front, at ease.
+        reach(o, false, w, -0.08, 0.24, 0.26, [-0.22, 0.12, 0.1]);
+        o.headYaw += s(t * 0.4 + ph) * 0.25 * w;
+      }
+      break;
+    }
+    case 'plant': {
+      const pl = plantAt(t, ph);
+      if (pl.stage === 'pour') {
+        // The can held out over the pot, tipped to pour; leaning to it, watching the water go in.
+        const r = smooth(0, 0.15, pl.k) * (1 - smooth(0.9, 1, pl.k));
+        reach(o, false, w * r, -0.06, 0.22, 0.42, [-0.24, 0.25, 0.2]);
+        o.wfR += (pl.pouring ? 0.7 : 0.2) * r * w;
+        o.lean += 0.16 * r * w;
+        o.headPitch += 0.45 * r * w;
+      } else {
+        // The can down at the side; a hand on a leaf, a look over the plant.
+        const r = smooth(0, 0.2, pl.k) * (1 - smooth(0.85, 1, pl.k));
+        reach(o, true, w * r, 0.08, 0.28, 0.42, [0.24, 0.2, 0.2]);
+        o.headPitch += 0.3 * w;
+        o.headYaw += s(t * 0.7 + ph) * 0.2 * w;
+        o.lean += 0.08 * r * w;
+      }
+      break;
+    }
+    case 'phone': {
+      // The phone in both hands in front of the chest, head down to it, a thumb scrolling; now and then a chuckle.
+      const c = (((t + ph * 4) % PHONE_CYCLE) + PHONE_CYCLE) % PHONE_CYCLE;
+      const laugh = c > 6.5 && c < 7.6 ? Math.abs(s(t * TAU * 4.5)) * smooth(6.5, 6.7, c) * (1 - smooth(7.4, 7.6, c)) : 0;
+      const scroll = Math.max(0, s(t * 3.4 + ph)) ** 4 * 0.012;
+      reach(o, false, w, -0.04, 0.28 + scroll, 0.29, [-0.2, 0.15, 0.12]);
+      reach(o, true, w, 0.035, 0.27, 0.29, [0.2, 0.15, 0.12]);
+      o.wfR += -0.5 * w;
+      o.wfL += -0.5 * w;
+      o.headPitch += (0.5 - laugh * 0.08) * w;
+      o.shrug += laugh * 0.02 * w;
+      o.lean += 0.03 * w;
       break;
     }
   }

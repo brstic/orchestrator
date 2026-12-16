@@ -77,7 +77,16 @@ export interface World {
   /** The break room's places, each for something (`break-room.ts`). */
   breakSpots: BreakPlace[];
   /** Where the break room's things are, for what they do while somebody uses them (`BreakProps` in `BreakThings.tsx`). */
-  breakProps: { coffee: { x: number; y: number; z: number }; tap: { x: number; y: number; z: number }; fridge: { x: number; z: number } } | null;
+  breakProps: {
+    coffee: { x: number; y: number; z: number };
+    tap: { x: number; y: number; z: number };
+    fridge: { x: number; z: number };
+    /** The dartboard on the south wall (its face's centre; it faces north, −z). */
+    darts: { x: number; y: number; z: number };
+    /** The water cooler against the west wall, and the big plant in the corner beside it. */
+    cooler: { x: number; z: number };
+    plant: { x: number; z: number };
+  } | null;
   ceoDesk: { x: number; z: number; rot: number } | null;
   /** The office hi-fi (against the break room's west wall, facing into the room). */
   hifi: { x: number; z: number; rot: number } | null;
@@ -542,7 +551,19 @@ function buildCore(layout: OfficeLayout, unlocked: Set<string>): World {
     const ta = { x: cx - 2.55, z: br.z + 3.45 };
     const tb = { x: cx - 1.45, z: br.z + 3.05 };
     breakSpots.push({ ...ta, rot: Math.atan2(tb.x - ta.x, tb.z - ta.z), sit: false, act: 'chat' }, { ...tb, rot: Math.atan2(ta.x - tb.x, ta.z - tb.z), sit: false, act: 'chat' });
-    breakProps = { coffee: { x: counter - 0.15, y: 0.94, z: kz - 1.0 }, tap: { x: counter + 0.08, y: 0.94 + 0.24, z: kz + 1.3 }, fridge: { x: br.x + br.w - 0.5, z: br.z + 5.95 } };
+    // More to do (docs/ALIVE.md): darts against the south wall — two at the line, 2.37 m from the board, taking turns —
+    // the water cooler and a big plant to water in the south-west corner, and a place by the north wall to stand
+    // about with one's phone. (Clear of the sofa, the kitchen, and the arcade the company earns in the south-east.)
+    const board = { x: br.x + br.w - 3.8, y: 1.73, z: br.z + br.d - 0.1 };
+    const line = board.z - 2.37;
+    breakSpots.push({ x: board.x - 0.4, z: line, rot: 0, sit: false, act: 'darts' }, { x: board.x + 0.4, z: line, rot: 0, sit: false, act: 'darts' });
+    const cooler = { x: br.x + 0.32, z: br.z + br.d - 1.5 };
+    const pot = { x: br.x + 0.45, z: br.z + br.d - 0.45 };
+    obstacles.push(rect(cooler.x, cooler.z, 0.42, 0.42), rect(pot.x, pot.z, 0.5, 0.5));
+    breakSpots.push({ x: cooler.x + 0.68, z: cooler.z - 0.05, rot: -Math.PI / 2, sit: false, act: 'water' });
+    breakSpots.push({ x: pot.x + 0.75, z: pot.z - 0.45, rot: Math.atan2(-0.75, 0.45), sit: false, act: 'plant' });
+    breakSpots.push({ x: br.x + br.w - 2.8, z: br.z + 0.55, rot: Math.PI, sit: false, act: 'phone' });
+    breakProps = { coffee: { x: counter - 0.15, y: 0.94, z: kz - 1.0 }, tap: { x: counter + 0.08, y: 0.94 + 0.24, z: kz + 1.3 }, fridge: { x: br.x + br.w - 0.5, z: br.z + 5.95 }, darts: board, cooler, plant: pot };
     onSofa('break-sofa', cx - 0.8, br.z + br.d - 1.0, 0, 2.6);
     interactables.push({ kind: 'break', id: 'break', label: 'BREAK ROOM — WHO IS IDLE', x: cx - 0.8, z: br.z + 3.6, radius: 2.4 });
     // The hi-fi: a sideboard with the stereo and two floor speakers against the west wall.
@@ -713,6 +734,8 @@ export function wallFixtures(world: World): Box[] {
   if (rr) out.push({ minX: rr.x + rr.w - 0.3, maxX: rr.x + rr.w, minZ: rr.z + rr.d / 2 - 2.7, maxZ: rr.z + rr.d / 2 + 2.7 });
   const br = world.room('break');
   if (br) out.push(rect(br.x + br.w - 0.5, br.z + 5.9, 0.9, 0.9)); // the fridge
+  const bp = world.breakProps;
+  if (bp) out.push(rect(bp.darts.x, bp.darts.z - 1.2, 1.4, 2.6), rect(bp.cooler.x, bp.cooler.z, 0.8, 0.8), rect(bp.plant.x, bp.plant.z, 0.8, 0.8)); // the darts' line of flight, the cooler, the plant
   if (world.tv) out.push(rect(world.tv.x, world.tv.z, 3.0, 0.5));
   for (const d of world.layout.decorations) {
     const box = decorationKind(d.kind)?.solid ? null : decorationBox(d);

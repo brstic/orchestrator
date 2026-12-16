@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GREET_REST_MS, gestureFor, greetNow, walkPace } from '../src/alive.ts';
+import { FIDGET_TURN_MS, GREET_REST_MS, fidgetFor, gestureFor, greetNow, listenerTakes, reactionTo, walkPace, type FidgetState } from '../src/alive.ts';
+import { isEmotePose } from '../src/character/motion.ts';
 
 /** Employees as living people (alive.ts): their own pace, a greeting when the boss comes near, a gesture with words. */
 test('everyone walks at their own pace, within a tenth of the usual, always the same for them', () => {
@@ -71,4 +72,40 @@ test('a gesture is answered in kind — not always; a listener reacts to glad ne
   const n = turns.filter(Boolean).length;
   assert.ok(n > 60 && n < 140, String(n));
   assert.equal(dancesNow(7, 5), dancesNow(7, DANCE_TURN_MS - 1), 'the same for the whole turn');
+});
+
+test('the small things the body does by itself: now and then, the same in every window, more while waiting, none with the hands full', () => {
+  const idle: FidgetState = { sitting: false, working: false, waiting: false, busy: false };
+  const count = (s: FidgetState, ids = 40, turns = 30) => {
+    let n = 0;
+    for (let i = 0; i < ids; i++) for (let k = 0; k < turns; k++) if (fidgetFor(`p${i}`, k * FIDGET_TURN_MS, s)) n++;
+    return n / (ids * turns);
+  };
+  const free = count(idle);
+  const waiting = count({ ...idle, waiting: true });
+  const working = count({ ...idle, sitting: true, working: true });
+  assert.ok(free > 0.08 && free < 0.3, `standing about: now and then (${free})`);
+  assert.ok(waiting > free, 'waiting on somebody: more often (a look at the watch)');
+  assert.ok(working < free, 'at work: seldom');
+  assert.equal(count({ ...idle, busy: true }), 0, 'busy with something in the break room: never');
+  // The same person at the same moment does the same thing in every window; once per turn.
+  assert.deepEqual(fidgetFor('ana', 123_456, idle), fidgetFor('ana', 123_456, idle));
+  const seen = new Set<string>();
+  for (let k = 0; k < 400; k++) {
+    const f = fidgetFor(`w${k}`, 0, { ...idle, waiting: true });
+    if (f) seen.add(f.name);
+  }
+  assert.ok(seen.has('checkWatch'), 'someone waiting looks at the watch');
+  for (const name of seen) assert.ok(isEmotePose(name), name);
+});
+
+test('reactions beyond the wheel: a laugh at a joke, a nod to agreement, a shake of the head or a facepalm at bad news', () => {
+  const any = (text: string) => new Set(Array.from({ length: 12 }, (_v, i) => reactionTo(text, i)));
+  assert.ok(any('haha, dobar vic').has('laugh'));
+  assert.ok(any('yes, exactly').has('nod'));
+  assert.ok(any('ugh, the build failed again').has('facepalm'));
+  assert.ok(any('hmm, maybe').has('think'));
+  assert.deepEqual([...any('The deploy is at three.')], [null]);
+  // A listener answers a joke with a laugh (now and then a nod), not with nothing at all every time.
+  assert.ok(new Set(Array.from({ length: 12 }, (_v, i) => listenerTakes('hahaha 😂', i))).has('laugh'));
 });

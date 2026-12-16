@@ -7,6 +7,31 @@ There are two halves:
 - **The body** — how they move — is drawn in every window (`packages/office-3d/src/People.tsx`, `alive.ts`, `break-room.ts`): each walks at its own pace, turns to face whoever talks to it, waves when it comes up to somebody, answers people's gestures, reacts to what is said next to it, dances when the hi-fi plays, sidesteps others, goes on breaks and to colleagues' desks. `docs/OFFICE-CHAT.md` "Living people".
 - **The mind** — what they decide — is the employee's own model (its Claude, or Codex), in its own session, with its own memory and work behind it. This page is about that half: `packages/orchestration/src/mind.ts`.
 
+**Alive v2** — visits the office carries through (decided, walked, interrupted, taken up again, said once), the owner's plan of 2026-12-16 — is on its own page, `ALIVE-V2.md`, behind a switch that is off. v1, on this page, runs unchanged beside it.
+
+## More life in the body (2026-12-16)
+
+The owner, 2026-12-16: *"keep improving the Alive engine … extra animations, extra movements, extra things in the break room … it has to really look ALIVE."* — and, the same day: *"drop the feelings and the energy that drops, they should always work at full."* So there is **no mood and no tiredness**: nobody slows down, slumps or yawns. What was added:
+
+**Gestures beyond the wheel** (`GESTURES` in contracts; `emote` in `character/motion.ts`): `nod`, `headShake`, `laugh` (head back, shoulders shaking, a hand to the belly), `facepalm` (the face into the right hand), `stretch` (arms up, the back arched), `think` (chin in the hand, the other forearm under the elbow), `checkWatch` (the left wrist up, a look at it). The wheel keeps its eight (`EMOTES`); employees have all fifteen — by their own decision (`gesture` tool) and by themselves. The hands are put where they belong by the rig's own two-bone arm (`restArm`, through `reach`): the palm really comes to the chin, the face, the belly. The ones that only move the head and arms (`SEATED_GESTURES`) are made sitting at a desk too.
+
+**The body's own small things** (`fidgetFor` in `alive.ts`): one chance every 20 s, at a moment of each person's own, mostly nothing — someone waiting on a person looks at the watch (more often), someone at work now and then puts a hand to the chin or stretches, someone standing about nods or thinks. The same in every window (the clock and who they are decide it); never while walking, being talked to, or with the hands busy in the break room.
+
+**Reactions to words** (`reactionTo`): a joke near them is laughed at (or nodded to), agreement nodded to, bad news ("failed again", "ne radi") met with a facepalm or a shake of the head, "hmm" with a hand to the chin — the speaker's own words now and then too.
+
+**More to do in the break room** (`break-room.ts`, `world.ts`, `BreakThings.tsx`):
+
+| Place | What they do | What the room does |
+| --- | --- | --- |
+| Darts, two places at the line (2.37 m from the board on the south wall) | take turns by the clock (`dartsAt`): three darts each — aim by the eye, draw back, snap, follow through; the other one watches with folded arms | each dart appears in the board when it lands (`dartSpot`), pulled out when the turn passes |
+| The water cooler (south-west corner) | the cup under the tap, the other hand on it; a drink; holding the cup | bubbles go up the bottle and the tap runs while the cup fills |
+| The big plant beside it | water it from a can (tipped, leaning in), then a hand on a leaf, a look over it | a stream from the can into the pot |
+| By the north wall | stand about with the phone in both hands, a thumb scrolling, now and then a chuckle | — |
+
+What is in the hand (`HeldThings` in Character.tsx: a dart, a paper cup, a watering can, a phone) hangs from the right hand and is shown only while held. The dartboard and the cooler are always drawn (`BreakFixtures`); their moving parts like the coffee machine's only near the room. (In the overhead cut-away view the walls are low, so the board hangs above the wall like the TV and the reception sign do.)
+
+**They choose it** (`go` in mind.ts): besides "break room", `go` takes what to do there — "darts", "coffee", "tv"/"sofa", "water", "plant", "fridge", "phone", "sink" (and Serbian words: kafa, pikado, voda, biljka…) — and the picture puts them at that place first (`breakPlan`'s `wants`; two who chose darts play each other). Their free-time prompt now says who is in the break room and at what, and what they themselves did with their last free times (up to three, six hours back) — *"people vary what they do"*.
+
 ## Free time
 
 An employee whose session has had nothing to do for **4 minutes** (`FREE_AFTER_MS`; idle — or, as real Claude Code rests, at its prompt with the turn over, no task going and waiting on nobody: `Mind.isFree`), **while somebody is in the office to see it**, is told — as a message of the office chat, from "the office" — that this is its free time:
@@ -79,6 +104,10 @@ On the day it shipped:
 
 | Check | Covered | Result |
 | --- | --- | --- |
+| `packages/office-3d/test/emotes.test.ts` | every one of the fifteen gestures eases in and out, never jumps, keeps the legs to the gait | passes |
+| `packages/office-3d/test/alive.test.ts` | `fidgetFor` (how often, the same in every window, none with the hands full, a look at the watch while waiting), `reactionTo` | passes |
+| `packages/office-3d/test/break-room.test.ts` | the chosen activity first, two at darts take turns, darts land after they fly, the cooler and the plant | passes |
+| Electron captures (character sheet and the break room in the dev office) | every new gesture and activity, and the board, the cooler, the plant in place | looked at; laugh and facepalm, and the darts' aim, corrected after the first look |
 | `packages/orchestration/test/mind.test.ts` | who is asked and when; `go` to each place and its refusals; a visit to a free colleague turning into a talk both ways; gestures; walk-ups and their limits; the switch | 6 tests pass |
 | desktop typecheck | — | passes |
 | real `claude` | whether it uses the tools well, and how it reads in a window | **not run** |

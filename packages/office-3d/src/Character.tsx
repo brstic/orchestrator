@@ -8,6 +8,7 @@ import { EYE_AT, EYE_YAW, LID_CLOSE, browsGeo, capGeo, eyesGeo, glassesGeo, hair
 import { SHOES, SKINNED_DEPTH, TIES, badgeMat, eyeMat, mat, skinned, sparkMat, traitsOf, zTexture, type MatOptions } from './character/look.ts';
 import { bentProps } from './twins.ts';
 import { useBatcher } from './batch.tsx';
+import { dartsAt, type BreakAct } from './break-room.ts';
 import {
   HEAD_SCALE,
   HEAD_Y,
@@ -67,7 +68,7 @@ import {
  */
 export type { Motion, PoseName } from './character/motion.ts';
 
-interface CharacterProps {
+export interface CharacterProps {
   appearance: Appearance;
   pose: PoseName;
   /** Greyed out: no live session behind this employee. */
@@ -95,8 +96,10 @@ interface CharacterProps {
   /** Packs the desk into a box, standing at it (`packArms`); eased in and out. */
   packing?: boolean;
   /** Doing something in the break room, standing (`breakArms`); `speaking` while talking. Eased in and out. */
-  breakAct?: 'coffee' | 'sink' | 'fridge' | 'chat' | null;
+  breakAct?: Exclude<BreakAct, 'tv'> | null;
   speaking?: boolean;
+  /** Which of two places for the same thing they are at (the two at the dartboard take turns by it). */
+  actSlot?: number;
   /** Overrides for details the appearance does not cover. */
   detail?: { tie?: string; shoes?: string };
 }
@@ -162,10 +165,11 @@ interface Anim {
   air: number;
 }
 
-export function Character({ appearance, pose, offline = false, look, level = 1, phase = 0, frozen, motion, jump, cue, whip = false, detail, carrying = false, packing = false, breakAct = null, speaking = false }: CharacterProps) {
-  const breakRef = useRef({ act: breakAct, speaking, last: breakAct, w: breakAct ? 1 : 0 });
+export function Character({ appearance, pose, offline = false, look, level = 1, phase = 0, frozen, motion, jump, cue, whip = false, detail, carrying = false, packing = false, breakAct = null, speaking = false, actSlot = 0 }: CharacterProps) {
+  const breakRef = useRef({ act: breakAct, speaking, last: breakAct, w: breakAct ? 1 : 0, slot: actSlot });
   breakRef.current.act = breakAct;
   breakRef.current.speaking = speaking;
+  breakRef.current.slot = actSlot;
   if (breakAct) breakRef.current.last = breakAct;
   const carryingRef = useRef(carrying);
   carryingRef.current = carrying;
@@ -205,6 +209,7 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
   const lash = useRef<THREE.Mesh>(null);
   const spark = useRef<THREE.Mesh>(null);
   const zzz = useRef<THREE.Group>(null);
+  const heldRefs = { dart: useRef<THREE.Group>(null), cup: useRef<THREE.Group>(null), can: useRef<THREE.Group>(null), phone: useRef<THREE.Group>(null) };
   const anim = useRef<Anim | null>(null);
   const poseRef = useRef(pose);
   poseRef.current = pose;
@@ -397,7 +402,15 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
     if (packW.current > 0.01) packArms(TARGET, t, packW.current);
     const B = breakRef.current;
     B.w += ((B.act ? 1 : 0) - B.w) * Math.min(1, dt * 3);
-    if (B.w > 0.01 && B.last) breakArms(TARGET, t, phase, B.last, B.speaking, B.w);
+    if (B.w > 0.01 && B.last) breakArms(TARGET, t, phase, B.last, B.speaking, B.w, B.slot);
+    // What is in their hands for it: a dart (until it is thrown), a paper cup, a watering can, a phone.
+    const held = B.act ? HELD[B.act] : undefined;
+    for (const [k, r] of Object.entries(heldRefs)) {
+      const m = r.current;
+      if (!m) continue;
+      const on = held === k && (B.act !== 'darts' || dartsAt(t, B.slot).holding || !dartsAt(t, B.slot).mine);
+      if (m.visible !== on) m.visible = on;
+    }
     if (name === 'ouch') ouch(TARGET, A.since);
     else if (name === 'whip') whipArm(TARGET, A.since);
     else if (gesture) emote(TARGET, name, A.since);
@@ -580,6 +593,7 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
           {suit && <mesh geometry={g.sleeveButtons} material={look3d.dark} />}
           <group ref={hand} position={[0, -0.225, 0]}>
             <mesh geometry={side > 0 ? g.handL : g.handR} material={look3d.skin} castShadow />
+            {side < 0 && <HeldThings refs={heldRefs} />}
           </group>
         </group>
       </group>
@@ -659,5 +673,60 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
       {lashGeo && <mesh ref={lash} userData={OWN} geometry={lashGeo} material={look3d.leather} visible={false} frustumCulled={false} />}
       {lashGeo && <mesh ref={spark} geometry={g.spark} material={sparkMat()} visible={false} />}
     </group>
+  );
+}
+
+/** What is in the right hand for each thing done in the break room (`breakArms`). */
+const HELD: Partial<Record<BreakAct, 'dart' | 'cup' | 'can' | 'phone'>> = { darts: 'dart', water: 'cup', plant: 'can', phone: 'phone' };
+const HELD_MAT = {
+  steel: new THREE.MeshStandardMaterial({ color: '#c8ccd2', roughness: 0.3, metalness: 0.8 }),
+  flight: new THREE.MeshStandardMaterial({ color: '#e2403a', roughness: 0.6 }),
+  paper: new THREE.MeshStandardMaterial({ color: '#f4f2ec', roughness: 0.8 }),
+  can: new THREE.MeshStandardMaterial({ color: '#3e9b6a', roughness: 0.45, metalness: 0.3 }),
+  phone: new THREE.MeshStandardMaterial({ color: '#16181d', roughness: 0.3, metalness: 0.4 }),
+  screen: new THREE.MeshStandardMaterial({ color: '#3a6fd8', emissive: '#5c8cff', emissiveIntensity: 0.7, roughness: 0.2 }),
+};
+
+/**
+ * The things a hand can hold, all in the right hand's own frame (the hand hangs along −y, its palm toward +x, the thumb
+ * toward +z), each shown only while it is held (Character's frame loop switches them on and off).
+ */
+function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone', React.RefObject<THREE.Group | null>> }) {
+  return (
+    <>
+      <group ref={refs.dart} visible={false} position={[0.012, -0.075, 0.02]}>
+        {/* Point ahead along the thumb, the flights behind the hand. */}
+        <mesh material={HELD_MAT.steel} position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.0015, 0.004, 0.09, 6]} />
+        </mesh>
+        <mesh material={HELD_MAT.flight} position={[0, 0, -0.025]} rotation={[0, 0, 0]}>
+          <boxGeometry args={[0.001, 0.025, 0.04]} />
+        </mesh>
+        <mesh material={HELD_MAT.flight} position={[0, 0, -0.025]} rotation={[0, 0, Math.PI / 2]}>
+          <boxGeometry args={[0.001, 0.025, 0.04]} />
+        </mesh>
+      </group>
+      <group ref={refs.cup} visible={false} position={[0.042, -0.065, 0.01]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh material={HELD_MAT.paper}>
+          <cylinderGeometry args={[0.033, 0.025, 0.085, 14, 1, true]} />
+        </mesh>
+      </group>
+      <group ref={refs.can} visible={false} position={[0.03, -0.12, 0]}>
+        <mesh material={HELD_MAT.can} position={[0, -0.05, 0]}>
+          <cylinderGeometry args={[0.07, 0.075, 0.15, 16]} />
+        </mesh>
+        <mesh material={HELD_MAT.can} position={[0, -0.03, 0.12]} rotation={[-1.0, 0, 0]}>
+          <cylinderGeometry args={[0.008, 0.014, 0.18, 8]} />
+        </mesh>
+      </group>
+      <group ref={refs.phone} visible={false} position={[0.03, -0.07, 0.01]} rotation={[0, 0, 0]}>
+        <mesh material={HELD_MAT.phone}>
+          <boxGeometry args={[0.009, 0.14, 0.07]} />
+        </mesh>
+        <mesh material={HELD_MAT.screen} position={[0.0052, 0, 0]}>
+          <boxGeometry args={[0.001, 0.125, 0.06]} />
+        </mesh>
+      </group>
+    </>
   );
 }

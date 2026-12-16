@@ -15,7 +15,7 @@ import { DESK_TOP, desk as deskModel, divider as dividerModel, lampDome, taskCha
 import { arcade, awardStand, bookshelf, coffeeTable, deskPlant, floorLamp, mug, neonBoard, notebook, plant, rug, sofa, trophyCase } from './models/decor.ts';
 import { carpetMaterial, ceilingTexture, floorMaterial } from './models/surfaces.ts';
 import { executiveDesk, fridge, kitchen, mediaConsole, meetingTable, opsConsole, rack as rackModel, receptionDesk } from './models/rooms.ts';
-import { BreakThings } from './BreakThings.tsx';
+import { BreakFixtures, BreakThings } from './BreakThings.tsx';
 
 /** What the scene reports about itself for the UI tests (like `window.__orchPerf`): which room interiors are mounted, what the whiteboard says. */
 export function sceneProbe(): Record<string, any> {
@@ -2035,6 +2035,8 @@ export function Rooms({
           {near.break && world.breakProps && <BreakThings props={world.breakProps} />}
           <Model model={sofa(2.6, '#c96f4a', { seat: 0.5 })} position={[br.x + br.w / 2 - 0.8, 0, br.z + br.d - 1.0]} />
           <Model model={coffeeTable(1.3, 0.7)} position={[br.x + br.w / 2 - 0.8, 0, br.z + br.d - 2.5]} />
+          {world.breakProps && <BreakFixtures props={world.breakProps} />}
+          {world.breakProps && <Model model={plant(0)} position={[world.breakProps.plant.x, 0, world.breakProps.plant.z]} rotation={[0, 0.7, 0]} />}
         </group>
       )}
 

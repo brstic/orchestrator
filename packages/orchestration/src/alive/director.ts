@@ -1,0 +1,297 @@
+import type { AliveCue, Employee, Task } from '@orchestrator/contracts';
+import type { Engine } from '../engine.ts';
+import { choose, pairKey, score, type Candidate } from './attention.ts';
+import { ACTIVE, isOver, propose, step, type Intent, type IntentEvent } from './intent.ts';
+import { interruption, visitRefused, type Facts } from './policy.ts';
+
+/**
+ * Alive v2's director (docs/ALIVE-V2.md; the owner's plan "Alive Engine v2"): the one place that decides that an
+ * employee goes over to a colleague with something to say, and that carries the visit through — reserved, walking,
+ * there, said, or put off and taken up again. The outcome is the server's; every window draws the same thing from
+ * `Employee.alive` (an `AliveCue`), and one window — given a lease — says when the walker is there. Nothing is said
+ * from the corridor: the line is said only after that, when the office has checked again that both are still free.
+ *
+ * In this first version the reason is fixed and real: a task of the actor's in a project the colleague works on was
+ * just finished or handed to review, and the line is the office's own sentence about it — no model turn, so no usage.
+ *
+ * Behind `OwnerSettings.aliveV2` (absent: off). Off, it only watches: it works out what it would do and keeps a log
+ * without any text (`log`), and changes nothing — the v1 Alive (mind.ts) runs as before. Switched off while something
+ * is under way, everything of it is cancelled and its cues are taken off the employees.
+ */
+
+/** A line of the director's log: what was decided and why, never what anyone said. */
+export interface AliveLogLine {
+  at: number;
+  what: 'would-visit' | 'propose' | 'phase' | 'refused' | 'arrived-ignored';
+  actorId?: string;
+  targetId?: string;
+  intentId?: string;
+  phase?: string;
+  revision?: number;
+  reason?: string;
+}
+
+/** How often the director looks (ms): fast enough that a walk is stopped within seconds of the colleague getting work. */
+export const TICK_MS = 2000;
+/** At most one new visit begins in the office in this long. */
+export const START_EVERY_MS = 15_000;
+/** A finished task is news for this long. */
+export const NEWS_MS = 30 * 60_000;
+/** The same two are not visited about something new within this long of their last visit. */
+export const PAIR_REST_MS = 2 * 3600_000;
+/** How long a speaker stays at the colleague's desk after saying `line`: about the time it takes to read it. */
+export const speakHold = (line: string): number => Math.max(4000, Math.min(9000, 2500 + line.length * 60));
+/** After a visit is put off in the middle of a walk, the walker is shown turning back for this long. */
+export const RETURN_MS = 4000;
+
+export class AliveDirector {
+  private readonly eng: Engine;
+  private intents = new Map<string, Intent>();
+  /** What was already said to whom (cause | target): said once. */
+  private delivered = new Set<string>();
+  /** When each pair last had a visit, and when each employee last had a chance. */
+  private pairAt = new Map<string, number>();
+  private chanceAt = new Map<string, number>();
+  private lastStart = -Infinity;
+  private n = 0;
+  readonly log: AliveLogLine[] = [];
+  /**
+   * Which window may say when someone has arrived: a window open in the office that the room's people would see
+   * (`room`: the member whose own computer the two work on; null: the office's own). Set by the server; null: none.
+   */
+  pickWindow: (room: string | null) => string | null = () => null;
+
+  constructor(eng: Engine) {
+    this.eng = eng;
+    const t = setInterval(() => this.tick(), TICK_MS);
+    t.unref?.();
+  }
+
+  get on(): boolean {
+    return this.eng.core.settings.aliveV2 === true;
+  }
+
+  /** The last thing noted about each pair that is noted only when it changes ("would visit", "refused: why"). */
+  private lastSaid = new Map<string, string>();
+
+  private note(l: Omit<AliveLogLine, 'at'>, now: number): void {
+    if ((l.what === 'would-visit' || l.what === 'refused') && l.actorId && l.targetId) {
+      const k = `${l.actorId}>${l.targetId}`;
+      const v = `${l.what}:${l.reason ?? ''}`;
+      if (this.lastSaid.get(k) === v) return;
+      this.lastSaid.set(k, v);
+    }
+    this.log.push({ at: now, ...l });
+    if (this.log.length > 300) this.log.splice(0, this.log.length - 300);
+  }
+
+  /** What it sees (GET /api/alive): on or watching, the visits under way, every possible visit with why it is not free, and the log. */
+  inspect(now = Date.now()): { on: boolean; active: Intent[]; candidates: Array<{ actorId: string; targetId: string; causeId: string; score: number; refused: string | null }>; log: AliveLogLine[] } {
+    const cands = this.candidates(now).map((c) => {
+      const a = this.eng.core.employees.get(c.actorId);
+      const b = this.eng.core.employees.get(c.targetId);
+      return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: a && b ? visitRefused(this.facts(a, now), this.facts(b, now)) : 'gone' };
+    });
+    return { on: this.on, active: this.active(), candidates: cands, log: this.log.slice(-60) };
+  }
+
+  /** The intents under way or put off (for tests and the developer's view). */
+  active(): Intent[] {
+    return [...this.intents.values()].filter((i) => !isOver(i));
+  }
+
+  private room(e: Employee): string | null {
+    return this.eng.hosts.memberOfHost(e.hostId);
+  }
+
+  /** Everything the policy needs to know about an employee, from the engine. */
+  facts(e: Employee, now = Date.now()): Facts {
+    const s = this.eng.core.runningSessionOf(e.id);
+    const settings = this.eng.core.settings;
+    return {
+      id: e.id,
+      freeTime: settings.freeTime !== false,
+      breakChat: settings.breakChat !== false,
+      archived: !!e.archived,
+      sessionUp: !!s,
+      // (Not free for any other reason than a task or a wait — those have their own words.)
+      busy: !!s && !this.eng.mind.isFree(e) && !this.eng.tasks.currentTask(e.id) && !s.waitingOn,
+      task: !!this.eng.tasks.currentTask(e.id),
+      waiting: !!s?.waitingOn || !!this.eng.comms.pending(e.id),
+      chatting: this.eng.officeChat.chatting(now).includes(e.id),
+      meeting: s?.activity === 'meeting',
+      callingOn: !!e.callingOn,
+      rented: this.eng.rent.isRented(e.id),
+      watched: this.eng.mind.isWatched(e),
+      room: this.room(e),
+    };
+  }
+
+  /**
+   * Reasons to go over to somebody, from what really happened: a task of the actor's finished (or handed to review)
+   * lately, in a project a colleague also works on — news for that colleague, said once.
+   */
+  candidates(now = Date.now()): Candidate[] {
+    const out: Candidate[] = [];
+    const tasks = this.eng.core.tasks;
+    const recent = tasks.filter((t) => (t.status === 'DONE' || t.status === 'REVIEW') && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
+    for (const t of recent) {
+      const actor = this.eng.core.employees.get(t.assigneeId!);
+      if (!actor || actor.archived) continue;
+      const mates = new Set(tasks.filter((x: Task) => x.projectId === t.projectId && !!x.assigneeId && x.assigneeId !== actor.id && now - Date.parse(x.updatedAt) < 7 * 86400_000).map((x) => x.assigneeId!));
+      for (const id of mates) {
+        const target = this.eng.core.employees.get(id);
+        if (!target || target.archived) continue;
+        const causeId = `${t.id}:${t.status}`;
+        if (this.delivered.has(`${causeId}|${id}`)) continue;
+        const first = target.name.split(' ')[0] ?? target.name;
+        out.push({
+          actorId: actor.id,
+          targetId: id,
+          kind: 'news',
+          causeId,
+          line: t.status === 'DONE' ? `${first}, "${t.title.slice(0, 80)}" is done.` : `${first}, "${t.title.slice(0, 80)}" is ready for review.`,
+          waitedMs: now - (this.chanceAt.get(actor.id) ?? now - 30 * 60_000),
+          pairRecent: now - (this.pairAt.get(pairKey(actor.id, id)) ?? -Infinity) < PAIR_REST_MS,
+        });
+      }
+    }
+    return out;
+  }
+
+  private move(i: Intent, ev: IntentEvent): Intent {
+    const next = step(i, ev);
+    if (next !== i) {
+      this.intents.set(i.id, next);
+      this.note({ what: 'phase', intentId: i.id, actorId: i.actorId, targetId: i.targetId, phase: next.phase, revision: next.revision, ...(next.reason && next.reason !== i.reason ? { reason: next.reason } : {}) }, ev.now);
+    }
+    return next;
+  }
+
+  /** A window says the walker is there. Counts only from the window that holds the lease, for the walk under way. */
+  arrived(clientId: string, intentId: string, revision: number, leaseId: string, now = Date.now()): boolean {
+    const i = this.intents.get(intentId);
+    if (!this.on || !i || i.holder !== clientId) {
+      this.note({ what: 'arrived-ignored', intentId, revision, reason: !i ? 'no such visit' : 'not the window holding the lease' }, now);
+      return false;
+    }
+    const next = this.move(i, { kind: 'arrived', now, revision, leaseId });
+    if (next === i) {
+      this.note({ what: 'arrived-ignored', intentId, revision, reason: 'an older walk, or too late' }, now);
+      return false;
+    }
+    this.advance(next, now);
+    this.project(now);
+    return true;
+  }
+
+  /** One look: what is under way moves on, perhaps one new visit begins, and every employee's cue is brought up to date. */
+  tick(now = Date.now()): void {
+    if (!this.on) {
+      // Off: whatever was under way ends, and what it would do is only noted.
+      for (const i of this.active()) this.move(i, { kind: 'revoked', now, reason: 'Alive v2 switched off' });
+      this.project(now);
+      if (now - this.lastStart >= START_EVERY_MS) {
+        this.lastStart = now;
+        for (const c of choose(this.candidates(now).filter((c) => this.free(c, now)))) this.note({ what: 'would-visit', actorId: c.actorId, targetId: c.targetId, reason: c.kind }, now);
+      }
+      return;
+    }
+    for (const i of [...this.intents.values()]) if (!isOver(i)) this.advance(i, now);
+    if (now - this.lastStart >= START_EVERY_MS) this.start(now);
+    for (const [id, i] of this.intents) if (isOver(i) && now - i.expiresAt > 10 * 60_000) this.intents.delete(id);
+    this.project(now);
+  }
+
+  private refusal(c: Candidate, now: number): string | null {
+    const a = this.eng.core.employees.get(c.actorId);
+    const b = this.eng.core.employees.get(c.targetId);
+    return a && b ? visitRefused(this.facts(a, now), this.facts(b, now)) : 'gone';
+  }
+
+  private free(c: Candidate, now: number): boolean {
+    return this.refusal(c, now) === null;
+  }
+
+  /** Perhaps begin one visit: the best reason in the office that beats silence, the two free, nobody already in one. */
+  private start(now: number): void {
+    const taken = new Set(this.active().flatMap((i) => [i.actorId, i.targetId]));
+    const open = new Set(this.active().map((i) => `${i.causeId}|${i.targetId}`));
+    // Who is free is asked before choosing: a busy colleague must not hide a free one (each weighs only its best few).
+    const cands = this.candidates(now).filter((c) => {
+      if (taken.has(c.actorId) || taken.has(c.targetId) || open.has(`${c.causeId}|${c.targetId}`)) return false;
+      const why = this.refusal(c, now);
+      if (why) this.note({ what: 'refused', actorId: c.actorId, targetId: c.targetId, reason: why }, now);
+      return !why;
+    });
+    for (const c of choose(cands)) {
+      const a = this.eng.core.employees.get(c.actorId)!;
+      const b = this.eng.core.employees.get(c.targetId)!;
+      this.lastStart = now;
+      this.chanceAt.set(a.id, now);
+      const i = propose({ id: `v${now.toString(36)}${(++this.n).toString(36)}`, actorId: a.id, targetId: b.id, causeId: c.causeId, line: c.line, now });
+      this.intents.set(i.id, i);
+      this.note({ what: 'propose', intentId: i.id, actorId: a.id, targetId: b.id, reason: c.kind }, now);
+      this.advance(this.move(i, { kind: 'reserve', now, ok: true }), now);
+      return;
+    }
+  }
+
+  /** Move one visit on as far as it can go now. */
+  private advance(i: Intent, now: number): void {
+    const a = this.eng.core.employees.get(i.actorId);
+    const b = this.eng.core.employees.get(i.targetId);
+    if (!a || !b) return void this.move(i, { kind: 'revoked', now, reason: 'gone' });
+    const fa = this.facts(a, now);
+    const fb = this.facts(b, now);
+    // (Speaking, the line it said itself makes it "in a conversation": that is this visit, not an interruption.)
+    if (i.phase === 'speaking') fa.chatting = fb.chatting = false;
+    if (ACTIVE.has(i.phase)) {
+      const cut = interruption(fa, fb);
+      if (cut) i = this.move(i, cut.final ? { kind: 'revoked', now, reason: cut.reason } : { kind: 'busy', now, reason: cut.reason });
+    } else if (i.phase === 'deferred' && !interruption(fa, fb)) {
+      i = this.move(i, { kind: 'resume', now });
+    }
+    i = this.move(i, { kind: 'tick', now });
+    if (i.phase === 'reserved') {
+      const holder = this.pickWindow(fa.room);
+      if (holder) i = this.move(i, { kind: 'lease', now, leaseId: `L${now.toString(36)}${(++this.n).toString(36)}`, holder });
+    }
+    if (i.phase === 'arrived') {
+      // There. Checked once more — both still free, still in the same room — and only then said.
+      if (visitRefused(fa, fb)) return void this.move(i, { kind: 'busy', now, reason: visitRefused(fa, fb)! });
+      // It stays while the line is read (about as long as it takes to read it), then goes on its way.
+      i = this.move(i, { kind: 'speak', now, holdMs: speakHold(i.line) });
+      this.eng.officeChat.say(a, i.line, now);
+      this.delivered.add(`${i.causeId}|${i.targetId}`);
+      this.pairAt.set(pairKey(i.actorId, i.targetId), now);
+    }
+  }
+
+  /** Every employee's cue for the windows, written only when it changed. */
+  private project(now: number): void {
+    const want = new Map<string, AliveCue>();
+    for (const i of this.intents.values()) {
+      if (i.phase === 'walking' || i.phase === 'arrived' || i.phase === 'speaking') {
+        want.set(i.actorId, { id: i.id, revision: i.revision, action: i.phase === 'walking' ? 'walk' : 'speak', targetId: i.targetId, holder: i.holder ?? null, leaseId: i.leaseId ?? null, since: new Date(i.expiresAt - (i.phase === 'walking' ? 30_000 : 15_000)).toISOString() });
+      } else if (i.phase === 'deferred' && now - this.deferredAt(i) < RETURN_MS) {
+        want.set(i.actorId, { id: i.id, revision: i.revision, action: 'return', targetId: i.targetId, holder: null, leaseId: null, since: new Date(this.deferredAt(i)).toISOString() });
+      }
+    }
+    for (const e of this.eng.core.employees.all()) {
+      const cue = want.get(e.id) ?? null;
+      const was = e.alive ?? null;
+      if ((was?.id ?? null) === (cue?.id ?? null) && (was?.revision ?? null) === (cue?.revision ?? null) && (was?.action ?? null) === (cue?.action ?? null)) continue;
+      this.eng.core.put('employee', { ...e, alive: cue });
+    }
+  }
+
+  /** When a visit was last put off (from the log). */
+  private deferredAt(i: Intent): number {
+    for (let k = this.log.length - 1; k >= 0; k--) {
+      const l = this.log[k]!;
+      if (l.intentId === i.id && l.phase === 'deferred') return l.at;
+    }
+    return -Infinity;
+  }
+}

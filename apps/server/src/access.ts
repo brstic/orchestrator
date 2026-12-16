@@ -73,6 +73,8 @@ const RULES: Rule[] = [
   rule('GET', '/radio/now', 'read'),
   // The hi-fi plays for the whole office: everyone hears what is on; switching a station on or off is for those who work here.
   rule('GET', '/radio', 'read'),
+  // Alive v2's log and what it would do (docs/ALIVE-V2.md): an owner's look under the hood.
+  rule('GET', '/alive', 'admin'),
   // The arcade: everyone who is in may play what is on the shelf; bringing a game and taking one off is for those who work here.
   rule('GET', '/arcade/games', 'read'),
   rule('GET', '/arcade/games/:id/rom', 'read'),

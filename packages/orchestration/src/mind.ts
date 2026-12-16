@@ -1,4 +1,4 @@
-import type { Employee } from '@orchestrator/contracts';
+import { GESTURES as ALL_GESTURES, type BreakActivity, type Employee } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 
 /**
@@ -33,13 +33,31 @@ export const DOING_MS = 6 * 60_000;
 export const APPROACH_REST_MS = 10 * 60_000;
 
 export type Doing = NonNullable<Employee['doing']>;
-const GESTURES = new Set(['wave', 'dance', 'clap', 'thumbsUp', 'shrug', 'point', 'cheer', 'bow']);
+const GESTURES = new Set<string>(ALL_GESTURES);
+/** What it is told it does, for each gesture (`gesture` tool). */
+const DID: Record<string, string> = { thumbsUp: 'give a thumbs up', headShake: 'shake your head', facepalm: 'put your face in your hand', think: 'put your hand to your chin, thinking', checkWatch: 'look at your watch', nod: 'nod', laugh: 'laugh', stretch: 'stretch' };
+/** The words for each thing to do in the break room (`go`), and what it is told when it gets there. */
+// (In this order: "water the plant" is the plant, not the cooler.)
+const ACTIVITY_WORDS: Array<[BreakActivity, RegExp, string]> = [
+  ['darts', /dart|pikado/, 'You go to the dartboard in the break room and pick up the darts. Whoever comes to the other place at the line plays with you, turn about.'],
+  ['coffee', /coffee|kafa|kafu|espresso/, 'You go to the coffee machine in the break room and make yourself a coffee.'],
+  ['tv', /\btv\b|television|sofa|couch|televizor/, 'You sit down on the sofa in the break room, in front of the TV.'],
+  ['plant', /plant|biljk|cvet|flower/, 'You take the watering can and water the big plant in the break room.'],
+  ['water', /water|cooler|voda|vodu/, 'You go to the water cooler in the break room and get a cup of water.'],
+  ['fridge', /fridge|frižider|frizider|snack|\beat\b|food|lunch|ručak/, 'You go to the fridge in the break room and look for something.'],
+  ['phone', /phone|telefon|mobil/, 'You stand about in the break room with your phone for a bit.'],
+  ['sink', /sink|wash|dishes|sudoper|operi/, 'You wash a cup at the sink in the break room.'],
+];
+/** How many of its own free-time choices an employee is reminded of (so it does not do the same thing every time). */
+const REMEMBER_CHOICES = 3;
 
 export class Mind {
   private readonly eng: Engine;
   private freeAt = new Map<string, number>();
   private startedAt: number[] = [];
   private approachedAt = new Map<string, number>();
+  /** What each employee did with its free time lately (`go`, `gesture`), newest last: told back to it next time. */
+  private choices = new Map<string, Array<{ what: string; at: number }>>();
 
   constructor(eng: Engine) {
     this.eng = eng;
@@ -56,6 +74,10 @@ export class Mind {
   }
 
   /** Whether somebody who would see it is in the office: for a member's own employee, that member; else anyone. */
+  isWatched(e: Employee): boolean {
+    return this.watched(e);
+  }
+
   private watched(e: Employee): boolean {
     const member = this.memberOf(e);
     if (member) return this.eng.callOn.here(member);
@@ -87,6 +109,8 @@ export class Mind {
     for (const e of this.eng.core.employees.filter((x) => !!x.doing && now - Date.parse(x.doing.since) > DOING_MS)) this.eng.core.put('employee', { ...e, doing: null });
     for (const e of this.eng.core.employees.filter((x) => !x.archived)) {
       if (this.startedAt.length >= FREE_PER_HOUR) break;
+      // In the middle of a visit the office carries (Alive v2): not asked about anything else now.
+      if (e.alive) continue;
       const since = this.idleSince(e);
       if (since === null || now - since < FREE_AFTER_MS || now - (this.freeAt.get(e.id) ?? -Infinity) < FREE_EVERY_MS) continue;
       if (e.callingOn || this.eng.comms.pending(e.id) || this.eng.officeChat.chatting(now).includes(e.id) || this.eng.rent.isRented(e.id) || !this.watched(e)) continue;
@@ -113,12 +137,19 @@ export class Mind {
       });
     const last = this.eng.core.tasks.filter((t) => t.assigneeId === e.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     const hour = new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    // Who is in the break room now, and at what (as they chose it): something to join, or somebody to talk with.
+    const inBreak = this.eng.core.employees
+      .filter((x) => !x.archived && x.id !== e.id && x.doing?.kind === 'break' && now - Date.parse(x.doing.since) < DOING_MS && this.memberOf(x) === member)
+      .map((x) => (x.doing?.act ? `${x.name} (${x.doing.act})` : x.name));
+    const mine = (this.choices.get(e.id) ?? []).map((c) => `${c.what} (${Math.max(1, Math.round((now - c.at) / 60_000))} min ago)`);
     return [
       `You have no work right now: this is your free time in the office (it is ${hour}). You are a person who works here, not a program waiting for input — decide for yourself what you do with the next few minutes, as a real colleague would. Nothing is required of you.`,
       `In the office now: ${people.length ? people.map((p) => `${p.name}${p.owner ? ' (owner)' : ''}`).join(', ') : 'nobody you know'}.`,
       `Your colleagues: ${mates.length ? mates.join('; ') : 'none'}.`,
       last ? `What you worked on last: "${last.title.slice(0, 100)}".` : '',
-      'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room", a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture`; write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
+      inBreak.length ? `In the break room now: ${inBreak.join(', ')}.` : 'The break room is empty.',
+      mine.length ? `What you did with your last free time: ${mine.join('; ')}. People vary what they do — unless you really want the same again.` : '',
+      'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room" or something to do there ("coffee", "darts" — a game with whoever joins you, "tv", "water", "plant" — water the office plant, "fridge", "phone"), a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture` (a wave, a nod, a laugh, a stretch…); write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
       'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near. End with NO_REPLY to stay quiet.',
     ]
       .filter(Boolean)
@@ -150,14 +181,22 @@ export class Mind {
       this.eng.core.put('employee', { ...e, doing: { kind: 'desk', since } });
       return 'You go back to your desk.';
     }
-    if (/break|kitchen|coffee|lounge|sofa|tv/.test(w)) {
+    const activity = ACTIVITY_WORDS.find(([, re]) => re.test(w));
+    if (activity) {
+      this.eng.core.put('employee', { ...e, doing: { kind: 'break', act: activity[0], since } });
+      this.chose(e.id, `${activity[0] === 'tv' ? 'sat on the sofa' : activity[0] === 'darts' ? 'played darts' : `went for the ${activity[0]}`} in the break room`, now);
+      return `${activity[2]} What you end this turn with is said out loud there.`;
+    }
+    if (/break|kitchen|lounge|pauza|kuhinj/.test(w)) {
       this.eng.core.put('employee', { ...e, doing: { kind: 'break', since } });
+      this.chose(e.id, 'went to the break room', now);
       return 'You go to the break room. Whoever is there may talk with you; what you end this turn with is said out loud there.';
     }
     const mate = this.eng.comms.resolveTeammate(e, where);
     if (mate && mate.id !== e.id) {
       if (this.memberOf(mate) !== this.memberOf(e)) throw new Error(`${mate.name} works in another member's room: you can write to them (send_message), not walk over.`);
       this.eng.core.put('employee', { ...e, doing: { kind: 'visit', targetId: mate.id, targetName: mate.name, since } });
+      this.chose(e.id, `went over to ${mate.name}`, now);
       const free = this.isFree(mate);
       return free ? `You walk over to ${mate.name}'s desk. They are free: what you end this turn with is said to them, and they will answer.` : `You walk over to ${mate.name}'s desk; they are busy working, so keep it short — they will not answer now.`;
     }
@@ -166,6 +205,7 @@ export class Mind {
     if (person) {
       if (!this.eng.callOn.here(person.id)) throw new Error(`${person.name} is not in the office now. Write to them instead (message_person).`);
       this.eng.core.put('employee', { ...e, doing: { kind: 'person', targetId: person.id, targetName: person.name, since } });
+      this.chose(e.id, `walked up to ${person.name}`, now);
       return `You walk up to ${person.name}. What you end this turn with is said to them out loud; if they answer, you hear it.`;
     }
     throw new Error(`There is no place or person called "${where}" here. Try "break room", "desk", a colleague's name or a person's name (who_is_here).`);
@@ -175,6 +215,12 @@ export class Mind {
   gesture(e: Employee, name: string, now = Date.now()): string {
     if (!GESTURES.has(name)) throw new Error(`One of: ${[...GESTURES].join(', ')}.`);
     this.eng.core.put('employee', { ...e, gesture: { name, at: new Date(now).toISOString() } });
-    return `You ${name === 'thumbsUp' ? 'give a thumbs up' : name}.`;
+    return `You ${DID[name] ?? name}.`;
+  }
+
+  /** Remember what it chose to do with its free time (told back to it next time, so it varies). */
+  private chose(id: string, what: string, now: number): void {
+    const list = [...(this.choices.get(id) ?? []), { what, at: now }].filter((c) => now - c.at < 6 * 3600_000);
+    this.choices.set(id, list.slice(-REMEMBER_CHOICES));
   }
 }

@@ -113,6 +113,12 @@ await api('POST', '/tasks', { projectId: project.id, title: 'Password reset flow
 await api('POST', '/tasks', { projectId: project.id, title: 'Profile page', roleHint: 'frontend', description: 'Edit name and avatar.', released: false });
 await api('POST', '/employees/' + team.Ava.id + '/start', {});
 await api('POST', '/employees/' + team.Rev.id + '/start', {});
+// DEV ONLY: `--alive-v2` — Alive v2 on (docs/ALIVE-V2.md), and Ava given a short task in the same project as Noor's:
+// once both are done and free, one of them walks over to the other with the news.
+if (process.argv.includes('--alive-v2')) {
+  await api('PATCH', '/settings', { aliveV2: true });
+  await t('Sketch the architecture note', 'Ava', 'write arch.txt note; commit arch note; complete architecture note written');
+}
 
 // ── DEV ONLY: members connected from their own computers (see the header) ──
 const members: Array<{ name: string; url: string; hostId: string; socket: string; cfg: typeof cfg; home: string; agent: HostAgent | null }> = [];

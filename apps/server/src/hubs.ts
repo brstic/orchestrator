@@ -391,6 +391,15 @@ export class ClientHub {
     };
     // Employees coming over to people (call-on.ts): who is in the office, and the whip when they do not answer.
     engine.callOn.here = (personId) => this.isHere(personId);
+    // Alive v2: the window that says when a walker is there — one in use by somebody who sees that room (for a
+    // member's own room that member, else an owner; for the office's own employees anyone who works here). The same
+    // pick every time (the lowest id), so the lease does not hop between windows.
+    engine.alive.pickWindow = (room) => {
+      const now = Date.now();
+      const open = [...this.clients.values()].filter((c) => c.who.role !== 'visitor' && !c.dropped && c.ws.readyState === 1 && c.hereAt && now - c.hereAt < HERE_FOR_MS);
+      const sees = room ? open.filter((c) => c.who.id === room || c.who.kind === 'owner') : open;
+      return sees.map((c) => c.id).sort()[0] ?? null;
+    };
     engine.callOn.whip = (employeeId, personId) => {
       const e = engine.core.employees.get(employeeId);
       // At the window they are in the office with (the one used last).
@@ -710,6 +719,11 @@ export class ClientHub {
             if (who.role === 'visitor' || typeof msg.a !== 'string' || typeof msg.b !== 'string') break;
             const may = (e: string) => mayCall(this.engine, who, 'POST', `/employees/${encodeURIComponent(e)}/message`, {}).ok;
             if (may(msg.a) && may(msg.b)) this.engine.officeChat.breakChat(msg.a, msg.b);
+            break;
+          }
+          case 'alive.arrived': {
+            // Alive v2: the window holding a visit's lease says the walker is there (the director checks the rest).
+            if (typeof msg.intentId === 'string' && typeof msg.leaseId === 'string' && typeof msg.revision === 'number') this.engine.alive.arrived(id, msg.intentId, msg.revision, msg.leaseId);
             break;
           }
           case 'approach': {

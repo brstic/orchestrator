@@ -7,6 +7,8 @@
  * parsed JSON-RPC body into a JSON-RPC response.
  */
 
+import { GESTURES } from '@orchestrator/contracts';
+
 export interface McpToolSpec {
   name: string;
   description: string;
@@ -344,13 +346,13 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'go',
     description:
-      'Walk somewhere in the office, as a person does — on your free time, or to talk with someone: "break room", a colleague\'s name (to their desk; if they are free you talk), a person\'s name (to walk up to them; they must be in the office), or "desk" (back to your desk). What you end your turn with is then said out loud there.',
-    inputSchema: { type: 'object', properties: { where: str('"break room", "desk", or the name of a colleague or a person') }, required: ['where'] },
+      'Walk somewhere in the office, as a person does — on your free time, or to talk with someone: "break room", or something to do there ("coffee", "darts" — a game with whoever joins you, "tv" — the sofa, "water" — the cooler, "plant" — water the office plant, "fridge", "phone" — stand about with your phone, "sink"); a colleague\'s name (to their desk; if they are free you talk); a person\'s name (to walk up to them; they must be in the office); or "desk" (back to your desk). What you end your turn with is then said out loud there.',
+    inputSchema: { type: 'object', properties: { where: str('"break room", a thing to do there ("coffee", "darts", "tv", "water", "plant", "fridge", "phone", "sink"), "desk", or the name of a colleague or a person') }, required: ['where'] },
   },
   {
     name: 'gesture',
-    description: 'Make a gesture that everyone in the office sees on you: wave, dance, clap, thumbsUp, shrug, point, cheer, bow. As people do — to greet, to agree, to celebrate; not all the time.',
-    inputSchema: { type: 'object', properties: { name: { type: 'string', enum: ['wave', 'dance', 'clap', 'thumbsUp', 'shrug', 'point', 'cheer', 'bow'] } }, required: ['name'] },
+    description: 'Make a gesture that everyone in the office sees on you: wave, dance, clap, thumbsUp, shrug, point, cheer, bow, nod, headShake, laugh, facepalm, stretch, think (hand on the chin), checkWatch. As people do — to greet, to agree or disagree, to laugh at a joke, to celebrate; not all the time.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', enum: [...GESTURES] } }, required: ['name'] },
   },
   {
     name: 'message_client',

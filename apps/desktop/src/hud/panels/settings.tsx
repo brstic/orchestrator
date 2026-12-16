@@ -994,6 +994,10 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     An employee with nothing to do for a few minutes, while someone is in the office, decides itself what to do with its free time — the break room, a word with a colleague at their desk (who answers, if free), walking up to
                     you, a gesture — and reacts as it likes when you walk up to it. <b>Each is a turn of that employee's own Claude</b>: at most once in twenty minutes each, twelve an hour in the office. Off: they only move as the picture places them.
                   </Toggle>
+                  <Toggle checked={settings.aliveV2 === true} onChange={(aliveV2) => void save({ aliveV2 })} title="Alive v2 (in development): employees bring news over in person">
+                    When an employee finishes a task (or hands it to review) in a project a colleague works on, it walks over to that colleague's desk and says so — only once it is there, only while both are free. If either gets work on
+                    the way, it turns back and comes again later. No turn of anyone's Claude: the sentence is the office's own. Off: the office only notes what it would do.
+                  </Toggle>
                   <div className="set-group-head">
                     <Glyph name="bolt" size={15} />
                     <span className="set-group-title">What they work with</span>

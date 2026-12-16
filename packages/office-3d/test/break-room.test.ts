@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BREAK_TURN_MS, breakPlan, type BreakPlace } from '../src/break-room.ts';
+import { BREAK_TURN_MS, DARTS_ROUND, DART_FLIGHT, DART_RELEASE, DART_THROWS, PLANT_CYCLE, WATER_CYCLE, breakPlan, dartSpot, dartsAt, plantAt, waterAt, type BreakPlace } from '../src/break-room.ts';
 
 /** Who is at which place of the break room (`break-room.ts`): everybody somewhere of their own, talking only in twos, and on to something else in time. */
 const places: BreakPlace[] = [
@@ -48,4 +48,49 @@ test('two who really talk in the office chat stand at the places to talk, whatev
   }
   // One of them not on the break: the clock decides, as before.
   assert.deepEqual(breakPlan(['a', 'b', 'c'], places, 5, ['b', 'z']), breakPlan(['a', 'b', 'c'], places, 5));
+});
+
+test('whoever went to the break room for something of their own choosing gets a place for that first', () => {
+  const more: BreakPlace[] = [...places, { x: 7, z: 0, rot: 0, sit: false, act: 'darts' }, { x: 8, z: 0, rot: 0, sit: false, act: 'darts' }];
+  for (let now = 0; now < 10 * BREAK_TURN_MS; now += BREAK_TURN_MS / 3) {
+    const plan = breakPlan(['ana', 'bo', 'cy'], more, now, [], new Map([['ana', 'darts'], ['bo', 'darts'], ['cy', 'coffee']]));
+    assert.equal(more[plan.get('ana')!]!.act, 'darts');
+    assert.equal(more[plan.get('bo')!]!.act, 'darts');
+    assert.notEqual(plan.get('ana'), plan.get('bo'), 'the two at the line stand at its two places');
+    assert.equal(more[plan.get('cy')!]!.act, 'coffee');
+  }
+  // A third who wants darts too, with both places at the line taken, does something else rather than share a place.
+  const plan = breakPlan(['ana', 'bo', 'cy'], more, 0, [], new Map([['ana', 'darts'], ['bo', 'darts'], ['cy', 'darts']]));
+  assert.equal(new Set(plan.values()).size, 3);
+});
+
+test('darts: the two at the line take turns, three darts each; each dart is in the board only after it flies', () => {
+  for (const t of [0, 1, 3.3, 5.9, 6.1, 9, 11.9, 12.1, 100.4]) {
+    const a = dartsAt(t, 0);
+    const b = dartsAt(t, 1);
+    assert.notEqual(a.mine, b.mine, `${t}: exactly one of them throws`);
+  }
+  const at = (t: number) => dartsAt(t, 0);
+  assert.equal(at(0.1).landed, 0);
+  assert.equal(at(0.1).holding, true);
+  const firstOut = DART_THROWS[0] + DART_RELEASE;
+  assert.equal(at(firstOut + 0.01).landed, 0, 'thrown, still in the air');
+  assert.equal(at(firstOut + DART_FLIGHT + 0.01).landed, 1, 'in the board');
+  assert.equal(at(DARTS_ROUND / 2 - 0.01).landed, 3);
+  assert.equal(at(DARTS_ROUND / 2 - 0.01).holding, false, 'all three thrown');
+  assert.equal(at(DARTS_ROUND + 0.01).landed, 0, 'a new turn: pulled out again');
+  // Where they land: on the board's face, and not all in the same hole.
+  const spots = [0, 1, 2].map((i) => dartSpot(0, 7, i));
+  for (const [x, y] of spots) assert.ok(Math.hypot(x, y) <= 0.2);
+  assert.equal(new Set(spots.map((p) => p.join())).size, 3);
+});
+
+test('the water cooler and the plant: a cycle of things to do, the same for the same person at the same time', () => {
+  const phases = new Set<string>();
+  for (let t = 0; t < WATER_CYCLE; t += 0.25) phases.add(waterAt(t, 0).phase);
+  assert.deepEqual([...phases].sort(), ['drink', 'fill', 'hold']);
+  assert.deepEqual(waterAt(5, 1.3), waterAt(5, 1.3));
+  let poured = 0;
+  for (let t = 0; t < PLANT_CYCLE; t += 0.25) if (plantAt(t, 0).pouring) poured++;
+  assert.ok(poured > 8 && poured < (PLANT_CYCLE / 0.25) * 0.6, 'pours for a while, not all the time');
 });
