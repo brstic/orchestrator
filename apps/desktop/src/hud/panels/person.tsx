@@ -9,11 +9,12 @@ import { useEffect } from 'react';
 import { InBackground, act } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { State } from './kit.tsx';
+import { PermissionSwitches } from './permissions.tsx';
 
 /**
  * One person of the team, at the side (docs/UI-REDESIGN.md, flow E): how they are, what they are on, what waits for
  * you from them, where they work — and the three things one does with somebody: Message, Terminal, Locate. Opened
- * from a row of Team and by a click on them in the office; their whole record is a link away ("Full profile").
+ * from a row of Team and by a click on them in the office; their whole record is a button away ("Profile").
  * Locate is the one way this window moves the camera, and only when pressed.
  */
 function PersonPanel({ arg, onClose }: { arg: string | null; onClose: () => void }) {
@@ -142,19 +143,22 @@ function PersonPanel({ arg, onClose }: { arg: string | null; onClose: () => void
           )}
         </dl>
 
+        <PermissionSwitches employeeId={e.id} name={e.name} />
+
+        {/* Small buttons, as before — as plain words nobody could tell they were to be clicked (the owner, 2026-12-16). */}
         <div className="row row-wrap ps-links">
-          <button type="button" className="k-link" onClick={() => s.openPanel('employee', e.id)} data-person-action="profile">
-            Full profile
-          </button>
+          <Button small onClick={() => s.openPanel('employee', e.id)} data-person-action="profile">
+            Profile
+          </Button>
           {read && (s.docs[e.id]?.files.length ?? 0) > 0 && (
-            <button type="button" className="k-link" onClick={() => s.openPanel('docs', e.id)}>
+            <Button small onClick={() => s.openPanel('docs', e.id)}>
               Documents ({s.docs[e.id]!.files.length})
-            </button>
+            </Button>
           )}
           {!live && !offline && e.hostId && work && (
-            <button type="button" className="k-link" onClick={() => act(() => api('POST', `/employees/${e.id}/start`, {}), `${e.name}'s session is starting`)}>
+            <Button small onClick={() => act(() => api('POST', `/employees/${e.id}/start`, {}), `${e.name}'s session is starting`)}>
               Start session
-            </button>
+            </Button>
           )}
         </div>
       </div>

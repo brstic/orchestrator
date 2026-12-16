@@ -990,7 +990,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     // The release gate (docs/RELEASE-GATE.md): who may release now, and an owner letting one employee release by hand.
     // (Not in access.ts's rules: owners only.)
     api.get('/release', async () => ({ rules: engine.release.rules(), passes: engine.release.passes(), held: engine.release.recentHeld(10) }));
-    api.post('/employees/:id/release', async (req) => engine.release.grant(param(req, 'id'), Number(body(req).minutes) || 60, whoOf(req).name || 'The boss'));
+    api.post('/employees/:id/release', async (req) => engine.release.grant(param(req, 'id'), Number(body(req).minutes) || 60, whoOf(req).name || 'The boss', { always: body(req).always === true }));
     api.delete('/employees/:id/release', async (req) => {
       engine.release.close({ employeeId: param(req, 'id') }, whoOf(req).name || 'The boss');
       return { ok: true };
@@ -999,7 +999,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     api.delete('/employees/:id/always-allowed', async (req) => engine.comms.forgetAlwaysAllowed(param(req, 'id'), (req.query as Record<string, unknown>)?.pattern == null ? null : String((req.query as Record<string, unknown>).pattern), whoOf(req).id === 'owner' ? 'owner' : `member:${whoOf(req).name}`));
     // An owner lets an employee approve on the board in their place, for a few hours (`TaskManager.standIn`). Owners only.
     api.get('/employees/:id/stand-in', async (req) => ({ until: engine.tasks.standInUntil(param(req, 'id')) }));
-    api.post('/employees/:id/stand-in', async (req) => engine.tasks.standIn(param(req, 'id'), Number(body(req).hours) || 4, whoOf(req).name || 'The boss'));
+    api.post('/employees/:id/stand-in', async (req) => engine.tasks.standIn(param(req, 'id'), Number(body(req).hours) || 4, whoOf(req).name || 'The boss', { always: body(req).always === true }));
     api.delete('/employees/:id/stand-in', async (req) => {
       engine.tasks.endStandIn(param(req, 'id'), whoOf(req).name || 'The boss');
       return { ok: true };

@@ -679,7 +679,7 @@ function ReleaseGateSetting({ settings }: { settings: OwnerSettings }) {
       <Toggle checked={g.on} onChange={(on) => void save({ releaseGate: { ...g, on } } as SettingsPatch, on ? 'The release gate is on' : 'The release gate is off')} title="Nothing is released before I approve it (the release gate)">
         On: employees work and try things freely — their own branches, the development servers — but a push to a protected branch, merging a pull request, or a change on a production server is <b>refused until an owner approves the ticket</b>. They
         hand the work in with a release plan, you read it in review with what they did, and your approval opens the release for its author and the colleagues on the ticket for a few hours; they report it out when it is done. For a fix that cannot wait, an
-        employee's Talk has <i>Let release</i>. Holds from the next command of every running session (on a member's computer, once its app is new enough). A command is read for what it says: see the page on the release gate for what it does not see.
+        employee's window has the switch <i>May release</i>. Holds from the next command of every running session (on a member's computer, once its app is new enough). A command is read for what it says: see the page on the release gate for what it does not see.
       </Toggle>
       {g.on && (
         <>

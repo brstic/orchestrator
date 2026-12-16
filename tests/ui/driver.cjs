@@ -1409,7 +1409,7 @@ async function scenario() {
     await click(`window.__t.scope().querySelector('[data-team-employee] .k-title')`, 'Sarah\'s row');
     // Her row opens her at the side — Message, Terminal, Locate — and her whole record is a link from there.
     await waitFor(`window.__t.store().panel === 'person' && !!window.__t.scope().querySelector('[data-person] [data-person-action=locate]')`, 6000);
-    await click(`window.__t.scope().querySelector('[data-person-action=profile]')`, 'Full profile');
+    await click(`window.__t.scope().querySelector('[data-person-action=profile]')`, 'Profile');
     await waitFor(`window.__t.store().panel === 'employee' && window.__t.store().panelArg === window.__t.emp('Sarah').id && !!window.__t.scope().querySelector('[data-profile-overview]')`, 6000);
     // (The window grows into place when it opens: it is measured once it has stopped — the same height twice running.)
     let was = -1;

@@ -1,6 +1,6 @@
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import type { Message, OrchestratorEvent, SaidFile, SessionPulse } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, ROUTINE_LIMITS, isTalkEvent, isTalkMessage, releaseRulesOf, talkReply } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, ROUTINE_LIMITS, isTalkEvent, isTalkMessage, talkReply } from '@orchestrator/contracts';
 import { useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { Avatar, Badge, Button, Markdown, Window, clock } from '@orchestrator/ui';
 import { api, serverBase } from '../../lib/api.ts';
@@ -184,73 +184,6 @@ function dayLabel(iso: string): string {
 /** A line with its id on it (to go to it from a search), outlined when it is the one found. */
 function marked(id: string, found: boolean, el: ReactElement<{ className?: string }>) {
   return cloneElement(el as ReactElement<Record<string, unknown>>, { 'data-line-id': id, className: `${el.props.className ?? ''}${found ? ' talk-found-line' : ''}` });
-}
-
-/**
- * The release gate, by hand (docs/RELEASE-GATE.md): an owner lets this employee release for an hour — a fix that cannot
- * wait for a ticket — and sees, while it stands open, until when; a click closes it again. Owners only, gate on only.
- */
-function LetRelease({ employeeId, name }: { employeeId: string; name: string }) {
-  const s = useOffice();
-  const owner = s.me?.role === 'owner';
-  const on = releaseRulesOf(s.settings ?? {}).on;
-  const [until, setUntil] = useState<string | null>(null);
-  const load = useCallback(() => {
-    if (!owner || !on) return;
-    api<{ passes: Array<{ employeeId: string; until: string }> }>('GET', '/release').then(
-      (r) => setUntil(r.passes.filter((p) => p.employeeId === employeeId).map((p) => p.until).sort().at(-1) ?? null),
-      () => undefined,
-    );
-  }, [employeeId, owner, on]);
-  useEffect(() => {
-    load();
-    const t = window.setInterval(load, 30_000);
-    return () => window.clearInterval(t);
-  }, [load]);
-  if (!owner || !on) return null;
-  const time = until ? new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  return until ? (
-    <Button small variant="ghost" title={`${name} may push to the protected branches and change production until ${time}. Click to close it now.`} onClick={() => void act(() => api('DELETE', `/employees/${employeeId}/release`), `${name} may not release any more`).then(() => setUntil(null))} data-talk-release="open">
-      Release open · {time}
-    </Button>
-  ) : (
-    <Button small title={`Let ${name} push to the protected branches and change production for an hour, without an approved ticket — for a fix that cannot wait. Everything they release is on the record.`} onClick={() => void act(() => api<{ until: string }>('POST', `/employees/${employeeId}/release`, { minutes: 60 }), `${name} may release for an hour`).then((r) => r && setUntil(r.until))} data-talk-release="closed">
-      Let release
-    </Button>
-  );
-}
-
-/**
- * The owner lets this employee approve on the board in their place for four hours (the owner, 2026-11-30: "approve for
- * me whatever is needed on the board" was refused). Owners only; a click again takes it back.
- */
-function StandIn({ employeeId, name }: { employeeId: string; name: string }) {
-  const s = useOffice();
-  const owner = s.me?.role === 'owner';
-  const [until, setUntil] = useState<string | null>(null);
-  const load = useCallback(() => {
-    if (!owner) return;
-    api<{ until: string | null }>('GET', `/employees/${employeeId}/stand-in`).then(
-      (r) => setUntil(r.until),
-      () => undefined,
-    );
-  }, [employeeId, owner]);
-  useEffect(() => {
-    load();
-    const t = window.setInterval(load, 30_000);
-    return () => window.clearInterval(t);
-  }, [load]);
-  if (!owner) return null;
-  const time = until ? new Date(until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-  return until ? (
-    <Button small variant="ghost" title={`${name} approves on the board in your place until ${time}. Click to take it back now.`} onClick={() => void act(() => api('DELETE', `/employees/${employeeId}/stand-in`), `${name} no longer approves for you`).then(() => setUntil(null))} data-talk-stand-in="on">
-      Approves for you · {time}
-    </Button>
-  ) : (
-    <Button small title={`Let ${name} approve work on the board in your place for 4 hours — your verdicts, releases included; never on work they did. On the record as theirs, in your place.`} onClick={() => void act(() => api<{ until: string }>('POST', `/employees/${employeeId}/stand-in`, { hours: 4 }), `${name} approves for you for 4 hours`).then((r) => r && setUntil(r.until))} data-talk-stand-in="off">
-      Approve for me
-    </Button>
-  );
 }
 
 function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }) {
@@ -513,9 +446,11 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
               Documents ({docCount})
             </Button>
           )}
-          <LetRelease employeeId={e.id} name={e.name} />
-          <StandIn employeeId={e.id} name={e.name} />
-          {/* Searching what was said and sitting at their terminal: one small group. (Their profile is their name.) */}
+          {/* Their profile, where the owner's switches for them are too (approving in their place, releasing). */}
+          <Button small onClick={() => s.openPanel('employee', e.id)} title={`${e.name}'s profile`} data-talk-profile>
+            Profile
+          </Button>
+          {/* Searching what was said and sitting at their terminal: one small group. */}
           <span className="talk-head-tools">
             <button type="button" className="icon-btn" onClick={() => (finding ? closeFind() : (setFinding(true), window.setTimeout(() => findBox.current?.focus(), 0)))} title="Search the whole conversation (Ctrl/⌘ F)" data-talk-search-open aria-pressed={finding}>
               <Glyph name="search" size={16} />

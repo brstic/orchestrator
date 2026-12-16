@@ -69,7 +69,7 @@ With **Settings → Employees → "Nothing is released before I approve it (the 
   command on a click (`Release.recentHeld`, `held` in `GET /api/release`), to see whether it errs. That shows the
   first 300 characters; the audit record (`release.held`, owners only) keeps the whole command, up to 4,000 characters,
   secrets hidden — a refused read could not be judged from its beginning (2026-11-27).
-- **By hand:** in an employee's Talk, an owner has **Let release** (an hour, for a fix that cannot wait for a ticket);
+- **By hand:** in an employee's window (Team → the person, or Talk → Profile), an owner has the switch **May release**: on until an owner switches it off, and not closed by a release reported on it (the owner, 2026-12-16: "once I switch it on it stays on, not an hour"; until then it was *Let release* in Talk, for an hour);
   while it stands open the button reads *Release open · 14:20*, and a click closes it. On the record
   (`release.granted`, `release.closed`).
 

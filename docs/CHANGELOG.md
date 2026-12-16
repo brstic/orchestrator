@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- An employee's small window sits at the bottom right; its Profile, Documents and Start session are small buttons; Talk has a Profile button.
+- *Let release* and *Approve for me* left Talk: they are switches in the employee's window (Permissions, owners only), on until an owner switches them off — not an hour and four hours (`docs/RELEASE-GATE.md`, `docs/TASKS.md`).
 - Self-update: the app comes back after an update even when putting it in place fails (macOS and Windows); Windows unzips with .NET instead of the slow Expand-Archive and waits for the app's own helpers; the update log is kept (`docs/DOWNLOADS.md`).
 - Deploy: the builds of earlier deploys in `release-download/` are removed after a deploy — they had filled the Mac's disk (15 GB).
 - The side panel is a small window at the right again, as tall as what it holds, with the office around it — not a bar the height of the screen (`docs/UI-REDESIGN.md`).

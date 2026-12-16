@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
+import { ALWAYS } from '../src/release.ts';
 
 /**
  * The release gate (`release.ts`, docs/RELEASE-GATE.md; the owner, 2026-11-23: "review must be the gate — I see what
@@ -176,4 +177,26 @@ test('who the approved release plan names may release it too — the plan says w
   assert.equal(eng.release.decide(emp('Ops'), "ssh 64.0.2.10 'git pull'", 'production').allow, true, 'named in the plan');
   assert.equal(eng.release.decide(emp('Zed'), 'git push origin master', 'it pushes to master').allow, false, 'not named, not on the ticket');
   assert.match(toldTo('Ops').at(-1)!, /Webhook fix/);
+});
+
+test('switched on for good (the owner, 2026-12-16: "once I switch it on it stays on, not an hour"): releasing stays open through releases, until an owner switches it off', () => {
+  eng.core.updateSettings({ releaseGate: { on: true, hosts: [] } } as any);
+  const { until } = eng.release.grant(ids.Zed!, 0, 'An owner', { always: true });
+  assert.equal(until, ALWAYS);
+  const d = eng.release.decide(emp('Zed'), 'git push origin main', 'it pushes to main');
+  assert.equal(d.allow, true);
+  assert.match(d.reason, /until an owner switches it off/);
+  const t = eng.tasks.createTask({ projectId: shop, title: 'Hot fix', description: 'x', assigneeId: ids.Zed, released: false }, 'owner');
+  assert.match(eng.release.reported(emp('Zed'), t.key, 'Pushed main and pulled on production; checked the page.'), /recorded as released/);
+  assert.equal(eng.release.openUntil(ids.Zed!), ALWAYS, 'one release does not close a standing pass');
+  eng.release.close({ employeeId: ids.Zed! }, 'An owner');
+  assert.equal(eng.release.decide(emp('Zed'), 'git push origin main', 'it pushes to main').allow, false);
+});
+
+test('approving on the board in the boss place, switched on for good: stays until it is switched off', () => {
+  const { until } = eng.tasks.standIn(ids.Rita!, 0, 'An owner', { always: true });
+  assert.equal(until, ALWAYS);
+  assert.equal(eng.tasks.standInUntil(ids.Rita!), ALWAYS);
+  eng.tasks.endStandIn(ids.Rita!, 'An owner');
+  assert.equal(eng.tasks.standInUntil(ids.Rita!), null);
 });

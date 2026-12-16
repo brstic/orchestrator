@@ -376,7 +376,7 @@ function answeredIn(q: Question): string {
 function releaseNote(q: Question): string {
   return (
     (q.releaseOpened ? `\n(The office: the release gate is open for you until ${q.releaseOpened.slice(11, 16)} UTC — release what you asked about now, exactly that.)` : '') +
-    (q.standInUntil ? `\n(The office: you may approve on the board in the boss's place until ${q.standInUntil.slice(11, 16)} UTC — submit_review with "checked", as any verdict; never on work you did or helped with.)` : '')
+    (q.standInUntil ? `\n(The office: you may approve on the board in the boss's place ${q.standInUntil === '9999-12-31T23:59:59.000Z' ? 'until an owner switches it off' : `until ${q.standInUntil.slice(11, 16)} UTC`} — submit_review with "checked", as any verdict; never on work you did or helped with.)` : '')
   );
 }
 

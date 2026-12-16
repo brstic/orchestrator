@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { DeliveryState, Employee, Message, Project, ProjectPolicy, ReviewBy, Task, TaskKind, TaskPriority, TaskStatus, XpEntry } from '@orchestrator/contracts';
+import { ALWAYS, Release } from './release.ts';
 import { GATHER_SEC_MAX, REVIEW_BY, releaseRisks, REVIEW_SEND_BACKS, matchRole, newId, nowIso, redactSecrets, reviewByOf, reviewDefaultOf, reviewUsualOf, roleByKey, slugify, truncate, stripEnd, LEAD_ROLE, directsOthers } from '@orchestrator/contracts';
 import { applyXp, evaluateMilestones, xpForCompletedTask, xpForReview } from '@orchestrator/game-systems';
 import { EngineError, within } from './core.ts';
@@ -2225,15 +2226,18 @@ export class TaskManager {
    * question that offered it (`QuestionOption.standsIn`), or *Approve for me* in the employee's conversation. Its verdicts
    * are the boss's in all but name: also a release, as the boss's approval would. Never on work it did or helped with.
    */
-  standIn(employeeId: string, hours: number, by: string): { until: string } {
+  standIn(employeeId: string, hours: number, by: string, opts: { always?: boolean } = {}): { until: string } {
     const e = this.core.employees.require(employeeId);
     const h = Math.max(1, Math.min(24, Math.round(hours) || 4));
-    const until = new Date(Date.now() + h * 3600_000).toISOString();
+    // `always`: an owner's switch in the employee's window — on until switched off (the owner, 2026-12-16).
+    const until = opts.always ? ALWAYS : new Date(Date.now() + h * 3600_000).toISOString();
     const list = this.core.store.kvGet<Array<{ employeeId: string; until: string; by: string }>>(STAND_INS, []).filter((x) => x.until > nowIso() && x.employeeId !== e.id);
-    this.core.store.kvSet(STAND_INS, [...list, { employeeId: e.id, until, by }]);
-    this.core.audit(by, 'board.stand_in', e.id, { employee: e.name, hours: h });
-    this.core.event({ type: 'task.updated', source: 'owner', summary: `${by} lets ${e.name} approve on the board in their place until ${until.slice(11, 16)} UTC`, employeeId: e.id, data: { standIn: true, until } });
-    return { until };
+    // (A switched-on stand-in is not shortened by a few hours given meanwhile on a question or a word.)
+    const standing = this.standInUntil(e.id) === ALWAYS && !opts.always;
+    if (!standing) this.core.store.kvSet(STAND_INS, [...list, { employeeId: e.id, until, by }]);
+    this.core.audit(by, 'board.stand_in', e.id, { employee: e.name, ...(opts.always ? { always: true } : { hours: h }) });
+    this.core.event({ type: 'task.updated', source: 'owner', summary: opts.always ? `${by} lets ${e.name} approve on the board in their place until an owner switches it off` : `${by} lets ${e.name} approve on the board in their place until ${until.slice(11, 16)} UTC`, employeeId: e.id, data: { standIn: true, until } });
+    return { until: standing ? ALWAYS : until };
   }
 
   /**
@@ -2256,10 +2260,10 @@ export class TaskManager {
     const quoted = truncate((word.said ?? word.body).replace(/\s+/g, ' '), 200);
     const by = word.from.name.replace(/\s*\(an owner of this office\)$/, '');
     const { until } = this.standIn(employee.id, 4, by === 'the boss' ? 'The boss' : by);
-    this.core.event({ type: 'task.updated', source: 'owner', summary: `${employee.name} approves on the board in their place on ${by === 'the boss' ? "the boss's" : `${by}'s`} word until ${until.slice(11, 16)} UTC`, employeeId: employee.id, data: { standIn: true, until, word: quoted, messageId: word.id } });
+    this.core.event({ type: 'task.updated', source: 'owner', summary: `${employee.name} approves on the board in their place on ${by === 'the boss' ? "the boss's" : `${by}'s`} word ${Release.untilWords(until)}`, employeeId: employee.id, data: { standIn: true, until, word: quoted, messageId: word.id } });
     // A manager acting as the boss may do anything on their yes: its own releases too.
     const released = asBoss && this.eng.release.on() ? this.eng.release.grant(employee.id, 240, `${by === 'the boss' ? 'The boss' : by} (said: "${truncate(quoted, 80)}")`).until : null;
-    return `You may approve on the board in the boss's place until ${until.slice(11, 16)} UTC, on their word: "${quoted}". submit_review as for any verdict (with "checked"); never on work you did or helped with.${released ? ` The release gate is open for you until ${released.slice(11, 16)} UTC: release what the boss said yes to.` : ''}`;
+    return `You may approve on the board in the boss's place ${Release.untilWords(until)}, on their word: "${quoted}". submit_review as for any verdict (with "checked"); never on work you did or helped with.${released ? ` The release gate is open for you until ${released.slice(11, 16)} UTC: release what the boss said yes to.` : ''}`;
   }
 
   /** Until when this employee may approve in the boss's place (null: not now). */

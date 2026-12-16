@@ -12,6 +12,8 @@ import type { Engine } from './engine.ts';
  * Who may release now is kept in the office's key-value store (`release.passes`), so a restart keeps it.
  */
 const KV = 'release.passes';
+/** The "until" of a pass, or of approving in the boss's place, that an owner switched on for good: it holds until switched off. */
+export const ALWAYS = '9999-12-31T23:59:59.000Z';
 /** How long an approval keeps the gate open for those who release the work. */
 export const RELEASE_OPEN_MS = 3 * 3600_000;
 
@@ -46,6 +48,11 @@ export class Release {
     return r.on && !this.eng.rent.isRented(employee.id) ? r : null;
   }
 
+  /** Until when this pass holds, in words: a time, or "until an owner switches it off" for a standing one. */
+  static untilWords(until: string): string {
+    return until === ALWAYS ? 'until an owner switches it off' : `until ${until.slice(11, 16)} UTC`;
+  }
+
   passes(): ReleasePass[] {
     const now = new Date().toISOString();
     return this.core.store.kvGet<ReleasePass[]>(KV, []).filter((p) => p.until > now);
@@ -78,7 +85,7 @@ export class Release {
       const pass = this.passes().find((p) => p.employeeId === employee.id && p.until === until)!;
       const task = pass.taskId ? this.core.tasks.get(pass.taskId) : undefined;
       this.core.audit('office', 'release.allowed', employee.id, { employee: employee.name, why, what: truncate(what, 300), task: task?.key ?? null });
-      return { allow: true, reason: `Release gate: open for ${employee.name} until ${until.slice(11, 16)} UTC (${task ? `${task.key} was approved` : 'let through by an owner'}).` };
+      return { allow: true, reason: `Release gate: open for ${employee.name} ${Release.untilWords(until)} (${task ? `${task.key} was approved` : 'let through by an owner'}).` };
     }
     // (The record keeps the whole command, secrets hidden — owners only: whether the gate erred cannot be told from its
     // first 300 characters, which is all the feed line carries. 2026-11-27: a refused read could not be judged.)
@@ -161,14 +168,18 @@ export class Release {
     this.core.event({ type: 'release.opened', source: 'owner', summary: `${task.key} approved: ${holders.map((id) => this.core.employees.get(id)?.name ?? id).join(', ')} may release it until ${until.slice(11, 16)} UTC`, taskId: task.id, projectId: task.projectId, employeeId: authorId, data: { key: task.key, until, holders } });
   }
 
-  /** An owner lets one employee release, by hand, for a while (a fix that cannot wait for a ticket). */
-  grant(employeeId: string, minutes: number, by: string): { until: string } {
+  /**
+   * An owner lets one employee release, by hand, for a while (a fix that cannot wait for a ticket) — or, with `always`,
+   * until an owner switches it off (the owner, 2026-12-16: "once I switch it on it stays on, not an hour"; the switch in
+   * the employee's window). A standing pass is not closed by a release reported on it.
+   */
+  grant(employeeId: string, minutes: number, by: string, opts: { always?: boolean } = {}): { until: string } {
     const e = this.core.employees.require(employeeId);
     const m = Math.max(5, Math.min(24 * 60, Math.round(minutes) || 60));
-    const until = new Date(Date.now() + m * 60_000).toISOString();
-    this.save([...this.passes(), { employeeId: e.id, taskId: null, until, by, at: nowIso() }]);
-    this.core.audit(by, 'release.granted', e.id, { employee: e.name, minutes: m });
-    this.core.event({ type: 'release.opened', source: 'owner', summary: `${by} let ${e.name} release for ${m} minutes`, employeeId: e.id, data: { until, minutes: m } });
+    const until = opts.always ? ALWAYS : new Date(Date.now() + m * 60_000).toISOString();
+    this.save([...this.passes().filter((p) => !(opts.always && p.employeeId === e.id && !p.taskId)), { employeeId: e.id, taskId: null, until, by, at: nowIso() }]);
+    this.core.audit(by, 'release.granted', e.id, { employee: e.name, ...(opts.always ? { always: true } : { minutes: m }) });
+    this.core.event({ type: 'release.opened', source: 'owner', summary: opts.always ? `${by} let ${e.name} release until an owner switches it off` : `${by} let ${e.name} release for ${m} minutes`, employeeId: e.id, data: { until, ...(opts.always ? { always: true } : { minutes: m }) } });
     return { until };
   }
 
@@ -195,7 +206,7 @@ export class Release {
     this.core.put('task', task);
     this.eng.talk.add(task, { from: { kind: 'employee', id: employee.id, name: employee.name }, body: `Released.\n\n${words}`, kind: 'note', mentions: [] }, { store: true, quiet: true });
     this.close({ taskId: task.id }, `employee:${employee.name}`);
-    if (byHand) this.close({ employeeId: employee.id }, `employee:${employee.name}`);
+    if (byHand && byHand.until !== ALWAYS) this.close({ employeeId: employee.id }, `employee:${employee.name}`);
     this.core.event({ type: 'task.released', source: 'mcp', summary: `${employee.name} released ${task.key}`, taskId: task.id, projectId: task.projectId, employeeId: employee.id, data: { key: task.key, note: truncate(words, 600) } });
     return `${task.key} is recorded as released. The gate is closed again for it.`;
   }
