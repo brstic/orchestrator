@@ -969,6 +969,10 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       await engine.sessions.stop(param(req, 'id'), { reason: 'stopped by the owner' });
       return { ok: true };
     });
+    api.post('/employees/:id/interrupt', async (req) => {
+      await engine.sessions.interrupt(param(req, 'id'));
+      return { ok: true };
+    });
     api.post('/employees/:id/pause', async (req) => {
       await engine.sessions.pause(param(req, 'id'));
       return { ok: true };
@@ -1144,6 +1148,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     api.post('/sessions/:id/adopt', async (req) => engine.sessions.adopt(param(req, 'id')));
     api.post('/sessions/:id/bind', async (req) => engine.sessions.bind(param(req, 'id'), String(body(req).employeeId)));
+    // The conversation, as the Builder window shows it (docs/plans/BUILDERS.md, phase 3): from `from` (a byte offset), or its end.
+    api.get('/sessions/:id/chat', async (req) => {
+      const s = engine.core.sessions.require(param(req, 'id'));
+      const from = query(req).from;
+      return engine.core.agents.rpc(s.hostId, { method: 'transcript.read', params: { sessionId: s.id, from: from != null && from !== '' ? Number(from) : null } });
+    });
     api.get('/sessions/:id/history', async (req) => {
       const s = engine.core.sessions.require(param(req, 'id'));
       return engine.core.agents.rpc(s.hostId, { method: 'term.history', params: { sessionId: s.id, lines: Number(query(req).lines) || 2000 } });

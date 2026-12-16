@@ -51,7 +51,7 @@ import {
   planClaudeLaunch,
   type ClaudeLaunchPlan,
   readMarkdown,
-  readLastWords, readTranscriptUsage,
+  readLastWords, readTranscriptUsage, readChat,
   readProcessTable,
   toolShells,
   runVerify,
@@ -1430,6 +1430,11 @@ export class HostAgent {
       case 'verify.run':
         if (!this.cfg.allowVerify) throw new Error('verification commands are disabled on this host (allowVerify=false)');
         return runVerify({ cwd: this.assertAllowed(rpc.params.cwd), command: rpc.params.command, timeoutMs: rpc.params.timeoutMs });
+      case 'transcript.read': {
+        const t = this.requireTracked(rpc.params.sessionId);
+        if (!t.transcriptPath) return { entries: [], next: 0, size: 0, start: 0, none: true };
+        return await readChat(t.transcriptPath, typeof rpc.params.from === 'number' ? rpc.params.from : null);
+      }
       case 'usage.read': {
         const t = this.requireTracked(rpc.params.sessionId);
         return { usage: t.transcriptPath ? await readTranscriptUsage(t.transcriptPath) : null };

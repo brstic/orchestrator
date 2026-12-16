@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Builders, phase 3: an employee's **Conversation** tab — their Claude Code conversation as it reads in Claude Code, with a box to write in and Esc to interrupt.
 - Builders, phase 2: the Builder role (owners only), the Builders room (shut to everyone but owners), a three-screen desk, and helpers that walk to the room's free desks, work there, wave and walk off.
 - An employee's subagents are drawn as small helpers beside it, each labelled with what it was sent to do (Builders, phase 1).
 - Plan: Builders (`docs/plans/BUILDERS.md`) — develop the office from inside the office.

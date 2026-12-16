@@ -106,6 +106,8 @@ const RULES: Rule[] = [
   rule('POST', '/tasks/:id/attachments/:id/page', 'detail', path('task')),
   rule('GET', '/projects/:id/integration', 'detail', path('project')),
   rule('GET', '/sessions/:id/history', 'read', path('session')),
+  // (The whole conversation, thinking and tool output included: for whoever may work with that employee.)
+  rule('GET', '/sessions/:id/chat', 'work', path('session')),
   // ── a member's own computer ──
   rule('POST', '/me/host', 'work'),
   rule('GET', '/me/room', 'work'),
@@ -127,6 +129,7 @@ const RULES: Rule[] = [
   rule('POST', '/employees/:id/start', 'work', path('employee')),
   rule('POST', '/employees/:id/stop', 'work', path('employee')),
   rule('POST', '/employees/:id/pause', 'work', path('employee')),
+  rule('POST', '/employees/:id/interrupt', 'work', path('employee')),
   rule('POST', '/employees/:id/resume', 'work', path('employee')),
   rule('POST', '/employees/:id/message', 'work', path('employee')),
   // A goal (like Claude Code's /goal): whoever may give the employee work. Its command to check by runs on their

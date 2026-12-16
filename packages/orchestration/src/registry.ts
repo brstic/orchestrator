@@ -3003,6 +3003,16 @@ export class SessionRegistry {
     this.core.event({ type: 'terminal.interrupt', source: 'owner', summary: `Boss interrupted ${emp?.name ?? 'the session'} (${sent?.via === 'codex' ? 'through Codex' : sent?.via === 'sdk' ? 'through the Agent SDK' : 'Escape sent to the terminal'})`, sessionId: s.id, employeeId, hostId: s.hostId, data: { via: sent?.via ?? 'terminal' } });
   }
 
+  /** Stop the turn under way (Escape), as in Claude Code itself: the employee is not held, a new message goes on. */
+  async interrupt(employeeId: string, actor = 'owner'): Promise<void> {
+    const s = this.core.runningSessionOf(employeeId);
+    if (!s) throw new EngineError('no running session to interrupt');
+    const sent = await this.core.agents.rpc<{ via?: string }>(s.hostId, { method: 'session.interrupt', params: { sessionId: s.id } });
+    const emp = this.core.employees.get(employeeId);
+    this.core.audit(actor, 'session.interrupted', s.id, { employee: emp?.name, held: false });
+    this.core.event({ type: 'terminal.interrupt', source: 'owner', summary: `${emp?.name ?? 'The session'} was interrupted (${sent?.via === 'codex' ? 'through Codex' : sent?.via === 'sdk' ? 'through the Agent SDK' : 'Escape sent to the terminal'})`, sessionId: s.id, employeeId, hostId: s.hostId, data: { via: sent?.via ?? 'terminal' } });
+  }
+
   async resume(employeeId: string, actor = 'owner'): Promise<void> {
     const s = this.core.runningSessionOf(employeeId);
     if (!s) throw new EngineError('no running session to resume');

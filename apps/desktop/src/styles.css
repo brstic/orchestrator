@@ -4529,3 +4529,171 @@ button.ops-row:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The conversation tab — the Builder window: a Claude Code conversation as it reads in Claude Code (docs/plans/BUILDERS.md). */
+.conv {
+  display: flex;
+  flex-direction: column;
+  height: min(70vh, 640px);
+  background: #0f1218;
+  color: #d9dee8;
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 13px;
+}
+.conv-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.conv-empty {
+  color: #8a93a6;
+  font-style: italic;
+}
+.conv-user {
+  display: flex;
+  gap: 8px;
+  background: #1a2030;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.conv-caret {
+  color: #8a93a6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.conv-user-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conv-said {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.conv-md {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.conv-md p {
+  margin: 0 0 6px;
+}
+.conv-dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #e8edf6;
+}
+.conv-ok {
+  background: #3fb950;
+}
+.conv-err {
+  background: #f85149;
+}
+.conv-running {
+  background: #d29922;
+  animation: conv-pulse 1s ease-in-out infinite;
+}
+@keyframes conv-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.conv-tool summary,
+.conv-think summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.conv-tool summary::-webkit-details-marker,
+.conv-think summary::-webkit-details-marker {
+  display: none;
+}
+.conv-arg {
+  color: #9aa4b8;
+  overflow-wrap: anywhere;
+}
+.conv-first {
+  flex-basis: 100%;
+  padding-left: 18px;
+  color: #7d8799;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-think summary {
+  color: #7d8799;
+  font-style: italic;
+}
+.conv-tool pre,
+.conv-think pre {
+  margin: 6px 0 0 18px;
+  padding: 8px;
+  max-height: 260px;
+  overflow: auto;
+  background: #161b24;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11.5px;
+}
+.conv-out {
+  color: #b8c0cf;
+}
+.conv-tool-error .conv-out {
+  color: #ff9b94;
+}
+.conv-side {
+  margin-left: 22px;
+  padding-left: 8px;
+  border-left: 2px solid #4f8cff;
+}
+.conv-todos {
+  background: #151a24;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.conv-todo-completed {
+  color: #7d8799;
+  text-decoration: line-through;
+}
+.conv-todo-in_progress {
+  color: #e8edf6;
+  font-weight: 600;
+}
+.conv-box {
+  border-top: 1px solid #232a36;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #121620;
+}
+.conv-box textarea {
+  resize: vertical;
+  min-height: 40px;
+  background: #0b0e14;
+  color: #e8edf6;
+  border: 1px solid #2b3342;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
+.conv-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}

@@ -226,6 +226,8 @@ export type AgentRpc =
   /** What could check the work in this repository (`detectChecks`): read only, nothing run. */
   | { method: 'repo.checks'; params: { path: string } }
   | { method: 'usage.read'; params: { sessionId: ID } }
+  /** The conversation as the office shows it (`readChat`), from a byte offset (null: its end). */
+  | { method: 'transcript.read'; params: { sessionId: ID; from: number | null } }
   | { method: 'claude.headless'; params: { cwd: string; prompt: string; jsonSchema?: unknown; timeoutMs: number } };
 
 export type AgentRpcMethod = AgentRpc['method'];

@@ -12,6 +12,7 @@ import { act } from '../core.tsx';
 import { useAccess } from '../../lib/access.ts';
 import { mayKeep, scoped, whoseEmployee, whoseLabel } from '../../lib/mine.ts';
 import { byAttention, employeeState } from '../../lib/my-work.ts';
+import { ConversationTab } from './conversation.tsx';
 import { byProject, levelLine, styleWords, teamLine } from '../../lib/team.ts';
 import { byDay, oneLine } from '../../lib/inbox.ts';
 import { EmptyArt, More, PickMany, State } from './kit.tsx';
@@ -770,8 +771,8 @@ registerPanel('team', TeamPanel);
 
 // ─────────────────────────── Employee ───────────────────────────
 
-type TabId = 'overview' | 'profile' | 'appearance' | 'session' | 'routines' | 'telegram' | 'message' | 'history' | 'desk';
-const TAB_ARG: Record<string, TabId> = { overview: 'overview', settings: 'profile', profile: 'profile', appearance: 'appearance', session: 'session', routines: 'routines', telegram: 'telegram', message: 'message', history: 'history', desk: 'desk' };
+type TabId = 'overview' | 'conversation' | 'profile' | 'appearance' | 'session' | 'routines' | 'telegram' | 'message' | 'history' | 'desk';
+const TAB_ARG: Record<string, TabId> = { overview: 'overview', conversation: 'conversation', settings: 'profile', profile: 'profile', appearance: 'appearance', session: 'session', routines: 'routines', telegram: 'telegram', message: 'message', history: 'history', desk: 'desk' };
 
 interface Draft {
   name: string;
@@ -2258,9 +2259,11 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
   const tasks = useOffice((s) => s.tasks);
   const routineCount = useOffice((s) => (id ? Object.values(s.routines).filter((r) => r.employeeId === id).length : 0));
   const can = useAccess();
-  const [tab, setTab] = useState<TabId>(TAB_ARG[tabArg ?? ''] ?? 'overview');
+  // (A Builder's window opens on its conversation: that is where it is worked with — docs/plans/BUILDERS.md.)
+  const [tab, setTab] = useState<TabId>(TAB_ARG[tabArg ?? ''] ?? (e?.roleKey === 'builder' ? 'conversation' : 'overview'));
   useEffect(() => {
-    setTab(TAB_ARG[tabArg ?? ''] ?? 'overview');
+    setTab(TAB_ARG[tabArg ?? ''] ?? (e?.roleKey === 'builder' ? 'conversation' : 'overview'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, tabArg]);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -2333,6 +2336,8 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
         // Two groups: what they do and what was said (left), how they are set up (right) — docs/UI.md.
         tabs={[
           { id: 'overview', label: 'Overview', icon: <Glyph name="eye" size={14} /> },
+          // Their Claude Code conversation as it reads in Claude Code: for those who may work with them.
+          ...(can.work(e.hostId) && !st.showcase ? [{ id: 'conversation' as const, label: 'Conversation', icon: <Glyph name="terminal" size={14} /> }] : []),
           { id: 'message', label: 'Messages', icon: <Glyph name="chat" size={14} /> },
           { id: 'history', label: 'History', icon: <Glyph name="clock" size={14} /> },
           { id: 'session', label: 'Session', icon: <Glyph name="terminal" size={14} /> },
@@ -2355,6 +2360,7 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
           <AppearanceTab e={e} />
         </div>
         {tab === 'session' && <SessionTab e={e} />}
+        {tab === 'conversation' && <ConversationTab e={e} />}
         {tab === 'routines' && <RoutinesOf employeeId={e.id} name={e.name} canWork={can.work(e.hostId)} />}
         {tab === 'telegram' && <TelegramTab e={e} />}
         {tab === 'message' && <MessageTab e={e} />}
