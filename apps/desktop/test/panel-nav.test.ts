@@ -32,3 +32,11 @@ test('the way back is kept short', () => {
   assert.deepEqual(s.cur, e('question', 'q19'));
   assert.deepEqual(s.back.at(-1), e('question', 'q18'));
 });
+
+test('a form that has done its work is replaced: Back skips it', () => {
+  let s = navigate({ cur: null, back: [] }, { panel: 'tasks', arg: null }, 'root');
+  s = navigate(s, { panel: 'task', arg: 'new' }, 'push');
+  s = navigate(s, { panel: 'task', arg: 't-11' }, 'replace');
+  assert.deepEqual(s.cur, { panel: 'task', arg: 't-11' });
+  assert.deepEqual(s.back, [{ panel: 'tasks', arg: null }], 'Back goes to the list, not to the filled form');
+});

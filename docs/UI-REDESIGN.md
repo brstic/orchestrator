@@ -71,8 +71,8 @@ Measured on the starting commit (19e8453, the development office `scripts/dev-of
 | --- | --- | --- |
 | 0 | Inventory, starting screenshots, measured flows | Done (above; screenshots in `artifacts/ui-review/`, kept out of git) |
 | 1 | Tokens, the bar, the Inbox, a request's detail and Back | Done — see below |
-| 2 | New task, Message, attachments, List and Board, Verification | Next |
-| 3 | Empty office, Hire, Team, Overview, labels in 3D, terminal | — |
+| 2 | New task, Message, attachments, List and Board, Verification | Done — see below |
+| 3 | Empty office, Hire, Team, Overview, labels in 3D, terminal | Next |
 | 4 | Menu (done early, with the bar), search, settings by scope, collaboration, the game, old paths | — |
 | 5 | Both themes everywhere, every window, keyboard, Electron, performance | — |
 
@@ -85,6 +85,34 @@ Measured on the starting commit (19e8453, the development office `scripts/dev-of
 - **S14** (a member's machine dropped, `kill -USR1` on the development office): its employees turn **unknown**, not working, and stay unknown after it is back until the next real signal. Not yet right: one asleep before stays "sleeping" — phase 3 (Team's words).
 - Light theme looked at on the bar, Inbox, request, menu and the board.
 - Electron (`tests/ui`, the steps touched): every window opens, renders and closes; every camera from the menu; the Command center's rows; the Inbox from N; answering with an option; the new menu step; Company's number equals the Inbox's.
+
+## Phase 2 — giving work and checking it (2026-12-16)
+
+| Before | Now |
+| --- | --- |
+| New task: a 760 px modal, a title, a description, two fields side by side, who reviews it in plain view | **A side panel**: "What should be done?" (focused), Description, **Project**, **Assign to**, **Attach**; everything else under **More options** (who reviews it, who helps, acceptance criteria, kind, priority, role hint, depends on, start at once) — the fold names what was changed in it. Above **Create task** one line says where it goes: "In Billing · for Ana · checked, then reviewed by you". The project is the one asked for (a person's own, the board's filter), the only one, or the last one a task was made in on this computer (`lib/task-form.ts`) |
+| A double click could send twice (the button was disabled only after the first answer) | A guard set before the first `await`: one press, one task (checked in Chrome: three clicks, one `POST /tasks`) |
+| No answer (connection dropped) said only an error | "The connection dropped before the office answered. Looking whether it was created…" → the office's own record decides: "It was created: T-11 · Open" or "It was not created · Try again" (form kept) |
+| Files of a new task: uploaded one after another, a failed one only in a toast, the task released anyway | Each file's progress; **Upload failed · Retry** for one; the task is held until every file is there, then released |
+| After Create task, the form stayed under the task (Back would open the filled form) | The task **replaces** the form (`navigate(…, 'replace')`): Back goes to what was open before it |
+| Tasks: the board only, a long subtitle, its own New task | **List** first (a choice of Board is kept on this computer, `orch.tasksView`), **Board** as before. Filters **Project**, **Person**, **Status** (plus the search, Needs me, Review tasks), **Clear filters** while any is on; "No matching tasks" with Clear filters. Rows grouped by stage — Review, Blocked, In progress, Ready, Backlog, Done (30, then "Show all") —; a row: key and title, who, the project when several are shown, what it waits for, its checks, and its state only when it says more than the group ("Asks you", "Proposed"). New task is the bar's |
+| A task's checks: a line in the verdict while in review, and the whole record under the Work tab | **Verification** at the side of every task, folded, open by itself when a check failed: where each result comes from ("The office ran the project's check" with the command, "Reviewed by Ana", "Merged into main"), the result (Passed / Failed · exit 1 · 2 s · 3 min ago), **the reason** — the lines of the output that say what failed (`lib/verification.ts`) —, and **Show log** for the whole output. On a row the same word: Checking (the office's `task.verifying` is newer than its last result), Checks passed, Tests failed, Only parsed, Reported by Ana, Not checked — never Done for something that is not |
+| Talk: "Task · verified when done" | "Tracked as a task in Customer Platform · Emma does it · done only once it is checked" — the destination before it is sent |
+| A draft in Talk lived as long as the window | Kept per office, writer and recipient for the tab's life (`lib/draft.ts`): switching to somebody else starts from their own draft, never from this one |
+| A file in Talk that did not upload: "not sent" | **Upload failed · Retry** for that file alone |
+
+Found on the way and fixed: picking somebody in the assignee field inside a form's label opened the list again over what was under it (the click was also the label's). The suite's "A task has a conversation" step failed on it once More options sat under the field.
+
+### Phase 2, checked
+
+- **S03** (Chrome): three clicks on Create task → one `POST /tasks`, the task opened. A lost answer (the request reached the office, the page was told the connection failed) → "Looking whether it was created…" → "It was created: T-11".
+- **S06** (Chrome): Tasks → Status: In progress (6 rows, Clear filters shown) → Board (one column) → List → a row → its detail → Escape: the list again, the filter still In progress, the same 6 rows.
+- **S07** (Chrome and Electron): a project's check set to fail, a scripted employee reports the work done → the row says **Tests failed** while the task stays In progress; its Verification is open with "✖ invoice-retry.test.ts › retries once" and the assertion line; Show log holds the rest.
+- **S02, S15** (Chrome): a draft for Emma, then Sarah's talk: empty; back to Emma: the draft is there. Track as a task names the project, the person and the check.
+- Attachments (Chrome): a file whose upload failed says Upload failed; Retry sent it (ready).
+- Electron (`tests/ui`): every window opens, renders and closes; the task form's task is delivered and DONE; dragging on the Board; "A task has a conversation" end to end.
+- Unit tests: `task-form`, `verification`, `draft`, `panel-nav` (replace).
+- Not done: S03 with a really cut network (the lost answer was simulated in the page); attachments in Talk with a real large file.
 
 ## Where the evidence is
 

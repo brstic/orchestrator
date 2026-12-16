@@ -109,6 +109,20 @@ export function usePendingFiles(employeeId: string | null, onRefused: (why: stri
     }
   };
 
+  /** One file that did not get there, sent again on its own. */
+  const retry = (key: string) => {
+    const f = live.current.find((x) => x.key === key);
+    if (!f || !employeeId) return;
+    patch(key, { error: null, progress: 0 });
+    waiting.current.set(
+      key,
+      upload(employeeId, f.file, (progress) => patch(key, { progress })).then(
+        (said) => patch(key, { said, progress: 1 }),
+        (e) => patch(key, { error: (e as Error).message }),
+      ),
+    );
+  };
+
   const remove = (key: string) => {
     const f = live.current.find((x) => x.key === key);
     if (f?.preview) URL.revokeObjectURL(f.preview);
@@ -136,6 +150,7 @@ export function usePendingFiles(employeeId: string | null, onRefused: (why: stri
     files,
     add,
     remove,
+    retry,
     ready,
     clear,
     /** For the text box and the area around it. */
@@ -154,14 +169,19 @@ export function usePendingFiles(employeeId: string | null, onRefused: (why: stri
 }
 
 /** What waits to go with the message: a small picture or the file's name, how far it is, and a way to take it out. */
-export function PendingStrip({ files, onRemove }: { files: Pending[]; onRemove: (key: string) => void }) {
+export function PendingStrip({ files, onRemove, onRetry }: { files: Pending[]; onRemove: (key: string) => void; onRetry?: (key: string) => void }) {
   if (!files.length) return null;
   return (
     <div className="said-strip" aria-label="Files that go with this message">
       {files.map((f) => (
         <div key={f.key} className={`said-chip ${f.error ? 'said-chip-bad' : ''}`} title={f.error ?? `${f.file.name} · ${fileSize(f.file.size)}`} data-said-pending={f.said ? 'ready' : f.error ? 'failed' : 'sending'}>
           {f.preview ? <img src={f.preview} alt="" /> : <span className="said-ext">{f.file.name.split('.').pop()?.slice(0, 4) ?? 'file'}</span>}
-          <span className="said-name truncate">{f.error ? 'not sent' : f.progress < 1 && !f.said ? `${Math.round(f.progress * 100)}%` : f.file.name}</span>
+          <span className="said-name truncate">{f.error ? 'Upload failed' : f.progress < 1 && !f.said ? `${Math.round(f.progress * 100)}%` : f.file.name}</span>
+          {f.error && onRetry && (
+            <button type="button" className="said-retry" onClick={() => onRetry(f.key)} aria-label={`Retry ${f.file.name}`}>
+              Retry
+            </button>
+          )}
           <button type="button" className="said-x" onClick={() => onRemove(f.key)} aria-label={`Remove ${f.file.name}`}>
             ×
           </button>

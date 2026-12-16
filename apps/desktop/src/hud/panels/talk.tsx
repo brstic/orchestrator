@@ -3,7 +3,8 @@ import type { Message, OrchestratorEvent, SaidFile, SessionPulse } from '@orches
 import { ACTIVITY_LABEL, ROUTINE_LIMITS, isTalkEvent, isTalkMessage, releaseRulesOf, talkReply } from '@orchestrator/contracts';
 import { useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { Avatar, Badge, Button, Markdown, Window, clock } from '@orchestrator/ui';
-import { api } from '../../lib/api.ts';
+import { api, serverBase } from '../../lib/api.ts';
+import { draftKey, useDraft } from '../../lib/draft.ts';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { NO_TRAIL, stepInto, toneOf, took, withKeys } from '../../lib/live-line.ts';
 import { waitingForLines } from '../../lib/views.ts';
@@ -255,7 +256,8 @@ function StandIn({ employeeId, name }: { employeeId: string; name: string }) {
 function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }) {
   const s = useOffice();
   const e = arg ? s.employees[arg] : undefined;
-  const [text, setText] = useState('');
+  // What is being written stays with this person in this office, as this person — a draft never goes to somebody else.
+  const [text, setText] = useDraft(draftKey(serverBase, s.me?.id ?? s.me?.name ?? 'me', arg ?? ''));
   const [asTask, setAsTask] = useState(false);
   // Say it once, or have the office repeat it every so many minutes (a routine).
   const [repeat, setRepeat] = useState({ on: false, minutes: 5 });
@@ -672,13 +674,14 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
       >
         {/* One box, as in a chat: what goes with the message on top, the words, and under them the few things a message can be. */}
         <div className="talk-box" onMouseDown={(ev) => ev.target === ev.currentTarget && (ev.preventDefault(), input.current?.focus())}>
-          <PendingStrip files={pending.files} onRemove={pending.remove} />
+          <PendingStrip files={pending.files} onRemove={pending.remove} onRetry={pending.retry} />
           {(asTask || repeat.on) && (
             <div className="talk-modes">
               {asTask && !repeat.on && (
                 <span className="talk-mode" data-talk-mode="task" title="A task is tracked on the board and only counts as done after Orchestrator verifies it">
                   <TaskGlyph />
-                  Task{task ? ` after ${task.key}` : ''} · verified when done
+                  Tracked as a task in {s.projects[e.projectId ?? '']?.name ?? 'their project'}
+                  {task ? ` after ${task.key}` : ''} · {e.name} does it · done only once it is checked
                   <button type="button" className="talk-mode-x" aria-label="Send it as a message instead" onClick={() => setAsTask(false)}>
                     ×
                   </button>

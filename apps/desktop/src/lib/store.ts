@@ -277,7 +277,7 @@ export interface OfficeState {
    * Open a panel. From inside a panel the new one goes on top and Back returns (`push`, the default); the bar, the menu
    * and the window keys start over (`root`).
    */
-  openPanel: (panel: PanelId | null, arg?: string | null, how?: 'push' | 'root') => void;
+  openPanel: (panel: PanelId | null, arg?: string | null, how?: 'push' | 'root' | 'replace') => void;
   /** Back in the side panel: what was open before, or close it when nothing was. */
   backPanel: () => void;
   setCameraMode: (mode: CameraMode) => void;

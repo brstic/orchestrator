@@ -21,10 +21,15 @@ export const BACK_LIMIT = 8;
 
 const same = (a: PanelEntry | null, b: PanelEntry | null) => !!a && !!b && a.panel === b.panel && (a.arg ?? null) === (b.arg ?? null);
 
-export function navigate(s: PanelNav, to: PanelEntry | null, how: 'push' | 'root'): PanelNav {
+/**
+ * `push`: on top, Back returns. `root`: start over. `replace`: in the place of what is open — a form that has done its
+ * work (New task → the task made) is not somewhere Back should lead.
+ */
+export function navigate(s: PanelNav, to: PanelEntry | null, how: 'push' | 'root' | 'replace'): PanelNav {
   if (!to) return { cur: null, back: [] };
   const next = { panel: to.panel, arg: to.arg ?? null };
   if (how === 'root' || !s.cur) return { cur: next, back: [] };
+  if (how === 'replace') return { cur: next, back: s.back.filter((b) => !same(b, next)) };
   if (same(s.cur, next)) return s;
   // Going to one that is already on the way back is going back to it.
   const i = s.back.findIndex((b) => same(b, next));

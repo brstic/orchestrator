@@ -11,6 +11,7 @@ import { STATUS_META, TASK_STATUSES, activeEmployees, needOf, plural } from './t
 import { TicketView, type TicketTab } from './task-view.tsx';
 import { EmployeeChanges } from './task-work.tsx';
 import { scoped, taskIsMine } from '../../lib/mine.ts';
+import { checkWord } from '../../lib/verification.ts';
 import { ScopeSwitch, useScope } from '../mine.tsx';
 import './panels-work.css';
 import { AssigneeLabel, AssigneePicker } from './assignee-picker.tsx';
@@ -130,6 +131,105 @@ function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) =>
   );
 }
 
+type TasksView = 'list' | 'board';
+const VIEW_KEY = 'orch.tasksView';
+function readView(): TasksView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list';
+  } catch {
+    return 'list';
+  }
+}
+function writeView(v: TasksView): void {
+  try {
+    localStorage.setItem(VIEW_KEY, v);
+  } catch {
+    /* not kept in a private window */
+  }
+}
+
+/** The order of the list's groups: what waits for you first, what is finished last. */
+const LIST_ORDER: TaskStatus[] = ['REVIEW', 'BLOCKED', 'IN_PROGRESS', 'READY', 'BACKLOG', 'DONE'];
+const DONE_SHOWN = 30;
+
+/**
+ * Tasks as a list (docs/UI-REDESIGN.md, flow D): one row each — the title, who, how it stands, its checks, and its
+ * project when the list holds more than one. Grouped by stage; a click opens the task on top, Back returns here.
+ */
+function TaskList({ tasks, showProject, onClear }: { tasks: Task[]; showProject: boolean; onClear: (() => void) | null }) {
+  const s = useOffice();
+  const [allDone, setAllDone] = useState(false);
+  if (!tasks.length)
+    return (
+      <div className="tl-empty" data-tasks-empty>
+        <Empty title="No matching tasks">
+          {onClear ? (
+            <button type="button" className="k-link" onClick={onClear}>
+              Clear filters
+            </button>
+          ) : (
+            'Nothing here yet.'
+          )}
+        </Empty>
+      </div>
+    );
+  return (
+    <div className="tl" data-task-list>
+      {LIST_ORDER.map((st) => {
+        const group = tasks.filter((t) => t.status === st).sort(boardOrder);
+        if (!group.length) return null;
+        const shown = st === 'DONE' && !allDone ? group.slice(0, DONE_SHOWN) : group;
+        return (
+          <section key={st} className="tl-group" aria-label={STATUS_META[st].label}>
+            <h3 className="tl-head">
+              {STATUS_META[st].label} <span className="tl-n">{group.length}</span>
+            </h3>
+            <div className="k-group">
+              {shown.map((t) => (
+                <TaskRow key={t.id} task={t} showProject={showProject} />
+              ))}
+            </div>
+            {shown.length < group.length && (
+              <button type="button" className="k-link tl-more" onClick={() => setAllDone(true)}>
+                Show all {group.length}
+              </button>
+            )}
+          </section>
+        );
+      })}
+      {s.me?.role === 'visitor' && <p className="small faint">Visitors see the office's shared tasks.</p>}
+    </div>
+  );
+}
+
+function TaskRow({ task, showProject }: { task: Task; showProject: boolean }) {
+  const employees = useOffice((s) => s.employees);
+  const tasks = useOffice((s) => s.tasks);
+  const events = useOffice((s) => s.events);
+  const project = useOffice((s) => s.projects[task.projectId]);
+  const need = needOf(task, employees, tasks);
+  const assignee = task.assigneeId ? employees[task.assigneeId] : undefined;
+  const who = task.personId ? (task.personName ?? 'a person') : (assignee?.name ?? null);
+  const check = checkWord(task, events, assignee?.name ?? 'the employee');
+  return (
+    <button type="button" className="k-row k-row-click tl-row" onClick={() => useOffice.getState().openPanel('task', task.id)} data-task-row={task.key}>
+      <span className="k-main">
+        <span className="k-title tl-title">
+          <span className="k-key">{task.key}</span> {task.title}
+        </span>
+        <span className="k-sub">{[who ?? 'Unassigned', showProject ? project?.name : null, need.group === 'you' || need.group === 'waiting' ? need.line : null].filter(Boolean).join(' · ')}</span>
+      </span>
+      {check && (
+        <span className={`tl-check tl-${check.tone}`} title={check.source} data-task-check={check.word}>
+          {check.word}
+        </span>
+      )}
+      {/* The group already says the stage: a row says its state only when it is something more ("Asks you"). */}
+      {need.label !== STATUS_META[task.status].label && <span className={`tl-state ${need.group === 'you' ? 'tl-you' : ''}`}>{need.label}</span>}
+    </button>
+  );
+}
+
 function TasksPanel({ onClose }: PanelProps) {
   const s = useOffice();
   const [assignee, setAssignee] = useState('');
@@ -138,6 +238,10 @@ function TasksPanel({ onClose }: PanelProps) {
   const [onlyMine, setOnlyMine] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
+  const [status, setStatus] = useState<TaskStatus | ''>('');
+  // List or Board: List the first time; the choice made is kept on this computer.
+  const [view, setViewState] = useState<TasksView>(readView);
+  const setView = (v: TasksView) => (setViewState(v), writeView(v));
 
   const projects = Object.values(s.projects).sort((a, b) => a.name.localeCompare(b.name));
   const projectId = s.filter.projectId && s.projects[s.filter.projectId] ? s.filter.projectId : null;
@@ -159,15 +263,31 @@ function TasksPanel({ onClose }: PanelProps) {
           : assignee.startsWith('p:')
             ? t.personId === assignee.slice(2)
             : t.assigneeId === assignee.slice(2) || (t.helperIds ?? []).includes(assignee.slice(2)))) &&
+      (!status || t.status === status) &&
       (!needle || `${t.key} ${t.title} ${t.description} ${t.kind} ${t.branch ?? ''} ${s.employees[t.assigneeId ?? '']?.name ?? ''} ${t.personName ?? ''}`.toLowerCase().includes(needle)),
   );
+  const filtered = !!(projectId || assignee || status || search.trim() || onlyMine);
+  const clearFilters = () => {
+    s.setFilter({ projectId: null });
+    setAssignee('');
+    setStatus('');
+    setSearch('');
+    setOnlyMine(false);
+  };
 
   return (
-    <Window kit title="Tasks" subtitle="Cards move by themselves as work is done and checked. Click one to open it and talk on it; drag one to move it by hand." onClose={onClose} width="96vw" flush>
+    <Window kit title="Tasks" onClose={onClose} width="96vw" flush>
       <div className="pw-frame">
-        <div className="pw-toolbar">
+        <div className="pw-toolbar tl-bar">
+          <div className="tk-seg tl-view" role="radiogroup" aria-label="Show tasks as">
+            {(['list', 'board'] as const).map((v) => (
+              <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)} data-tasks-view={v}>
+                {v === 'list' ? 'List' : 'Board'}
+              </button>
+            ))}
+          </div>
           <ScopeSwitch what="tasks" />
-          <input type="search" aria-label="Search tasks" placeholder="Search tasks…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 190 }} />
+          <input type="search" aria-label="Search tasks" placeholder="Search tasks…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 180 }} />
           <Select aria-label="Project" value={projectId ?? ''} onChange={(e) => s.setFilter({ projectId: e.target.value || null })}>
             <option value="">All projects</option>
             {projects.map((p) => (
@@ -177,16 +297,29 @@ function TasksPanel({ onClose }: PanelProps) {
               </option>
             ))}
           </Select>
-          <div style={{ width: 200 }}>
-            <AssigneePicker value={assignee} onChange={setAssignee} employees={activeEmployees(s.employees)} none="Everyone" filter label="Whose tasks" />
+          <div style={{ width: 190 }}>
+            <AssigneePicker value={assignee} onChange={setAssignee} employees={activeEmployees(s.employees)} none="Everyone" filter label="Person" />
           </div>
-          {/* Two ways to narrow the board, as switches that say how many each one shows. */}
+          <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as TaskStatus | '')} data-tasks-status>
+            <option value="">Any status</option>
+            {TASK_STATUSES.map((st) => (
+              <option key={st} value={st}>
+                {STATUS_META[st].label}
+              </option>
+            ))}
+          </Select>
+          {/* Two ways to narrow it, as switches that say how many each one shows. */}
           <button type="button" className={`tk-toggle ${onlyMine ? 'tk-toggle-on' : ''} ${mine.size ? 'tk-needs-me' : ''}`} aria-pressed={onlyMine} onClick={() => setOnlyMine(!onlyMine)} title="Only the tasks that wait for you: to review, to answer, to unblock, to release" data-tasks-toggle="mine">
             <Glyph name="bell" size={14} /> Needs me <span className="tk-toggle-n">{mine.size}</span>
           </button>
           <button type="button" className={`tk-toggle ${showReviews ? 'tk-toggle-on' : ''}`} aria-pressed={showReviews} onClick={() => setShowReviews(!showReviews)} title="Review tasks are created by Orchestrator for a task under review" data-tasks-toggle="reviews">
             <Glyph name="eye" size={14} /> Review tasks <span className="tk-toggle-n">{reviewCount}</span>
           </button>
+          {filtered && (
+            <button type="button" className="k-link" onClick={clearFilters} data-tasks-clear>
+              Clear filters
+            </button>
+          )}
           <div className="grow" />
           {proposed.length > 0 && !visitor && (
             <Button
@@ -196,11 +329,7 @@ function TasksPanel({ onClose }: PanelProps) {
               <Glyph name="rocket" size={14} /> Release {plural(proposed.length, 'proposed task')}
             </Button>
           )}
-          {!visitor && (
-            <Button variant="primary" onClick={() => s.openPanel('task', 'new')} disabled={!projects.length} title={projects.length ? undefined : 'Create a project first'}>
-              <Glyph name="plus" size={14} /> New task
-            </Button>
-          )}
+          {/* (New task is the bar's main button, over every view: not repeated here.) */}
         </div>
         {projects.length === 0 ? (
           <Empty title="No projects yet">
@@ -209,9 +338,11 @@ function TasksPanel({ onClose }: PanelProps) {
               Create a project
             </button>
           </Empty>
+        ) : view === 'list' ? (
+          <TaskList tasks={shown} showProject={!projectId} onClear={filtered ? clearFilters : null} />
         ) : (
           <div className="board">
-            {TASK_STATUSES.map((status) => {
+            {TASK_STATUSES.filter((col) => !status || col === status).map((status) => {
               const tasks = shown.filter((t) => t.status === status).sort(boardOrder);
               const meta = STATUS_META[status];
               return (
@@ -295,9 +426,9 @@ function Ticket({ id, initialTab, onClose }: { id: string; initialTab: TicketTab
 function NewTicket({ employeeId, onClose }: { employeeId: string | null; onClose: () => void }) {
   const preset = useOffice((s) => (employeeId ? s.employees[employeeId] : undefined));
   return (
-    <Window kit title="New task" subtitle={preset ? `For ${preset.name} · ${preset.title}` : 'Given to an employee; reviewed when it is handed in'} onClose={onClose} width={760} flush>
+    <Window kit title="New task" subtitle={preset ? `For ${preset.name} · ${preset.title}` : undefined} onClose={onClose} width={420} flush>
       <div className="pw-frame tk-frame tk-frame-new">
-        <TicketNew employeeId={employeeId} onCreated={(t) => useOffice.getState().openPanel('task', t.id)} onCancel={onClose} />
+        <TicketNew employeeId={employeeId} onCreated={(t) => useOffice.getState().openPanel('task', t.id, 'replace')} onCancel={onClose} />
       </div>
     </Window>
   );

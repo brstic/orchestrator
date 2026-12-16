@@ -905,7 +905,7 @@ button.tk-person-chip:hover {
 }
 .tk-seg button.on {
   background: rgba(var(--accent-rgb), 0.22);
-  color: #fff;
+  color: var(--text);
   font-weight: 600;
 }
 

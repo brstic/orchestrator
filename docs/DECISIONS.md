@@ -11,6 +11,11 @@ The owner's redesign specification (`UI-REDESIGN.md`) asks for a calm workspace:
 - **News and "Your answers" are not in the queue** — they are not decisions — but stay in the same window a link away, so nothing the Inbox showed is lost.
 - **The theme is this computer's preference** (`ClientPrefs.theme`, 'system' by default), like the keys; the office's settings are not touched. The tokens are scoped to the office's page so the Rent portal and a website's chat keep their look.
 - **The old colours became tokens mechanically** (one script over the office's stylesheets) rather than window by window: the dark look is the same, and the light one works everywhere at once; what still looks wrong in light is fixed where it is seen.
+- **Who reviews a new task is under More options**, no longer in plain view: the specification keeps the form to what most tasks need. It is not hidden: the line above Create task says it ("checked, then reviewed by you"), and the fold names it when it was changed.
+- **One New task, in the bar.** The Tasks window's own button went (one main action per context); the bar's is there over every view.
+- **Tasks open as a list.** Most questions about tasks are "what waits for me, what failed" — a list grouped by stage answers it; the Board stays a click away and is remembered by whoever prefers it.
+- **A check is said in words from the office's record**, never inferred: "Checking" only while the office's own `task.verifying` is newer than its result; "Reported by X" for what an employee says it ran.
+- Rejected: a client-made title from the first line of a description (the specification allows it only where the contract has it; it does not); a progress bar for checks (the office has no progress to show).
 - Rejected: a left sidebar over the scene (the specification rules it out); a second bar at the bottom for chat and feed (the bottom is for the one thing in front of you).
 
 ## 2026-12-15 — The office is one place: work crosses members' own computers

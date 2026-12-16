@@ -7,7 +7,7 @@ ticket, split it and help each other; in comments employees tag the owner and ea
 
 A "ticket" is a `Task` (`packages/contracts/src/entities.ts`). The engine is `packages/orchestration/src/tasks.ts`
 (the life of a task) and `task-talk.ts` (`Engine.talk`: the conversation and what follows from it). The window is
-`apps/desktop/src/hud/panels/tasks.tsx` (the board) with `task-view.tsx` (one task), `task-new.tsx`, `task-work.tsx`, `task-shared.tsx`.
+`apps/desktop/src/hud/panels/tasks.tsx` (the Tasks window: a list first, the board one click away — `docs/UI-REDESIGN.md`, phase 2) with `task-view.tsx` (one task), `task-new.tsx`, `task-work.tsx`, `task-shared.tsx`.
 Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
 
 ## 1. Review

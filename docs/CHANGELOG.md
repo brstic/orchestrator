@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- **Workspace redesign, phase 2** (`docs/UI-REDESIGN.md`): New task is a side panel — "What should be done?", Project, Assign to, Attach, the rest under More options, a line saying where it goes, one task per press, and a lost answer looked up in the office's record. Tasks open as a **List** (Board kept, the choice remembered) with Project / Person / Status filters and Clear filters. Every task has a **Verification** section: where each check comes from, its result, why it failed, and Show log; rows say Checking / Tests failed / Checks passed / Not checked — never Done for unchecked work. Talk: Track as a task names where it goes; drafts stay with their recipient; a failed file has Retry.
+- Fix: picking somebody in a form's assignee field opened the list again over the form.
 - **The workspace redesign, phase 1** (`docs/UI-REDESIGN.md`): one bar at the top — the office's name opens the menu (six groups and a box that finds windows, commands, people, projects and tasks), Office · Tasks · Team, Inbox, New task (Hire employee in an empty office). Windows open in one side panel with Back (wide ones as a view of their own); the Inbox is the queue of decisions, a request shows machine, folder and the whole command, and turns to what was decided when somebody else decides it. Answers and messages say Queued, Sent, Confirmed. Light and dark, following the computer (menu: "Appearance"). At the bottom only the hint for what is in front of you; the chat pill and the feed are gone (Enter; Inbox → News). The camera is chosen in the menu or with C.
 
 ## 2026-12-15

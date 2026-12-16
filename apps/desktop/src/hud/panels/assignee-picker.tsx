@@ -196,7 +196,9 @@ export function AssigneePicker({
                     data-assignee-option={i.value}
                     onMouseEnter={() => setAt(n)}
                     onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => pick(i.value)}
+                    // (Inside a <label> — a form's Field — a click is also the label's: without this it presses the
+                    // button again and the list that was just closed opens once more over what is under it.)
+                    onClick={(e) => (e.preventDefault(), pick(i.value))}
                   >
                     {i.appearance ? <Avatar appearance={i.appearance} size={22} /> : i.group === 'person' ? <PersonMark name={i.label} size={22} /> : <span className="ap-none" />}
                     <span className="ap-text">

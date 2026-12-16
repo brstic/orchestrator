@@ -423,8 +423,8 @@ async function scenario() {
 
   await step('creating a task through the task form; it is delivered and completed', async () => {
     await js(`window.__t.store().openPanel('tasks')`);
-    await clickText('New task');
-    const titleBox = `window.__t.scope().querySelector('[data-ticket-new] input[aria-label="Title"]')`;
+    await click(`document.querySelector('[data-top=new-task]')`, 'New task in the bar');
+    const titleBox = `window.__t.scope().querySelector('[data-ticket-new] input[data-task-title]')`;
     await waitFor(`!!(${titleBox})`, 5000);
     await pickAssignee('Noor', `window.__t.emp('Noor').id`);
     await type(titleBox, ctx.taskTitle);
@@ -1695,6 +1695,7 @@ async function scenario() {
 
   await step('Task board: dragging a card to another column moves the task', async () => {
     await open('tasks');
+    await click(`window.__t.scope().querySelector('[data-tasks-view=board]')`, 'Board');
     const pick = await js(`(() => { const t = Object.values(window.__t.store().tasks).find((x) => (x.status === 'READY' || x.status === 'BACKLOG') && !x.assigneeId && x.kind !== 'review'); return t ? { id: t.id, key: t.key, from: t.status, to: t.status === 'READY' ? 'BACKLOG' : 'READY' } : null; })()`);
     if (!pick) throw new Error('no unassigned READY/BACKLOG task to drag');
     const card = `[...window.__t.scope().querySelectorAll('[draggable=true]')].find((c) => c.textContent.includes(${JSON.stringify(pick.key)} + ' ') || [...c.querySelectorAll('.mono')].some((m) => m.textContent.trim() === ${JSON.stringify(pick.key)}))`;
@@ -2001,11 +2002,12 @@ async function scenario() {
     if (!who) throw new Error('nobody is free for a ticket');
     await open('task', `'new'`);
     const title = 'Conversation ticket 4471';
-    await type(`window.__t.scope().querySelector('[data-ticket-new] input[aria-label="Title"]')`, title);
+    await type(`window.__t.scope().querySelector('[data-ticket-new] input[data-task-title]')`, title);
     await type(`window.__t.field('Description')`, 'Make the banner. @@fake: sleep 5000; mcp comment_on_task {"text":"Which colour should the banner be?","ask":true,"options":[{"label":"Blue","description":"As on the home page"},{"label":"Red"}],"files":["sketch.png"]}; write banner.txt blue; commit banner; complete the banner is made@@');
     await pickAssignee(who.name, JSON.stringify(who.id));
     await js(`window.__t.setSelect(window.__t.field('Project'), ${JSON.stringify(who.projectId)})`);
-    // Who reviews it is chosen in plain view: here, me alone.
+    // Who reviews it is under More options (said in the line above Create task): here, me alone.
+    await clickText('More options', 'summary');
     const choices = await js(`[...window.__t.scope().querySelectorAll('[role=radiogroup][aria-label="Review"] button')].map((b) => b.dataset.review + (b.getAttribute('aria-checked') === 'true' ? '*' : '')).join(',')`);
     if (choices !== 'both,boss,peer,none*') throw new Error(`the review choices of this office (set to "none") are ${choices}`);
     await click(`window.__t.scope().querySelector('[data-review="boss"]')`, 'reviewed by me');
@@ -2023,6 +2025,7 @@ async function scenario() {
     await waitFor(`(${pane}) && (${pane}).querySelector('[data-ticket-need]').dataset.ticketNeed === 'you' && !!(${pane}).querySelector('[data-comment="question"].tk-open') && (${pane}).querySelector('[data-compose]').dataset.compose === 'answer'`, 8000);
     // On the board its card says what it waits for; a click on the card is the way into the task.
     await open('tasks');
+    await click(`window.__t.scope().querySelector('[data-tasks-view=board]')`, 'Board');
     const card = `window.__t.scope().querySelector('[data-ticket-card="' + ${t}.key + '"]')`;
     await waitFor(`!!(${card}) && /Asks you/.test((${card}).querySelector('[data-card-need]')?.textContent || '') && /Which colour should the banner be/.test((${card}).textContent)`, 8000);
     await shot('board-asks');

@@ -10,6 +10,7 @@ import { act, ask } from '../core.tsx';
 import { FileLinks, Pictures, TaskFiles, isPicture, uploadFile } from './task-files.tsx';
 import { REVIEW_CHOICES, STATUS_META, TASK_STATUSES, activeEmployees, needOf, openQuestionOf, stamp, useAction } from './task-shared.tsx';
 import { Delivery, GitChanges, TaskEvidence, TaskHistory } from './task-work.tsx';
+import { checkWord, failureReason } from '../../lib/verification.ts';
 import { AssigneeLabel, AssigneePicker, patchOf, useAssignablePeople, valueOfTask } from './assignee-picker.tsx';
 import { Select } from '../select.tsx';
 import { Glyph } from '../glyph.tsx';
@@ -842,6 +843,86 @@ function Details({ task }: { task: Task }) {
   );
 }
 
+
+/**
+ * Verification (docs/UI-REDESIGN.md, flow D): every check on record, each with where it comes from and what came of
+ * it. A failed one is open with its reason — the lines of the output that say what failed —, the whole output behind
+ * "Show log". Nothing that is not on record: no steps, percentages or times the office does not have.
+ */
+function Verification({ task }: { task: Task }) {
+  const s = useOffice();
+  const events = useOffice((st) => st.events);
+  const author = s.employees[task.authorId ?? task.assigneeId ?? '']?.name ?? 'the employee';
+  const word = checkWord(task, events, author);
+  const v = task.evidence.verification;
+  const peer = task.evidence.peerReview;
+  const failed = v?.provenance === 'measured' && v.passed === false;
+  const [open, setOpen] = useState(failed);
+  useEffect(() => {
+    if (failed) setOpen(true);
+  }, [failed, v?.ts]);
+  if (!word && !peer && !task.evidence.merge) return null;
+  const reason = failed ? failureReason(v!.outputTail) : [];
+  return (
+    <details className="tv" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} data-verification={word?.word ?? 'none'}>
+      <summary>
+        <span className="tv-title">Verification</span>
+        {word && <span className={`tl-check tl-${word.tone}`}>{word.word}</span>}
+      </summary>
+      <div className="tv-body">
+        {word && (
+          <div className="tv-item" data-check-source="office">
+            {v?.provenance === 'measured' && v.command ? (
+              <>
+                <span className="tv-src">{v.kind === 'syntax' ? 'The office checked that the changed files parse' : "The office ran the project's check"}</span>
+                <code className="tv-cmd" title={v.command}>
+                  {v.command}
+                </code>
+              </>
+            ) : (
+              <span className="tv-src">{word.source}</span>
+            )}
+            {v?.provenance === 'measured' && (
+              <span className="tv-res">
+                {v.passed ? 'Passed' : v.exitCode != null ? `Failed · exit ${v.exitCode}` : 'Failed'}
+                {v.durationMs != null ? ` · ${Math.max(1, Math.round(v.durationMs / 1000))} s` : ''} · {timeAgo(v.ts)}
+              </span>
+            )}
+            {reason.length > 0 && (
+              <ul className="tv-reason" data-failure-reason>
+                {reason.map((l, i) => (
+                  <li key={i} className="mono">
+                    {l}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {v?.outputTail && (
+              <details className="tv-log">
+                <summary>Show log</summary>
+                <pre className="code">{v.outputTail}</pre>
+              </details>
+            )}
+            {task.evidence.reportedTests && v?.provenance !== 'measured' && <div className="small pre tv-said">{task.evidence.reportedTests}</div>}
+          </div>
+        )}
+        {peer && (
+          <div className="tv-item" data-check-source="peer">
+            <span className="tv-src">Reviewed by {s.employees[peer.reviewerId]?.name ?? 'a colleague'}</span>
+            <span className="tv-res">{peer.checked ? `Checked: ${peer.checked}` : 'Approved without saying what they ran'}</span>
+          </div>
+        )}
+        {task.evidence.merge && (
+          <div className="tv-item" data-check-source="merge">
+            <span className="tv-src">Merged into {task.evidence.merge.into}</span>
+            <span className="tv-res">{task.evidence.merge.ok ? `Merged · ${timeAgo(task.evidence.merge.ts)}` : `Not merged · ${task.evidence.merge.detail}`}</span>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
 // ───────────────────────────────── the task ─────────────────────────────────
 
 export function TicketView({ task, tab, onTab }: { task: Task; tab: TicketTab; onTab: (t: TicketTab) => void }) {
@@ -911,6 +992,7 @@ export function TicketView({ task, tab, onTab }: { task: Task; tab: TicketTab; o
           <More task={task} onEdit={() => (onTab('talk'), setEditing(true))} />
         </div>
         <div className="tk-line">{need.line}</div>
+        <Verification task={task} />
         {task.status === 'REVIEW' && task.kind !== 'review' && mayWork && <Verdict task={task} />}
         {task.status === 'DONE' && task.release?.approvedAt && <ReleaseState task={task} />}
         {!task.released && task.status === 'BACKLOG' && (

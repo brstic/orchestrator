@@ -278,7 +278,7 @@ export function PendingFiles({ files, onChange }: { files: File[]; onChange: (fi
       aria-label="Files for this task"
     >
       <div className="row" style={{ gap: 8 }}>
-        <span className="small grow muted">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} go to the employee with the task` : 'Pictures and documents for the employee: a screenshot of the problem, a mock-up, a specification. Drop them here or paste a screenshot.'}</span>
+        <span className="small grow muted">{files.length ? `${files.length} file${files.length === 1 ? '' : 's'} go to the employee with the task` : 'Attach pictures or documents — or drop or paste them here.'}</span>
         <input ref={input} type="file" multiple hidden onChange={(ev) => (add([...(ev.target.files ?? [])]), (ev.target.value = ''))} />
         <Button small onClick={() => input.current?.click()}>
           <Glyph name="clip" size={14} />
