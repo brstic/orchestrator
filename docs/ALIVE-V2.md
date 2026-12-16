@@ -14,8 +14,8 @@ any text (`GET /api/alive`), and changes nothing in the office.
 
 1. **A reason, from what really happened.** An employee's task was finished (DONE) or handed to review in the last 30
    minutes, in a project a colleague has also worked on this week: that is news for the colleague
-   (`AliveDirector.candidates`). The sentence is the office's own — *"Bo, "Checkout" is done."* — so a visit costs no
-   turn of anyone's Claude. The model chooses nothing in this version.
+   (`AliveDirector.candidates`). The office has its own sentence for it — *"Bo, "Checkout" is done."*; whether the
+   employee goes, and in what words, is its own model's choice on *Natural* and *Social* ("Who decides" below).
 2. **Who is free** is one check for everything (`alive/policy.ts`, `unavailable` / `visitRefused`): free time on,
    talking on breaks on, not let go, not rented, session up, not in a meeting, not working, no task going, not waiting
    on somebody, not on its way to a person, not already in a conversation, somebody in the office who would see it, and
@@ -72,19 +72,46 @@ to their work for 2.5–7 s before the next look. Never over the shoulder (beyon
 gives the same glance in every window. Somebody come over to them at the desk is turned to as far as the head goes
 (±1.15 rad, up to 150° round), and the visitor of a v2 visit now stands level with the chair rather than behind it.
 
-## What is not built yet (the plan's PR 5 and later)
+## Who decides, and how much (Settings → Employees, with v2 on)
 
-- **The model choosing** (`choose_alive_action`, a bounded tool), so the shared budget (24 autonomous turns an hour)
-  and the intensity setting (Calm / Natural / Social) are not needed yet: v2 makes no model turns at all.
-- **Personality** (sociability, expressiveness, focus, conciseness) and the pair history that fades in 14 days;
-  reasons other than news (questions, topics, pauses have points but no source yet).
-- **Head and body focus as its own layer** (the plan's `office-3d/attention.ts` and `character/reactions.ts`, PR 2):
-  v1's body already turns to whoever talks to it and reacts to words; v2 adds only the hold before setting off and the
-  turn back.
+*How much they do on their own* (`OwnerSettings.aliveIntensity`, `ALIVE_PACE` in `contracts/src/alive.ts`):
 
-Where this differs from the plan's files: the cue type is in `contracts/src/entities.ts` (no `contracts/src/alive.ts`
-yet); there is no `events.ts` — the director reads tasks directly; `director.ts` also holds the projection to
-`Employee.alive`.
+| | A new visit in the office at most every | Turns of the employees' own model an hour (the office's shared budget) |
+| --- | --- | --- |
+| **Calm** | 60 s | 0 — the office's own sentence, at once |
+| **Natural** (default) | 15 s | 24 |
+| **Social** | 10 s | 48 |
+
+Within the budget the office **asks the employee** — one short turn, a message in the office channel whose
+conversation is `alive:<visit>`: the reason, that the colleague is free now, the office's sentence as an example, a word
+on its style — and it answers with the one tool **`choose_alive_action {action: go | later | skip, line}`** (offered
+only while v2 is on): *go* — it walks over once its turn has ended and says **its own words** there (quotes taken off,
+at most 240 characters; else the office's sentence); *later* — put off like an interruption; *skip* — let go for good
+(not proposed again; a promise let go is cancelled). No answer in two minutes: put off, and when taken up again it goes
+with the office's sentence without asking again. What that turn ends with is **never said out loud**
+(`office-chat.ts` leaves `alive:` turns alone), and the office's own question is not counted as somebody the employee
+waits on. Past the budget, a visit goes in the office's words without asking.
+
+## Personality
+
+Every employee has a style — the plan's four values, `personalityOf(id, role)` in `contracts/src/alive.ts`, the same in
+the office and in every window: **sociability** (−3…+3 points on its reasons to go over), **expressiveness** (how
+often the small unthinking movements come: ×0.6…×1.4), **focus** (deep in work, how many passers-by get a glance:
+×0.5…×1.5 of a third), **conciseness** (on Natural and Social the question says "a person of few words" or "you may say
+a little more"). A role leans a little (a PM sociable, a reviewer terse and focused). No value is a feeling and nobody
+is told they are angry, sad or tired. **How well two know each other** counts their visits, each halving every 14 days
+(`familiarity`), up to +2 points: colleagues who talk come over to each other a little more readily.
+
+## What is not built yet
+
+- Reasons other than news and promises (a question, a topic, a pause have points but no source yet).
+- The plan's `character/reactions.ts` as its own layer: v1's body turns to whoever talks to it and reacts to words; v2
+  adds the glances, the hold before setting off and the turn back.
+- A personality an owner can see or set (it comes from who they are; not shown anywhere yet).
+
+Where this differs from the plan's files: the cue type is in `contracts/src/entities.ts`; style and pace in
+`contracts/src/alive.ts`; there is no `events.ts` — the director reads tasks directly; `director.ts` also holds the
+projection to `Employee.alive`.
 
 ## For developers
 
@@ -110,5 +137,8 @@ yet); there is no `events.ts` — the director reads tasks directly; `director.t
 | `alive-director.test.ts` — a promise through the tool: not offered while off, refused for unknown colleague / a task done already, the same promise twice is one; holds when the check passes in review; walks over, interrupted (the promise waits), taken up again, said *as promised* once, no plain news about it after | 1 pass (6 in the file) |
 | `office-3d/test/attention.test.ts` — glances: not behind them, a short look at a passer-by then a rest, someone talking holds the eyes, about a third of passers-by while working, the same in every order | 3 pass |
 | Dev office: colleagues at their desks while Noor walks past; the visitor level with the chair | seen (Electron captures) |
+| `alive-director.test.ts` — Natural: asked once (an `alive:` conversation), nothing to decide before, its own decision's turn does not cancel it, its own words said on arrival without the quotes, the turn's end never said out loud; Calm: straight off without asking. *later*, *skip* (never asked again), no answer in two minutes (put off) | 2 pass (8 in the file) |
+| `contracts/test/alive.test.ts` — personality the same for the same employee, in range, people differ, a role leans; familiarity halves in 14 days; the budget per intensity | 2 pass |
+| A real employee's model answering `choose_alive_action` | **not run** — it would spend an owner's usage; the tool path is tested through the MCP handler |
 | A visit resumed and finished in a real window after the minute | not seen in a window (in the director test only) |
 | Two windows at once, member rooms, a browser tab, the server office | not checked by hand; the cue is plain state every window gets, the lease picker excludes visitors |

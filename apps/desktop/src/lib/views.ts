@@ -114,6 +114,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       controlled: !!session && s.control[session.id]?.you === true,
       projectId: e.projectId ?? null,
       roleColor: roleByKey(e.roleKey)?.color ?? null,
+      roleKey: e.roleKey,
       workstation: e.level >= SPECIALIZED_DESK_LEVEL ? 'specialized' : 'standard',
       // Planning work, live, and not at the keyboard right now: they stand at the project board until they type again or the task ends.
       atBoard: live && task?.kind === 'planning' && AWAY_FROM_KEYBOARD.has(activity) && !meetingSeats.has(e.id),

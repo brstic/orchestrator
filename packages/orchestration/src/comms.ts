@@ -1558,8 +1558,13 @@ export class Comms {
    * `exceptRoutines`: runs of routines do not count (two routines of one employee that come due together are both
    * handed over, one after the other — neither holds the other back for good).
    */
-  pending(employeeId: string, exceptRoutines = false): boolean {
-    const counts = (d: Delivery) => !exceptRoutines || d.ref.kind !== 'message' || !this.core.messages.get(d.ref.id)?.routineId;
+  pending(employeeId: string, exceptRoutines = false, exceptAlive = false): boolean {
+    const counts = (d: Delivery) => {
+      if (d.ref.kind !== 'message') return true;
+      const m = exceptRoutines || exceptAlive ? this.core.messages.get(d.ref.id) : undefined;
+      // (Alive v2's own question — whether to go over to somebody — is not somebody it waits on.)
+      return !(exceptRoutines && m?.routineId) && !(exceptAlive && m?.channel === 'office' && m.chat?.startsWith('alive:'));
+    };
     if (this.queue.get(employeeId)?.some(counts)) return true;
     const flying = this.inflight.get(employeeId);
     return !!flying && counts(flying) && Date.now() - (flying.sentAt ?? 0) < this.core.timings.deliveryConfirmMs;

@@ -369,6 +369,19 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     },
   },
   {
+    name: 'choose_alive_action',
+    description:
+      'Answer the office when it asks whether you go over to a colleague with something to tell them: "go" (you walk to their desk and, once there, say `line` — your own words, one or two short sentences), "later" (not now), or "skip" (not worth it). Only when the office asked you; once.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['go', 'later', 'skip'] },
+        line: str('With "go": what you say when you are there — short, in your own words'),
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'message_client',
     description:
       'Write to a client who rents you, in your conversation with them on the Rent portal, when you are not answering a message of theirs: the boss asks you to tell or ask them something, or news comes that they wait for (the boss\'s answer, a colleague\'s result). It is there at once, marked new, without waiting for them to write first. When you are answering their message, just reply — that already goes to them. Only what is for the client: nothing of the office they should not see.',

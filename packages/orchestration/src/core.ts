@@ -459,6 +459,7 @@ export class Core {
       ...(patch.comeToYou === undefined ? {} : { comeToYou: patch.comeToYou !== false }),
       ...(patch.freeTime === undefined ? {} : { freeTime: patch.freeTime !== false }),
       ...(patch.aliveV2 === undefined ? {} : { aliveV2: patch.aliveV2 === true }),
+      ...(patch.aliveIntensity === undefined ? {} : { aliveIntensity: patch.aliveIntensity === 'calm' || patch.aliveIntensity === 'social' ? patch.aliveIntensity : 'natural' }),
       ...(patch.managersApprove === undefined ? {} : { managersApprove: patch.managersApprove !== false }),
       ...(patch.managersAsBoss === undefined ? {} : { managersAsBoss: patch.managersAsBoss === true }),
       // Only the kinds of risk there are, each once.

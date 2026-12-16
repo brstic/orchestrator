@@ -145,6 +145,8 @@ export interface FidgetState {
   waiting: boolean;
   /** Busy with something in the break room (coffee, darts…): the hands are not free. */
   busy: boolean;
+  /** Their style's expressiveness (0…1, `personalityOf`): absent, the middle. */
+  expressiveness?: number;
 }
 
 /** A new chance for a small unthinking gesture comes every this long, at a moment of each person's own. */
@@ -177,7 +179,8 @@ export function fidgetFor(id: string, now: number, s: FidgetState): { name: Emot
     chance = 0.16;
     from = s.sitting ? ['stretch', 'think', 'nod'] : ['checkWatch', 'stretch', 'think', 'nod'];
   }
-  return roll < chance ? { name: pick(from), turn } : null;
+  // (Their style, docs/ALIVE-V2.md "Personality": an expressive one does a little more, a reserved one less.)
+  return roll < chance * (0.6 + 0.8 * (s.expressiveness ?? 0.5)) ? { name: pick(from), turn } : null;
 }
 
 /** A word that goes with how someone reacts to what is said near them, beyond the gestures of the wheel: a laugh at a joke, a nod at agreement. */

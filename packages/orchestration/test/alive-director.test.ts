@@ -53,7 +53,7 @@ test('off (the default): it only notes what it would do — no cue, nothing said
 });
 
 test('one visit, one interruption: walks over, turns back when Bo gets work, comes again later, says it once — only when there', () => {
-  eng.core.updateSettings({ aliveV2: true });
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
   eng.alive.tick(T);
   const walk = cue('Ava')!;
   assert.equal(walk.action, 'walk');
@@ -103,7 +103,7 @@ test('one visit, one interruption: walks over, turns back when Bo gets work, com
 });
 
 test('no window to see it arrive: it does not set off; nobody in the office: nothing starts; switched off: it ends', () => {
-  eng.core.updateSettings({ aliveV2: true });
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
   eng.alive.pickWindow = () => null;
   eng.alive.tick(T);
   assert.equal(eng.alive.active()[0]!.phase, 'reserved');
@@ -114,14 +114,14 @@ test('no window to see it arrive: it does not set off; nobody in the office: not
   eng.alive.tick(T + RESERVE_MS + 2);
   assert.equal(eng.alive.active().length, 0);
   // Nobody in.
-  eng.core.updateSettings({ aliveV2: true });
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
   eng.callOn.here = () => false;
   eng.alive.tick(T + 10 * START_EVERY_MS);
   assert.equal(eng.alive.active().length, 0);
 });
 
 test('a busy colleague does not hide a free one: the visit goes to whoever is free to hear it', () => {
-  eng.core.updateSettings({ aliveV2: true });
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
   // Cy works on the same project too, but has a task going — and sorts before Bo.
   eng.core.put('employee', { ...eng.employees.create({ name: 'Cy', roleKey: 'qa', hostId: 'box', workingDir: '/tmp/cy' }), id: '0-cy' });
   id.Cy = '0-cy';
@@ -134,7 +134,7 @@ test('a busy colleague does not hide a free one: the visit goes to whoever is fr
 });
 
 test('a restart forgets nothing: what was said is not said again, and a visit under way is put off and taken up again', () => {
-  eng.core.updateSettings({ aliveV2: true });
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
   const store = eng.core.store;
   eng.alive.tick(T);
   const walk = cue('Ava')!;
@@ -182,7 +182,7 @@ test('a promise with a condition: kept by the office, said in person when it hol
   task('t5', 'Ava', 'IN_PROGRESS', T);
   assert.ok(!(await listed()).includes('promise_to_tell'), 'not offered while v2 is off');
   assert.equal((await tool('promise_to_tell', { colleague: 'Bo', task: 't5', when: 'check_passes' })).isError, true);
-  eng.core.updateSettings({ aliveV2: true });
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
   assert.ok((await listed()).includes('promise_to_tell'));
   const made = await tool('promise_to_tell', { colleague: 'bo', task: 'Checkout t5', when: 'check_passes' });
   assert.equal(made.isError, false, made.text);
@@ -213,4 +213,87 @@ test('a promise with a condition: kept by the office, said in person when it hol
   assert.equal(eng.alive.promises().length, 0, 'kept');
   for (let k = 1; k <= 4; k++) eng.alive.tick(T + 62_000 + DEFER_MS + k * START_EVERY_MS);
   assert.equal(said.length, 1, 'not again, and no plain news about it either');
+});
+
+test('natural: the employee\'s own model decides — asked once, its own words said on arrival, its turn never said out loud; within a budget', async () => {
+  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { ALIVE_PACE } = await import('@orchestrator/contracts');
+  const tool = async (who: string, args: Record<string, unknown>) => {
+    const employee = eng.core.employees.require(id[who]!);
+    const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'choose_alive_action', arguments: args } }, eng.mcp, { employee, session: { id: `s-${who}`, employeeId: employee.id, hostId: 'box' } as any });
+    return { text: String(res.body.result?.content?.[0]?.text ?? JSON.stringify(res.body)), isError: res.body.result?.isError === true };
+  };
+  eng.core.updateSettings({ aliveV2: true });
+  assert.equal(eng.alive.intensity, 'natural');
+  assert.equal((await tool('Ava', { action: 'go', line: 'Hi' })).isError, true, 'nothing to decide yet');
+  eng.alive.tick(T);
+  const asked = eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && m.channel === 'office');
+  assert.equal(asked.length, 1);
+  assert.match(asked[0]!.body, /choose_alive_action/);
+  assert.match(asked[0]!.body, /"Checkout t1" is done — Bo works on the same project/);
+  assert.match(asked[0]!.chat!, /^alive:/);
+  assert.equal(cue('Ava'), null, 'not on the way before deciding');
+  // Ava's turn: it decides (in a turn, so "busy" — that does not cancel its own decision).
+  session('Ava', 'thinking', true);
+  eng.alive.tick(T + 2000);
+  assert.equal(eng.alive.active()[0]!.phase, 'proposed');
+  assert.match((await tool('Ava', { action: 'go', line: '"Bo — checkout is in, have a look when you can."' })).text, /you go over to Bo/);
+  // Its turn ends with NO_REPLY or words: nothing of it is said out loud.
+  eng.core.bus.emit('event', { type: 'agent.turn_finished', employeeId: id.Ava, data: { turnParty: `office:${asked[0]!.chat}`, lastMessage: 'Going over now.' } } as any);
+  assert.deepEqual(said, []);
+  eng.alive.tick(T + 3000);
+  assert.equal(cue('Ava'), null, 'still in its turn: sets off when it ends');
+  session('Ava');
+  eng.alive.tick(T + 4000);
+  const w = cue('Ava')!;
+  assert.equal(w.action, 'walk');
+  eng.alive.arrived('w1', w.id, w.revision, w.leaseId!, T + 8000);
+  assert.deepEqual((said as SaidLine[]).map((l) => l.text), ['Bo — checkout is in, have a look when you can.'], 'its own words, without the quotes');
+  // The budget: past it, the office's own words, at once, without asking.
+  assert.equal(ALIVE_PACE.natural.turnsPerHour, 24);
+  eng.core.updateSettings({ aliveIntensity: 'calm' });
+  task('t6', 'Ava', 'DONE', T + 400_000);
+  eng.alive.tick(T + 400_000);
+  assert.equal(cue('Ava')!.action, 'walk', 'calm: no question, straight off');
+  assert.equal(eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && m.channel === 'office').length, 1);
+});
+
+test('natural: "later" puts it off, "skip" lets it go for good; no answer in time puts it off', async () => {
+  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const choose = async (args: Record<string, unknown>) => {
+    const employee = eng.core.employees.require(id.Ava!);
+    await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'choose_alive_action', arguments: args } }, eng.mcp, { employee, session: { id: 's-Ava', employeeId: employee.id, hostId: 'box' } as any });
+  };
+  eng.core.updateSettings({ aliveV2: true });
+  eng.alive.tick(T);
+  await choose({ action: 'later' });
+  assert.equal(eng.alive.active()[0]!.phase, 'deferred');
+  assert.equal(eng.alive.active()[0]!.reason, 'chose to wait');
+  // Taken up again later — in the office's words now, without asking again.
+  // (The tool's clock is the real one: a second's margin.)
+  eng.alive.tick(T + DEFER_MS + 1000);
+  assert.equal(cue('Ava')?.action, 'walk');
+  eng.alive.tick(T + DEFER_MS + 1001);
+  // A new reason: skipped — never proposed again.
+  const before = eng.core.messages.filter((m) => m.channel === 'office').length;
+  task('t7', 'Bo', 'DONE', T + 2 * 3600_000);
+  task('t1', 'Ava', 'DONE', T - 3 * 3600_000);
+  session('Ava');
+  eng.core.employees.all().forEach((e) => e.alive && eng.core.put('employee', { ...e, alive: null }));
+  eng.alive.tick(T + 2 * 3600_000 + 1);
+  const ask = eng.core.messages.filter((m) => m.channel === 'office').slice(before);
+  assert.equal(ask.length, 1);
+  assert.equal(ask[0]!.toEmployeeId, id.Bo);
+  const employee = eng.core.employees.require(id.Bo!);
+  await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'choose_alive_action', arguments: { action: 'skip' } } }, eng.mcp, { employee, session: { id: 's-Bo', employeeId: employee.id, hostId: 'box' } as any });
+  assert.equal(eng.alive.active().filter((i) => i.actorId === id.Bo).length, 0);
+  eng.alive.tick(T + 2 * 3600_000 + 60_000);
+  assert.equal(eng.core.messages.filter((m) => m.channel === 'office').slice(before).length, 1, 'not asked again about it');
+  // No answer within the time: put off.
+  task('t8', 'Bo', 'DONE', T + 3 * 3600_000);
+  eng.alive.tick(T + 3 * 3600_000);
+  const pending = eng.alive.active().find((i) => i.actorId === id.Bo)!;
+  assert.equal(pending.asked, true);
+  eng.alive.tick(T + 3 * 3600_000 + 121_000);
+  assert.equal(eng.alive.active().find((i) => i.actorId === id.Bo)!.reason, 'did not decide in time');
 });

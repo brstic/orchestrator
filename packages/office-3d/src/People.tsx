@@ -46,6 +46,7 @@ export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
 }
 import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
+import { personalityOf } from '@orchestrator/contracts';
 import { nextGlance, type Glance, type Seen } from './attention.ts';
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
@@ -232,6 +233,8 @@ const Person = memo(function Person({
   const mate = useRef<string | null>(null);
   /** At the desk with nobody come to them: a glance at someone talking near or walking past (attention.ts). */
   const glance = useRef<Glance>({ id: null, until: 0 });
+  /** Their style (the same as the office's: `personalityOf`). */
+  const style = useMemo(() => personalityOf(v.id, v.roleKey ?? ''), [v.id, v.roleKey]);
   const tookIn = useRef(0);
   const danced = useRef(-1);
   // Somebody near made a gesture: answered in kind, a moment later (standing, not at work).
@@ -500,6 +503,7 @@ const Person = memo(function Person({
         working: WORKING.has(v.activity),
         waiting: v.attention === 'question' || v.attention === 'approval' || !!v.waitingSince,
         busy: !!dest.act && dest.act !== 'tv',
+        expressiveness: style.expressiveness,
       });
       if (f && f.turn !== fidgetTurn.current && (!gesture || t - gesture.at > 8000) && (!dest.sit || SEATED_GESTURES.has(f.name))) {
         fidgetTurn.current = f.turn;
@@ -534,7 +538,7 @@ const Person = memo(function Person({
           if (id === v.id || Math.abs(q.x - r.x) > 4 || Math.abs(q.z - r.z) > 4) continue;
           seen.push({ id, x: q.x, z: q.z, speed: awayNow.speeds.get(id) ?? 0, speaking: awayNow.talking.has(id) });
         }
-        glance.current = nextGlance({ id: v.id, x: r.x, z: r.z, rot: r.rot, working: WORKING.has(v.activity) }, seen, glance.current, Date.now());
+        glance.current = nextGlance({ id: v.id, x: r.x, z: r.z, rot: r.rot, working: WORKING.has(v.activity), focus: style.focus }, seen, glance.current, Date.now());
       } else if (mate.current || !visited) glance.current = { id: null, until: 0 };
       const looking = mate.current ?? (visited ? glance.current.id : null);
       const q = looking ? positions.get(looking) : undefined;

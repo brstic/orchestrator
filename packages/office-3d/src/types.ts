@@ -35,6 +35,8 @@ export interface PersonView {
   projectId: string | null;
   /** Colour of the employee's role, for the accent on a specialized workstation. */
   roleColor: string | null;
+  /** The role's key (for their style: `personalityOf`, the same as the office's). */
+  roleKey?: string;
   /** What stands on their desk: a specialized workstation is earned with levels and changes nothing about what they can do. */
   workstation: 'standard' | 'specialized';
   /** Working on a planning task and currently thinking or reading rather than typing: they stand at the project board. */

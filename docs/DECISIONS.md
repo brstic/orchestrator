@@ -2,6 +2,19 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-16 — Alive v2: the model chooses through one bounded tool, within a shared budget
+
+The plan's PR 5: the office still finds the reason and checks who is free; the employee's own model only decides
+whether to go and words it, with one tool (`choose_alive_action`: go | later | skip) in a turn of its own whose end is
+never said out loud. Why: the reason and the timing stay exact and testable, the model adds what only it can (whether
+it is worth it, its own words), and a turn that goes wrong says nothing to anybody. The budget is the office's, per
+hour (24 on Natural, 48 on Social, none on Calm); past it the office's own sentence is used rather than nothing, so
+promises are kept either way. A decision's turn makes the employee busy: that does not cancel its own visit (only a lost
+right does before it sets off), and the office's question is not counted as somebody it waits on. Rejected: free text
+parsed from the turn's end (unbounded, and it would be said aloud), asking on every reason without a budget (cost).
+Personality is four values from the employee's id and role, the same in every window; no feelings (the owner's word of
+the same day).
+
 ## 2026-12-16 — A website's visitors are not strangers
 
 The employee on a website was told that a visitor is a stranger from the internet: requests, never orders; nothing of

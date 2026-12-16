@@ -996,8 +996,21 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                   </Toggle>
                   <Toggle checked={settings.aliveV2 === true} onChange={(aliveV2) => void save({ aliveV2 })} title="Alive v2 (in development): employees bring news over in person">
                     When an employee finishes a task (or hands it to review) in a project a colleague works on, it walks over to that colleague's desk and says so — only once it is there, only while both are free. If either gets work on
-                    the way, it turns back and comes again later. No turn of anyone's Claude: the sentence is the office's own. Off: the office only notes what it would do.
+                    the way, it turns back and comes again later. Off: the office only notes what it would do.
                   </Toggle>
+                  {settings.aliveV2 === true && (
+                    <div className="col" style={{ gap: 8 }} role="radiogroup" aria-label="How much they do on their own">
+                      <Choice name="aliveIntensity" value="calm" current={settings.aliveIntensity ?? 'natural'} onPick={(aliveIntensity) => void save({ aliveIntensity })} title="Calm">
+                        A visit a minute at most, in the office's own words — no turn of anyone's model.
+                      </Choice>
+                      <Choice name="aliveIntensity" value="natural" current={settings.aliveIntensity ?? 'natural'} onPick={(aliveIntensity) => void save({ aliveIntensity })} title="Natural">
+                        Each decides for themselves whether to go and says it in their own words — a short turn of their model, 24 an hour in the office at most.
+                      </Choice>
+                      <Choice name="aliveIntensity" value="social" current={settings.aliveIntensity ?? 'natural'} onPick={(aliveIntensity) => void save({ aliveIntensity })} title="Social">
+                        As Natural, more often: 48 turns an hour at most.
+                      </Choice>
+                    </div>
+                  )}
                   <div className="set-group-head">
                     <Glyph name="bolt" size={15} />
                     <span className="set-group-title">What they work with</span>

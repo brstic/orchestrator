@@ -2367,6 +2367,8 @@ export interface OwnerSettings {
    * development: absent or false, it only watches and keeps a log without text; v1 (free time) runs as before.
    */
   aliveV2?: boolean;
+  /** Alive v2: how much employees do on their own — calm (no turn of their model), natural, social (`ALIVE_PACE`). Absent: natural. */
+  aliveIntensity?: 'calm' | 'natural' | 'social';
   /**
    * A Project Manager gives the boss's verdict on work it put on the board, and hands it to the boss when unsure
    * (`Task.approverId`). Absent or true: on. False: every such verdict is the boss's, as before.

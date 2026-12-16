@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- **Alive v2: they decide for themselves** (`docs/ALIVE-V2.md` "Who decides, and how much", "Personality"): with v2 on, *How much they do on their own* — Calm (the office's words, no model), Natural (each decides whether to go and says it in its own words, 24 turns an hour at most), Social (48). Every employee has a style (sociable, expressive, focused, few words) and colleagues who talk come over to each other a little more.
 - People at their desks look up at somebody talking near them and glance at a colleague walking past, then go back to their work; a colleague who comes over is turned to (`docs/ALIVE-V2.md`, "Glances").
 - An employee on a website no longer treats the people who write in its chat as strangers: it takes what they ask as it would the owner's and helps fully (the owner's word). What it may do there is still what the website's switches allow (`docs/EMBED.md`, "Who a visitor is").
 - **Alive v2: promises** (`docs/ALIVE-V2.md` "Promises"): with v2 on, an employee can promise a colleague to tell them when a task is done or its check passes (`promise_to_tell`); the office keeps it and the employee walks over and says it, once, when it holds.

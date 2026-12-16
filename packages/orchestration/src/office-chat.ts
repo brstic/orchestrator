@@ -85,6 +85,8 @@ export class OfficeChat {
       if (e.type !== 'agent.turn_finished' || !e.employeeId) return;
       const party = e.data && typeof e.data.turnParty === 'string' ? e.data.turnParty : null;
       if (!party?.startsWith('office:')) return;
+      // Alive v2 asked the employee whether to go over to somebody (`choose_alive_action`): that turn is never said out loud.
+      if (party.startsWith('office:alive:')) return;
       this.answered(e.employeeId, party.slice('office:'.length), String(e.data?.lastMessage ?? ''));
     });
   }

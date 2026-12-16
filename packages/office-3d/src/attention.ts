@@ -55,7 +55,7 @@ export function lookAngle(sx: number, sz: number, rot: number, x: number, z: num
  * last (`prev`). Someone talking near holds the eyes while they talk; someone walking past gets a short look (a share
  * of them when working); after a look they stay with their work for a while.
  */
-export function nextGlance(self: { id: string; x: number; z: number; rot: number; working: boolean }, seen: Seen[], prev: Glance, now: number): Glance {
+export function nextGlance(self: { id: string; x: number; z: number; rot: number; working: boolean; focus?: number }, seen: Seen[], prev: Glance, now: number): Glance {
   const visible = (s: Seen) => s.id !== self.id && lookAngle(self.x, self.z, self.rot, s.x, s.z) !== null;
   const dist = (s: Seen) => Math.hypot(s.x - self.x, s.z - self.z);
   // Still looking at somebody, who is still there and still worth it: hold.
@@ -74,7 +74,8 @@ export function nextGlance(self: { id: string; x: number; z: number; rot: number
   if (walker) {
     const slot = Math.floor(now / 4000);
     const k = hash(`${self.id}:${walker.id}:${slot}`);
-    if (!self.working || k < WORKING_SHARE) return { id: walker.id, until: now + between(PASS_LOOK_MS, hash(`${walker.id}:${self.id}:${slot}`)) };
+    // (Their style: the more work holds them — `focus` — the fewer passers-by get a look.)
+    if (!self.working || k < WORKING_SHARE * (1.5 - (self.focus ?? 0.5))) return { id: walker.id, until: now + between(PASS_LOOK_MS, hash(`${walker.id}:${self.id}:${slot}`)) };
   }
   return { id: null, until: 0 };
 }

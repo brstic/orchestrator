@@ -34,6 +34,10 @@ export interface Intent {
   deferrals: number;
   /** Why it was deferred or cancelled last (for the log and the one line an owner may see). */
   reason?: string;
+  /** Proposed: the actor's own model is being asked whether to go (`choose_alive_action`). */
+  asked?: boolean;
+  /** The line is the actor's own words (it chose to go), not the office's sentence. */
+  ownWords?: boolean;
 }
 
 export type IntentEvent =
@@ -52,11 +56,17 @@ export type IntentEvent =
   | { kind: 'resume'; now: number }
   /** A right is gone (archived, another member's room, the switch off): it ends. */
   | { kind: 'revoked'; now: number; reason: string }
+  /** The actor's own model is asked whether to go; it answers go (with its own words), later, or skip. */
+  | { kind: 'ask'; now: number }
+  | { kind: 'chosen'; now: number; choice: 'go'; line: string }
+  | { kind: 'chosen'; now: number; choice: 'later' | 'skip' }
   /** Time passes: phases that ran out move on. */
   | { kind: 'tick'; now: number };
 
 /** How long each phase may last before it is given up on (ms). */
 export const RESERVE_MS = 20_000;
+/** How long the actor's model has to decide. */
+export const ASK_MS = 120_000;
 export const ARRIVE_MS = 30_000;
 export const SPEAK_MS = 15_000;
 /** A deferred visit is taken up again no sooner than this, and is kept at most this long. */
@@ -81,6 +91,8 @@ const to = (i: Intent, phase: Phase, now: number, extra: Partial<Intent> = {}): 
 
 function defer(i: Intent, now: number, reason: string): Intent {
   if (i.deferrals + 1 > MAX_DEFERRALS) return to(i, 'cancelled', now, { reason: `${reason} (given up after ${MAX_DEFERRALS} tries)` });
+  // Kept only so long from when it was meant: past that, putting it off ends it.
+  if (now > i.createdAt + KEEP_MS) return to(i, 'cancelled', now, { reason: `${reason} (kept too long)` });
   return to(i, 'deferred', now, { deferrals: i.deferrals + 1, resumeAfter: now + DEFER_MS, expiresAt: i.createdAt + KEEP_MS, reason });
 }
 
@@ -95,8 +107,15 @@ export function step(i: Intent, ev: IntentEvent): Intent {
       // Once said, it is said: an interruption while speaking ends it (never said a second time).
       if (i.phase === 'speaking') return to(i, 'done', now);
       return ACTIVE.has(i.phase) ? defer(i, now, ev.reason) : i;
+    case 'ask':
+      return i.phase === 'proposed' && !i.asked ? to(i, 'proposed', now, { asked: true, expiresAt: now + ASK_MS }) : i;
+    case 'chosen':
+      if (i.phase !== 'proposed' || !i.asked) return i;
+      if (ev.choice === 'skip') return to(i, 'cancelled', now, { asked: false, reason: 'chose not to' });
+      if (ev.choice === 'later') return defer({ ...i, asked: false }, now, 'chose to wait');
+      return ev.choice === 'go' ? to(i, 'proposed', now, { asked: false, line: ev.line, ownWords: true, expiresAt: now + RESERVE_MS }) : i;
     case 'reserve':
-      if (i.phase !== 'proposed') return i;
+      if (i.phase !== 'proposed' || i.asked) return i;
       return ev.ok ? to(i, 'reserved', now, { expiresAt: now + RESERVE_MS }) : defer(i, now, ev.reason ?? 'not free');
     case 'lease':
       return i.phase === 'reserved' ? to(i, 'walking', now, { expiresAt: now + ARRIVE_MS, leaseId: ev.leaseId, holder: ev.holder }) : i;
@@ -114,6 +133,7 @@ export function step(i: Intent, ev: IntentEvent): Intent {
       if (now <= i.expiresAt) return i;
       if (i.phase === 'deferred') return to(i, 'cancelled', now, { reason: 'kept too long' });
       if (i.phase === 'walking') return defer(i, now, 'no window saw them arrive');
+      if (i.phase === 'proposed' && i.asked) return defer({ ...i, asked: false }, now, 'did not decide in time');
       if (i.phase === 'proposed' || i.phase === 'reserved') return defer(i, now, 'did not set off in time');
       // Arrived or speaking and nothing more came: it is over (the line was said, or the moment passed).
       return to(i, i.phase === 'speaking' ? 'done' : 'cancelled', now, { reason: i.phase === 'speaking' ? undefined : 'the moment passed' });

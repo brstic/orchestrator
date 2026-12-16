@@ -1,4 +1,5 @@
-import type { AliveCue, Employee, Task } from '@orchestrator/contracts';
+import { ALIVE_PACE, familiarity, personalityOf, type AliveCue, type AliveIntensity, type Employee, type Task } from '@orchestrator/contracts';
+import { chatLineOf } from '../office-chat.ts';
 import type { Engine } from '../engine.ts';
 import { choose, pairKey, score, type Candidate } from './attention.ts';
 import { ACTIVE, isOver, propose, step, type Intent, type IntentEvent } from './intent.ts';
@@ -50,6 +51,8 @@ interface Kept {
   delivered: Array<[string, number]>;
   pairAt: Array<[string, number]>;
   commitments?: Commitment[];
+  pairVisits?: Array<[string, number[]]>;
+  asks?: number[];
 }
 /** What was said is remembered this long (a task's news is news for 30 minutes; a little more is kept). */
 export const REMEMBER_MS = 6 * 3600_000;
@@ -90,6 +93,8 @@ export class AliveDirector {
       for (const [k, at] of kept.delivered ?? []) this.delivered.set(k, at);
       for (const [k, at] of kept.pairAt ?? []) this.pairAt.set(k, at);
       for (const c of kept.commitments ?? []) this.commitments.set(c.id, c);
+      for (const [k, v] of kept.pairVisits ?? []) this.pairVisits.set(k, v);
+      this.asks = kept.asks ?? [];
       this.restored = this.intents.size > 0;
     }
     const t = setInterval(() => this.tick(), TICK_MS);
@@ -98,6 +103,26 @@ export class AliveDirector {
 
   get on(): boolean {
     return this.eng.core.settings.aliveV2 === true;
+  }
+
+  get intensity(): AliveIntensity {
+    const v = this.eng.core.settings.aliveIntensity;
+    return v === 'calm' || v === 'social' ? v : 'natural';
+  }
+
+  private get pace(): { startEveryMs: number; turnsPerHour: number } {
+    return ALIVE_PACE[this.intensity];
+  }
+
+  /** When the employees' own models were asked lately (the office's shared budget: `ALIVE_PACE.turnsPerHour`). */
+  private asks: number[] = [];
+  /** The visits each pair had (for how well they know each other: `familiarity`). */
+  private pairVisits = new Map<string, number[]>();
+
+  /** How much a reason of `actor`'s toward `target` is worth to them beyond the reason: their style and their history. */
+  private styleOf(actor: Employee, targetId: string, now: number): number {
+    const p = personalityOf(actor.id, actor.roleKey);
+    return (p.sociability - 0.5) * 6 + Math.min(2, familiarity(this.pairVisits.get(pairKey(actor.id, targetId)) ?? [], now));
   }
 
   /** The last thing noted about each pair that is noted only when it changes ("would visit", "refused: why"). */
@@ -122,6 +147,56 @@ export class AliveDirector {
       return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: a && b ? visitRefused(this.facts(a, now), this.facts(b, now)) : 'gone' };
     });
     return { on: this.on, active: this.active(), candidates: cands, commitments: [...this.commitments.values()], log: this.log.slice(-60) };
+  }
+
+  /**
+   * Ask the actor's own model whether to go (one bounded turn): what the reason is, who is free, its style — and the one
+   * tool to answer with. What the turn ends with is never said out loud (`office-chat.ts` leaves `alive:` turns alone).
+   */
+  private ask(i: Intent, a: Employee, b: Employee, kind: string, now: number): void {
+    this.asks.push(now);
+    this.move(i, { kind: 'ask', now });
+    const p = personalityOf(a.id, a.roleKey);
+    const task = this.eng.core.tasks.get(i.causeId.startsWith('c:') ? (this.commitmentOf(i)?.taskId ?? '') : i.causeId.split(':')[0]);
+    const why =
+      kind === 'promise'
+        ? `You promised ${b.name} to tell them when "${task?.title ?? 'a task'}" ${this.commitmentOf(i)?.condition === 'check_passed' ? 'passed its check' : 'was done'} — and it has.`
+        : `"${task?.title ?? 'A task of yours'}" ${task?.status === 'DONE' ? 'is done' : 'is ready for review'} — ${b.name} works on the same project.`;
+    const style = p.conciseness > 0.65 ? ' (you are a person of few words)' : p.conciseness < 0.35 ? ' (you may say a little more, as you like to)' : '';
+    const body = [
+      `Something you could tell a colleague in person: ${why} ${b.name} is at their desk and free now.`,
+      `Decide as you would yourself, with choose_alive_action: "go" — you walk over to them and, once you are there, say "line": your own words, one or two short sentences${style}, for example: ${i.line} — or "later" (not now; you may be reminded), or "skip" (not worth it).`,
+      'That is all this turn is for: call the tool once, then end with NO_REPLY. Nothing you end this turn with is said to anyone.',
+    ].join('\n');
+    this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: a.id, channel: 'office', chat: `alive:${i.id}`, body });
+  }
+
+  /** `choose_alive_action`: the actor's model decided. Returns what to tell it; throws when there is nothing to decide. */
+  choose(employee: Employee, action: string, line: string, now = Date.now()): string {
+    const i = this.active().find((x) => x.actorId === employee.id && x.phase === 'proposed' && x.asked);
+    if (!this.on || !i) throw new Error('There is nothing to decide now: the office asks you when there is.');
+    const b = this.eng.core.employees.get(i.targetId);
+    const name = b?.name ?? 'them';
+    if (action === 'skip' || action === 'later') {
+      this.move(i, { kind: 'chosen', now, choice: action });
+      const promise = this.commitmentOf(i);
+      if (action === 'skip') {
+        // Not worth it: not brought up again (a promise they let go of is over).
+        this.delivered.set(`${i.causeId}|${i.targetId}`, now);
+        if (promise) this.commitments.set(promise.id, { ...promise, status: 'cancelled' });
+      }
+      this.dirty = true;
+      this.project(now);
+      this.save(now);
+      return action === 'skip' ? 'All right — you leave it. End this turn with NO_REPLY.' : `All right — later. End this turn with NO_REPLY.`;
+    }
+    if (action !== 'go') throw new Error('action is "go", "later" or "skip".');
+    const own = chatLineOf(String(line ?? '').replace(/^["“]|["”]$/g, '').trim());
+    const said = own && own.length <= 240 ? own : i.line;
+    this.move(i, { kind: 'chosen', now, choice: 'go', line: said });
+    this.dirty = true;
+    this.save(now);
+    return `Then you go over to ${name} now; once you are there you say it. End this turn with NO_REPLY.`;
   }
 
   private commitmentOf(i: Intent): Commitment | undefined {
@@ -183,7 +258,7 @@ export class AliveDirector {
       // (Not free for any other reason than a task or a wait — those have their own words.)
       busy: !!s && !this.eng.mind.isFree(e) && !this.eng.tasks.currentTask(e.id) && !s.waitingOn,
       task: !!this.eng.tasks.currentTask(e.id),
-      waiting: !!s?.waitingOn || !!this.eng.comms.pending(e.id),
+      waiting: !!s?.waitingOn || !!this.eng.comms.pending(e.id, false, true),
       chatting: this.eng.officeChat.chatting(now).includes(e.id),
       meeting: s?.activity === 'meeting',
       callingOn: !!e.callingOn,
@@ -218,6 +293,7 @@ export class AliveDirector {
         line: promiseLine(target.name, task.title, c.outcome ?? 'done'),
         waitedMs: now - (this.chanceAt.get(actor.id) ?? now - 30 * 60_000),
         pairRecent: false,
+        style: this.styleOf(actor, target.id, now),
       });
     }
     const recent = tasks.filter((t) => (t.status === 'DONE' || t.status === 'REVIEW') && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
@@ -239,6 +315,7 @@ export class AliveDirector {
           line: t.status === 'DONE' ? `${first}, "${t.title.slice(0, 80)}" is done.` : `${first}, "${t.title.slice(0, 80)}" is ready for review.`,
           waitedMs: now - (this.chanceAt.get(actor.id) ?? now - 30 * 60_000),
           pairRecent: now - (this.pairAt.get(pairKey(actor.id, id)) ?? -Infinity) < PAIR_REST_MS,
+          style: this.styleOf(actor, id, now),
         });
       }
     }
@@ -294,7 +371,7 @@ export class AliveDirector {
     for (const [k, at] of this.delivered) if (now - at > REMEMBER_MS) this.delivered.delete(k);
     for (const [k, at] of this.pairAt) if (now - at > PAIR_REST_MS) this.pairAt.delete(k);
     for (const [id, c] of this.commitments) if (!isLive(c) && now - (c.readyAt ?? c.createdAt) > REMEMBER_MS) this.commitments.delete(id);
-    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()] };
+    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()], pairVisits: [...this.pairVisits], asks: this.asks.filter((t) => now - t < 3600_000) };
     this.eng.core.store.kvSet(KEPT_KEY, kept);
   }
 
@@ -320,7 +397,7 @@ export class AliveDirector {
       return;
     }
     for (const i of [...this.intents.values()]) if (!isOver(i)) this.advance(i, now);
-    if (now - this.lastStart >= START_EVERY_MS) this.start(now);
+    if (now - this.lastStart >= this.pace.startEveryMs) this.start(now);
     for (const [id, i] of this.intents) if (isOver(i) && now - i.expiresAt > 10 * 60_000) this.intents.delete(id);
     this.project(now);
   }
@@ -356,7 +433,11 @@ export class AliveDirector {
       const promise = this.commitmentOf(i);
       if (promise) this.commitments.set(promise.id, queued(promise, i.id));
       this.note({ what: 'propose', intentId: i.id, actorId: a.id, targetId: b.id, reason: c.kind }, now);
-      this.advance(this.move(i, { kind: 'reserve', now, ok: true }), now);
+      // The employee's own model decides whether to go and what to say — when the office's budget allows; else the
+      // office's own sentence, at once.
+      this.asks = this.asks.filter((t) => now - t < 3600_000);
+      if (this.asks.length < this.pace.turnsPerHour) this.ask(i, a, b, c.kind, now);
+      else this.advance(i, now);
       return;
     }
   }
@@ -372,11 +453,14 @@ export class AliveDirector {
     if (i.phase === 'speaking') fa.chatting = fb.chatting = false;
     if (ACTIVE.has(i.phase)) {
       const cut = interruption(fa, fb);
-      if (cut) i = this.move(i, cut.final ? { kind: 'revoked', now, reason: cut.reason } : { kind: 'busy', now, reason: cut.reason });
+      // (Not yet set off — the actor may be in the very turn that decides it: only a lost right ends it then.)
+      if (cut && (cut.final || i.phase !== 'proposed')) i = this.move(i, cut.final ? { kind: 'revoked', now, reason: cut.reason } : { kind: 'busy', now, reason: cut.reason });
     } else if (i.phase === 'deferred' && !interruption(fa, fb)) {
       i = this.move(i, { kind: 'resume', now });
     }
     i = this.move(i, { kind: 'tick', now });
+    // Decided (or nobody asked): it sets off as soon as both are free — a short while, if the decision's turn is still ending.
+    if (i.phase === 'proposed' && !i.asked && !visitRefused(fa, fb)) i = this.move(i, { kind: 'reserve', now, ok: true });
     if (i.phase === 'reserved') {
       const holder = this.pickWindow(fa.room);
       if (holder) i = this.move(i, { kind: 'lease', now, leaseId: `L${now.toString(36)}${(++this.n).toString(36)}`, holder });
@@ -391,6 +475,8 @@ export class AliveDirector {
       const promise = this.commitmentOf(i);
       if (promise) this.commitments.set(promise.id, deliveredC(promise));
       this.pairAt.set(pairKey(i.actorId, i.targetId), now);
+      const k = pairKey(i.actorId, i.targetId);
+      this.pairVisits.set(k, [...(this.pairVisits.get(k) ?? []), now].slice(-12));
       this.dirty = true;
     }
   }
