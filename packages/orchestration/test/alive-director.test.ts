@@ -180,7 +180,7 @@ test('a promise with a condition: kept by the office, said in person when it hol
   };
   task('t1', 'Ava', 'DONE', T - 2 * 3600_000); // (no other news)
   task('t5', 'Ava', 'IN_PROGRESS', T);
-  assert.ok(!(await listed()).includes('promise_to_tell'), 'not offered while v2 is off');
+  assert.ok((await listed()).includes('promise_to_tell') && (await listed()).includes('choose_alive_action'), 'offered even while v2 is off: a session keeps the list it started with, and v2 may be switched on after');
   assert.equal((await tool('promise_to_tell', { colleague: 'Bo', task: 't5', when: 'check_passes' })).isError, true);
   eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
   assert.ok((await listed()).includes('promise_to_tell'));

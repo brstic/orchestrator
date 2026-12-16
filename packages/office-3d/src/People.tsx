@@ -12,7 +12,7 @@ import { MoveBox, PACKED, Thing } from './MoveBox.tsx';
 import { CHAT_WORDS, breakPlan, markInUse, plantAt, waterAt, type BreakAct } from './break-room.ts';
 
 /** Where they are right now: the places People gave them and where they stand (for `employeesAwayNear`). */
-const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string>; speeds: Map<string, number>; talking: Set<string> } = { positions: null, places: new Map(), speeds: new Map(), talking: new Set() };
+const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string>; speeds: Map<string, number>; talking: Set<string>; works: Map<string, { id: string; outcome: WorkOutcome; at: number }> } = { positions: null, places: new Map(), speeds: new Map(), talking: new Set(), works: new Map() };
 /** Places away from a desk where somebody passing by may talk to an employee (docs/OFFICE-CHAT.md). */
 const AWAY = new Set(['break', 'lobby', 'callon', 'visit']);
 /** A gesture somebody made (the wheel), where they stood, and when (ms). */
@@ -48,6 +48,7 @@ import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/mot
 import { bubbleAt, bubbleParts } from './bubble.ts';
 import { personalityOf } from '@orchestrator/contracts';
 import { nextGlance, type Glance, type Seen } from './attention.ts';
+import { FRESH_MS, WITNESS_REACH, witnessReaction, workReaction, type WorkOutcome } from './character/reactions.ts';
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
 import type { EmotePose } from './character/motion.ts';
@@ -233,8 +234,21 @@ const Person = memo(function Person({
   const mate = useRef<string | null>(null);
   /** At the desk with nobody come to them: a glance at someone talking near or walking past (attention.ts). */
   const glance = useRef<Glance>({ id: null, until: 0 });
+  /** What came of colleagues' work that they have already answered (`character/reactions.ts`). */
+  const witnessed = useRef(new Set<string>());
   /** Their style (the same as the office's: `personalityOf`). */
   const style = useMemo(() => personalityOf(v.id, v.roleKey ?? ''), [v.id, v.roleKey]);
+  // Their work just came out (a check passed or failed, done, stuck): the body answers it, once (character/reactions.ts).
+  useEffect(() => {
+    const w = v.work;
+    if (w) awayNow.works.set(v.id, w);
+    else awayNow.works.delete(v.id);
+    if (!w || !v.live || Date.now() - w.at > FRESH_MS) return;
+    const sitting = dest.sit && rt.current.arrived;
+    const g = workReaction(w.outcome, style.expressiveness, sitting, `${v.id}:${w.id}`);
+    if (g && (!sitting || SEATED_GESTURES.has(g))) setGesture({ name: g, at: Date.now() + 300 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.work?.id]);
   const tookIn = useRef(0);
   const danced = useRef(-1);
   // Somebody near made a gesture: answered in kind, a moment later (standing, not at work).
@@ -492,6 +506,21 @@ const Person = memo(function Person({
       if (music && dest.place === 'break' && dest.act !== 'chat' && !v.chatting && (!gesture || t - gesture.at > 30_000) && dancesNow(hash(v.id), t) && Math.floor(t / 40_000) !== danced.current) {
         danced.current = Math.floor(t / 40_000);
         setGesture({ name: 'dance', at: t });
+      }
+    }
+    // A colleague near them whose work just came good: a clap or a thumbs up now and then (character/reactions.ts).
+    if (v.live && r.arrived && frame.current % 20 === 11 && awayNow.works.size && !packing && !carrying) {
+      const t = Date.now();
+      for (const [oid, w] of awayNow.works) {
+        if (oid === v.id || t - w.at > FRESH_MS || witnessed.current.has(w.id)) continue;
+        const q = positions.get(oid);
+        if (!q) continue;
+        const d = Math.hypot(q.x - r.x, q.z - r.z);
+        if (d > WITNESS_REACH) continue;
+        witnessed.current.add(w.id);
+        const g = witnessReaction(w.outcome, style.expressiveness, d, `${v.id}:${w.id}`);
+        if (g && (!gesture || t - gesture.at > 4000) && (!dest.sit || SEATED_GESTURES.has(g))) setGesture({ name: g, at: t + 700 });
+        break;
       }
     }
     // The small things the body does by itself (alive.ts, `fidgetFor`): a look at the watch while waiting, a hand to

@@ -3,6 +3,7 @@ import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type Boa
 import { activityOf, currentTaskOf, sessionOfEmployee, type OfficeState, machineOffline } from './store.ts';
 import { chatOf } from './office-chat.ts';
 import { movePercent } from './move.ts';
+import { workOutcomeOf } from './work-outcome.ts';
 
 /**
  * Real orchestration state → the view models the 3D scene renders.
@@ -115,6 +116,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       projectId: e.projectId ?? null,
       roleColor: roleByKey(e.roleKey)?.color ?? null,
       roleKey: e.roleKey,
+      work: live ? workOutcomeOf(Object.values(s.tasks).filter((t) => t.assigneeId === e.id), Date.now()) : null,
       workstation: e.level >= SPECIALIZED_DESK_LEVEL ? 'specialized' : 'standard',
       // Planning work, live, and not at the keyboard right now: they stand at the project board until they type again or the task ends.
       atBoard: live && task?.kind === 'planning' && AWAY_FROM_KEYBOARD.has(activity) && !meetingSeats.has(e.id),
@@ -467,3 +469,4 @@ export function sinceLabel(iso: string | null | undefined): string {
   if (!iso) return '';
   return formatDuration(Date.now() - Date.parse(iso));
 }
+

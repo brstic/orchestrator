@@ -117,10 +117,18 @@ a little more"). A role leans a little (a PM sociable, a reviewer terse and focu
 is told they are angry, sad or tired. **How well two know each other** counts their visits, each halving every 14 days
 (`familiarity`), up to +2 points: colleagues who talk come over to each other a little more readily.
 
+## Reactions
+
+Whatever the switch, the body answers what comes of the work (`packages/office-3d/src/character/reactions.ts`; the
+window learns it from `PersonView.work`, the employee's most recently changed task in the last two minutes —
+`apps/desktop/src/lib/work-outcome.ts`): a check that passed — a thumbs up (or a nod); done — arms up when standing, a
+clap or a nod; a check that failed — a hand to the face (or a shake of the head); stuck — a hand to the chin. A colleague
+within 4 m of somebody whose work came good claps or gives a thumbs up now and then (more if expressive); near a failure
+nobody makes a show of it. Seated, only what can be done from a chair. Deterministic, the same in every window; played
+once per outcome, only while it is fresh (20 s).
+
 ## What is not built yet
 
-- The plan's `character/reactions.ts` as its own layer: v1's body turns to whoever talks to it and reacts to words; v2
-  adds the glances, the hold before setting off and the turn back.
 - A personality an owner can set: it comes from who they are; an employee's profile shows it in words (Overview →
   *Style*: e.g. "sociable · a person of few words"; only what stands out, "even-keeled" otherwise).
 
@@ -156,6 +164,8 @@ projection to `Employee.alive`.
 | `contracts/test/alive.test.ts` — personality the same for the same employee, in range, people differ, a role leans; familiarity halves in 14 days; the budget per intensity | 2 pass |
 | `alive-director.test.ts` — a hand offered to a stuck teammate who waits on the boss; small talk and a coffee as reasons; the coffee said, the colleague nods, both go to the break room for coffee | 1 pass (9 in the file) |
 | `apps/desktop/test/team.test.ts` — style in words, no feeling words; the profile's *Style* row seen in the dev office | 1 pass, seen |
+| `office-3d/test/reactions.test.ts`, `apps/desktop/test/work-outcome.test.ts` — own reactions per outcome, seated ones only from a chair, expressive more; a colleague near: good news now and then, no show at a failure, not from far; which outcome is fresh | 3 pass |
+| The server office, v2 switched on (Natural), 2026-12-16: two employees asked (news, coffee); both searched for `choose_alive_action` and ended with NO_REPLY — their sessions began while v2 was off and the tool was listed only while on. Now listed always (refused while off); the test says so first | found, fixed |
 | A real employee's model answering `choose_alive_action` | **not run** — it would spend an owner's usage; the tool path is tested through the MCP handler |
 | A visit resumed and finished in a real window after the minute | not seen in a window (in the director test only) |
 | Two windows at once, member rooms, a browser tab, the server office | not checked by hand; the cue is plain state every window gets, the lease picker excludes visitors |

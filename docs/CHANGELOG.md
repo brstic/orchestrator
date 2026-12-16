@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Fix: `choose_alive_action` and `promise_to_tell` are offered to every session (refused while Alive v2 is off). A session keeps the tool list it began with, so employees started before v2 was switched on could not answer the office's question (seen in the server office).
+- People react to their work: a thumbs up when a check passes, arms up or a clap when a task is done, a hand to the face when a check fails, a hand to the chin when stuck; colleagues near clap now and then (`docs/ALIVE-V2.md`, "Reactions").
 - **Alive v2: more reasons to go over** (`docs/ALIVE-V2.md` "Other reasons"): a hand offered to a teammate who is stuck, small talk about their work, and a coffee that takes both to the break room. An employee's profile shows their style in words.
 - **Alive v2: they decide for themselves** (`docs/ALIVE-V2.md` "Who decides, and how much", "Personality"): with v2 on, *How much they do on their own* — Calm (the office's words, no model), Natural (each decides whether to go and says it in its own words, 24 turns an hour at most), Social (48). Every employee has a style (sociable, expressive, focused, few words) and colleagues who talk come over to each other a little more.
 - People at their desks look up at somebody talking near them and glance at a colleague walking past, then go back to their work; a colleague who comes over is turned to (`docs/ALIVE-V2.md`, "Glances").
