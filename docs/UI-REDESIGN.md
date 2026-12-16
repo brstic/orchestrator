@@ -39,7 +39,7 @@ The older stylesheets' colours were turned into the same tokens mechanically (`-
 
 ## Keys and Escape
 
-Unchanged: walking, Space, F, R, V, B, C, G, Enter, `?`, and the window keys (T, N, M, P, Tab). A window key opens its window afresh (`root`); pressed again it closes it. **Escape**: the menu first (focus back to the office's name), then a select or picture lying over a window (`data-esc-first`), then Back in the side panel, then the panel; a terminal keeps its own Escape. When the panel closes, the keyboard goes back to what opened it.
+Unchanged: walking, Space, F, R, V, B, C, G, Enter, `?`, and the window keys (T, N, M, P, Tab). A window key opens its window afresh (`root`); pressed again it closes it. **Tab** is the overview's key only in the office itself: with a window open, or the focus on a control (the bar, the menu), it moves the focus as everywhere else (`lib/window-keys.ts`, phase 5). **Escape**: the menu first (focus back to the office's name), then a select or picture lying over a window (`data-esc-first`), then Back in the side panel, then the panel; a terminal keeps its own Escape. When the panel closes, the keyboard goes back to what opened it.
 
 ## Phase 0 — inventory (2026-12-16)
 
@@ -74,7 +74,7 @@ Measured on the starting commit (19e8453, the development office `scripts/dev-of
 | 2 | New task, Message, attachments, List and Board, Verification | Done — see below |
 | 3 | Empty office, Hire, Team, Overview, labels in 3D, terminal | Done — see below |
 | 4 | Menu (done early, with the bar), search, settings by scope, collaboration, the game, old paths | Done — see below |
-| 5 | Both themes everywhere, every window, keyboard, Electron, performance | Next |
+| 5 | Both themes everywhere, every window, keyboard, Electron, performance | Done — see below; the redesign is finished |
 
 ### Phase 1, checked
 
@@ -160,6 +160,60 @@ Old paths: every name a window had keeps finding it in the menu's box (`ALSO` in
 - Settings in Chrome: both groups, the shared line, Appearance switching to Light at once; the chosen card was dark on light — fixed (`--r-selected`).
 - Electron (`tests/ui`): the menu, Settings (owner name, a key binding, graphics quality kept on this computer), Team, right-click menu, the TV and its bar mark, the hi-fi in 3D and from the bar (play, mute, stop for all), My character.
 - Unit tests: `side-width`, `visitor-panels` (`panelsFor`).
+
+## Phase 5 — the final pass (2026-12-16)
+
+| Before | Now |
+| --- | --- |
+| Tab inside a side panel opened the Overview: the keyboard could not get past the first control of a request | Tab moves through the window (S11: ✕ → Details → note → Allow this once → Deny → Look at their terminal, each with the 2 px ring); in the office itself it still opens the Overview |
+| Dark: the faint text (times, counts, hints) at 3.1–3.4 : 1 — the dark tokens never defined `--faint`, the scene's #66728a was used | `--faint` #9a9aa2 in dark, #646469 in light: every window ≥ 4.5 : 1 |
+| Light: the floor plan's links at 2.0 : 1, "in progress" violet at 2.3 : 1, state badges at 4.3–4.5 : 1 on a grey panel | Links in the link colour, violet #6b3fb8, a badge's tint 10 % instead of 18 % in light (4.9–5.0 : 1) |
+| A side panel's content (Overview, Projects, Vault…) a band at the top of the panel at 200 % zoom | It fills the panel's height (`.side … > :is(.pc-tabbody, …, .k-body, form)`) |
+| News in the side panel: each piece four lines high (its kind and time beside a wrapped title) | One line each, cut with "…", all of it in the tooltip and a click away |
+| A phone (390 px): the bar's name, Inbox and New task over each other; a task 1226 px wide (scrolled sideways, its side cut); a window's tabs past the edge | The bar in two columns; a task stacked — the conversation, then its side — at the panel's width; tabs go to a second line |
+
+### Phase 5, checked — the scenarios
+
+Every scenario of the specification, where its evidence is, and what was not done. "Chrome" is the development office in a Chrome tab, "Electron" the UI suite (`tests/ui`, a hidden Electron window of the app's own page).
+
+| | Scenario | Result | Evidence |
+| --- | --- | --- | --- |
+| S01 | Hire → a refused folder → corrected | PASS | Phase 3: fields kept, one employee for two clicks; Electron "hiring an employee into a folder" passes again in phase 5 |
+| S02 | Message → attach → another person → back | PASS | Phase 2: the draft is the writer's and recipient's; no draft crosses over |
+| S03 | New task → double click → connection lost | PASS, with an exception | Phase 2: three clicks, one `POST /tasks`; the lost answer said and looked up. **Exception**: the network was not really cut (the lost answer was made in the page). Consequence: a real proxy drop is untested. Next: a test through a dropping proxy |
+| S04 | Two clients, one request, one decides | PASS | Phase 1: the other turns to Confirmed without buttons; a late decision is refused (409) |
+| S05 | Question → answer → reconnect | PASS | Phase 1: the Inbox's number follows open requests; Sent and Confirmed apart |
+| S06 | Tasks → filter → Board → detail → Back | PASS | Phase 2: the filter, the rows and the place kept; Electron "typing in the search box narrows the list" (15 rows → 1) |
+| S07 | Reported done → tests fail → review | PASS | Phase 2: "Tests failed", Verification open with the failing line, Show log |
+| S08 | Overview → Locate → camera out → back | PASS | Phase 3: tags steady, waiting people never hidden, Escape order back to Team with the camera as it was |
+| S09 | Terminal → Take control → connection lost | PASS, with an exception | Phase 3: the keyboard is let go with the connection (unit test `control`). **Exception**: not watched live on a cut network. Next: the same proxy test as S03 |
+| S10 | Search, a detail opened directly, a role change | PASS | Phases 1 and 4: a visitor's search finds nothing protected; a role change comes back as the new role (4009, e2e `12-members` 20/20) and closes what the new role may not open |
+| S11 | Long name → 200 % zoom → Tab to the last button | PASS | Phase 5: 12 windows at 390 × 844 (dark, light), 1440 × 900 at 200 % (dark, light), 1280 × 720 dark, 1920 × 1080 light — **no horizontal scroll of the page in any of the 48 shots**, the last control of each window reachable; only the Overview's people table scrolls sideways, inside its own frame. Tab through a request's six controls with the ring on each (Chrome) |
+| S12 | Open and close a panel 20 times, change the theme | PASS | Phase 5 (Chrome): 20 opens by the bar and Escape, 20 by the window key — no panel left, nothing under it, one side panel at most, the focus back on the Tasks button, the player moved 0.000, the camera mode unchanged, no message sent to the office but 3 presence beats; four theme changes with Tasks open: the panel stays, the camera does not move |
+| S13 | The shared radio, the microphone | PASS, with an exception | Phase 4: "For everyone · … · Stop for all", the TV "On this computer". **Exception**: the real stream was not played on the shared Mac (the state set in the page; the UI suite plays a local station end to end) |
+| S14 | A host drops during work → back | PASS | Phases 1 and 3: unknown, then "machine offline", until a new real signal; requests not lost |
+| S15 | Direct message, then Track as a task | PASS | Phase 2: the destination said before sending |
+| S16 | Team, a group change partly refused | PASS | Phase 3: each row says changed / not changed and why |
+
+### Phase 5, checked — the rest
+
+- **Contrast**, both themes, 29 windows (Chrome, a script over every text element against what is under it): dark all ≥ 4.5 : 1 after `--faint`; light all ≥ 4.5 : 1 after the link, violet and badge fixes. Left out on purpose: disabled controls, the terminal, and the hi-fi's disc (a picture, `aria-hidden`).
+- **Performance** (Chrome, development office, 14 people, `__orchPerf` over 7 s each): no window 72 fps, worst frame 15.2 ms; a side panel open 72 fps, 15.4 ms — the side panel costs nothing. A wide window covering the office (Tasks): 36 fps, 28.7 ms — on purpose: a covered office is drawn at the resting pace (`drawCap`, `covered`), it is the dim edge around the window.
+- **Electron** (`tests/ui`, the steps of what changed): office loads; every window opens, renders and closes (17); the Command center; the Inbox by its key; the menu (20 windows in 6 groups); Mark all read (one line per piece of news, same size on every tab); Tasks search; the Board drag; key binding captured and reset; a task's conversation end to end; Overview search; meetings and the whiteboard; hiring; Team (profile, session stopped and started, interrupt, looks, schedule, archive). Three steps were updated to the new layout: the task search uses the list's rows, "Your answers" is a link at the queue's foot, and windows are opened as the bar opens them (`root`). A partial run's own end-of-run checks ("the clicked answer reached…") fail by design — they need the whole suite.
+- **Production build**: `pnpm build:ui` passes; the app is packaged and shipped by `pnpm deploy:server`.
+- Unit tests: `window-keys` (failed first: Tab in a window opened the Overview); `pnpm check:changed` 176 of 176.
+
+### The final report
+
+**Modules changed over the five phases**: `apps/desktop/src/App.tsx` (bar, keys, panel host), `redesign.css` (tokens, both themes, phone), `lib/store.ts` (panel stack, Overview from Team), `lib/menu.ts`, `lib/theme.ts`, `lib/visitor-panels.ts`, `lib/task-form.ts`, `lib/verification.ts`, `lib/draft.ts`, `lib/control.ts`, `lib/autonomy.ts`, `lib/window-keys.ts`, `lib/api.ts` (4009); `hud/core.tsx` (bar, menu, workstation bar), `hud/panels/{notifications, question, task, tasks, team, person, settings, claude-use, hire, talk}.tsx`; `packages/office-3d/src/{labels.ts, People.tsx}`; `apps/server/src/{hubs.ts, server.ts}` (rejoin on a role change).
+
+**Removed or moved controls**: the floating employee card → the person panel; New task in Tasks → the bar; the 760 px New task modal → the side panel; account, model, effort and desk on Hire → More options; the three autonomy cards → one line and Change; Team's cards → a list; Settings' two groups → "This computer" / "Everyone in this office"; News and Your answers → links at the Inbox's foot; the Command center → also Team → Overview; the city and gestures → also in the menu's box. Every old name still finds its window in the menu's box.
+
+**Measured before → after** (phase 0's measures are in its section above): contrast of faint text in dark 3.1–3.4 → ≥ 4.5; floor-plan links in light 2.0 → ≥ 4.5; badges in light 4.3 → 4.9; a news row 97 px → one line (≤ 52 px, checked by the suite); a task on a phone 1226 px → 369 px (the panel's width); horizontal page scroll at 390 px and 200 %: none (48 shots); 20 + 20 panel cycles: 0 panels left, 0 camera movement.
+
+**Commands run**: `pnpm build:ui`; `UI_ONLY=… node tests/ui/run.mjs --out …`; `pnpm check:changed`; `cd apps/desktop && npx tsc -p tsconfig.json --noEmit`; `node --test apps/desktop/test/window-keys.test.ts`; `node --test tests/e2e/12-members.test.ts`; Electron shots (a hidden window of each size, zoom 1 and 2).
+
+**Remaining risks**: S03 and S09 not seen on a really cut network; a member's own computer seen only through owner and visitor windows; the hi-fi's real stream not played here; the whole UI suite was not run (only the steps beside what changed — the Mac is shared), so a step far from these changes could still trip on the new layout; the Overview's people table scrolls sideways on a phone (inside its frame).
 
 ## Where the evidence is
 

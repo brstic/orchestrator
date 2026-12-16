@@ -927,7 +927,8 @@ async function scenario() {
   });
 
   // ───────────── the controls inside the management panels ─────────────
-  const open = (panel, arg) => js(`window.__t.store().openPanel(${JSON.stringify(panel)}${arg ? `, ${arg}` : ''})`);
+  // As the bar, the menu and the window keys open a window: afresh, not on top of what was open (docs/UI-REDESIGN.md).
+  const open = (panel, arg) => js(`window.__t.store().openPanel(${JSON.stringify(panel)}, ${arg ? arg : 'null'}, 'root')`);
   const close = () => js(`window.__t.store().openPanel(null)`);
 
   await step('Settings: a changed owner name is saved', async () => {
@@ -1625,6 +1626,8 @@ async function scenario() {
 
   await step('Inbox: "Mark all read" clears the unread notifications', async () => {
     await open('notifications');
+    // (Measured in the Inbox itself: before it is up, the scope is the whole page.)
+    await waitFor(`!!window.__t.scope().querySelector('[data-inbox]')`, 4000);
     const unread = `Object.values(window.__t.store().notifications).filter((n) => !n.resolvedAt && !n.readAt).length`;
     const before = await js(unread);
     // The window keeps its size from tab to tab, and each thing in it is one line.
@@ -1650,7 +1653,9 @@ async function scenario() {
       await clickText('Mark all read');
       await waitFor(`${unread} === 0`, 8000);
     }
-    await clickText('Answered');
+    // "Your answers" is a link at the queue's foot (docs/UI-REDESIGN.md, phase 1): Back to the queue, then there.
+    await js(`window.__t.store().backPanel()`);
+    await click(`document.querySelector('[data-inbox-go="answered"]')`, 'Your answers');
     await waitFor(`window.__t.scope().querySelector('[data-inbox]').getAttribute('data-inbox') === 'answered'`, 4000);
     if ((await size()) !== atNeeds) throw new Error(`the Inbox changes size between its tabs: ${atNeeds} → ${await size()}`);
     await close();
@@ -2243,15 +2248,15 @@ async function scenario() {
     return `${builds} verification runs, ${git} commits/merges listed`;
   });
 
-  await step('Task board: typing in the search box narrows the board', async () => {
+  await step('Tasks: typing in the search box narrows the list', async () => {
     await open('tasks');
-    const all = await js(`window.__t.scope().querySelectorAll('[draggable=true]').length`);
+    const all = await js(`window.__t.scope().querySelectorAll('[data-task-row]').length`);
     await type(`window.__t.scope().querySelector('input[aria-label="Search tasks"]')`, 'UI-created marker');
-    await waitFor(`window.__t.scope().querySelectorAll('[draggable=true]').length === 1`, 5000);
-    const only = await js(`window.__t.scope().querySelector('[draggable=true]').textContent`);
-    if (!/UI-created marker/.test(only)) throw new Error(`the remaining card is not the searched one: ${only.slice(0, 80)}`);
+    await waitFor(`window.__t.scope().querySelectorAll('[data-task-row]').length === 1`, 5000);
+    const only = await js(`window.__t.scope().querySelector('[data-task-row]').textContent`);
+    if (!/UI-created marker/.test(only)) throw new Error(`the remaining row is not the searched one: ${only.slice(0, 80)}`);
     await close();
-    return `${all} cards → 1 ("${only.slice(0, 60)}")`;
+    return `${all} rows → 1 ("${only.slice(0, 60)}")`;
   });
 
   await step('Projects: the Integration tab shows how the integration branch stands, and runs its tests on request', async () => {

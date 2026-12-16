@@ -36,6 +36,8 @@
   --panel-2: var(--r-surface-2);
   --text: var(--r-text);
   --muted: var(--r-text-2);
+  /* The third level of text (hints, keys, counts): 4.5:1 on the panel and on its second surface. */
+  --faint: #9a9aa2;
   --accent: var(--r-link);
   --accent-strong: var(--r-primary);
   --panel-3: #2f2f34;
@@ -76,7 +78,9 @@
   --r-shadow: 0 12px 40px rgba(0, 0, 0, 0.14);
   --line: rgba(0, 0, 0, 0.1);
   --line-strong: rgba(0, 0, 0, 0.18);
-  --faint: #6e6e76;
+  --faint: #646469;
+  /* In progress: the dark theme's lilac is unreadable on white. */
+  --violet: #6b3fb8;
   --good: var(--r-good);
   --warn: var(--r-warn);
   --bad: var(--r-bad);
@@ -263,6 +267,11 @@
   }
 }
 @media (max-width: 767px) {
+  /* Two columns once the views are in the menu: the right side's buttons take what they need, the name the rest
+     (at 390 px, with three equal columns, Inbox was drawn over the office's name). */
+  .bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
   .bar-views {
     display: none;
   }
@@ -999,6 +1008,20 @@
 :root.r-ui .badge-accent {
   color: var(--r-link);
 }
+/* In light, a badge's tint is lighter: at 18 % its words fell to 4.3:1 on the grey of a side panel (phase 5 audit). */
+:root.r-ui[data-theme='light'] .badge-info,
+:root.r-ui[data-theme='light'] .badge-accent {
+  background: rgba(var(--accent-rgb), 0.1);
+}
+:root.r-ui[data-theme='light'] .badge-good {
+  background: rgba(var(--good-rgb), 0.1);
+}
+:root.r-ui[data-theme='light'] .badge-warn {
+  background: rgba(var(--warn-rgb), 0.1);
+}
+:root.r-ui[data-theme='light'] .badge-bad {
+  background: rgba(var(--bad-rgb), 0.1);
+}
 /* A section whose change reaches everyone in the office says so above it (docs/UI-REDESIGN.md, flow F). */
 .pc-info.pc-info-shared {
   border-left: 3px solid var(--r-attn);
@@ -1014,4 +1037,54 @@
 }
 .bar-scope {
   color: var(--r-text-2);
+}
+/* A link-looking button (a folder, an address) on the theme's link colour. */
+:root.r-ui .fp-link {
+  color: var(--r-link);
+}
+/* In the side panel a window's own frame reaches the bottom of the screen instead of a height made for a modal
+   (seen at 200 % zoom: the Overview's tabs scrolled inside a 195 px band with the rest of the panel empty). */
+.side > .win.win-side > .win-body-flush > :is(.pc-tabbody, .pw-frame, .tk-frame, .pj-frame, .k-split, .pc-wall, .pc-fixed, .split, .k-body, form) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+/* A task on a phone's width: its side (state, people, Verification) goes under the conversation, not beside it
+   (at 390 px the conversation was squeezed to a column a few letters wide). */
+@media (max-width: 767px) {
+  .side .tk-frame {
+    overflow-y: auto;
+  }
+  /* (Its width is the panel's: `flex: none` alone made it as wide as its widest line, 1226 px on a phone.) */
+  .side .tk-ticket {
+    flex-direction: column;
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    min-height: 100%;
+  }
+  /* A window's tabs go to a second line rather than past the edge. */
+  .side .tabs {
+    flex-wrap: wrap;
+  }
+  .side .tk-ticket > .tk-pane {
+    flex: none;
+    min-height: min(560px, 75vh);
+  }
+  .side .tk-aside {
+    width: auto;
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid var(--r-line);
+  }
+}
+/* News in the side panel: one line each — what happened, then its detail, cut with "…" (all of it in the tooltip and
+   a click away); its kind and time stay at the end. In 400 px the title broke over four lines. */
+.side [data-news] .k-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side [data-news] .k-main {
+  min-width: 0;
 }

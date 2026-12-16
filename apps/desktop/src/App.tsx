@@ -20,6 +20,7 @@ import './hud/panels/all.ts';
 // The workspace look (docs/UI-REDESIGN.md): after every other stylesheet, so its tokens and the bar win.
 import './redesign.css';
 import { useSideWidth, useTheme } from './lib/theme.ts';
+import { focusOnControl, windowKeyApplies } from './lib/window-keys.ts';
 import { useMemorialViews } from './lib/memorials.ts';
 
 function typing(e: KeyboardEvent): boolean {
@@ -327,7 +328,7 @@ export function App() {
         return;
       }
       for (const [bind, panel] of PANEL_KEYS) {
-        if (e.code === kb[bind]) {
+        if (e.code === kb[bind] && windowKeyApplies(e.code, { panelOpen: !!st.panel, onControl: focusOnControl(document.activeElement) })) {
           e.preventDefault();
           // (A window's key starts the side panel over; the same key again closes it.)
           st.openPanel(st.panel === panel && !st.panelBack.length ? null : panel, null, 'root');
