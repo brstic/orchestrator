@@ -1651,6 +1651,8 @@ otherwise guess at: **Codex's device-code sign-in**, not its usual browser sign-
 the machine, which a browser on another computer (the server's case) cannot reach; the device code works from any
 computer and needs nothing pasted back. **The office installs Codex itself** when the machine has none, with npm into the
 agent's own folder (`<agent home>/codex`) — never globally, never touching the PATH — because "install a CLI there" was
-the first wall; a configured `codexBin` still wins while it exists. Members connect their own computer; an owner does not
-connect a member's (as with Claude sign-ins, a member's computer is theirs to arrange). Nothing of the login leaves the
+the first wall; a configured `codexBin` still wins while it exists. Members connect their own computer; an owner can connect
+every machine, members' computers included — at first an owner was shown only the office's machines (as with Claude
+sign-ins, a member's computer theirs to arrange), and the owner asked the same day to install Codex on the other
+machines too. Nothing of the login leaves the
 machine but the email and plan.

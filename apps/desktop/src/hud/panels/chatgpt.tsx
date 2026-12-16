@@ -9,7 +9,8 @@ import { copyText } from './company-shared.tsx';
 
 /**
  * ChatGPT in Company → AI Providers (docs/CODEX.md, "Connecting ChatGPT from the office"): on each machine one may set
- * up — the office's own for an owner, one's own computer for everybody who works here — whether ChatGPT is
+ * up — every machine for an owner (the office's, theirs and members' computers: the owner's word of 2026-12-16), one's
+ * own computer for a member — whether ChatGPT is
  * connected, and **Connect ChatGPT…**: Codex installed by the office if it is missing, then Codex's own sign-in with
  * a code, all from this window.
  */
@@ -19,9 +20,11 @@ export function ChatGPTAccounts() {
   const [open, setOpen] = useState<string | null>(null);
   if (can.visitor) return null;
   const mine = (h: Host) => !!can.me?.id && h.memberId === can.me.id;
+  const rank = (h: Host) => (!h.memberId ? 0 : mine(h) ? 1 : 2);
   const list = Object.values(hosts)
-    .filter((h) => h.status !== 'revoked' && ((can.admin && !h.memberId) || mine(h)))
-    .sort((a, b) => Number(mine(a)) - Number(mine(b)) || Number(b.status === 'online') - Number(a.status === 'online') || a.name.localeCompare(b.name));
+    .filter((h) => h.status !== 'revoked' && (can.admin || mine(h)))
+    // The office's machines, then one's own computer, then members' computers; online first.
+    .sort((a, b) => rank(a) - rank(b) || Number(b.status === 'online') - Number(a.status === 'online') || a.name.localeCompare(b.name));
   const host = open ? hosts[open] : undefined;
   return (
     <section className="k-section" data-chatgpt>
@@ -44,7 +47,7 @@ export function ChatGPTAccounts() {
                 <span className="k-main">
                   <span className="k-title k-title-sm">
                     {h.name}
-                    {mine(h) ? <span className="k-sub"> · your computer</span> : null}
+                    {mine(h) ? <span className="k-sub"> · your computer</span> : h.memberId && !(h.memberName && h.name.includes(h.memberName)) ? <span className="k-sub"> · {h.memberName ? `${h.memberName}'s computer` : "a member's computer"}</span> : null}
                     {!online ? <span className="k-sub"> · offline</span> : null}
                   </span>
                   <span className="k-sub">{line.text}</span>
