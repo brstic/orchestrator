@@ -117,7 +117,7 @@ function winScript({ pid, zip, dir, reopen, log }) {
     `  Remove-Item -LiteralPath ${pq(zip)} -Force`,
     `  Write-Output "update: in place"`,
     `} catch {`,
-    `  Write-Output "update: failed — the app as it was: $_"`,
+    `  Write-Output "update: failed - the app as it was: $_"`,
     `} finally {`,
     `  if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }`,
     reopen ? `  Write-Output "update: starting the app"` : '',
@@ -127,6 +127,15 @@ function winScript({ pid, zip, dir, reopen, log }) {
   ]
     .filter(Boolean)
     .join('\r\n');
+}
+
+/**
+ * Writes the Windows script where it is run from. With a byte-order mark: Windows PowerShell 5 reads a script without
+ * one as the system's ANSI code page, so a path with a letter outside it (C:\\Users\\Đorđe\\…) — or the dash that
+ * once was in its text, whose last byte reads as a quote — broke the whole script before it ran (seen on Windows in CI).
+ */
+function writeWinScript(file, opts) {
+  fs.writeFileSync(file, '\ufeff' + winScript(opts), 'utf8');
 }
 
 /** GET from the office over a checked connection: its pinned certificate, or one the system trusts. */
@@ -265,7 +274,7 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
       }
       if (process.platform === 'win32') {
         const script = path.join(dir, 'apply-update.ps1');
-        fs.writeFileSync(script, winScript({ pid: process.pid, zip: ready.file, dir: at, reopen, log: logFile }));
+        writeWinScript(script, { pid: process.pid, zip: ready.file, dir: at, reopen, log: logFile });
         spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
         return true;
       }
@@ -274,4 +283,4 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
   };
 }
 
-module.exports = { startUpdates, pickAsset, needsUpdate, installedAt, macScript, winScript, commitOf };
+module.exports = { startUpdates, pickAsset, needsUpdate, installedAt, macScript, winScript, writeWinScript, commitOf };

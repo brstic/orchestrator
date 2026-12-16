@@ -60,6 +60,17 @@ test('Windows: the app comes back even when putting the update in place fails, a
   assert.ok(s.indexOf('Start-Process') > fin, 'and only there');
 });
 
+test('Windows: the script is ASCII of its own, and written with a byte-order mark (Windows PowerShell 5 reads it as ANSI otherwise)', () => {
+  const s = up.winScript({ pid: 1, zip: 'C:\\u.zip', dir: 'C:\\Apps\\Orchestrator', reopen: true, log: 'C:\\l.log' });
+  assert.match(s, /^[\x00-\x7f]*$/, 'no letter outside ASCII in its own text');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-ps-'));
+  const file = path.join(dir, 'a.ps1');
+  up.writeWinScript(file, { pid: 1, zip: 'C:\\Users\\Đorđe\\u.zip', dir: 'C:\\Apps\\Orchestrator', reopen: false, log: 'C:\\l.log' });
+  const bytes = fs.readFileSync(file);
+  assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  assert.match(bytes.toString('utf8'), /Đorđe/);
+});
+
 test('macOS: the app comes back even when putting the update in place fails', () => {
   const s = up.macScript({ pid: 4242, dmg: '/u.dmg', app: '/Applications/Orchestrator.app', reopen: true, log: '/l.log' });
   assert.doesNotMatch(s, /exit 1/, 'no step leaves the script before the reopen');
@@ -160,7 +171,8 @@ test('a download that is not what the office said is thrown away, and nothing is
  * agent can). The owner, 2026-12-16: on Windows the app updated itself and stayed closed.
  */
 function winApp() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-upd-'));
+  // (A user's folder with a letter outside the ANSI code page: the script must still be read as it was written.)
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-upd-Đorđe-'));
   const dir = path.join(root, 'Apps', 'Orchestrator');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(process.execPath, path.join(dir, 'Orchestrator.exe'));
@@ -191,7 +203,7 @@ function runWin(app: ReturnType<typeof winApp>, zip: string, helperMs: number) {
   helper.unref();
   const script = path.join(app.root, 'apply.ps1');
   const log = path.join(app.root, 'update.log');
-  fs.writeFileSync(script, up.winScript({ pid: main.pid, zip, dir: app.dir, reopen: true, log }));
+  up.writeWinScript(script, { pid: main.pid, zip, dir: app.dir, reopen: true, log });
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script], { encoding: 'utf8', timeout: 240_000, env: { ...process.env, NODE_OPTIONS: `--require ${app.mark}` } });
   return { r, log: fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '' };
 }
