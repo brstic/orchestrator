@@ -1627,3 +1627,9 @@ app: "the whole UI is full screen, I don't like it; Tasks is too plain — it wa
 A wide window now floats centred under the bar with the office around it (whole screen only on a phone), and Tasks opens
 as the board; the list stays one click away and is remembered if chosen. Rejected: keeping the list first with the
 board remembered — a new owner would never see the colours. See also "add to a layout, do not replace it".
+
+## Small windows at the side, not a sidebar (2026-12-16)
+The redesign's side panel was a bar the full height of the screen at its right edge. The owner: "the sidebar is awful,
+bring back the small windows at the side". A narrow window is now a rounded window 12 px from the right edge and the
+bar, as tall as what it holds (at most the screen), the office visible around it; one at a time and Back stay. On a
+phone it still takes the screen under the bar.

@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- The side panel is a small window at the right again, as tall as what it holds, with the office around it — not a bar the height of the screen (`docs/UI-REDESIGN.md`).
 - Wide windows (Tasks, Projects, Team, Settings…) float over the office with the office around them, not the whole screen; Tasks opens as the board with its coloured columns, List beside it (`docs/UI-REDESIGN.md`).
 - `dev-office.ts --sdk <folder>`: SDK-managed employees in the development office with the test Agent SDK (`docs/DEVELOPMENT.md`).
 - The Overview's people on a phone or at 200 %: who, state and task — no sideways table (`docs/UI-REDESIGN.md`).
