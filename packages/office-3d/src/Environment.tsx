@@ -741,7 +741,7 @@ export interface DeskSeatInfo {
   attention: 'question' | 'approval' | 'blocked' | 'done' | null;
   occupied: boolean;
   /** Set for an employee whose level earned a specialized workstation: what its side monitor and plate say. */
-  special: { name: string; title: string; level: number; accent: string; taskKey: string | null; progress: number | null; label: string } | null;
+  special: { name: string; title: string; level: number; accent: string; taskKey: string | null; progress: number | null; label: string; /** A Builder's desk: a third monitor listing its helpers (docs/plans/BUILDERS.md). */ helpers?: string[] | null } | null;
 }
 
 // The dark casing of the extra monitor a specialized workstation has.
@@ -905,6 +905,46 @@ function SpecialDesk({ desk, info, live, dark }: { desk: Desk; info: NonNullable
           }}
         />
       </group>
+      {info.helpers && (
+        // A Builder's third monitor, right of the main one: its helpers (subagents) and what each was sent to do.
+        <group position={[0.62, 0, 0.2]} rotation={[0, Math.PI + 0.32, 0]}>
+          <mesh geometry={SPECIAL_GEO.foot} material={dark} position={[0, top + 0.008, -0.03]} />
+          <mesh geometry={SPECIAL_GEO.arm} material={dark} position={[0, top + 0.18, -0.035]} />
+          <mesh geometry={SPECIAL_GEO.bezel} material={dark} position={[0, top + 0.38, -0.018]} castShadow />
+          <CanvasPanel
+            width={SIDE_W}
+            height={SIDE_H}
+            px={256}
+            position={[0, top + 0.38, 0]}
+            deps={[info.helpers.join('|'), info.accent, live]}
+            draw={(ctx, w, h) => {
+              ctx.fillStyle = '#080b11';
+              ctx.fillRect(0, 0, w, h);
+              if (!live) return;
+              ctx.fillStyle = info.accent;
+              ctx.fillRect(0, 0, w, h * 0.03);
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = '#7f8aa0';
+              ctx.font = font(h * 0.05, 600);
+              ctx.fillText('HELPERS', w * 0.07, h * 0.1);
+              ctx.fillStyle = '#ffffff';
+              ctx.font = font(h * 0.13, 800);
+              ctx.fillText(String(info.helpers!.length), w * 0.07, h * 0.21);
+              ctx.font = font(h * 0.052, 600);
+              info.helpers!.slice(0, 7).forEach((d, i) => {
+                ctx.fillStyle = info.accent;
+                ctx.fillRect(w * 0.07, h * (0.33 + i * 0.09) - h * 0.012, w * 0.025, h * 0.024);
+                ctx.fillStyle = '#d7dde8';
+                ctx.fillText(clip(ctx, d, w * 0.8), w * 0.13, h * (0.33 + i * 0.09));
+              });
+              if (!info.helpers!.length) {
+                ctx.fillStyle = '#56627a';
+                ctx.fillText('none right now', w * 0.07, h * 0.33);
+              }
+            }}
+          />
+        </group>
+      )}
       <mesh geometry={SPECIAL_GEO.strip} material={strip} position={[0, top + 0.007, DESK_SIZE.d / 2 - 0.03]} />
       <mesh geometry={SPECIAL_GEO.mat} material={mat} position={[-0.02, top + 0.003, -0.15]} receiveShadow />
       {/* name plate on the chair-side edge, tilted up toward whoever walks up behind the chair */}

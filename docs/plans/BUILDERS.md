@@ -93,7 +93,7 @@ This page is the plan. Each phase ends with something the owner can use, and is 
 
 ## Status
 - [x] Phase 1 — small Builders (subagents as people) — 2026-12-16: `AgentSession.helpers` from the hooks (`orchestration/src/helpers.ts`), `PersonView.helpers`, drawn beside and behind the chair at 0.6 size with what each was sent to do (`office-3d/src/helpers.ts`). Tests: `orchestration/test/helpers.test.ts` (4, one through the real hook receiver), `office-3d/test/helpers.test.ts` (2); seen in the dev office with three helpers injected into a window (not yet with a real subagent).
-- [ ] Phase 2 — role and room
+- [x] Phase 2 — role and room — 2026-12-16: role `builder` (contracts `roles.ts`); hiring one, making someone one, and reaching one are owners' only (`access.ts` `builderTouched`; a Builder's things count as the owners' alone, `OWNERS_ONLY`, so feeds, messages and the terminal stay with the owners). The room: `BUILDERS_ROOM` in `apps/desktop/src/lib/views.ts`, placed by the member-room machinery once there is a Builder, shut to everyone but owners. A Builder's desk is a workstation with three screens (the third lists its helpers). Its helpers walk from its chair to the free desks of the room and sit there working; one that is done waves and walks off; the Builder waves a helper off and gives a thumbs up when one is done (the owner: "the Builder must have good animations too"). Tests: `apps/server/test/access.test.ts`, `office-3d/test/helpers.test.ts`; seen in the dev office (owner's and colleague's window; helpers injected into a window). The wall screen with the build moves to phase 5.
 - [ ] Phase 3 — the Builder window
 - [ ] Phase 4 — adopt a conversation, carry it to the server
 - [ ] Phase 5 — Put live

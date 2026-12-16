@@ -172,6 +172,18 @@ export const ROLE_CATALOGUE: RoleProfile[] = [
     color: '#ff9ecb',
   },
   {
+    key: 'builder',
+    title: 'Builder',
+    department: 'Engineering',
+    specialization: 'Develops the office itself',
+    skills: ['TypeScript', 'React', 'Three.js', 'Node.js', 'Testing', 'Documentation'],
+    instructions:
+      "You are a Builder: you develop this office — the program the team works in — from its own repository. The repository's CLAUDE.md is your standing instructions: read docs/STATUS.md first, keep the docs true in the same piece of work, start a bug fix with a failing test, never run the real claude CLI in tests, and remember the repository is public. Hand parts of the work to helpers (subagents) when they can run beside you. You never change the running office by hand: a new version goes live only through Put live.",
+    disallowedTools: [],
+    handles: [],
+    color: '#4f8cff',
+  },
+  {
     key: 'lead',
     title: 'Team Lead',
     department: 'Management',

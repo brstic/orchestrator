@@ -27,6 +27,10 @@ export interface OfficeWithRooms extends MemberOffice {
 export { memberRoomHosts } from './member-room-hosts.ts';
 import { memberRoomHosts } from './member-room-hosts.ts';
 
+/** The Builders' room's place among the rooms (not a machine: no host has this id). */
+export const BUILDERS_ROOM = 'builders-room';
+const BUILDERS_PREFS = { title: 'BUILDERS', color: '#2f5fd0', desks: 6, extraDepth: 2, furniture: ['bookshelf', 'plant', 'floor_lamp'] as Array<'bookshelf' | 'plant' | 'floor_lamp'> };
+
 let lastOffice: { layout: OfficeState['layout']; key: string; value: OfficeWithRooms } | null = null;
 
 /**
@@ -54,11 +58,18 @@ export function officeWithRooms(s: OfficeState, unlocked: string[]): OfficeWithR
   /** Dark and locked when nothing of theirs that sits here is in the office: the computer, and for the main room the servers too. */
   const here = (h: (typeof personal)[number]) => h.status === 'online' || (anchor.get(h.memberId!) === h.id && servers.some((x) => x.memberId === h.memberId && x.status === 'online'));
   // A room its member closed is shut to everyone else's character; in the member's own window it stays open.
+  // The Builders' room (docs/plans/BUILDERS.md): where the office is developed. It stands once there is a Builder; only
+  // owners go in — everyone else sees a shut door.
+  const builders = staff.filter((e) => e.roleKey === 'builder');
+  const buildersRoom = builders.length
+    ? [{ hostId: BUILDERS_ROOM, memberId: BUILDERS_ROOM, memberName: 'Builders', prefs: BUILDERS_PREFS, locked: false, memorial: false, closed: s.me?.role !== 'owner', servers: [], seats: {}, employeeIds: builders.map((e) => e.id) }]
+    : [];
   const online = shown.map((h) => ({ hostId: h.id, memberId: h.memberId!, memberName: h.memberName ?? h.name, prefs: h.room ?? null, locked: !here(h) || kept.has(h.memberId!), memorial: kept.has(h.memberId!), closed: h.room?.locked === true && s.me?.id !== h.memberId, servers: anchor.get(h.memberId!) === h.id ? servers.filter((x) => x.memberId === h.memberId).map((x) => ({ id: x.id })) : [], seats: Object.fromEntries(inRoom(h).filter((e) => memberSeatOf(e.deskId)?.hostId === h.id).map((e) => [e.id, memberSeatOf(e.deskId)!.n])), employeeIds: inRoom(h).map((e) => e.id) }));
   const theirs = staff.filter((e) => personal.some((h) => h.id === e.hostId)).map((e) => e.id);
-  const key = JSON.stringify([online, theirs, [...unlocked].sort()]);
+  const rooms = [...online, ...buildersRoom];
+  const key = JSON.stringify([rooms, theirs, [...unlocked].sort()]);
   if (lastOffice && lastOffice.layout === s.layout && lastOffice.key === key) return lastOffice.value;
-  const office = withMemberRooms(s.layout, online, new Set(unlocked));
+  const office = withMemberRooms(s.layout, rooms, new Set(unlocked));
   const value: OfficeWithRooms = { ...office, away: new Set(theirs.filter((id) => !office.deskOf.has(id))) };
   lastOffice = { layout: s.layout, key, value };
   return value;
@@ -118,7 +129,8 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       roleKey: e.roleKey,
       helpers: live ? (session?.helpers ?? []).map((h) => ({ id: h.id, type: h.type, description: h.description })) : [],
       work: live ? workOutcomeOf(Object.values(s.tasks).filter((t) => t.assigneeId === e.id), Date.now()) : null,
-      workstation: e.level >= SPECIALIZED_DESK_LEVEL ? 'specialized' : 'standard',
+      // (A Builder's desk is a workstation from the start: three screens — docs/plans/BUILDERS.md.)
+      workstation: e.level >= SPECIALIZED_DESK_LEVEL || e.roleKey === 'builder' ? 'specialized' : 'standard',
       // Planning work, live, and not at the keyboard right now: they stand at the project board until they type again or the task ends.
       atBoard: live && task?.kind === 'planning' && AWAY_FROM_KEYBOARD.has(activity) && !meetingSeats.has(e.id),
       background: live && session?.background?.length ? { count: session.background.length, what: session.background[0]!.what } : null,

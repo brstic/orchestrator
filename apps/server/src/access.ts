@@ -231,12 +231,19 @@ const RULES: Rule[] = [
 ];
 
 /** The member a thing belongs to; null when it is shared (or does not exist: the route then answers 404 itself). */
+/** The role of employees who develop the office itself (docs/plans/BUILDERS.md). */
+export const BUILDER_ROLE = 'builder';
+/** "Whose" a Builder is: no member's — the owners' alone, so every check that keeps a member's things to them and the owners keeps a Builder to the owners. */
+export const OWNERS_ONLY = '\u0000owners';
+
 export function memberOf(engine: Engine, thing: Thing, id: string | null | undefined): string | null {
   if (!id) return null;
   const core = engine.core;
   const ofHost = (hostId: string | null | undefined): string | null => (hostId ? (core.hosts.get(hostId)?.memberId ?? null) : null);
   const ofEmployee = (employeeId: string | null | undefined): string | null => {
     const e = employeeId ? core.employees.get(employeeId) : undefined;
+    // A Builder works on the office itself: what it says and does is the owners' alone (docs/plans/BUILDERS.md).
+    if (e?.roleKey === BUILDER_ROLE) return OWNERS_ONLY;
     return ofHost(e?.hostId);
   };
   switch (thing) {
@@ -246,6 +253,7 @@ export function memberOf(engine: Engine, thing: Thing, id: string | null | undef
       return ofEmployee(id);
     case 'session': {
       const s = core.sessions.get(id);
+      if (s?.employeeId && core.employees.get(s.employeeId)?.roleKey === BUILDER_ROLE) return OWNERS_ONLY;
       return ofHost(s?.hostId);
     }
     case 'project':
@@ -314,6 +322,9 @@ export function mayCall(engine: Engine, who: Who, method: string, route: string,
       }
     }
     if (owner) return { ok: true };
+    // Builders develop the office itself (docs/plans/BUILDERS.md): hiring one, making someone one, and anything done
+    // to or read from one are the owners'.
+    if (builderTouched(engine, method, route, body)) return { ok: false, reason: 'Builders develop the office itself: only an owner works with them.' };
     // Running without Claude Code's permission checks (the Unrestricted level) is an owner's to give.
     if (/^\/employees(\/[^/]+)?$/.test(route) && (method === 'POST' || method === 'PATCH') && body?.autonomy === 'unrestricted') {
       return { ok: false, reason: 'Only an owner of this office can put an employee on Unrestricted.' };
@@ -513,4 +524,17 @@ export function outcomesScopeFor(engine: Engine, who: Who): OutcomesScope | null
   if (who.kind === 'owner' && !engine.hosts.closedMembers().some((id) => id !== who.id)) return null;
   const reads = (thing: Thing) => (id: string) => can(engine, who, 'read', memberOf(engine, thing, id));
   return { task: (t) => reads('task')(t.id), employee: reads('employee'), project: reads('project') };
+}
+
+
+/** Does this request hire a Builder, make someone one, or reach one (its employee or one of its sessions)? */
+export function builderTouched(engine: Engine, method: string, route: string, body: Record<string, unknown> | null | undefined): boolean {
+  if (/^\/employees(\/[^/]+)?$/.test(route) && (method === 'POST' || method === 'PATCH') && body?.roleKey === BUILDER_ROLE) return true;
+  const isBuilder = (id: string | null | undefined) => !!id && engine.core.employees.get(id)?.roleKey === BUILDER_ROLE;
+  const emp = /^\/employees\/([^/]+)/.exec(route);
+  if (emp && isBuilder(decodeURIComponent(emp[1]!))) return true;
+  const ses = /^\/sessions\/([^/]+)/.exec(route);
+  if (ses && isBuilder(engine.core.sessions.get(decodeURIComponent(ses[1]!))?.employeeId)) return true;
+  for (const k of ['employeeId', 'toEmployeeId', 'assigneeId']) if (typeof body?.[k] === 'string' && isBuilder(body[k] as string)) return true;
+  return false;
 }

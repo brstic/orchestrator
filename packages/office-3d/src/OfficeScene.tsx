@@ -219,7 +219,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
     const byDesk = new Map(props.people.filter((p) => p.deskId).map((p) => [p.deskId!, p]));
     return desks.map((desk) => {
       const p = byDesk.get(desk.id);
-      const special = p && p.workstation === 'specialized' ? { name: p.name, title: p.title, level: p.level, accent: p.roleColor ?? p.projectColor ?? '#8aa0c0', taskKey: p.taskKey, progress: p.progress, label: p.label } : null;
+      const special = p && p.workstation === 'specialized' ? { name: p.name, title: p.title, level: p.level, accent: p.roleColor ?? p.projectColor ?? '#8aa0c0', taskKey: p.taskKey, progress: p.progress, label: p.label, helpers: p.roleKey === 'builder' ? (p.helpers ?? []).map((h) => h.description || h.type || 'Helper') : null } : null;
       return { desk, sessionId: p?.sessionId ?? null, live: !!p?.live, color: p?.projectColor ?? null, attention: p?.attention ?? null, occupied: !!p, special };
     });
   };

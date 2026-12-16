@@ -48,7 +48,7 @@ import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/mot
 import { bubbleAt, bubbleParts } from './bubble.ts';
 import { personalityOf } from '@orchestrator/contracts';
 import { nextGlance, type Glance, type Seen } from './attention.ts';
-import { HELPER_SCALE, helperLabel, helperLook, helperSpot } from './helpers.ts';
+import { HelperFigure, shownHelpers, type ShownHelper } from './Helpers.tsx';
 import { FRESH_MS, WITNESS_REACH, witnessReaction, workReaction, type WorkOutcome } from './character/reactions.ts';
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
@@ -184,8 +184,11 @@ const Person = memo(function Person({
   positions,
   lastGesture,
   music,
+  bench,
 }: {
   v: PersonView;
+  /** A Builder's bench: the free desks of the Builders' room, where its helpers sit (docs/plans/BUILDERS.md). */
+  bench?: Array<{ x: number; z: number; rot: number }>;
   /** Alive v2: this window holds the lease for this person's walk — it says when they are there. */
   reportArrival?: (intentId: string, revision: number, leaseId: string) => void;
   whippedAt: number;
@@ -235,6 +238,34 @@ const Person = memo(function Person({
   const mate = useRef<string | null>(null);
   /** At the desk with nobody come to them: a glance at someone talking near or walking past (attention.ts). */
   const glance = useRef<Glance>({ id: null, until: 0 });
+  // Its helpers as drawn: the running ones and, for a moment, those just done (Helpers.tsx). The employee answers them
+  // from its chair: a wave to one it sends off, a thumbs up to one that is done.
+  const [shown, setShown] = useState<ShownHelper[]>([]);
+  const helperKey = (v.helpers ?? []).map((h) => h.id).join('|');
+  useEffect(() => {
+    const now = Date.now();
+    setShown((prev) => {
+      const next = shownHelpers(prev, v.helpers ?? [], performance.now());
+      const was = new Set(prev.filter((h) => !h.leftAt).map((h) => h.id));
+      const is = new Set((v.helpers ?? []).map((h) => h.id));
+      const came = [...is].some((id) => !was.has(id));
+      const went = [...was].some((id) => !is.has(id));
+      if (v.live && (came || went)) setGesture({ name: went ? 'thumbsUp' : 'wave', at: now + 250 });
+      return next;
+    });
+    if (!(v.helpers ?? []).length) {
+      // (The last one's wave and walk off, then gone.)
+      const t = setTimeout(() => setShown((prev) => shownHelpers(prev, [], performance.now())), 2600);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [helperKey]);
+  useEffect(() => {
+    if (!shown.some((h) => h.leftAt)) return;
+    const t = setTimeout(() => setShown((prev) => shownHelpers(prev, v.helpers ?? [], performance.now())), 2600);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
   /** What came of colleagues' work that they have already answered (`character/reactions.ts`). */
   const witnessed = useRef(new Set<string>());
   /** Their style (the same as the office's: `personalityOf`). */
@@ -706,20 +737,13 @@ const Person = memo(function Person({
           </mesh>
         </group>
       )}
-      {dest.sit && !moving && !!v.helpers?.length &&
-        // Its subagents: small helpers beside and behind the chair, each with what it was sent to do (helpers.ts).
-        v.helpers.map((h, i) => {
-          const s = helperSpot(i);
-          return (
-            <group key={h.id} position={[s.x, 0, s.z]} rotation={[0, s.rot, 0]} scale={HELPER_SCALE}>
-              <Character appearance={helperLook(v.appearance, h.id)} pose="stand" level={1} phase={i * 0.7} frozen={() => far} />
-              {!hideLabels && (
-                <Html position={[0, 2.0, 0]} center zIndexRange={[37, 0]} style={{ pointerEvents: 'none' }}>
-                  <div className="helper-tag" data-helper={h.id}>{helperLabel(h)}</div>
-                </Html>
-              )}
-            </group>
-          );
+      {dest.sit && !moving && shown.length > 0 &&
+        // Its subagents: small helpers that walk in beside the chair, work there, wave and walk off (Helpers.tsx).
+        shown.map((h) => {
+          // At a desk of the bench when there is one free for its place (in this person's own frame), else beside the chair.
+          const b = bench?.[h.slot];
+          const seat = b ? toLocal(b, dest) : null;
+          return <HelperFigure key={h.id} parent={v.appearance} helper={h} index={h.slot} hideLabels={hideLabels} far={() => far} seat={seat} from={seat ? { x: 0, z: -0.3 } : undefined} />;
         })}
       {said && !hideLabels && (
         <Html position={[0, labelY, 0]} center zIndexRange={[38, 0]} style={{ pointerEvents: 'none' }}>
@@ -1077,12 +1101,31 @@ export function People({
     onBreakPair(pair[0]!, pair[1]!);
   }, [dests, onBreakPair]);
 
+  // The Builders' bench: the free desks of their room, for helpers to sit at.
+  const deskKey = people.map((p) => p.deskId ?? '').join('|');
+  const bench = useMemo(() => {
+    const taken = new Set(people.map((p) => p.deskId).filter(Boolean));
+    return world.memberDesks.filter((d) => d.id.startsWith(`m:${BUILDERS_ROOM_ID}:`) && !taken.has(d.id)).map((d) => deskSeat(d));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deskKey, world]);
   return (
     <group>
       {people.map((v) => (
-        <Person key={v.id} v={v} reportArrival={v.alive?.action === 'walk' && !!clientId && v.alive.holder === clientId ? onAliveArrived : undefined} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} lastGesture={lastGesture ?? null} music={!!music} />
+        <Person key={v.id} bench={v.roleKey === 'builder' ? bench : undefined} v={v} reportArrival={v.alive?.action === 'walk' && !!clientId && v.alive.holder === clientId ? onAliveArrived : undefined} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} lastGesture={lastGesture ?? null} music={!!music} />
       ))}
       <Lineup />
     </group>
   );
+}
+
+/** The Builders' room's id among the rooms (apps/desktop views.ts `BUILDERS_ROOM`). */
+const BUILDERS_ROOM_ID = 'builders-room';
+
+/** A point of the floor in a person's own frame (it stands at `at`, turned `at.rot`). */
+function toLocal(p: { x: number; z: number; rot: number }, at: { x: number; z: number; rot: number }): { x: number; z: number; rot: number } {
+  const dx = p.x - at.x;
+  const dz = p.z - at.z;
+  const c = Math.cos(at.rot);
+  const n = Math.sin(at.rot);
+  return { x: dx * c - dz * n, z: dx * n + dz * c, rot: p.rot - at.rot };
 }

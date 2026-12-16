@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-16
+- Builders, phase 2: the Builder role (owners only), the Builders room (shut to everyone but owners), a three-screen desk, and helpers that walk to the room's free desks, work there, wave and walk off.
 - An employee's subagents are drawn as small helpers beside it, each labelled with what it was sent to do (Builders, phase 1).
 - Plan: Builders (`docs/plans/BUILDERS.md`) — develop the office from inside the office.
 - Fix (seen in the server office): an employee who said "skip" or "later" to Alive was asked again every 16 s about the next finished task. Now 15 minutes' rest for them, two hours for that pair after "skip".

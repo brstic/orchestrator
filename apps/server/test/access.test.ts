@@ -11,8 +11,8 @@ const engine = {
   hosts: { isClosed: (id: string | null | undefined) => !!id && closed.has(id), closedMembers: () => [...closed] },
   core: {
     hosts: table([{ id: 'h-shared', memberId: null }, { id: 'h-jovan', memberId: 'jovan' }, { id: 'h-jovan-server', memberId: 'jovan', ownerId: 'jovan' }, { id: 'h-jovan-lent', memberId: null, ownerId: 'jovan' }]),
-    employees: table([{ id: 'e-shared', hostId: 'h-shared' }, { id: 'e-jovan', hostId: 'h-jovan' }, { id: 'e-on-server', hostId: 'h-jovan-server' }, { id: 'e-on-lent', hostId: 'h-jovan-lent' }]),
-    sessions: table([{ id: 's-shared', hostId: 'h-shared', employeeId: 'e-shared' }, { id: 's-jovan', hostId: 'h-jovan', employeeId: 'e-jovan' }]),
+    employees: table([{ id: 'e-builder', hostId: 'h-shared', roleKey: 'builder' }, { id: 'e-shared', hostId: 'h-shared' }, { id: 'e-jovan', hostId: 'h-jovan' }, { id: 'e-on-server', hostId: 'h-jovan-server' }, { id: 'e-on-lent', hostId: 'h-jovan-lent' }]),
+    sessions: table([{ id: 's-builder', hostId: 'h-shared', employeeId: 'e-builder' }, { id: 's-shared', hostId: 'h-shared', employeeId: 'e-shared' }, { id: 's-jovan', hostId: 'h-jovan', employeeId: 'e-jovan' }]),
     projects: table([{ id: 'p-shared', hostId: 'h-shared' }, { id: 'p-jovan', hostId: 'h-jovan' }, { id: 'p-nohost', hostId: null }]),
     tasks: table([{ id: 't-shared', projectId: 'p-shared', assigneeId: null }, { id: 't-jovan', projectId: 'p-jovan', assigneeId: 'e-jovan' }, { id: 't-loose', projectId: 'p-nohost', assigneeId: 'e-jovan' }]),
     questions: table([{ id: 'q-shared', employeeId: 'e-shared' }, { id: 'q-jovan', employeeId: 'e-jovan' }]),
@@ -343,4 +343,18 @@ test('a colleague remembered in the office: everybody sees it; only an owner put
     assert.equal(call(ana, method, route, {}), false, `${method} ${route} as a colleague`);
     assert.equal(call(mila, method, route, {}), false, `${method} ${route} as a visitor`);
   }
+});
+
+test('Builders develop the office itself: only an owner hires one, makes someone one, or reaches one (docs/plans/BUILDERS.md)', () => {
+  assert.equal(call(ana, 'POST', '/employees', { name: 'B', roleKey: 'builder', hostId: 'h-shared' }), false);
+  assert.equal(call(ana, 'PATCH', '/employees/e-shared', { roleKey: 'builder' }), false);
+  assert.equal(call(ana, 'POST', '/employees/e-builder/message', { body: 'hi' }), false);
+  assert.equal(call(ana, 'GET', '/sessions/s-builder/history'), false);
+  assert.equal(call(mila, 'GET', '/sessions/s-builder/history'), false);
+  assert.equal(call(ana, 'POST', '/tasks', { title: 'x', projectId: 'p-shared', assigneeId: 'e-builder' }), false);
+  for (const who of [root, vera]) assert.ok(call(who, 'POST', '/employees', { name: 'B', roleKey: 'builder', hostId: 'h-shared' }) && call(who, 'POST', '/employees/e-builder/message', { body: 'hi' }));
+  assert.ok(call(ana, 'POST', '/employees/e-shared/message', { body: 'hi' }), 'everyone else as before');
+  // What it says and is told is the owners' (as a member's own computer is that member's).
+  const m = { id: 'm1', channel: 'direct', toEmployeeId: 'e-builder', from: { kind: 'owner', id: 'owner' } } as any;
+  assert.deepEqual([mayReadMessage(engine, ana, m), mayReadMessage(engine, root, m), mayDrive(engine, ana, 's-builder'), mayDrive(engine, vera, 's-builder')], [false, true, false, true]);
 });

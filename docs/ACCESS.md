@@ -153,6 +153,10 @@ Feed events about a member's own employees (they carry what the employee replied
 - `term.input`, `term.resize`, `control.acquire`: **work** on the session.
 - Frames of a session a client may not read are never sent to it.
 
+## Builders
+
+A Builder develops the office itself (`docs/plans/BUILDERS.md`). Only an owner hires one, makes an employee one, or works with one — talks to it, gives it a task, opens its terminal, reads what it says. Everything of a Builder counts as the owners' alone (`OWNERS_ONLY` in `access.ts`), the way a member's own computer is that member's: colleagues and visitors see that it is there and that its room's door is shut, nothing more.
+
 ## Per-client preferences
 
 Graphics quality, key bindings, office extras and how loud the hi-fi is here (volume, mute) belong to each computer (`prefs.json` in the app's data folder), not to the office; every role can change their own.
