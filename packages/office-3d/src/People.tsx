@@ -4,6 +4,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Character, type PoseName } from './Character.tsx';
+import { hiddenLabels, labelRegistry, type LabelBox } from './labels.ts';
 import { Lineup } from './character/Lineup.tsx';
 import type { PersonView, WalkRequest } from './types.ts';
 import { deskSeat, type World } from './world.ts';
@@ -238,6 +239,9 @@ const Person = memo(function Person({
   const side = useRef(0);
   const sideWant = useRef(0);
   const tag = useRef<HTMLDivElement>(null);
+  // Which tag goes first when tags cover each other (labels.ts): in focus, waiting for a decision, then the nearest.
+  const tier = useRef(2);
+  tier.current = selected ? 0 : v.attention === 'question' || v.attention === 'approval' || v.attention === 'blocked' ? 1 : 2;
   const phase = useMemo(() => (hash(v.id) % 628) / 100, [v.id]);
   const frame = useRef(0);
   /** How much of this person is drawn: 0 everything, 1 without the smallest parts, 2 from far away. */
@@ -247,6 +251,16 @@ const Person = memo(function Person({
   // HTML overlays mounted in the scene's very first commit sometimes never appear (a name tag that is
   // simply missing); they are added once this person has been drawn.
   const [drawn, setDrawn] = useState(false);
+  useEffect(() => {
+    if (!drawn) return;
+    const at = new THREE.Vector3();
+    labelRegistry.set(v.id, {
+      el: () => tag.current,
+      at: () => (group.current ? group.current.getWorldPosition(at) : null),
+      tier: () => tier.current,
+    });
+    return () => void labelRegistry.delete(v.id);
+  }, [drawn, v.id]);
   // Gone from the office (let go, or their member left): nothing is left standing where they were — a mark over their head would hang in the air.
   useEffect(() => {
     // (For the UI tests: how many times this person was put into the scene — once, unless they left it and came back.)
@@ -721,6 +735,37 @@ export function People({
   /** The office's hi-fi is playing: a little dance on a break now and then. */
   music?: boolean;
 }) {
+  // Tags that cover each other: the ones that matter less step back (labels.ts), looked at a few times a second.
+  const { camera } = useThree();
+  const labelClock = useRef(0);
+  const labelsHidden = useRef(new Set<string>());
+  useFrame((_s, dt) => {
+    labelClock.current += dt;
+    if (labelClock.current < 0.25) return;
+    labelClock.current = 0;
+    if (hideLabels) return;
+    const boxes: LabelBox[] = [];
+    const els = new Map<string, HTMLElement>();
+    for (const [id, l] of labelRegistry) {
+      const el = l.el();
+      const at = l.at();
+      if (!el || !at) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      els.set(id, el);
+      boxes.push({ id, tier: l.tier(), dist: camera.position.distanceTo(at as THREE.Vector3), x: r.left, y: r.top, w: r.width, h: r.height });
+    }
+    const hidden = hiddenLabels(boxes, labelsHidden.current);
+    for (const [id, el] of els) {
+      const off = hidden.has(id);
+      if (off !== labelsHidden.current.has(id) || el.dataset.labelHidden !== String(off)) {
+        el.dataset.labelHidden = String(off);
+        el.style.opacity = off ? '0' : '';
+      }
+    }
+    labelsHidden.current = hidden;
+  });
+
   // Re-evaluate idle time (for break-room visits) on a slow clock, not every frame.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

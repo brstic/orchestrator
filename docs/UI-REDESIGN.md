@@ -72,8 +72,8 @@ Measured on the starting commit (19e8453, the development office `scripts/dev-of
 | 0 | Inventory, starting screenshots, measured flows | Done (above; screenshots in `artifacts/ui-review/`, kept out of git) |
 | 1 | Tokens, the bar, the Inbox, a request's detail and Back | Done — see below |
 | 2 | New task, Message, attachments, List and Board, Verification | Done — see below |
-| 3 | Empty office, Hire, Team, Overview, labels in 3D, terminal | Next |
-| 4 | Menu (done early, with the bar), search, settings by scope, collaboration, the game, old paths | — |
+| 3 | Empty office, Hire, Team, Overview, labels in 3D, terminal | Done — see below |
+| 4 | Menu (done early, with the bar), search, settings by scope, collaboration, the game, old paths | Next |
 | 5 | Both themes everywhere, every window, keyboard, Electron, performance | — |
 
 ### Phase 1, checked
@@ -82,7 +82,7 @@ Measured on the starting commit (19e8453, the development office `scripts/dev-of
 - **S04** (two clients, one request): the request open in the browser, decided from another client — the open one turns to "Allowed · just now · Confirmed" without its buttons, the bar's number drops; a second decision is refused by the server ("this request is no longer open", 409).
 - **S05**: a question answered with an option goes back to the queue (3 left, the bar says 3); "Your answers" shows it **Confirmed**.
 - **S10** (visitor): no Inbox, no New task, "Visitor · 1 here"; the menu's box finds only the windows a visitor may open, people and the shared tasks — no projects, Vault, Machines, nor New task or Hire.
-- **S14** (a member's machine dropped, `kill -USR1` on the development office): its employees turn **unknown**, not working, and stay unknown after it is back until the next real signal. Not yet right: one asleep before stays "sleeping" — phase 3 (Team's words).
+- **S14** (a member's machine dropped, `kill -USR1` on the development office): its employees turn **unknown**, not working, and stay unknown after it is back until the next real signal. Not yet right then: one asleep before stayed "sleeping" — fixed in phase 3 ("machine offline").
 - Light theme looked at on the bar, Inbox, request, menu and the board.
 - Electron (`tests/ui`, the steps touched): every window opens, renders and closes; every camera from the menu; the Command center's rows; the Inbox from N; answering with an option; the new menu step; Company's number equals the Inbox's.
 
@@ -113,6 +113,32 @@ Found on the way and fixed: picking somebody in the assignee field inside a form
 - Electron (`tests/ui`): every window opens, renders and closes; the task form's task is delivered and DONE; dragging on the Board; "A task has a conversation" end to end.
 - Unit tests: `task-form`, `verification`, `draft`, `panel-nav` (replace).
 - Not done: S03 with a really cut network (the lost answer was simulated in the page); attachments in Talk with a real large file.
+
+## Phase 3 — people and the place (2026-12-16)
+
+| Before | Now |
+| --- | --- |
+| An empty office: a card with a long text, the same for everyone | **Hire your first employee** — one sentence ("An employee is a real Claude Code session. It works in a folder you choose, on one of your machines."), which machines are connected, **Hire employee**, and **Connect a machine** only while none is. A visitor reads "Nobody works here yet." and nothing to press. Nothing is said before the office has answered with its state |
+| Hire: account, model and effort beside the name; the desk tables in the way; the autonomy level as three radio cards | Name and role, then the folder (an existing project there under it), then **one line in plain view**: "Unrestricted — Claude Code checks nothing. Still on: high-risk commands wait for your answer, the project's deny rules, and the fence around the office's own files." (`lib/autonomy.ts`, from the office's real switches), **Change** opens the three. Account, model, effort and the desk under **More options** (open by itself when hired for a clicked desk). One press, one employee; when the office has them, **their conversation opens** (`replace`: Back is what was open before); a refused folder keeps everything typed |
+| Team: a grid of cards, each a small dashboard | **A list**: face, name (and whose, on a member's machine), the task or the title, **one state word**, and **Message**. A row opens **the person** at the side |
+| A click on someone in 3D: a floating card at the bottom right (`EmployeeCard`) | The **same person panel** as from Team (`hud/panels/person.tsx`): state and what they do, **Message · Terminal · Locate**, what waits for you from them (a click opens the request), what they work on, Project · Machine · Folder, then Full profile, Documents, Start session. A visitor: no Message, no folder |
+| "sleeping" / "unknown" for people on a machine that is not connected | **machine offline** — in Team, the person panel, My work, Projects, Talk, and over their head in 3D |
+| The Command center only from the camera list | **Team → Overview**: the office from above with Needs you, People and Machines; **‹ Team** (or Escape) puts the camera back as it was and Team again |
+| Name tags over each other far away, the near ones and the far ones mixed | **Which tag is shown** (`packages/office-3d/src/labels.ts`), four times a second: the person in focus, then whoever waits for a decision — **never hidden** —, then the nearest. A tag more than 30 % covered by one that matters more fades out (140 ms; none with reduced motion), and comes back only under 8 %; a tag that is shown keeps its place unless the other is a clear metre nearer. A hidden tag is only a tag: the Inbox has every request |
+| The terminal's bar: the folder | **The machine** first ("dev-mac", " · Machine offline"), then the folder and branch, who has the keyboard. **The keyboard is let go the moment the connection is**: the page stops taking keys at once (`lib/control.ts`) and keys typed meanwhile were never queued |
+| Several people's account, model, effort set together: one toast, three failures at most | **Each row says what Apply did**: "Ana: changed" or "Ana: not changed — why"; what was refused stays as a draft to look at, what was done is cleared |
+
+### Phase 3, checked
+
+- **S01** (Chrome, development office): Hire → a folder outside the machine's roots → the machine's refusal in a toast, **every field kept**, nobody hired; the right folder → **one** employee for two clicks, on Unrestricted, and their Talk opened. The empty office drawn (employees emptied in the page only): owner's text and Hire employee → the hire form; a visitor's sentence.
+- **S08** (Chrome): Team → Overview → a request row → its detail → Escape → the Overview → a person row (Locate) → Escape twice → Team, the camera as it was (Management). Tags sampled 30 times over 9 s with the camera still: the only changes followed people walking; the three with a request were never hidden.
+- **S09**: the terminal's bar names the machine; losing the connection empties the keyboard state (unit test `control`); visitor: Terminal only watches (Take the keyboard not offered).
+- **S14** (Chrome, `kill -USR1`): Mila's three say **machine offline** in Team and over their heads.
+- **S16** (Chrome): two people set together, one refused (the answer forged in the page) → "Alex: changed", "Ava: not changed — that model is not offered on this machine", the toast "1 of 2 changed; 1 not — each is said on their row", the draft left only for Ava.
+- Light theme: the Team list, the person panel, the hire form — the error toast was dark on dark, the chosen segment and the "online" badge pale: all three now on the theme's colours.
+- Electron (`tests/ui`): office loads, every window, the hire form (account/model/effort under More options, the level line, Talk after hiring), hiring for several folders, an employee's settings, a session stopped and started, an empty desk hired for and sat at, who is on what (with "changed" on the row), waiting for a colleague, a background command. Screenshots: `artifacts/ui-review/phase3/S01-S08-S09-S16/after/{1440x900,1024x768}-{dark,light}/`.
+- Unit tests: `labels` (office-3d), `control`, `autonomy`, `my-work` (machine offline).
+- Not done here: a member's own computer (the person panel and Team as a member were seen only through the visitor and owner); a real network cut for the terminal (the state change is unit-tested, the page's reaction was not watched live).
 
 ## Where the evidence is
 

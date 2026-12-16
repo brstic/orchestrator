@@ -5,7 +5,8 @@ import type { AgentSession, Appearance, AutonomyLevel, CommunicationStyle, Deliv
 import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, ROLE_CATALOGUE, memberSeatOf, roleByKey } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Field, Progress, Provenance, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
 import { api, connection } from '../../lib/api.ts';
-import { activityOf, currentTaskOf, loadAccounts, openQuestionsOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
+import { autonomySentence } from '../../lib/autonomy.ts';
+import { activityOf, currentTaskOf, loadAccounts, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { useAccess } from '../../lib/access.ts';
 import { mayKeep, scoped, whoseEmployee, whoseLabel } from '../../lib/mine.ts';
@@ -211,7 +212,8 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
   // A name nobody here has yet, so the form can be submitted with just a folder.
   const myName = useOffice((st) => st.me?.name || st.settings?.ownerName || 'Me');
   const [name, setName] = useState(() => (self ? (taken.has(myName.toLowerCase()) ? `${myName} (me)` : myName) : (HIRE_NAMES.find((n) => !taken.has(n.toLowerCase())) ?? '')));
-  const [more, setMore] = useState(false);
+  // (Hired for a desk that was clicked: the desk is under More options, so they start open and show it.)
+  const [more, setMore] = useState(!!desk);
   const [roleKey, setRoleKey] = useState(ROLE_CATALOGUE.find((r) => r.key === 'fullstack')?.key ?? ROLE_CATALOGUE[0]!.key);
   const [title, setTitle] = useState('');
   const [department, setDepartment] = useState('');
@@ -234,6 +236,10 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
   // Hiring gives someone a desk; their session starts when you first talk to them, give them a task, or press Start.
   const [startNow, setStartNow] = useState(!!self);
   const [busy, setBusy] = useState(false);
+  // One press hires one: set before the first await, so a double click cannot pass it.
+  const sending = useRef(false);
+  const [changeLevel, setChangeLevel] = useState(false);
+  const gates = useOffice((st) => st.settings);
 
   const custom = roleKey === 'custom';
   const role = custom ? undefined : roleByKey(roleKey);
@@ -250,7 +256,8 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
     && (!codex || (allowCodex && !!host?.info?.runtimes?.includes('codex_managed')));
 
   const submit = async () => {
-    if (!valid) return;
+    if (!valid || sending.current) return;
+    sending.current = true;
     setBusy(true);
     const created = await act(() =>
       api<Employee>('POST', '/employees', {
@@ -272,12 +279,15 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
       }),
     );
     if (!created) {
+      // Refused (a folder that is not there, a name taken…): said in the toast, and everything typed stays.
+      sending.current = false;
       setBusy(false);
       return;
     }
     if (!self) useOffice.getState().toast(`${created.name} joined as ${created.title}`, 'success');
     // The employee exists either way; a failed start is reported and can be retried from their profile.
     if (startNow || self) await act(() => api('POST', `/employees/${created.id}/start`, {}), self ? 'Your session is starting' : `${created.name}'s session is starting`);
+    sending.current = false;
     setBusy(false);
     onDone(created.id);
   };
@@ -313,11 +323,6 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
           </Field>
         )}
       </div>
-      {/* What they think with: which Claude account of that machine, which model, how hard. */}
-      {!codex && <div className="grid3" data-hire-claude>
-        <AccountField hostId={hostId} host={host} value={claudeConfigDir} onChange={setClaudeConfigDir} />
-        <ModelEffortFields model={model} effort={effort} onModel={setModel} onEffort={setEffort} host={host} />
-      </div>}
       {custom && (
         <div className="grid2">
           <Field label="Title">
@@ -337,20 +342,35 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
       <div className="section-title" style={{ margin: 0 }}>
         {self ? 'The folder to open' : `${first + 1} · Their folder`} {place.mine && !place.host.ownerId ? 'on your computer' : place.whose && !place.host.ownerId ? `on ${place.whose}'s computer` : `on ${place.host.name}`}
       </div>
-      <Field label={self ? 'Claude Code starts in this folder' : 'Folder they live in'} hint={projectId ? `They join the shared project "${project?.name}", so they get their own worktree instead of a folder.` : undefined} wide>
+      <Field label={self ? 'Claude Code starts in this folder' : 'Folder they live in'} hint={projectId ? `They join the shared project "${project?.name}", so they get their own worktree instead of a folder.` : self ? undefined : 'They work directly in this folder.'} wide>
         <FolderField value={workingDir} onChange={setWorkingDir} host={host} disabled={!!projectId} />
       </Field>
+      {!self && projects.length > 0 && (
+        <Field label="…or an existing project there" hint={project && !project.repoPath ? 'This project has no repository path; give them a folder instead.' : 'Instead of a folder of their own: their own copy of the project (a worktree), merged when their work is verified.'}>
+          <Select value={projectId} onChange={(ev) => setProjectId(ev.target.value)}>
+            <option value="">None — they work in the folder above</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
 
-      {self ? null : (
-        <>
-          <div className="section-title" style={{ margin: 0 }}>
-            {first + 2} · Their desk {place.mine ? 'in your room' : place.whose ? `in ${place.whose}'s room` : 'in the office'}
-          </div>
-          {/* Automatic unless one is picked: the tables are there for whoever wants to choose (open when a desk is already chosen). */}
-          <More summary={deskId ? 'A desk you picked' : place.room ? `Automatic: a free seat in ${place.whose ? `${place.whose}'s` : 'your'} room — or pick one` : "Automatic: a free desk near their project's people — or pick one"} startOpen={!!deskId}>
-            <DeskPicker place={place} value={deskId} onChange={setDeskId} />
-          </More>
-        </>
+      {/* How much they may do: always in view, in one sentence read from the office's own settings. */}
+      {!self && (
+        <div className="hire-level" data-hire-autonomy={effectiveAutonomy}>
+          <span>
+            <span className="strong">{codex ? 'Codex' : autonomyInfo(effectiveAutonomy).label}</span> — {autonomySentence(effectiveAutonomy, gates, codex)}
+          </span>
+          {!codex && (
+            <button type="button" className="k-link" onClick={() => setChangeLevel((c) => !c)} aria-expanded={changeLevel}>
+              {changeLevel ? 'Done' : 'Change'}
+            </button>
+          )}
+          {!codex && changeLevel && <AutonomyPicker name="hire-autonomy" value={effectiveAutonomy} onChange={setAutonomy} />}
+        </div>
       )}
 
       <div className="small muted">
@@ -361,7 +381,7 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
           </>
         ) : (
           <>
-            {!hasCwd ? 'Without a folder they cannot be started yet.' : startNow && canStart ? 'Their session starts right away.' : 'Their session starts when you first talk to them or give them a task.'} {codex ? 'Codex works in the selected folder with scoped file tools.' : `${autonomyInfo(effectiveAutonomy).label}: ${autonomyInfo(effectiveAutonomy).text}`}{' '}
+            {!hasCwd ? 'Without a folder they cannot be started yet.' : startNow && canStart ? 'Their session starts right away.' : 'Their session starts when you first talk to them or give them a task.'}{' '}
           </>
         )}
         <button type="button" className="fp-link" style={{ display: 'inline' }} onClick={() => setMore((m) => !m)}>
@@ -371,22 +391,18 @@ function HireForm({ onDone, place, desk, self, first = 1 }: { onDone: (createdId
 
       {more && (
         <div className="col hire-more" style={{ gap: 14 }}>
-          <div className="grid2">
-            <Field label="…or an existing project there" hint={project && !project.repoPath ? 'This project has no repository path; give them a folder instead.' : 'Instead of their own folder: an isolated worktree, merged when work is verified.'}>
-              <Select value={projectId} onChange={(ev) => setProjectId(ev.target.value)}>
-                <option value="">None — they own the folder above</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          {!codex && <div>
-            <div className="section-title">How much they may do without asking</div>
-            <AutonomyPicker name="hire-autonomy" value={effectiveAutonomy} onChange={setAutonomy} />
-          </div>}
+          {/* What they think with: which Claude account of that machine, which model, how hard. */}
+          {!codex && (
+            <div className="grid3" data-hire-claude>
+              <AccountField hostId={hostId} host={host} value={claudeConfigDir} onChange={setClaudeConfigDir} />
+              <ModelEffortFields model={model} effort={effort} onModel={setModel} onEffort={setEffort} host={host} />
+            </div>
+          )}
+          {!self && (
+            <More summary={deskId ? 'A desk you picked' : place.room ? `Desk: a free seat in ${place.whose ? `${place.whose}'s` : 'your'} room — or pick one` : "Desk: a free one near their project's people — or pick one"} startOpen={!!deskId}>
+              <DeskPicker place={place} value={deskId} onChange={setDeskId} />
+            </More>
+          )}
           <div className="grid2">
             <Field label="Communication style">
               <Select value={style} onChange={(ev) => setStyle(ev.target.value as CommunicationStyle)}>
@@ -530,7 +546,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
           (hiring === 'many' ? (
             <BulkHire key={place.host.id} onlyHostId={place.host.id} onDone={() => setHiring(false)} />
           ) : (
-            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} first={places.length > 1 ? 2 : 1} onDone={(id) => (self ? sitDown(id) : atDesk ? onClose() : setHiring(false))} />
+            <HireForm key={place.host.id} place={place} desk={atDesk} self={self} first={places.length > 1 ? 2 : 1} onDone={(id) => (self ? sitDown(id) : id ? useOffice.getState().openPanel('talk', id, 'replace') : atDesk ? onClose() : setHiring(false))} />
           ))}
       </Window>
     );
@@ -538,28 +554,28 @@ function TeamPanel({ arg, onClose }: PanelProps) {
 
   const working = active.filter((e) => isWorking(activityOf(sessionOfEmployee(sessions, e.id)))).length;
   // Under their projects; within one, whoever wants somebody first.
-  const groups = byProject(byAttention(shown.map((e) => ({ name: e.name, projectId: e.projectId, e, state: employeeState(activityOf(sessionOfEmployee(sessions, e.id)), openQuestionsOf(questions, e.id).length > 0) }))), projects);
+  const groups = byProject(byAttention(shown.map((e) => ({ name: e.name, projectId: e.projectId, e, state: employeeState(activityOf(sessionOfEmployee(sessions, e.id)), openQuestionsOf(questions, e.id).length > 0, machineOffline(hosts, e)) }))), projects);
 
-  /** One of the team: a face, a name, how they are and on what. A click opens their profile; Talk is beside it. */
+  /** One of the team, as a row: who, what they are on, how they are. A click opens them at the side; Message is beside it. */
   const card = (e: Employee, state: ReturnType<typeof employeeState>) => {
-    const session = sessionOfEmployee(sessions, e.id);
     const task = currentTaskOf(tasks, e.id);
     const whose = whoseEmployee(hosts, me, e);
-    const open = () => st.openPanel('employee', e.id);
+    const session = sessionOfEmployee(sessions, e.id);
+    const open = () => st.openPanel('person', e.id);
     return (
-      <div key={e.id} className="tm-card" role="button" tabIndex={0} onClick={open} onKeyDown={(ev) => ev.target === ev.currentTarget && onActivate(open)(ev)} data-team-employee={e.id} title={`${e.name} — ${e.title}. Open their profile`}>
-        <Avatar appearance={e.appearance} size={36} offline={!isLive(session)} />
+      <div key={e.id} className="k-row k-row-click tm-row" role="button" tabIndex={0} onClick={open} onKeyDown={(ev) => ev.target === ev.currentTarget && onActivate(open)(ev)} data-team-employee={e.id}>
+        <Avatar appearance={e.appearance} size={28} offline={!isLive(session)} />
         <div className="k-main">
           <div className="k-title">
             {e.name}
             {/* Whose they are is said where it is not the office's own: a member's, or one I look after. */}
             {(whose.kind === 'member' || (whose.kind === 'mine' && own)) && <span className="k-title-note">{whoseLabel(whose)}</span>}
           </div>
-          <div className="k-line">
-            <State {...state} />
-            <span className="k-sub">{task ? `${task.key} ${task.title}` : e.title}</span>
-          </div>
+          <div className="k-sub truncate">{task ? `${task.key} ${task.title}` : e.title}</div>
         </div>
+        <span className="tm-state">
+          <State {...state} />
+        </span>
         {!visitor && (
           <Button
             small
@@ -570,7 +586,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
               st.openPanel('talk', e.id);
             }}
           >
-            Talk
+            Message
           </Button>
         )}
       </div>
@@ -585,11 +601,17 @@ function TeamPanel({ arg, onClose }: PanelProps) {
       onClose={onClose}
       width={1120}
       actions={
-        visitor ? undefined : (
-          <Button variant="primary" onClick={() => setHiring('one')} title="One employee, or one for each of several project folders">
-            <Glyph name="plus" size={14} /> Hire
+        <>
+          {/* The whole office from above, everyone listed beside it; Back to Team puts the camera back as it was. */}
+          <Button onClick={() => useOffice.getState().enterOverview()} data-team-overview title="The office from above, with everyone and what waits listed">
+            Overview
           </Button>
-        )
+          {!visitor && (
+            <Button variant="primary" onClick={() => setHiring('one')} title="One employee, or one for each of several project folders">
+              <Glyph name="plus" size={14} /> Hire
+            </Button>
+          )}
+        </>
       }
     >
       <div className="k-stack" data-team>
@@ -644,7 +666,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
                   <span className="tm-count">{g.people.length}</span>
                 </button>
               </div>
-              <div className="tm-grid">{g.people.map((x) => card(x.e, x.state))}</div>
+              <div className="k-group tm-list">{g.people.map((x) => card(x.e, x.state))}</div>
             </section>
           ))
         )}
@@ -1369,7 +1391,7 @@ function SessionTab({ e }: { e: Employee }) {
     setBusy(false);
   };
 
-  const state = employeeState(activityOf(session), false);
+  const state = employeeState(activityOf(session), false, machineOffline(useOffice.getState().hosts, e));
   return (
     <div className="k-stack" data-profile-session>
       <div className="k-text">
@@ -2125,7 +2147,7 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
   }
   const session = sessionOfEmployee(sessions, e.id);
   const open = openQuestionsOf(questions, e.id);
-  const state = employeeState(activityOf(session), open.length > 0);
+  const state = employeeState(activityOf(session), open.length > 0, machineOffline(useOffice.getState().hosts, e));
   const task = currentTaskOf(tasks, e.id);
   const st = useOffice.getState();
   // The head: who it is, and in the line under the name how they are and on what — the same line as in every list.

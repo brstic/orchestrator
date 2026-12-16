@@ -1,6 +1,6 @@
 import { ACTIVITY_LABEL, formatDuration, memberSeatOf, roleByKey, type Host } from '@orchestrator/contracts';
 import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type BoardView, type CeoView, type HostView, type UsageClockView, type PersonView, type WalkRequest, type WallView, type WhiteboardView, type ZoneView } from '@orchestrator/office-3d';
-import { activityOf, currentTaskOf, sessionOfEmployee, type OfficeState } from './store.ts';
+import { activityOf, currentTaskOf, sessionOfEmployee, type OfficeState, machineOffline } from './store.ts';
 import { chatOf } from './office-chat.ts';
 import { movePercent } from './move.ts';
 
@@ -96,7 +96,8 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       appearance: e.appearance,
       deskId: office?.deskOf.get(e.id) ?? e.deskId,
       activity,
-      label: meetingSeats.has(e.id) && live ? 'IN MEETING' : (ACTIVITY_LABEL[activity] ?? activity.toUpperCase()),
+      // (Their machine is not connected: whatever was last heard is not said as if it held — S14, docs/UI-REDESIGN.md.)
+      label: machineOffline(s.hosts, e) ? 'MACHINE OFFLINE' : meetingSeats.has(e.id) && live ? 'IN MEETING' : (ACTIVITY_LABEL[activity] ?? activity.toUpperCase()),
       detail: session?.activityDetail ?? null,
       attention,
       sessionId: session?.id ?? null,

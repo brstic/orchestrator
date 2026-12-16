@@ -896,3 +896,106 @@
   height: auto;
   min-height: 0;
 }
+
+/* ── Phase 3: Team as a list, a person at the side ── */
+.tm-list {
+  max-width: 960px;
+}
+.tm-row {
+  gap: 12px;
+}
+.tm-state {
+  flex: none;
+  min-width: 120px;
+  display: flex;
+  justify-content: flex-end;
+}
+.ps-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.ps-actions {
+  gap: 8px;
+}
+.ps-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ps-links {
+  gap: 16px;
+}
+.ps-where {
+  margin: 0;
+}
+.hire-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--r-line);
+  border-radius: 8px;
+  font: 400 14px/20px var(--sans);
+}
+.hire-level > .k-group {
+  flex-basis: 100%;
+}
+.welcome-title {
+  font: 600 17px/22px var(--sans);
+}
+:root.r-ui .welcome {
+  background: var(--r-surface);
+  border: 1px solid var(--r-line);
+  border-radius: 12px;
+  box-shadow: var(--r-shadow);
+  gap: 10px;
+}
+/* A name tag covered by one that matters more steps back (packages/office-3d/src/labels.ts): a short fade, none with reduced motion. */
+.tag {
+  transition: opacity 140ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tag {
+    transition: none;
+  }
+}
+.use-result {
+  font: 400 12px/16px var(--sans);
+  padding: 0 0 6px 34px;
+}
+.use-ok {
+  color: var(--r-good);
+}
+.use-bad {
+  color: var(--r-bad);
+}
+/* Toasts and segment switches on the theme's own colours (a literal dark toast and white segment text were unreadable in light). */
+:root.r-ui .toast {
+  background: var(--r-surface);
+  color: var(--r-text);
+  border: 1px solid var(--r-edge);
+  border-left-width: 3px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  font: 500 14px/20px var(--sans);
+}
+:root.r-ui .toast-error {
+  border-left-color: var(--r-bad);
+}
+:root.r-ui .toast-success {
+  border-left-color: var(--r-good);
+}
+:root.r-ui .seg button.seg-on {
+  background: var(--r-selected);
+  color: var(--r-text);
+  font-weight: 600;
+}
+/* Badges take their words' colour from the theme (literal light-on-dark colours were unreadable in light). */
+:root.r-ui .badge-good {
+  color: var(--r-good);
+}
+:root.r-ui .badge-info,
+:root.r-ui .badge-accent {
+  color: var(--r-link);
+}

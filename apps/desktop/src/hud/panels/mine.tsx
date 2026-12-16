@@ -4,7 +4,7 @@ import { LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
 import { Avatar, Button, Window, timeAgo } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { act } from '../core.tsx';
-import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
+import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
 import { NEEDS_KINDS } from '../../lib/attention.ts';
 import { madeByMe, taskIsMine, whoseEmployee, whoseHost, whoseProject, whoseTask } from '../../lib/mine.ts';
 import { OPEN_ORDER, aboutEmployee, askLine, byAttention, employeeState, myWorkLine, projectLine, taskState, tasksByProject } from '../../lib/my-work.ts';
@@ -102,7 +102,7 @@ function MinePanel({ onClose }: { arg: string | null; onClose: () => void }) {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [s.notifications, mineIds, machines],
   );
-  const stateOf = (e: Employee) => employeeState(activityOf(sessionOfEmployee(s.sessions, e.id)), openQuestionsOf(s.questions, e.id).length > 0);
+  const stateOf = (e: Employee) => employeeState(activityOf(sessionOfEmployee(s.sessions, e.id)), openQuestionsOf(s.questions, e.id).length > 0, machineOffline(s.hosts, e));
   const people = byAttention(employees.map((e) => ({ name: e.name, e, state: stateOf(e) })));
   const working = employees.filter((e) => isWorking(activityOf(sessionOfEmployee(s.sessions, e.id)))).length;
   const waiting = questions.length + stuck.length;

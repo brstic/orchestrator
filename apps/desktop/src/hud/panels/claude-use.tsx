@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { EFFORT_CHOICES, MODEL_CHOICES, type Employee, type Host } from '@orchestrator/contracts';
 import { Avatar, Button } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
@@ -61,7 +61,9 @@ export function WhoUsesWhat() {
   const picked = everyone.filter((e) => chosen.has(e.id));
   // An account is a folder on one machine: it can be set for many only when they are all on the same one.
   const oneHost = picked.length > 0 && picked.every((e) => e.hostId === picked[0]!.hostId) ? hosts[picked[0]!.hostId!] : undefined;
-  const set = (ids: string[], part: Partial<Use>) => setDrafts((d) => setForMany(d, everyone, ids, part));
+  // What the last Apply did, per person (docs/UI-REDESIGN.md, S16): null changed, else why it was not.
+  const [results, setResults] = useState<Record<string, string | null>>({});
+  const set = (ids: string[], part: Partial<Use>) => (setResults({}), setDrafts((d) => setForMany(d, everyone, ids, part)));
   const toggle = (ids: string[], on: boolean) =>
     setChosen((cur) => {
       const next = new Set(cur);
@@ -71,25 +73,25 @@ export function WhoUsesWhat() {
 
   const apply = async () => {
     setBusy(true);
-    let done = 0;
-    const failed: string[] = [];
+    const res: Record<string, string | null> = {};
     for (const c of changes) {
       try {
         await api('PATCH', `/employees/${c.id}`, c.patch);
-        done++;
+        res[c.id] = null;
       } catch (e) {
-        failed.push(`${employeesById[c.id]?.name ?? 'somebody'}: ${(e as Error).message}`);
+        res[c.id] = (e as Error).message;
       }
     }
     setBusy(false);
+    const failed = Object.values(res).filter((r) => r !== null).length;
+    const done = changes.length - failed;
     const toast = useOffice.getState().toast;
-    if (done) toast(`${done} employee${done === 1 ? '' : 's'} changed`, 'success');
-    if (failed.length) toast(failed.slice(0, 3).join(' · '), 'error');
-    // What was applied is what they have now; what was refused stays in the table to be looked at.
-    if (!failed.length) {
-      setDrafts({});
-      setChosen(new Set());
-    }
+    if (!failed) toast(`${done} employee${done === 1 ? '' : 's'} changed`, 'success');
+    else toast(`${done} of ${changes.length} changed; ${failed} not — each is said on their row`, done ? 'info' : 'error');
+    // What was applied is what they have now; what was refused stays in the table, with why, to be looked at.
+    setDrafts((d) => Object.fromEntries(Object.entries(d).filter(([id]) => res[id] !== null)));
+    setChosen((cur) => new Set([...cur].filter((id) => res[id] !== null && res[id] !== undefined)));
+    setResults(res);
     await loadAccounts();
   };
 
@@ -154,7 +156,8 @@ export function WhoUsesWhat() {
               // An account they are on that the list does not know (a folder typed by hand) is still theirs to keep.
               const mine = choices.some((c) => c.value === d.account) ? choices : [...choices, { value: d.account, label: d.account }];
               return (
-                <div key={e.id} className="use-row" data-use-employee={e.name}>
+                <Fragment key={e.id}>
+                <div className="use-row" data-use-employee={e.name}>
                   <input type="checkbox" checked={chosen.has(e.id)} onChange={(ev) => toggle([e.id], ev.target.checked)} aria-label={`Choose ${e.name}`} />
                   <span className="use-who">
                     <Avatar appearance={e.appearance} size={22} />
@@ -172,6 +175,12 @@ export function WhoUsesWhat() {
                     {effortOptions(host, d.effort).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
                   </Select>
                 </div>
+                {results[e.id] !== undefined && (
+                  <div className={`use-result ${results[e.id] === null ? 'use-ok' : 'use-bad'}`} data-use-result={results[e.id] === null ? 'changed' : 'failed'}>
+                    {results[e.id] === null ? `${e.name}: changed` : `${e.name}: not changed — ${results[e.id]}`}
+                  </div>
+                )}
+                </Fragment>
               );
             })}
           </div>

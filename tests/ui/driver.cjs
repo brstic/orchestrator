@@ -275,11 +275,6 @@ async function scenario() {
     await sleep(300);
     const form = await js(`(() => { const b = document.querySelector('.win').getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: innerHeight }; })()`);
     if (form.top < 0 || form.bottom > form.h) throw new Error(`the hire form leaves the screen: ${JSON.stringify(form)}`);
-    // What they think with is asked in one line: which Claude account of that machine, which model, how hard.
-    const claude = await js(`[...window.__t.scope().querySelectorAll('[data-hire-claude] .field-label')].map((l) => l.textContent)`);
-    if (claude.join('|') !== 'Account|Model|Effort') throw new Error(`the hire form asks: ${claude.join(', ')}`);
-    const offered = await js(`[...window.__t.scope().querySelector('[data-hire-claude] select[aria-label="Claude account"]').options].map((o) => o.textContent)`);
-    if (!/^dev@example\.test/.test(offered[0]) || offered[offered.length - 1] !== 'Another folder…') throw new Error(`the accounts offered when hiring: ${offered.join(' | ')}`);
     await type(`window.__t.field('Name')`, ctx.hireName);
     // No path typing: browse the machine's folders and choose one.
     await clickText('Browse…');
@@ -300,13 +295,20 @@ async function scenario() {
     // Step three is the desk: a free one, picked by hand.
     const where = await js(`[...window.__t.scope().querySelectorAll('.hire-place')].map((b) => [b.dataset.place, b.getAttribute('aria-checked')]).join('|')`);
     if (!/shared,true/.test(where) || /mine/.test(where)) throw new Error(`the places to hire in were ${where}`);
-    // The desk is automatic unless one is picked: the tables open under "Automatic: … — or pick one".
+    // The desk, the account, the model and the effort are under More options (docs/UI-REDESIGN.md, flow A); the desk
+    // is automatic unless one is picked: the tables open under "Desk: … — or pick one".
+    await clickText('More options');
+    // What they think with is asked in one line, under More options: which Claude account of that machine, which model, how hard.
+    const claude = await js(`[...window.__t.scope().querySelectorAll('[data-hire-claude] .field-label')].map((l) => l.textContent)`);
+    if (claude.join('|') !== 'Account|Model|Effort') throw new Error(`the hire form asks: ${claude.join(', ')}`);
+    const offered = await js(`[...window.__t.scope().querySelector('[data-hire-claude] select[aria-label="Claude account"]').options].map((o) => o.textContent)`);
+    if (!/^dev@example\.test/.test(offered[0]) || offered[offered.length - 1] !== 'Another folder…') throw new Error(`the accounts offered when hiring: ${offered.join(' | ')}`);
     await click(`[...window.__t.scope().querySelectorAll('details.k-more > summary')].find((x) => /or pick one/.test(x.textContent))`, 'or pick one');
     await waitFor(`window.__t.scope().querySelectorAll('.desk-seat').length > 0`, 3000);
     const pickedDesk = await js(`(() => { const free = [...window.__t.scope().querySelectorAll('.desk-seat:not(.taken)')]; const b = free[free.length - 1]; b.click(); return b.dataset.desk; })()`);
     await waitFor(`window.__t.scope().querySelector('.desk-seat.on')?.dataset.desk === ${JSON.stringify(pickedDesk)}`, 3000);
     ctx.hireDesk = pickedDesk;
-    // Which model they think with and how hard: both in plain view, both on "Default" until chosen.
+    // Which model they think with and how hard: both on "Default" until chosen.
     const model = `window.__t.scope().querySelector('select[aria-label="Model"]')`;
     const effort = `window.__t.scope().querySelector('select[aria-label="Effort"]')`;
     const defaults = await js(`[(${model}).value, (${effort}).value, [...(${effort}).options].map((o) => o.value).join(',')].join('|')`);
@@ -315,7 +317,10 @@ async function scenario() {
     // How much they may do: an owner's hire starts as Unrestricted (the owner's default since 2026-11-11). Chosen here:
     // Auto — the first Unrestricted session of an account waits at Claude Code's own warning, which only the owner
     // accepts, in the terminal (tests/e2e/35-unrestricted); this step is about hiring and the first word.
-    await clickText('More options');
+    // The level is said in plain view, in one sentence; Change opens the three.
+    const levelLine = await js(`window.__t.scope().querySelector('[data-hire-autonomy]').textContent`);
+    if (!/^Unrestricted — Claude Code checks nothing\. Still on: high-risk commands wait for your answer/.test(levelLine)) throw new Error(`the level is said as "${levelLine}"`);
+    await click(`window.__t.scope().querySelector('[data-hire-autonomy] button')`, 'Change');
     await waitFor(`!!window.__t.scope().querySelector('[role=radiogroup][aria-label="Autonomy"]')`, 3000);
     const level = `[...window.__t.scope().querySelectorAll('[role=radiogroup][aria-label="Autonomy"] label')].map((l) => [l.querySelector('.strong').textContent, l.querySelector('input').checked])`;
     const startsAs = await js(`(${level}).filter((x) => x[1]).map((x) => x[0]).join(',')`);
@@ -332,7 +337,9 @@ async function scenario() {
     const hasSession = `Object.values(window.__t.store().sessions).some((s) => s.employeeId === window.__t.emp(${JSON.stringify(ctx.hireName)}).id)`;
     await sleep(2500);
     if (await js(hasSession)) throw new Error('a session was started at hire');
-    await js(`window.__t.store().openPanel('talk', window.__t.emp(${JSON.stringify(ctx.hireName)}).id)`);
+    // Their conversation is what opens once the office has them (docs/UI-REDESIGN.md, flow A).
+    const opened = await js(`[window.__t.store().panel, window.__t.store().panelArg === window.__t.emp(${JSON.stringify(ctx.hireName)}).id].join('|')`);
+    if (opened !== 'talk|true') throw new Error(`after hiring, the window open is ${opened}`);
     await type(`window.__t.scope().querySelector('textarea')`, 'Welcome aboard. @@fake: say glad-to-be-here@@');
     await clickText('Send');
     await waitFor(`Object.values(window.__t.store().sessions).some((s) => s.employeeId === window.__t.emp(${JSON.stringify(ctx.hireName)}).id && s.status === 'running')`, 20000);
@@ -1021,7 +1028,7 @@ async function scenario() {
         const rows = [...w.querySelectorAll('[data-mine-employee]')].map((r) => ({ name: r.querySelector('.k-title').firstChild.textContent, about: r.querySelector('.k-line').textContent, states: [...r.querySelectorAll('.k-state')].map((x) => x.textContent), buttons: [...r.querySelectorAll('button')].map((b) => b.textContent.trim()), badges: r.querySelectorAll('.badge').length, open: r.querySelector('[role=button]').getAttribute('aria-expanded') }));
         const cols = [w.querySelector('[data-mine-people]'), w.querySelector('[data-mine-tasks]')].map((c) => { const b = c.getBoundingClientRect(); return { left: Math.round(b.left), top: Math.round(b.top), width: Math.round(b.width) }; });
         const projects = [...w.querySelectorAll('[data-mine-project]')].map((g) => ({ head: g.querySelector('.k-row-head').textContent, tasks: g.querySelectorAll('[data-mine-task]').length }));
-        return { kit: w.classList.contains('win-kit'), title: w.querySelector('.win-head h2').textContent, subtitle: w.querySelector('.win-head p').textContent, primary: [...w.querySelectorAll('.btn-primary')].filter((b) => window.__t.visible(b)).map((b) => b.textContent.trim()), rows, waiting: !!w.querySelector('[data-mine-waiting]'), asks: Object.values(window.__t.store().questions).filter((q) => q.status === 'open' && (${mine}).some((e) => e.id === q.employeeId)).length, lead: !!w.querySelector('[data-lead]'), cols, projects, tall: Math.round(w.getBoundingClientRect().height), labels: [...w.querySelectorAll('.k-label')].map((l) => l.textContent), text: w.textContent };
+        return { kit: w.classList.contains('win-kit'), title: w.querySelector('.win-head h2').textContent, subtitle: w.querySelector('.win-head p').textContent, primary: [...w.querySelectorAll('.btn-primary')].filter((b) => window.__t.visible(b)).map((b) => b.textContent.trim()), rows, waiting: !!w.querySelector('[data-mine-waiting]'), asks: Object.values(window.__t.store().questions).filter((q) => q.status === 'open' && (${mine}).some((e) => e.id === q.employeeId)).length, lead: !!w.querySelector('[data-lead]'), cols, projects, tall: Math.round(Math.max(...[...w.querySelectorAll('.win-body *')].map((x) => x.getBoundingClientRect().bottom)) - w.getBoundingClientRect().top), labels: [...w.querySelectorAll('.k-label')].map((l) => l.textContent), text: w.textContent };
       })()`);
       if (!seen.kit || seen.title !== 'My work') throw new Error(`the window is "${seen.title}"${seen.kit ? '' : ', not in the calm look'}`);
       if (!/^3 employees, \d working/.test(seen.subtitle)) throw new Error(`the window's one line reads "${seen.subtitle}"`);
@@ -1041,7 +1048,7 @@ async function scenario() {
       }
       // Nothing waits: nothing is said about waiting.
       if (seen.asks === 0 && (seen.waiting || /waiting/i.test(seen.text))) throw new Error('with nothing waiting, the window still speaks of waiting');
-      // Two columns side by side, people and tasks: the window is wide, not long.
+      // Two columns side by side, people and tasks: what is in the window is wide, not long (the side panel itself is as tall as the screen).
       if (seen.labels.join('|') !== 'People|Open tasks') throw new Error(`the window's parts are: ${seen.labels.join(', ')}`);
       if (!(seen.cols[1].left > seen.cols[0].left + seen.cols[0].width - 4 && Math.abs(seen.cols[0].top - seen.cols[1].top) < 4)) throw new Error(`people and tasks do not stand side by side: ${JSON.stringify(seen.cols)}`);
       if (seen.tall > 620) throw new Error(`with three people and two tasks the window is ${seen.tall} px tall`);
@@ -1390,13 +1397,17 @@ async function scenario() {
     if (!/^\d+ employees · \d+ working/.test(team.subtitle)) throw new Error(`Team says "${team.subtitle}"`);
     if (team.primary.join('|') !== 'Hire') throw new Error(`Team's main buttons: ${team.primary.join(', ')}`);
     if (!team.groups.length || !team.groups.some((g) => /^Customer Platform/.test(g.name) && g.people >= 5)) throw new Error(`the people are grouped as ${JSON.stringify(team.groups)}`);
-    if (team.columns < 2 || !team.wide) throw new Error(`the cards stand in ${team.columns} column(s)${team.wide ? '' : ', and the window scrolls sideways'}`);
-    if (team.buttons.join('|') !== 'Talk' || team.states !== 1) throw new Error(`a card has ${team.buttons.join(', ')} and ${team.states} state(s)`);
+    // A list (docs/UI-REDESIGN.md, flow E): one column of rows, each with its state and Message.
+    if (team.columns !== 1 || !team.wide) throw new Error(`the rows stand in ${team.columns} column(s)${team.wide ? '' : ', and the window scrolls sideways'}`);
+    if (team.buttons.join('|') !== 'Message' || team.states !== 1) throw new Error(`a row has ${team.buttons.join(', ')} and ${team.states} state(s)`);
     await shot('team');
     // A word finds somebody by what they can do.
     await type(`window.__t.scope().querySelector('input[aria-label="Search employees"]')`, 'Sarah');
     await waitFor(`window.__t.scope().querySelectorAll('[data-team-employee]').length === 1`, 5000);
-    await click(`window.__t.scope().querySelector('[data-team-employee] .k-title')`, 'Sarah\'s card');
+    await click(`window.__t.scope().querySelector('[data-team-employee] .k-title')`, 'Sarah\'s row');
+    // Her row opens her at the side — Message, Terminal, Locate — and her whole record is a link from there.
+    await waitFor(`window.__t.store().panel === 'person' && !!window.__t.scope().querySelector('[data-person] [data-person-action=locate]')`, 6000);
+    await click(`window.__t.scope().querySelector('[data-person-action=profile]')`, 'Full profile');
     await waitFor(`window.__t.store().panel === 'employee' && window.__t.store().panelArg === window.__t.emp('Sarah').id && !!window.__t.scope().querySelector('[data-profile-overview]')`, 6000);
     // (The window grows into place when it opens: it is measured once it has stopped — the same height twice running.)
     let was = -1;
@@ -2568,13 +2579,15 @@ async function scenario() {
     await key('Space', ' ');
     await waitFor(`document.querySelectorAll('.win .choice').length === 3`, 8000);
     await click(`document.querySelector('.win .choice[data-choice="hire"]')`, 'Hire someone new for this desk');
-    await waitFor(`/Hire someone for this desk/.test((document.querySelector('.win h2') || {}).textContent || '')`, 8000);
+    await waitFor(`/Hire someone for this desk/.test((window.__t.scope().querySelector('h2') || {}).textContent || '')`, 8000);
     if (await js(`document.querySelectorAll('.win .hire-place').length > 1 && !document.querySelector('.win form')`)) await js(`[...document.querySelectorAll('.win .hire-place')].find((b) => /dev-mac/.test(b.textContent)).click()`);
     await waitFor(`window.__t.scope().querySelector('.desk-seat.on')?.dataset.desk === ${JSON.stringify(a)}`, 5000);
     await type(`window.__t.field('Name')`, 'Deskhire');
     await folder('Folder they live in');
     await clickText('Hire');
-    await waitFor(`!!window.__t.emp('Deskhire') && !document.querySelector('.win')`, 10000);
+    // Hired: their conversation opens (docs/UI-REDESIGN.md, flow A), the desk choice stays behind it for Back.
+    await waitFor(`!!window.__t.emp('Deskhire') && window.__t.store().panel === 'talk' && window.__t.store().panelArg === window.__t.emp('Deskhire').id`, 10000);
+    await close();
     if ((await js(`window.__t.emp('Deskhire').deskId`)) !== a) throw new Error(`hired at ${await js(`window.__t.emp('Deskhire').deskId`)} instead of the desk stood at (${a})`);
     // 2. Sit down oneself: a session of one's own starts at this desk and its terminal opens with the keyboard taken.
     const [b] = await freeDesks();
@@ -2582,7 +2595,7 @@ async function scenario() {
     await key('Space', ' ');
     await waitFor(`document.querySelectorAll('.win .choice').length === 3`, 8000);
     await click(`document.querySelector('.win .choice[data-choice="me"]')`, 'Sit here myself');
-    await waitFor(`/Sit here with your own Claude Code/.test((document.querySelector('.win h2') || {}).textContent || '')`, 8000);
+    await waitFor(`/Sit here with your own Claude Code/.test((window.__t.scope().querySelector('h2') || {}).textContent || '')`, 8000);
     if (await js(`document.querySelectorAll('.win .hire-place').length > 1 && !document.querySelector('.win form')`)) await js(`[...document.querySelectorAll('.win .hire-place')].find((b) => /dev-mac/.test(b.textContent)).click()`);
     if (await js(`!!window.__t.byText('Sit down and start') `)) throw new Error('sitting down was offered before a folder was chosen');
     const mine = await js(`window.__t.field('Name on the desk').value`);
@@ -2792,6 +2805,9 @@ async function scenario() {
       await waitFor(`${table}.querySelector('[data-use-apply]').textContent.trim() === 'Apply to 1'`, 4000);
       await click(`${table}.querySelector('[data-use-apply]')`, 'Apply to 1');
       await waitFor(`window.__t.emp(${JSON.stringify(idle.name)}).effort === ${JSON.stringify(want)} && /Nothing is changed/.test(${table}.querySelector('[data-use-save]').textContent)`, 10000);
+      // What Apply did is said on each one's row (docs/UI-REDESIGN.md, S16).
+      const said = await js(`(${table}.querySelector('[data-use-result]') || {}).textContent`);
+      if (said !== `${idle.name}: changed`) throw new Error(`after Apply the row says "${said}"`);
       await js(`window.__t.setSelect(${row(idle.name)}.querySelector('select[aria-label$="effort"]'), ${JSON.stringify(idle.effort)})`);
       await click(`${table}.querySelector('[data-use-apply]')`, 'Apply to 1');
       await waitFor(`(window.__t.emp(${JSON.stringify(idle.name)}).effort || '') === ${JSON.stringify(idle.effort)}`, 10000);
@@ -2896,20 +2912,21 @@ async function scenario() {
     await waitFor(`(${sess(b.id)}).inTurn === true`, 15000);
     await tell(a.id, `Ask them. @@fake: mcp request_collaboration {"to":${JSON.stringify(b.name)},"summary":"Which port does the API use","wait":true}; say waiter-has-it-4410@@`);
     await waitFor(`(() => { const x = ${sess(a.id)}; return !!x && !!x.waitingOn && x.waitingOn.employeeId === ${JSON.stringify(b.id)}; })()`, 20000);
-    const card = `(document.querySelector('.near-card') || { textContent: '' }).textContent`;
+    // (Their detail at the side: what the card at the bottom of the office used to show — docs/UI-REDESIGN.md, phase 3.)
+    const card = `(document.querySelector('[data-person]') || { textContent: '' }).textContent`;
     // The one who waits: the card says WAITING and for whom.
-    await js(`window.__t.store().selectEmployee(${JSON.stringify(a.id)})`);
+    await js(`window.__t.store().openPanel('person', ${JSON.stringify(a.id)}, 'root')`);
     const theirs = `Waiting for ${b.name}'s answer`;
     await waitFor(`(${card}).includes(${JSON.stringify(theirs)})`, 8000);
-    const badge = await js(`(document.querySelector('.near-card .badge') || { textContent: '' }).textContent.trim()`);
+    const badge = await js(`(document.querySelector('[data-person] .ps-head .k-state') || { textContent: '' }).textContent.trim()`);
     if (!/waiting/i.test(badge)) throw new Error(`the card of the one who waits is labelled "${badge}"`);
     await sleep(250);
     await shot('waiting-card-waiter');
     // The awaited one: their card names who cannot go on.
     const line = `${a.name} is waiting for an answer from them`;
-    await js(`window.__t.store().selectEmployee(${JSON.stringify(b.id)})`);
+    await js(`window.__t.store().openPanel('person', ${JSON.stringify(b.id)}, 'root')`);
     await waitFor(`(${card}).includes(${JSON.stringify(line)})`, 8000);
-    const clipped = await js(`(() => { const el = [...document.querySelectorAll('.near-card div')].find((d) => d.textContent === ${JSON.stringify(line)}); return !el || el.scrollWidth > el.clientWidth + 1; })()`);
+    const clipped = await js(`(() => { const el = [...document.querySelectorAll('[data-person] p, [data-person] div')].find((d) => d.textContent === ${JSON.stringify(line)}); return !el || el.scrollWidth > el.clientWidth + 1; })()`);
     if (clipped) throw new Error('the line on the card is cut off');
     await sleep(250);
     await shot('waiting-card-awaited');
@@ -2960,9 +2977,9 @@ async function scenario() {
     // line is not repeated — with how long it has run.
     await camera('Management');
     await waitFor(`window.__t.store().cameraMode === 'management'`, 4000);
-    await js(`window.__t.store().selectEmployee(${JSON.stringify(who.id)})`);
-    await waitFor(`!!document.querySelector('.near-card [data-in-background]') && document.querySelector('.near-card [data-in-background]').textContent.includes('Run the full test suite')`, 8000);
-    const times = await js(`[...document.querySelectorAll('.near-card *')].filter((d) => d.children.length === 0 && d.textContent.trim() === 'Run the full test suite').length`);
+    await js(`window.__t.store().openPanel('person', ${JSON.stringify(who.id)}, 'root')`);
+    await waitFor(`!!document.querySelector('[data-person] [data-in-background]') && document.querySelector('[data-person] [data-in-background]').textContent.includes('Run the full test suite')`, 8000);
+    const times = await js(`[...document.querySelectorAll('[data-person] *')].filter((d) => d.children.length === 0 && d.textContent.trim() === 'Run the full test suite').length`);
     if (times !== 1) throw new Error(`the command is on the card ${times} times`);
     await sleep(250);
     await shot('background-command-card');
@@ -2976,7 +2993,7 @@ async function scenario() {
     await waitFor(`!window.__t.scope().querySelector('[data-in-background]')`, 8000);
     await close();
     await waitFor(`!(${tag}).querySelector('.tag-bg') && (${tag}).querySelector('.tag-state').textContent.trim() !== '⏳ COMMAND RUNNING'`, 8000);
-    await waitFor(`!document.querySelector('.near-card [data-in-background]')`, 8000);
+    await waitFor(`!document.querySelector('[data-person] [data-in-background]')`, 8000);
     await js(`window.__t.store().selectEmployee(null)`);
     return `${who.name}: shown over their head, on the card and in the profile; gone when it ended`;
   });

@@ -39,6 +39,7 @@ import type { Appearance,
 } from '@orchestrator/contracts';
 import { b64decode } from '@orchestrator/contracts';
 import { api, connection, type ConnState } from './api.ts';
+import { controlOnConn } from './control.ts';
 import { SETTLE_MS, UNACKNOWLEDGED_MS, answerAmong, askState, type AskState } from './asks.ts';
 import { playKnock, playOuch, playReply, playWhip } from './sfx.ts';
 import { crackFalloff, ownerOutside, ownerPosition } from '@orchestrator/office-3d';
@@ -81,6 +82,7 @@ export type PanelId =
   | 'arcade'
   | 'seat'
   | 'people'
+  | 'person'
   | 'myroom'
   | 'mine'
   | 'reports'
@@ -258,6 +260,8 @@ export interface OfficeState {
   cameraMode: CameraMode;
   /** Camera mode to return to when leaving a workstation. */
   previousCameraMode: CameraMode;
+  /** The camera before Team → Overview (the office from above); Back puts it back (docs/UI-REDESIGN.md, flow E). */
+  overviewFrom: CameraMode | null;
   selectedEmployeeId: string | null;
   /** The employee whose workstation the owner is sitting at. */
   workstationId: string | null;
@@ -281,6 +285,9 @@ export interface OfficeState {
   /** Back in the side panel: what was open before, or close it when nothing was. */
   backPanel: () => void;
   setCameraMode: (mode: CameraMode) => void;
+  /** Team → Overview: the office from above with everyone listed; `leaveOverview` goes back to the camera and Team. */
+  enterOverview: () => void;
+  leaveOverview: () => void;
   selectEmployee: (id: string | null) => void;
   enterWorkstation: (employeeId: string) => void;
   leaveWorkstation: () => void;
@@ -552,6 +559,7 @@ export const useOffice = create<OfficeState>((set, get) => ({
   panelBack: [],
   cameraMode: 'ceo',
   previousCameraMode: 'ceo',
+  overviewFrom: null,
   selectedEmployeeId: null,
   workstationId: null,
   nearby: null,
@@ -590,7 +598,9 @@ export const useOffice = create<OfficeState>((set, get) => ({
     const next = goBack({ cur: s.panel ? { panel: s.panel, arg: s.panelArg } : null, back: s.panelBack });
     set({ panel: next.cur?.panel ?? null, panelArg: next.cur?.arg ?? null, panelBack: next.back });
   },
-  setCameraMode: (mode) => set((s) => (s.cameraMode === mode ? s : { cameraMode: mode, workstationId: mode === 'workstation' ? s.workstationId : null })),
+  setCameraMode: (mode) => set((s) => (s.cameraMode === mode ? s : { cameraMode: mode, workstationId: mode === 'workstation' ? s.workstationId : null, overviewFrom: mode === 'command' ? s.overviewFrom : null })),
+  enterOverview: () => set((s) => ({ overviewFrom: s.cameraMode === 'command' ? s.overviewFrom : s.cameraMode, cameraMode: 'command', workstationId: null, panel: null, panelArg: null, panelBack: [] })),
+  leaveOverview: () => set((s) => ({ cameraMode: s.overviewFrom ?? 'ceo', overviewFrom: null, panel: 'team', panelArg: null, panelBack: [] })),
   selectEmployee: (id) => set({ selectedEmployeeId: id }),
   enterWorkstation: (employeeId) =>
     set((s) => ({ workstationId: employeeId, selectedEmployeeId: employeeId, previousCameraMode: s.cameraMode === 'workstation' ? s.previousCameraMode : s.cameraMode, cameraMode: 'workstation', panel: null, panelBack: [] })),
@@ -867,7 +877,7 @@ export function startConnection(): void {
   if (started) return;
   started = true;
   connection.on(handle);
-  connection.onState((conn) => useOffice.setState({ conn }));
+  connection.onState((conn) => useOffice.setState((s) => ({ conn, control: controlOnConn(conn, s.control) })));
   connection.connect();
 }
 
@@ -908,6 +918,11 @@ export function openQuestionsOf(questions: ById<Question>, employeeId: string): 
 }
 
 /** What the employee is really doing, for display. Offline when there is no live session. */
+/** The machine an employee runs on is known to be offline: nothing about them holds until it is back. */
+export function machineOffline(hosts: Record<string, { status: string }>, e: { hostId?: string | null }): boolean {
+  return !!e.hostId && hosts[e.hostId]?.status === 'offline';
+}
+
 export function activityOf(session: AgentSession | undefined): string {
   if (!session) return 'offline';
   if (session.status === 'host_offline') return 'unknown';

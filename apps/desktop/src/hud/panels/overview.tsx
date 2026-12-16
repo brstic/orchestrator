@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { CommandResult, CompanyStats } from '@orchestrator/contracts';
 import { formatDuration } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Progress, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
-import { activityOf, currentTaskOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
+import { activityOf, currentTaskOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
 import { api } from '../../lib/api.ts';
 import { act } from '../core.tsx';
 import { ClaudeAccounts, Portfolio, Timeline, Usage } from './ceo.tsx';
@@ -245,7 +245,7 @@ function OverviewPanel({ arg, onClose }: PanelProps) {
                         </div>
                       </td>
                       <td>
-                        <State {...employeeState(activity, attn === 'needs')} />
+                        <State {...employeeState(activity, attn === 'needs', machineOffline(useOffice.getState().hosts, e))} />
                       </td>
                       <td style={{ maxWidth: 240 }}>
                         <div className="small mono muted truncate" title={session?.activityDetail ?? undefined}>

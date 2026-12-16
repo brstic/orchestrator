@@ -10,7 +10,7 @@ import { useCoveredOffice, usePowerSaving } from './lib/power.ts';
 import { startHere } from './lib/here.ts';
 import { awardView } from './lib/award.ts';
 import { boardView, ceoView, leadViews, memberClocks, hostViews, officeWithRooms, personViews, walkRequests, wallView, whiteboardView, zoneViews } from './lib/views.ts';
-import { ChatBox, CommandBar, ConfirmDialog, DoorBell, Replies, CommandCenter, ContextMenu, EmployeeCard, Prompt, Toasts, TopBar, Welcome, Workstation, interact, seatAt, talk, type ContextMenuState } from './hud/core.tsx';
+import { ChatBox, CommandBar, ConfirmDialog, DoorBell, Replies, CommandCenter, ContextMenu, Prompt, Toasts, TopBar, Welcome, Workstation, interact, seatAt, talk, type ContextMenuState } from './hud/core.tsx';
 import { onTvFrame } from './lib/tv.ts';
 import { startRadio } from './lib/radio.ts';
 import { RadioNotice } from './hud/radio-bits.tsx';
@@ -219,7 +219,12 @@ export function App() {
     },
     openMeeting: (id: string | null) => useOffice.getState().openPanel('meetings', id, 'root'),
     openProject: (id: string) => useOffice.getState().openPanel('projects', id, 'root'),
-    select: (id: string | null) => useOffice.getState().selectEmployee(id),
+    // A click on somebody in the office opens the same detail as their row in Team (docs/UI-REDESIGN.md, flow E).
+    select: (id: string | null) => {
+      const st = useOffice.getState();
+      st.selectEmployee(id);
+      if (id) st.openPanel('person', id, 'root');
+    },
     context: (employeeId: string, x: number, y: number) => setMenu({ employeeId, x, y }),
   });
   // (For the UI suite and screenshots, as `window.__office` is: opens an employee's right-click menu at a point.)
@@ -266,6 +271,8 @@ export function App() {
           if (session) connection.send({ t: 'control.release', sessionId: session.id });
           st.leaveWorkstation();
         } else if (st.selectedEmployeeId) st.selectEmployee(null);
+        // Came from Team → Overview: Escape is Back — the camera as it was, and Team.
+        else if (st.cameraMode === 'command' && st.overviewFrom) st.leaveOverview();
         return;
       }
       if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -559,7 +566,6 @@ export function App() {
         ) : (
           <>
             <Prompt />
-            <EmployeeCard />
             <CommandCenter />
             <Welcome />
           </>

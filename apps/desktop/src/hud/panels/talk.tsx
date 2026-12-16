@@ -5,7 +5,7 @@ import { useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { Avatar, Badge, Button, Markdown, Window, clock } from '@orchestrator/ui';
 import { api, serverBase } from '../../lib/api.ts';
 import { draftKey, useDraft } from '../../lib/draft.ts';
-import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
+import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
 import { NO_TRAIL, stepInto, toneOf, took, withKeys } from '../../lib/live-line.ts';
 import { waitingForLines } from '../../lib/views.ts';
 import { QuestionBody, act } from '../core.tsx';
@@ -499,7 +499,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
       // Under the name: how they are — the same word as in their window and every list — then their folder.
       subtitle={
         <span className="k-line talk-sub" data-talk-state>
-          <State {...employeeState(activity, questions.length > 0)} />
+          <State {...employeeState(activity, questions.length > 0, machineOffline(s.hosts, e))} />
           {folder ? <span className="mono truncate">{folder}</span> : <span>No folder yet — give them a project or a working directory in their profile.</span>}
         </span>
       }

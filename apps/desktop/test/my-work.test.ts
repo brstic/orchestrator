@@ -23,6 +23,14 @@ test('how an employee is: one word, one dot, a colour only when somebody is want
   assert.deepEqual(employeeState('pair_programming'), { word: 'pair programming', dot: 'on', tone: 'calm' });
 });
 
+test('on a machine that is offline nobody is "sleeping": nothing about them is known until it is back (S14)', () => {
+  assert.deepEqual(employeeState('offline', false, true), { word: 'machine offline', dot: 'off', tone: 'calm' });
+  assert.deepEqual(employeeState('unknown', false, true), { word: 'machine offline', dot: 'off', tone: 'calm' });
+  // A question already in the Inbox is still theirs to answer: the Inbox keeps it, the word says it.
+  assert.deepEqual(employeeState('unknown', true, true), { word: 'needs you', dot: 'busy', tone: 'warn' });
+  assert.deepEqual(employeeState('offline', false, false).word, 'sleeping');
+});
+
 test('what an employee is, for whoever opens their line — the machine only where there are several', () => {
   const e = { title: 'Frontend Engineer', model: 'sonnet' };
   assert.equal(aboutEmployee(e, { project: "Mila's notes", machine: "Mila's computer", machines: 1 }), "Frontend Engineer · Mila's notes · sonnet");

@@ -10,7 +10,7 @@ import { ABOUT, GROUPS, LABEL, VIEWS, search, type Command, type Found, type Sea
 import { RadioPillButtons } from './radio-bits.tsx';
 import { employeesAwayNear } from '@orchestrator/office-3d';
 import { myPlace } from './people-acts.tsx';
-import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId } from '../lib/store.ts';
+import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId, machineOffline } from '../lib/store.ts';
 import { may, memberOfEmployee, whyNot } from '../lib/access.ts';
 import { needsYou } from '../lib/attention.ts';
 import { deliveryWord } from '../lib/inbox.ts';
@@ -296,7 +296,7 @@ function OfficeMenu({ onDone, view }: { onDone: () => void; view: 'office' | 'ta
     onDone();
     if (f.kind === 'window') s.openPanel(f.id, null, 'root');
     else if (f.kind === 'command') commands.find((c) => c.id === f.id)?.run();
-    else if (f.kind === 'person') s.openPanel('employee', f.id, 'root');
+    else if (f.kind === 'person') s.openPanel('person', f.id, 'root');
     else if (f.kind === 'project') s.openPanel('projects', f.id, 'root');
     else s.openPanel('task', f.id, 'root');
   };
@@ -848,81 +848,6 @@ export function sentenceCase(label: string): string {
 }
 
 /** Summary card for the employee the owner is standing next to or has selected. */
-export function EmployeeCard() {
-  const s = useOffice();
-  const id = s.cameraMode === 'workstation' ? null : (s.selectedEmployeeId ?? (s.nearby?.kind === 'employee' ? s.nearby.id : null));
-  const e = id ? s.employees[id] : undefined;
-  if (!e || s.panel || s.cameraMode === 'command') return null;
-  const session = sessionOfEmployee(s.sessions, e.id);
-  const activity = activityOf(session);
-  const task = currentTaskOf(s.tasks, e.id);
-  const questions = openQuestionsOf(s.questions, e.id);
-  const live = !!session && session.status === 'running';
-  // What this person may do with this employee (the office decides; this saves a refused click).
-  const member = memberOfEmployee(s.hosts, e);
-  const work = may(s.me, 'work', member);
-  const read = may(s.me, 'read', member);
-  const why = whyNot(s.me, 'work', member) ?? undefined;
-  const whose = member && s.hosts[e.hostId ?? '']?.memberName;
-  return (
-    <div className="glass near-card col">
-      <div className="row">
-        <Avatar appearance={e.appearance} size={40} offline={!live} />
-        <div className="grow">
-          <div className="strong truncate">{e.name}</div>
-          <div className="muted small truncate">
-            {e.title} · L{e.level}
-            {whose ? ` · ${member === s.me?.id ? 'yours' : `${whose}'s`}` : ''}
-          </div>
-        </div>
-        <Badge tone={questions.length ? 'warn' : activity === 'blocked' ? 'bad' : live ? 'info' : 'muted'}>{ACTIVITY_LABEL[activity] ?? activity}</Badge>
-      </div>
-      {session?.activityDetail && live && activity !== 'waiting_command' && <div className="small muted truncate mono">{session.activityDetail}</div>}
-      {live && <InBackground session={session} />}
-      {waitingForLines(s, e.id).map((line) => (
-        <div key={line} className="small truncate">{line}</div>
-      ))}
-      {task ? (
-        <div className="col" style={{ gap: 4 }}>
-          <div className="small truncate">
-            <span className="mono muted">{task.key}</span> {task.title}
-          </div>
-          {task.progress.percent != null && <Progress value={task.progress.percent} />}
-          {task.progress.note && <div className="small muted truncate">{task.progress.note}</div>}
-        </div>
-      ) : (
-        <div className="small muted">{live ? 'No task in progress.' : 'Asleep — no session is running. Talk to them or give them work to wake them.'}</div>
-      )}
-      {questions[0] && work && (
-        <Button variant="primary" small onClick={() => s.openPanel('question', questions[0]!.id)}>
-          {questions[0].kind === 'permission' ? 'Review approval request' : 'Answer their question'}
-        </Button>
-      )}
-      <div className="row row-wrap">
-        <Button small variant="primary" onClick={() => s.openPanel('talk', e.id)} disabled={!work} title={why}>
-          Talk
-        </Button>
-        <Button small onClick={() => s.enterWorkstation(e.id)} disabled={!session || !read} title={read ? undefined : (whyNot(s.me, 'read', member) ?? undefined)}>
-          {work ? 'Open terminal' : 'Watch terminal'}
-        </Button>
-        {read && (s.docs[e.id]?.files.length ?? 0) > 0 && (
-          <Button small onClick={() => s.openPanel('docs', e.id)} title="The Markdown files in their folder">
-            Documents ({s.docs[e.id]!.files.length})
-          </Button>
-        )}
-        <Button small onClick={() => s.openPanel('employee', e.id)}>
-          Profile
-        </Button>
-        {!live && e.hostId && work && (
-          <Button small variant="success" onClick={() => act(() => api('POST', `/employees/${e.id}/start`, {}), `${e.name}'s session is starting`)}>
-            Start session
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Commands of a session that run in the background (`AgentSession.background`), one line each: what it is and for
  * how long. Under any state — while the employee does something else too.
@@ -981,9 +906,14 @@ export function CommandCenter() {
         <div className="section-title" style={{ margin: 0 }}>
           Command center
         </div>
-        <span className="small muted">
+        <span className="small muted grow">
           {working}/{employees.length} working · {rows.filter((r) => r.live).length} at their desks
         </span>
+        {s.overviewFrom && (
+          <button type="button" className="k-quiet" data-overview-back onClick={() => s.leaveOverview()} title="Back to Team, with the camera as it was">
+            ‹ Team
+          </button>
+        )}
       </div>
       <div className="cc-body col">
         <div className="col" style={{ gap: 4 }}>
@@ -1061,31 +991,37 @@ export function Welcome() {
   const s = useOffice();
   const employees = Object.values(s.employees).filter((e) => !e.archived);
   const hosts = Object.values(s.hosts).filter((h) => h.status === 'online');
+  // Empty, not unloaded: nothing is said before the office has answered with its state, nor while it is not reachable
+  // (that is the connection banner's to say); and nothing an owner does is offered before it is known who is here.
+  if (!s.ready || !s.me || s.conn !== 'online') return null;
   if (employees.length > 0 || s.panel || s.commandOpen || s.cameraMode === 'command') return null;
+  if (s.me.role === 'visitor')
+    return (
+      <div className="glass welcome col" data-welcome="visitor">
+        <div className="strong">Nobody works here yet.</div>
+        <div className="small muted">When the office hires someone, they appear at a desk.</div>
+      </div>
+    );
   return (
-    <div className="glass welcome col">
-      <div className="strong" style={{ fontSize: 16 }}>
-        Your office is empty.
+    <div className="glass welcome col" data-welcome="owner">
+      <div className="welcome-title">Hire your first employee</div>
+      <div className="small muted">An employee is a real Claude Code session. It works in a folder you choose, on one of your machines.</div>
+      <div className="row small">
+        <span className={`dot ${hosts.length ? 'dot-good' : 'dot-bad'}`} />
+        <span>{hosts.length ? `${hosts.length} machine${hosts.length === 1 ? '' : 's'} connected: ${hosts.map((h) => h.name).join(', ')}` : 'No machine is connected yet.'}</span>
       </div>
-      <div className="small muted">Employees are real Claude Code sessions. Each one lives in a folder on one of your machines and works there.</div>
-      <div className="col" style={{ gap: 6 }}>
-        <div className="row">
-          <span className={`dot ${hosts.length ? 'dot-good' : 'dot-bad'}`} />
-          <span className="small">{hosts.length ? `${hosts.length} machine${hosts.length === 1 ? '' : 's'} connected (${hosts.map((h) => h.name).join(', ')})` : 'No machine is connected yet — start a host agent, or open Machines to connect one.'}</span>
-        </div>
-        <div className="row">
-          <span className="dot" />
-          <span className="small">Hire someone and give them a folder. Then walk up and talk to them.</span>
-        </div>
-      </div>
-      <div className="row row-wrap">
-        <Button variant="primary" onClick={() => s.openPanel('team', 'hire')}>
-          Hire your first employee
+      <div className="row row-wrap" style={{ gap: 14 }}>
+        <Button variant="primary" onClick={() => s.openPanel('team', 'hire', 'root')}>
+          Hire employee
         </Button>
-        <Button onClick={() => s.openPanel('hosts')}>Machines</Button>
-        <Button variant="ghost" onClick={() => s.openPanel('help')}>
+        {!hosts.length && (
+          <button type="button" className="k-link" onClick={() => s.openPanel('hosts', null, 'root')}>
+            Connect a machine
+          </button>
+        )}
+        <button type="button" className="k-link" onClick={() => s.openPanel('help', null, 'root')}>
           How it works
-        </Button>
+        </button>
       </div>
     </div>
   );
@@ -1652,6 +1588,8 @@ export function Workstation() {
         <div className="ws-bar">
           <Avatar appearance={e.appearance} size={28} offline={!live} />
           <div className="strong">{e.name}</div>
+          {/* Where it runs: the machine, then the session's folder and branch. */}
+          <span className="small ws-machine">{s.hosts[e.hostId ?? '']?.name ?? 'No machine'}{machineOffline(s.hosts, e) ? ' · Machine offline' : ''}</span>
           <span className="muted small truncate grow mono">{session ? `${session.cwd}${session.branch ? ` · ${session.branch}` : ''}` : 'no session'}</span>
           <span className={`ws-state ws-state-${controlState}`} title={codex ? undefined : CONTROL_TIP[controlState]}>
             {mine ? 'You are typing' : (CONTROL_LABEL[controlState] ?? controlState.replace(/_/g, ' ').toLowerCase())}
