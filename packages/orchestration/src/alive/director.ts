@@ -87,6 +87,19 @@ export class AliveDirector {
 
   constructor(eng: Engine) {
     this.eng = eng;
+    // The same decision in words, for a session that began without the tool (a session keeps the tool list it started
+    // with): the turn the office asked for ends with GO: …, LATER or SKIP (`decisionIn`).
+    eng.core.bus.on('event', (e: { type: string; employeeId: string | null; data?: Record<string, unknown> }) => {
+      if (e.type !== 'agent.turn_finished' || !e.employeeId || !String(e.data?.turnParty ?? '').startsWith('office:alive:')) return;
+      const d = decisionIn(String(e.data?.lastMessage ?? ''));
+      const who = eng.core.employees.get(e.employeeId);
+      if (!d || !who) return;
+      try {
+        this.choose(who, d.action, d.line);
+      } catch {
+        /* (decided already, by the tool, or nothing to decide any more) */
+      }
+    });
     // What it had started and what it had said is kept across a restart of the office (the store's key-value part:
     // never sent to windows). A visit under way then is put off at the first look — its window and lease are gone.
     const kept = eng.core.store.kvGet<Kept | null>(KEPT_KEY, null);
@@ -175,6 +188,7 @@ export class AliveDirector {
       `Something you could say to a colleague in person: ${why} ${b.name} is at their desk and free now.`,
       `Decide as you would yourself, with choose_alive_action: "go" — you walk over to them and, once you are there, say "line": your own words, one or two short sentences${style}, for example: ${i.line} — or "later" (not now; you may be reminded), or "skip" (not worth it).`,
       'That is all this turn is for: call the tool once, then end with NO_REPLY. Nothing you end this turn with is said to anyone.',
+      'If you do not have choose_alive_action, do not look for it: end this turn with one line instead — GO: <your own words> — or LATER — or SKIP.',
     ].join('\n');
     this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: a.id, channel: 'office', chat: `alive:${i.id}`, body });
   }
@@ -576,4 +590,13 @@ export class AliveDirector {
     }
     return -Infinity;
   }
+}
+
+/** A decision written as the last line of the office's question's turn: `GO: words`, `LATER` or `SKIP` (else none). */
+export function decisionIn(text: string): { action: 'go' | 'later' | 'skip'; line: string } | null {
+  const last = text.trim().split('\n').map((l) => l.trim()).filter(Boolean).at(-1) ?? '';
+  const m = /^\**\s*(GO|LATER|SKIP)\b\s*\**\s*[:\-—]?\s*(.*)$/i.exec(last);
+  if (!m) return null;
+  const action = m[1]!.toLowerCase() as 'go' | 'later' | 'skip';
+  return { action, line: action === 'go' ? m[2]!.trim() : '' };
 }
