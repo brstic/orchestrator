@@ -674,7 +674,7 @@ Next steps:
 
 ## Not verified / known problems
 
-- **The UI suite on the server (Xvfb, no GPU) passes 147/180** (2026-12-17): the 3D steps time out at ~1 fps of software WebGL (`docs/DEVELOPMENT.md`). The windows are checked there; the 3D scene still needs a computer with a GPU. One of the failures, `Cannot read properties of undefined (reading 'dimensions')` during the terminal wall step, was seen only there — not looked into yet.
+- **The UI suite on the server (Xvfb, no GPU) passes 147/180** (2026-12-17): the 3D steps time out at ~1 fps of software WebGL (`docs/DEVELOPMENT.md`). The windows are checked there; the 3D scene still needs a computer with a GPU. The terminal error seen there first (`reading 'dimensions'`: xterm disposed 150 ms after its last write, under a repaint still queued at 1 fps) is fixed — it waits two drawn frames now; the next run had none, 152/180. The setup's "a task waiting for review" timed out twice in a row there, then passed (by hand it reached review at once): a flake, not followed further.
 
 - `tests/e2e/65-move-employee.test.ts`, "while it goes, the profile is told…": now and then fails (seen 2026-12-16 and 12-17, then passes twice running): while *sending*, the profile can still show the packing step for a moment. A timing flake of the test, not of moves; not fixed yet.
 - **The pulse of a turn (2026-12-07, `LIVE.md`) has not met real Claude Code.** Its working line and retry lines are read as Claude Code 2.1.337's source draws them, and tested against the scripted worker's copy; a version that draws them otherwise shows no line (steps, thoughts and the clock still come). Not seen on Telegram's real API, nor in a group (not shown there on purpose).
