@@ -29,7 +29,8 @@ import { memberRoomHosts } from './member-room-hosts.ts';
 
 /** The Builders' room's place among the rooms (not a machine: no host has this id). */
 export const BUILDERS_ROOM = 'builders-room';
-const BUILDERS_PREFS = { title: 'BUILDERS', color: '#2f5fd0', desks: 6, extraDepth: 2, furniture: ['bookshelf', 'plant', 'floor_lamp'] as Array<'bookshelf' | 'plant' | 'floor_lamp'> };
+// (A building site's yellow; no furniture of a member's room: the site has its own — scaffolding, cones, beams, the blueprint.)
+const BUILDERS_PREFS = { title: 'BUILDERS', color: '#f2b705', desks: 6, extraDepth: 2, furniture: [] as Array<'plant'> };
 
 let lastOffice: { layout: OfficeState['layout']; key: string; value: OfficeWithRooms } | null = null;
 
@@ -58,12 +59,10 @@ export function officeWithRooms(s: OfficeState, unlocked: string[]): OfficeWithR
   /** Dark and locked when nothing of theirs that sits here is in the office: the computer, and for the main room the servers too. */
   const here = (h: (typeof personal)[number]) => h.status === 'online' || (anchor.get(h.memberId!) === h.id && servers.some((x) => x.memberId === h.memberId && x.status === 'online'));
   // A room its member closed is shut to everyone else's character; in the member's own window it stays open.
-  // The Builders' room (docs/plans/BUILDERS.md): where the office is developed. It stands once there is a Builder; only
-  // owners go in — everyone else sees a shut door.
+  // The Builders' room (docs/plans/BUILDERS.md): where the office is developed. Like the CEO's office it is always there,
+  // in a place of its own beside it (the owner, 2026-12-17); only owners go in — everyone else sees a shut door.
   const builders = staff.filter((e) => e.roleKey === 'builder');
-  const buildersRoom = builders.length
-    ? [{ hostId: BUILDERS_ROOM, memberId: BUILDERS_ROOM, memberName: 'Builders', prefs: BUILDERS_PREFS, locked: false, memorial: false, closed: s.me?.role !== 'owner', servers: [], seats: {}, employeeIds: builders.map((e) => e.id) }]
-    : [];
+  const buildersRoom = [{ hostId: BUILDERS_ROOM, memberId: BUILDERS_ROOM, memberName: 'Builders', builders: true, prefs: BUILDERS_PREFS, locked: false, memorial: false, closed: s.me?.role !== 'owner', servers: [], seats: {}, employeeIds: builders.map((e) => e.id) }];
   const online = shown.map((h) => ({ hostId: h.id, memberId: h.memberId!, memberName: h.memberName ?? h.name, prefs: h.room ?? null, locked: !here(h) || kept.has(h.memberId!), memorial: kept.has(h.memberId!), closed: h.room?.locked === true && s.me?.id !== h.memberId, servers: anchor.get(h.memberId!) === h.id ? servers.filter((x) => x.memberId === h.memberId).map((x) => ({ id: x.id })) : [], seats: Object.fromEntries(inRoom(h).filter((e) => memberSeatOf(e.deskId)?.hostId === h.id).map((e) => [e.id, memberSeatOf(e.deskId)!.n])), employeeIds: inRoom(h).map((e) => e.id) }));
   const theirs = staff.filter((e) => personal.some((h) => h.id === e.hostId)).map((e) => e.id);
   const rooms = [...online, ...buildersRoom];
@@ -109,7 +108,8 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       deskId: office?.deskOf.get(e.id) ?? e.deskId,
       activity,
       // (Their machine is not connected: whatever was last heard is not said as if it held — S14, docs/UI-REDESIGN.md.)
-      label: machineOffline(s.hosts, e) ? 'MACHINE OFFLINE' : meetingSeats.has(e.id) && live ? 'IN MEETING' : (ACTIVITY_LABEL[activity] ?? activity.toUpperCase()),
+      // (A Builder never sleeps — the figure draws on — so with no session the label says that plainly, not "sleeping".)
+      label: machineOffline(s.hosts, e) ? 'MACHINE OFFLINE' : meetingSeats.has(e.id) && live ? 'IN MEETING' : activity === 'offline' && e.roleKey === 'builder' ? 'SESSION STOPPED' : (ACTIVITY_LABEL[activity] ?? activity.toUpperCase()),
       detail: session?.activityDetail ?? null,
       attention,
       sessionId: session?.id ?? null,

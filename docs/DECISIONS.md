@@ -1754,3 +1754,17 @@ file", "Runs a command") — not the file, command or page, not tokens, not what
 Rejected: the portal's card as it is (it names files and commands; a client is known to the office, a visitor is not).
 The owner sees the whole of it — the Telegram block with the thought — under the conversation in Access → Rent, since
 the owner may read every thought of their employees anyway (Talk).
+
+## The Builders' room is the office's own, like the CEO's; a Builder never sleeps (2026-12-17)
+The owner, seeing the Builders' room as one more member-style room on a wall: "not a room like an office — a room like
+the CEO's, wholly separate and always there", "it should look different from every room, with construction things, and
+the Builder never sleeps, always doing something, drawing, designing". So the room has a fixed place of its own: west
+of the CEO's office, its door through that office's wall — it stays built by the member-room machinery (seats, the
+helpers' bench, desk ids `m:builders-room:<n>` and the shut door for non-owners keep working), but on a reserved
+stretch of the west wall that no member's room or the wing takes. Rejected: north of the CEO's office (its north wall
+carries the board and the usage clocks; no room for a door), south (the camera's foreground), east of the server room
+(it fights the squeezed and the wing's places). Accepted: the members' rooms on the west wall moved once, past it.
+"Never sleeps" is both real and shown: the office's sleep never stops a Builder's session (its conversation is where
+the office is developed), and in the scene a Builder with nothing of their work to show is at the drawing board — the
+one place the office shows work it cannot see, by the owner's word, and only as a pose: the label stays true
+(*Session stopped* when there is no session) and real work is shown as for everyone.

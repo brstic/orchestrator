@@ -61,6 +61,8 @@ export class Sleeper {
     const core = this.core;
     const idle = this.idleMs();
     if (idle <= 0) return 'sleep is switched off';
+    // A Builder's conversation is the one the office is developed in: never stopped by sleep (the owner, 2026-12-17).
+    if (employee.roleKey === 'builder') return 'a Builder never sleeps';
     if (s.origin !== 'managed') return 'the office did not start this session';
     if (s.status !== 'running') return `the session is ${s.status}`;
     // A person's own session (they sat down at a desk and opened it) is theirs to leave open.

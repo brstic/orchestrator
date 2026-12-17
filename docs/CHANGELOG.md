@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- Builders: the Builders' room is now the office's own, like the CEO's — always there, beside the CEO's office with its door in that office's wall, never taken by a member's room or the wing — and drawn as a building site (concrete with a hazard band, scaffolding, steel beams and hard hats, cones, a barrier, a work light, a blueprint of the office, drawings on the desks). A Builder never sleeps: the office's sleep leaves their session be, and at the desk with nothing else to show they draw (a new pose with a pencil). The owner's word; tests first.
 - Moves from a Mac: no more `._` AppleDouble files beside every file with extended attributes (`COPYFILE_DISABLE=1`). Test first (it reads the archive itself: the Mac's tar hides them).
 - Builders: the conversation that built the office was carried to the server as the Builder — the plan is done.
 - Moves: a conversation is rewritten a piece at a time — one larger than 512 MB (a long Claude Code conversation) failed to unpack (a string too long). Test first.

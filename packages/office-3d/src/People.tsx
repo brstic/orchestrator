@@ -75,8 +75,20 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-/** Seated pose for a real activity state. Nothing here can show work that is not happening. */
+/**
+ * A Builder never sleeps (the owner's word, 2026-12-17; docs/plans/BUILDERS.md): with no session, or nothing of their
+ * work to show, they are at the drawing board — the one place the office shows work it does not see, by the owner's word.
+ */
+const neverSleeps = (v: PersonView) => v.roleKey === 'builder';
+const QUIET = new Set<PoseName>(['offline', 'idle', 'still']);
+
+/** Seated pose for a real activity state. Nothing here can show work that is not happening — except a Builder's drawing. */
 function seatedPose(v: PersonView, place: Dest['place']): PoseName {
+  const pose = statePose(v, place);
+  return neverSleeps(v) && place === 'desk' && QUIET.has(pose) ? 'drawing' : pose;
+}
+
+function statePose(v: PersonView, place: Dest['place']): PoseName {
   if (!v.live) return 'offline';
   if (place === 'meeting') return 'talking';
   if (place === 'break') return 'idle';
@@ -699,7 +711,7 @@ const Person = memo(function Person({
   const atBox = packing && !carrying && !moving && dest.place === 'pack';
   // At something in the break room (`break-room.ts`): standing at the counter, the fridge, or talking; or on the sofa.
   const act = dest.place === 'break' && !moving ? dest.act : undefined;
-  const usual: PoseName = moving ? 'walk' : dest.sit ? (act === 'tv' || act === 'read' ? 'watching' : seatedPose(v, dest.place)) : v.live || carrying || packing ? 'stand' : 'doze';
+  const usual: PoseName = moving ? 'walk' : dest.sit ? (act === 'tv' || act === 'read' ? 'watching' : seatedPose(v, dest.place)) : v.live || carrying || packing || neverSleeps(v) ? 'stand' : 'doze';
   const pose: PoseName = ouch && !moving ? 'ouch' : acts.pose && !moving && (!dest.sit || acts.pose === 'whip' || (isEmotePose(acts.pose) && SEATED_GESTURES.has(acts.pose))) && v.live ? acts.pose : usual;
   const cls = STATE_CLASS[v.activity] ?? 'unknown';
   ((window as any).__dbgPose ??= {})[v.id] = [pose, moving, dest.sit, act, rt.current.arrived];
@@ -720,7 +732,7 @@ const Person = memo(function Person({
         onPointerOver={() => (document.body.style.cursor = 'pointer')}
         onPointerOut={() => (document.body.style.cursor = '')}
       >
-        <Character appearance={v.appearance} pose={pose} cue={acts.cue ?? whippedAt} whip={acts.whipping} offline={!v.live && !packing && !carrying} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} actSlot={dest.slot ?? 0} speaking={speaking} />
+        <Character appearance={v.appearance} pose={pose} cue={acts.cue ?? whippedAt} whip={acts.whipping} offline={!v.live && !packing && !carrying && !neverSleeps(v)} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} actSlot={dest.slot ?? 0} speaking={speaking} />
       </group>
       {(atBox || (carrying && (closing || moving || !dest.sit))) && (
         // One box: on the desk in front of them, open and filling, then closed there; then in both hands in front of the chest.

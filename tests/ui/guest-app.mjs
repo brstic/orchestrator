@@ -395,7 +395,8 @@ try {
   const before = await p2.js(`JSON.stringify(window.__orchScene.memberRooms.map((r) => [r.desks.length, r.w, r.d]))`);
   await p2.js(`(() => { const set = (el, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); }; const ed = document.querySelector('.win .room-editor'); set(ed.querySelector('input[aria-label="Name on the door"]'), 'Mila Lab'); set(ed.querySelector('input[aria-label="Desks"]'), '6'); set(ed.querySelector('input[aria-label="Open floor"]'), '4'); })()`);
   await p2.until('the office has it', `(() => { const s = window.__office.getState(); const h = Object.values(s.hosts).find((x) => x.memberId === s.me.id); return h.room && h.room.title === 'Mila Lab' && h.room.desks === 6 && h.room.extraDepth === 4; })()`, 10000);
-  await p2.until('the room redrawn', `window.__orchScene.memberRooms.some((r) => r.desks.length === 6)`, 10000);
+  // (Her room: the Builders' room, always there, has six desks of its own.)
+  await p2.until('the room redrawn', `window.__orchScene.memberRooms.some((r) => r.hostId === ${JSON.stringify(mineHost.id)} && r.desks.length === 6)`, 10000);
   const after = await p2.js(`JSON.stringify(window.__orchScene.memberRooms.map((r) => [r.desks.length, r.w, r.d]))`);
   check('the member arranges their room from “My room”: its name, desks and size change for everyone', (await api('GET', '/state')).hosts.find((h) => h.id === mineHost.id).room.title === 'Mila Lab' && before !== after, `${before} → ${after}`);
   await p2.shot(path.join(tmp, 'member-room.png'));

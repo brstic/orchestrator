@@ -257,3 +257,106 @@ export function ceilingTexture(w: number, d: number): THREE.Texture {
   t.anisotropy = 8;
   return t;
 }
+
+/**
+ * The Builders' room's floor (docs/plans/BUILDERS.md): bare concrete, trowel marks and stains, a yellow-and-black hazard
+ * band round the edge and taped marks on the floor — a building site, not an office. One picture for the whole room.
+ */
+export function siteFloorMaterial(w: number, d: number): { material: THREE.MeshStandardMaterial; texture: THREE.Texture } {
+  const k = 80;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(64, Math.round(w * k));
+  canvas.height = Math.max(64, Math.round(d * k));
+  const ctx = canvas.getContext('2d')!;
+  const W = canvas.width;
+  const H = canvas.height;
+  const rnd = rng(71);
+  ctx.fillStyle = '#8d8f8c';
+  ctx.fillRect(0, 0, W, H);
+  // The concrete: mottled, with darker stains and the arcs of a power trowel.
+  for (let i = 0; i < 2600; i++) {
+    const g = 110 + Math.floor(rnd() * 50);
+    ctx.fillStyle = `rgba(${g},${g + 2},${g - 2},${0.05 + rnd() * 0.08})`;
+    const r = 2 + rnd() * 18;
+    ctx.beginPath();
+    ctx.arc(rnd() * W, rnd() * H, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 14; i++) {
+    ctx.fillStyle = `rgba(60,58,52,${0.06 + rnd() * 0.08})`;
+    ctx.beginPath();
+    ctx.ellipse(rnd() * W, rnd() * H, 20 + rnd() * 60, 10 + rnd() * 30, rnd() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 40; i++) {
+    ctx.beginPath();
+    ctx.arc(rnd() * W, rnd() * H, 30 + rnd() * 90, rnd() * 6, rnd() * 6 + 1.2);
+    ctx.stroke();
+  }
+  // Saw cuts: the slab's joints every three metres.
+  ctx.strokeStyle = 'rgba(40,40,40,0.35)';
+  ctx.lineWidth = 2;
+  for (let x = 3 * k; x < W; x += 3 * k) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 3 * k; y < H; y += 3 * k) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+  // The hazard band round the edge: yellow and black at 45°.
+  const band = Math.round(0.22 * k);
+  const stripes = (x: number, y: number, bw: number, bh: number) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, bw, bh);
+    ctx.clip();
+    ctx.fillStyle = '#f2b705';
+    ctx.fillRect(x, y, bw, bh);
+    ctx.fillStyle = '#1b1b1b';
+    const step = band * 1.6;
+    for (let s = -Math.max(W, H); s < Math.max(W, H) * 2; s += step) {
+      ctx.beginPath();
+      ctx.moveTo(s, 0);
+      ctx.lineTo(s + step / 2, 0);
+      ctx.lineTo(s + step / 2 - H, H);
+      ctx.lineTo(s - H, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+  stripes(0, 0, W, band);
+  stripes(0, H - band, W, band);
+  stripes(0, 0, band, H);
+  stripes(W - band, 0, band, H);
+  // Layout marks taped and sprayed on the slab: crosses and a dashed line, as a site is set out.
+  ctx.strokeStyle = 'rgba(230,80,40,0.75)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([14, 10]);
+  ctx.beginPath();
+  ctx.moveTo(band * 2, H / 2);
+  ctx.lineTo(W - band * 2, H / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (let i = 0; i < 6; i++) {
+    const x = band * 2 + rnd() * (W - band * 4);
+    const y = band * 2 + rnd() * (H - band * 4);
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y);
+    ctx.lineTo(x + 10, y);
+    ctx.moveTo(x, y - 10);
+    ctx.lineTo(x, y + 10);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return { material: new THREE.MeshStandardMaterial({ map: texture, roughness: 0.88, metalness: 0 }), texture };
+}

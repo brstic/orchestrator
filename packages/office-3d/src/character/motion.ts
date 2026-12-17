@@ -12,6 +12,12 @@ export type PoseName =
   | 'watching'
   | 'thinking'
   | 'planning'
+  /**
+   * A Builder at the drawing board (docs/plans/BUILDERS.md): the pen moves over the sheet in strokes and pauses, the
+   * other hand holds the sheet, and every few seconds they sit back a little to look the drawing over. Builders never
+   * sleep (the owner's word, 2026-12-17): this is what they do when nothing else is shown.
+   */
+  | 'drawing'
   | 'raiseHand'
   | 'blocked'
   | 'idle'
@@ -498,6 +504,37 @@ export function poseAt(name: PoseName, t: number, ph: number, o: Pose, build = 1
       o.tL = 0.5;
       o.eL = -1.2;
       break;
+    case 'drawing': {
+      // A drawing goes in strokes: a few seconds of lines, a moment's pause, now and then a look back at the whole.
+      const cycle = 7.5;
+      const at = (t + ph * 3.7) / cycle;
+      const n = Math.floor(at);
+      const f = at - n;
+      // Sitting back to look the drawing over, in the last part of some cycles.
+      const review = hash01(n, ph) < 0.45 ? smooth(0.72, 0.8, f) * (1 - smooth(0.94, 1, f)) : 0;
+      // The pen: a line along, then across — a slow figure the hand traces over the sheet, lifted while they look.
+      const k = t * 1.7 + ph;
+      const pen = 1 - review;
+      o.hipZ = 0.05 - review * 0.06;
+      o.lean = 0.24 - review * 0.28 + s(t * 1.2 + ph) * 0.006;
+      o.headPitch = 0.42 - review * 0.38 + s(k * 0.5) * 0.03 * pen;
+      // The eyes follow the pen along the line.
+      o.headYaw = s(k) * 0.12 * pen + review * s(t * 0.6 + ph) * 0.15;
+      o.headRoll = 0.04 * s(t * 0.3 + ph);
+      // The drawing hand.
+      o.sRx = -0.78 + review * 0.25 + s(k * 2) * 0.05 * pen;
+      // (The sheet lies to the right of the keyboard: the drawing hand reaches out over it.)
+      o.sRz = -0.42 + s(k) * 0.12 * pen;
+      o.tR = 0.4 + s(k + 0.8) * 0.12 * pen;
+      o.eR = -1.15 + review * 0.3 + s(k * 2 + 1.3) * 0.12 * pen;
+      o.wfR = 0.35 + s(k * 4) * 0.12 * pen;
+      // The other hand flat on the sheet, holding it.
+      o.sLx = -0.66 + review * 0.2;
+      o.sLz = 0.2;
+      o.tL = 0.45;
+      o.eL = -1.2 + review * 0.25;
+      break;
+    }
     case 'raiseHand':
       o.lean = -0.05;
       o.headPitch = -0.08;

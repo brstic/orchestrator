@@ -209,7 +209,7 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
   const lash = useRef<THREE.Mesh>(null);
   const spark = useRef<THREE.Mesh>(null);
   const zzz = useRef<THREE.Group>(null);
-  const heldRefs = { dart: useRef<THREE.Group>(null), cup: useRef<THREE.Group>(null), can: useRef<THREE.Group>(null), phone: useRef<THREE.Group>(null), book: useRef<THREE.Group>(null) };
+  const heldRefs = { dart: useRef<THREE.Group>(null), cup: useRef<THREE.Group>(null), can: useRef<THREE.Group>(null), phone: useRef<THREE.Group>(null), book: useRef<THREE.Group>(null), pen: useRef<THREE.Group>(null) };
   const anim = useRef<Anim | null>(null);
   const poseRef = useRef(pose);
   poseRef.current = pose;
@@ -403,8 +403,9 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
     const B = breakRef.current;
     B.w += ((B.act ? 1 : 0) - B.w) * Math.min(1, dt * 3);
     if (B.w > 0.01 && B.last) breakArms(TARGET, t, phase, B.last, B.speaking, B.w, B.slot);
-    // What is in their hands for it: a dart (until it is thrown), a paper cup, a watering can, a phone.
-    const held = B.act ? HELD[B.act] : undefined;
+    // What is in their hands for it: a dart (until it is thrown), a paper cup, a watering can, a phone — or, at the
+    // drawing board, a pencil.
+    const held = B.act ? HELD[B.act] : name === 'drawing' ? 'pen' : undefined;
     for (const [k, r] of Object.entries(heldRefs)) {
       const m = r.current;
       if (!m) continue;
@@ -687,15 +688,25 @@ const HELD_MAT = {
   screen: new THREE.MeshStandardMaterial({ color: '#3a6fd8', emissive: '#5c8cff', emissiveIntensity: 0.7, roughness: 0.2 }),
   cover: new THREE.MeshStandardMaterial({ color: '#d8553f', roughness: 0.7 }),
   page: new THREE.MeshStandardMaterial({ color: '#f1eee6', roughness: 0.9 }),
+  pencil: new THREE.MeshStandardMaterial({ color: '#f2b705', roughness: 0.5 }),
 };
 
 /**
  * The things a hand can hold, all in the right hand's own frame (the hand hangs along −y, its palm toward +x, the thumb
  * toward +z), each shown only while it is held (Character's frame loop switches them on and off).
  */
-function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone' | 'book', React.RefObject<THREE.Group | null>> }) {
+function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone' | 'book' | 'pen', React.RefObject<THREE.Group | null>> }) {
   return (
     <>
+      {/* A pencil, held as one writes: along the fingers and down to the paper, the point below the hand. */}
+      <group ref={refs.pen} visible={false} position={[0.016, -0.07, 0.018]} rotation={[0.35, 0, 0.25]}>
+        <mesh material={HELD_MAT.pencil}>
+          <cylinderGeometry args={[0.0045, 0.0045, 0.13, 6]} />
+        </mesh>
+        <mesh material={HELD_MAT.paper} position={[0, -0.072, 0]}>
+          <cylinderGeometry args={[0.0045, 0.0008, 0.016, 6]} />
+        </mesh>
+      </group>
       <group ref={refs.dart} visible={false} position={[0.012, -0.075, 0.02]}>
         {/* Point ahead along the thumb, the flights behind the hand. */}
         <mesh material={HELD_MAT.steel} position={[0, 0, 0.05]} rotation={[Math.PI / 2, 0, 0]}>

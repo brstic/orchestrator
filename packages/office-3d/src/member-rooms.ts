@@ -30,6 +30,12 @@ export interface MemberHost {
   seats?: Record<string, number>;
   /** The servers this member brought in and keeps to themselves, in a stable order: each stands in the room as a small rack. */
   servers?: Array<{ id: string }>;
+  /**
+   * The Builders' room (docs/plans/BUILDERS.md): not a member's — the office's own workshop, like the CEO's office:
+   * always there, in a place of its own beside the CEO's office with its door in that office's wall, drawn as a building
+   * site. No member's room is ever put on it.
+   */
+  builders?: boolean;
 }
 
 export type MemberSide = 'n' | 'e' | 'w';
@@ -46,6 +52,8 @@ export interface MemberRoom {
   closed: boolean;
   /** The member is remembered here: the memorial stands at the door (docs/MEMORIAL.md). */
   memorial: boolean;
+  /** The Builders' room (see `MemberHost.builders`). */
+  builders: boolean;
   /** The wall of the building the room is attached to. */
   side: MemberSide;
   /** Id of the room in the effective layout: `m:<hostId>`. */
@@ -204,7 +212,7 @@ function boxOf(p: [number, number], q: [number, number]): Box {
  * the east end of the hall, between the server room and the break room). A room there is reached and works, and it
  * looks pushed in between two others — so it is taken only when every other place is.
  */
-function slots(core: World): Slot[] {
+function slots(core: World, reserved: Slot | null = null): Slot[] {
   const b = core.bounds;
   const blockers = [...core.obstacles, ...wallFixtures(core)];
   const reach = core.nav.reach(core.spawn.x, core.spawn.z);
@@ -242,6 +250,11 @@ function slots(core: World): Slot[] {
     const step = 0.2;
     let s = min;
     while (s + ROOM_ALONG <= max + 1e-6) {
+      // The Builders' room's stretch of the wall is its own: the members' rooms begin beyond it.
+      if (reserved && reserved.side === side && s < reserved.start + ROOM_ALONG - 1e-6 && s + ROOM_ALONG > reserved.start + 1e-6) {
+        s = reserved.start + ROOM_ALONG;
+        continue;
+      }
       const mid = s + ROOM_ALONG / 2;
       let best: Slot | null = null;
       let bestScore = Infinity;
@@ -273,17 +286,28 @@ function slots(core: World): Slot[] {
   return [...ordered.filter((x) => !x.squeezed), ...ordered.filter((x) => x.squeezed)];
 }
 
-const slotCache = new WeakMap<OfficeLayout, Map<string, { core: World; slots: Slot[] }>>();
+const slotCache = new WeakMap<OfficeLayout, Map<string, { core: World; slots: Slot[]; builders: Slot | null }>>();
 
-function slotsOf(layout: OfficeLayout, unlocked: Set<string>): { core: World; slots: Slot[] } {
+/**
+ * The Builders' room's place: on the west wall, alongside the CEO's office, its door through that office's west wall
+ * (clear of the armchairs at its south end) — or none, in an office whose CEO's office is not on the west wall.
+ */
+function buildersSlot(core: World): Slot | null {
+  const c = core.rooms.find((r) => r.kind === 'ceo');
+  if (!c || Math.abs(c.x - core.bounds.minX) > 0.01 || c.d < ROOM_ALONG) return null;
+  return { side: 'w', start: round(c.z), door: round(c.z + 2.6), plaqueDir: 1, quality: 2, squeezed: false };
+}
+
+function slotsOf(layout: OfficeLayout, unlocked: Set<string>, withBuilders = false): { core: World; slots: Slot[]; builders: Slot | null } {
   // Layouts are replaced, never changed in place, so the places a layout offers are worked out once.
   let byUnlock = slotCache.get(layout);
   if (!byUnlock) slotCache.set(layout, (byUnlock = new Map()));
-  const key = [...unlocked].sort().join(',');
+  const key = [...unlocked].sort().join(',') + (withBuilders ? '|builders' : '');
   let hit = byUnlock.get(key);
   if (!hit) {
     const core = buildWorld(layout, unlocked);
-    byUnlock.set(key, (hit = { core, slots: slots(core) }));
+    const builders = withBuilders ? buildersSlot(core) : null;
+    byUnlock.set(key, (hit = { core, slots: slots(core, builders), builders }));
   }
   return hit;
 }
@@ -343,6 +367,7 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: Mem
     title: prefs.title?.trim() ? prefs.title.trim().toUpperCase() : memberRoomTitle(host.memberName),
     locked: host.locked === true,
     memorial: host.memorial === true,
+    builders: host.builders === true,
     closed: host.closed === true && host.locked !== true,
     side: slot.side,
     roomId,
@@ -401,31 +426,20 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: Mem
  * gets the next free place along the outer walls (see `slots`). An office without connected members gets its
  * stored layout back, the very same object.
  */
-export function withMemberRooms(layout: OfficeLayout, hosts: MemberHost[], unlocked: Set<string> = new Set()): MemberOffice {
+export function withMemberRooms(layout: OfficeLayout, all: MemberHost[], unlocked: Set<string> = new Set()): MemberOffice {
   const deskOf = new Map<string, string>();
-  if (!hosts.length) return { layout, rooms: [], deskOf, halls: [], unplaced: [] };
-  const { core, slots: places } = slotsOf(layout, unlocked);
+  if (!all.length) return { layout, rooms: [], deskOf, halls: [], unplaced: [] };
+  const { core, slots: places, builders: buildersAt } = slotsOf(layout, unlocked, all.some((h) => h.builders));
+  // The Builders' room has its own place; without one (an office whose CEO's office is elsewhere) it is one more room on the walls.
+  const workshop = buildersAt ? all.find((h) => h.builders) : undefined;
+  const hosts = workshop ? all.filter((h) => h !== workshop) : all;
   const rooms: MemberRoom[] = [];
   const defs: RoomDef[] = [];
   const desks: Desk[] = [];
   const decorations: OfficeLayout['decorations'] = [];
   const unplaced: string[] = [];
-  // More members than places on the walls: the last place becomes the mouth of a corridor, and everyone from there on
-  // has a room in the wing at its end (see `wing`). Everyone before keeps the place they always had.
-  const overflow = hosts.length > places.length && places.length > 0;
-  const onWalls = overflow ? places.length - 1 : places.length;
-  const wingHosts = overflow ? hosts.slice(onWalls) : [];
-  const wingAt = overflow ? wing(core.bounds, places[onWalls]!, hosts.slice(0, onWalls).map((h, i) => ({ slot: places[i]!, host: h })), wingHosts.length) : null;
-  const halls = wingAt?.halls ?? [];
-  defs.push(...(wingAt?.defs ?? []));
-  hosts.forEach((host, i) => {
-    const inWing = wingAt && i >= onWalls ? wingAt.rooms[i - onWalls]! : null;
-    const slot = inWing ? inWing.slot : i < onWalls ? places[i] : undefined;
-    if (!slot) {
-      unplaced.push(host.hostId);
-      return;
-    }
-    const built = buildRoom(core.bounds, slot, host, inWing ? inWing.v0 : 0);
+  const place = (host: MemberHost, slot: Slot, v0: number) => {
+    const built = buildRoom(core.bounds, slot, host, v0);
     rooms.push(built.room);
     defs.push(built.def);
     desks.push(...built.desks);
@@ -446,6 +460,26 @@ export function withMemberRooms(layout: OfficeLayout, hosts: MemberHost[], unloc
       deskOf.set(id, built.desks[next - 1]!.id);
       taken.set(next, id);
     }
+  };
+  if (workshop && buildersAt) place(workshop, buildersAt, 0);
+  // More members than places on the walls: the last place becomes the mouth of a corridor, and everyone from there on
+  // has a room in the wing at its end (see `wing`). Everyone before keeps the place they always had.
+  const overflow = hosts.length > places.length && places.length > 0;
+  const onWalls = overflow ? places.length - 1 : places.length;
+  const wingHosts = overflow ? hosts.slice(onWalls) : [];
+  // (The Builders' room counts as a room on its wall: the wing stands beyond it too.)
+  const onWallRooms = [...(workshop && buildersAt ? [{ slot: buildersAt, host: workshop }] : []), ...hosts.slice(0, onWalls).map((h, i) => ({ slot: places[i]!, host: h }))];
+  const wingAt = overflow ? wing(core.bounds, places[onWalls]!, onWallRooms, wingHosts.length) : null;
+  const halls = wingAt?.halls ?? [];
+  defs.push(...(wingAt?.defs ?? []));
+  hosts.forEach((host, i) => {
+    const inWing = wingAt && i >= onWalls ? wingAt.rooms[i - onWalls]! : null;
+    const slot = inWing ? inWing.slot : i < onWalls ? places[i] : undefined;
+    if (!slot) {
+      unplaced.push(host.hostId);
+      return;
+    }
+    place(host, slot, inWing ? inWing.v0 : 0);
   });
   if (!rooms.length) return { layout, rooms, deskOf, halls: [], unplaced };
   const effective: EffectiveLayout = { ...layout, rooms: [...layout.rooms, ...defs], desks: [...layout.desks, ...desks], decorations: [...layout.decorations, ...decorations], base: layout, memberRooms: rooms, memberHalls: halls };

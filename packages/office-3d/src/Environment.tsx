@@ -13,7 +13,8 @@ import { InstancedModel, Model } from './models/Model.tsx';
 import { INSTANCED_DEPTH, instancedTwin } from './twins.ts';
 import { DESK_TOP, desk as deskModel, divider as dividerModel, lampDome, taskChair } from './models/workplace.ts';
 import { arcade, awardStand, bookshelf, coffeeTable, deskPlant, floorLamp, mug, neonBoard, notebook, plant, rug, sofa, trophyCase } from './models/decor.ts';
-import { carpetMaterial, ceilingTexture, floorMaterial } from './models/surfaces.ts';
+import { carpetMaterial, ceilingTexture, floorMaterial, siteFloorMaterial } from './models/surfaces.ts';
+import { BuildersSite } from './BuildersSite.tsx';
 import { executiveDesk, fridge, kitchen, mediaConsole, meetingTable, opsConsole, rack as rackModel, receptionDesk } from './models/rooms.ts';
 import { BreakFixtures, BreakThings } from './BreakThings.tsx';
 
@@ -256,7 +257,8 @@ export function Building({ world, cutaway, quality, memberClocks, surroundings =
       world.memberRooms.map((r) => {
         // Away: the room keeps a trace of its colour under grey, and its lights are off.
         const carpet = r.locked ? new THREE.Color(r.color).lerp(new THREE.Color('#43474e'), 0.94) : new THREE.Color(r.color).lerp(new THREE.Color('#566072'), 0.62);
-        const { material: floor, texture: tex } = carpetMaterial(`#${carpet.getHexString()}`, r.w, r.d);
+        // The Builders' room is a building site: bare concrete with a hazard band, not a carpet (docs/plans/BUILDERS.md).
+        const { material: floor, texture: tex } = r.builders ? siteFloorMaterial(r.w, r.d) : carpetMaterial(`#${carpet.getHexString()}`, r.w, r.d);
         // The light panels are painted into the ceiling's glow, as in the building (see above).
         const k = 40;
         const canvas = document.createElement('canvas');
@@ -408,6 +410,7 @@ export function Building({ world, cutaway, quality, memberClocks, surroundings =
             </mesh>
             <MemberSigns room={r} />
             <MemberClocks room={r} clocks={memberClocks?.[r.hostId]} />
+            {r.builders && <BuildersSite room={r} world={world} />}
           </group>
         );
       })}
@@ -526,7 +529,7 @@ function MemberSigns({ room }: { room: MemberRoom }) {
   // Away: the signs lose their colour with the room.
   const tint = room.locked ? '#8a9099' : room.color;
   const seated = room.employees - room.unseated;
-  const sub = room.memorial ? 'In memoriam' : room.locked ? 'Away · locked' : room.closed ? 'Closed · private' : !room.employees ? 'No employees yet' : room.unseated ? `${seated} of ${room.employees} employees here` : `${room.employees} employee${room.employees === 1 ? '' : 's'}`;
+  const sub = room.builders ? (room.closed ? 'Owners only · under construction' : 'Under construction') : room.memorial ? 'In memoriam' : room.locked ? 'Away · locked' : room.closed ? 'Closed · private' : !room.employees ? 'No employees yet' : room.unseated ? `${seated} of ${room.employees} employees here` : `${room.employees} employee${room.employees === 1 ? '' : 's'}`;
   const PW = 1.2;
   const PH = 0.5;
   const label = useCanvasTexture(

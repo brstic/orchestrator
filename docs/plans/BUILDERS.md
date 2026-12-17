@@ -41,6 +41,7 @@ This page is the plan. Each phase ends with something the owner can use, and is 
   clone of the office's repository on the office's machine.
 - The room: placed by the member-room machinery (a wall slot, or the wing), a closed room: only owners go in, see its
   screens, open its terminal or its window. A colleague sees a closed door; a visitor sees nothing of it.
+  *Changed 2026-12-17 — see "The Builders' room, as the owner wants it" below.*
 - Desk set: one large desk with three screens for the main Builder, a bench of six small desks for helpers, a wall
   screen (branch, last check, live version).
 
@@ -95,6 +96,34 @@ conversation of 1.35 GB with every path rewritten, and Claude Code's memory of t
 light on the way and were fixed first, each with a test: a conversation over 512 MB could not be rewritten (read as
 one string), and the Mac's tar added `._` files. On the server the clone got `origin` (through the deploy key), the
 branch follows `origin/main`, and a repo-local git user.
+
+**Put live, run for real — 2026-12-17 08:16–08:17 UTC**: from the Builder's clone on the server, building (install,
+typecheck, build) → swapping → checking → live, version 2026.1217.816, in 54 s; the office came back and the Builder's
+own tmux session lived through the restart. The way back (an office that does not answer) has not been needed live; it
+is covered by `apps/server/test/self-update.test.ts`.
+
+## The Builders' room, as the owner wants it — 2026-12-17
+The owner, after seeing it as a member-style room: not a room like a member's office, but one like the CEO's — wholly
+its own and always there; it looks unlike every other room, with things of a building site; and the Builder never
+sleeps — always at work, drawing, designing.
+- **Its own place, always there** (`packages/office-3d/src/member-rooms.ts`, `MemberHost.builders`): west of the CEO's
+  office, against that office's west wall and as long as it, its door through that wall (clear of the armchairs). It
+  stands with no Builder too. The members' rooms on the west wall begin beyond it; the wing, when the walls are full,
+  never stands on it. An office whose CEO's office is not on the west wall gets it as the first room on the walls.
+  Still shut to everyone but owners. Tests: `office-3d/test/builders-room.test.ts` (place, door into the CEO's office,
+  walkable, no member's room or the wing on it for 1–16 members).
+- **A building site** (`packages/office-3d/src/BuildersSite.tsx`): bare concrete with saw cuts and a yellow-and-black
+  hazard band round the edge, sprayed set-out marks; scaffolding with a plank deck against the back wall; a stack of
+  steel I-beams with hard hats on it; traffic cones; a striped barrier; a work light on a tripod; a blueprint of this
+  very office (its rooms and desks, a title block) on the side wall; a drawing sheet on every desk; the door's plaque
+  says *Under construction*. The room's colour is a site's yellow.
+- **Never sleeps**: the office's sleep never stops a Builder's session (`orchestration/src/sleep.ts`: "a Builder never
+  sleeps"; test `orchestration/test/builder-awake.test.ts`). In the scene a Builder at their desk with nothing of their
+  work to show — no session, between turns, waiting — is at the drawing board (a new pose, `drawing`: the pencil moves
+  over the sheet in strokes, the other hand holds it, now and then they sit back to look it over; test
+  `office-3d/test/drawing.test.ts`), never asleep and never greyed out; with no session the label says *Session
+  stopped*, not *Sleeping*. Their real work (coding, reading, a question…) is shown as for everyone.
+- Seen in the dev office (owner): the room beside the CEO's office, its props, the Builder drawing.
 
 ## Questions for the owner (answered 2026-12-17: autonomy **Unrestricted**, deploy key **made**, Xvfb **installed**; Put live by the Builder itself: not asked, stays **no**)
 1. The Builder's autonomy level — default **Standard**; Unrestricted if you say so.
