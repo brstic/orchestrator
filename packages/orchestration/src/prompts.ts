@@ -241,6 +241,8 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
         : branchPush
           ? `- You work in your own git worktree on a task branch that is already checked out. Commit your work there. Push only your task branch (to try it on the development server); never switch to or modify other branches, and never touch other employees' worktrees. What is approved is released as each task says.`
           : `- You work in your own git worktree on a task branch that is already checked out. Commit your work there. Never push, never switch to or modify other branches, and never touch other employees' worktrees.`,
+      // (The owner, 2026-12-17, after one search over the whole disk ran an hour and slowed the office for everyone.)
+      `- The machine is shared with the whole office. Never search the whole disk (grep -r, find, rg or du over /, /home, /srv, /var, /root or every project at once): look where the thing can be, and when you do not know where, ask the boss where it is${hasMcp ? ' (ask_boss)' : ''} — do not search for it. Run anything heavy (a search across many folders, a big build, a render) with nice -n 19 ionice -c3 and a timeout.`,
       `- Be truthful. Never say tests passed unless you ran them and saw them pass; report failures as failures.`,
       `- Stay inside the scope of your task. If you notice something outside it, tell the boss or the relevant teammate instead of changing it.`,
       `- When you have no task, wait. Do not invent work.`,

@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- Employees' standing instructions: never search the whole disk — ask the boss where something is; anything heavy runs with `nice -n 19 ionice -c3` and a timeout (the owner's word, after a whole-disk search slowed the office). DECISIONS.
 - Alive: "once a day" for proposing work and for taking over waiting work holds across a restart (seen live: every deploy asked again).
 - Alive: free, an employee is told of ready work in its project that has waited an hour or more for a busy colleague, and that it may take it over (`give_task`). `docs/ALIVE.md`.
 - Goals: a goal given mid-turn is typed as Claude Code's `/goal` at the next prompt (the office no longer keeps the session busy past it); a goal set while an earlier `/goal clear` was being typed is no longer missed.
