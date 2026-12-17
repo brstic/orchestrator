@@ -88,8 +88,11 @@ This page is the plan. Each phase ends with something the owner can use, and is 
 ## Rules that do not change
 - The repository's `CLAUDE.md` is the Builder's instructions as much as ours: public repository, no private details,
   docs kept true, a bug fix starts with a failing test, no real `claude` in tests, commit/push/deploy only as allowed.
-- The fence around the office's own files, the deny rules and the high-risk gate stand in front of the Builder as in
-  front of every employee. Its autonomy level is the owner's choice (Unrestricted only if the owner puts it there).
+- ~~The fence around the office's own files, the deny rules and the high-risk gate stand in front of the Builder as in
+  front of every employee.~~ Changed by the owner on 2026-12-17 ("he has to have ALL permissions and do everything"):
+  the office's own Builder on the office's own machine is held by nothing of the office's — not the high-risk list, not
+  the release gate, not the fence around the office's own files (`SessionRegistry.unheldBuilder`). The project's deny
+  rules the owner set still apply. Its autonomy level is the owner's choice (Unrestricted, as they put it).
 - Never kill the office's tmux server or `orch-*` sessions; the Builder restarts the office only through Put live.
 
 ## Carried over — 2026-12-17

@@ -2648,6 +2648,17 @@ export class SessionRegistry {
    * employee or a website's (a client or a visitor must not reach what the owner's memory holds) — and not when the
    * owner switched it off (Settings → Employees).
    */
+  /**
+   * A Builder is held by nothing of the office's — not the high-risk list, not the release gate, not the fence around
+   * the office's own files (the owner, 2026-12-17: "he has to have ALL permissions and do everything, not ask me about
+   * permissions and allow"; `docs/DECISIONS.md`). The office's own Builder only: on the office's own machine, and not
+   * while rented out. What it does is still recorded as everybody's is.
+   */
+  unheldBuilder(employee: Employee, hostId: string | null = employee.hostId): boolean {
+    if (employee.roleKey !== 'builder' || !hostId || this.eng.hosts.memberOfHost(hostId)) return false;
+    return !this.eng.rent.isRented(employee.id);
+  }
+
   menFor(employee: Employee, hostId: string, mode: Employee['executionMode'] = 'interactive_cli'): boolean {
     if (mode !== 'interactive_cli' || this.core.settings.employeesMen === false) return false;
     if (!this.core.hosts.get(hostId)?.info?.men || this.eng.hosts.memberOfHost(hostId)) return false;
@@ -2659,6 +2670,7 @@ export class SessionRegistry {
     const host = this.core.hosts.get(session.hostId);
     // An SDK-managed worker is not run in bypass mode (the SDK asks for a separate, explicit switch for it): it gets Auto.
     const codex = mode === 'codex_managed';
+    const unheld = this.unheldBuilder(employee, session.hostId);
     const perms = permissionsFor(employee.autonomy === 'unrestricted' && mode === 'managed_sdk' ? 'auto' : employee.autonomy, project, employee, host?.info?.claudeVersion ?? null);
     return {
       displayName: employee.name,
@@ -2674,7 +2686,7 @@ export class SessionRegistry {
       permissions: { allow: perms.allow, deny: [...perms.deny, ...this.eng.rent.denyRulesFor(employee)], ask: perms.ask },
       allowedTools: [],
       disallowedTools: [],
-      appendSystemPrompt: systemPromptFor(employee, project, this.core.settings.companyName, true, this.eng.improver.playbookBlock(employee, project?.id ?? null, false), this.core.settings.employeesManageBoard !== false, this.eng.memory.available(), !codex && this.eng.attachments.available(), !codex && this.core.settings.employeesBrowser !== false && !!this.core.hosts.get(session.hostId)?.info?.browser, asksHighRisk(this.core.settings, employee.autonomy), this.eng.release.branchPush(employee, project)) + (this.eng.release.instructions(employee) ? `\n\n${this.eng.release.instructions(employee)}` : '') + (this.eng.tasks.asBossInstructions(employee) ? `\n\n${this.eng.tasks.asBossInstructions(employee)}` : ''),
+      appendSystemPrompt: systemPromptFor(employee, project, this.core.settings.companyName, true, this.eng.improver.playbookBlock(employee, project?.id ?? null, false), this.core.settings.employeesManageBoard !== false, this.eng.memory.available(), !codex && this.eng.attachments.available(), !codex && this.core.settings.employeesBrowser !== false && !!this.core.hosts.get(session.hostId)?.info?.browser, !unheld && asksHighRisk(this.core.settings, employee.autonomy), this.eng.release.branchPush(employee, project)) + (this.eng.release.instructions(employee) ? `\n\n${this.eng.release.instructions(employee)}` : '') + (this.eng.tasks.asBossInstructions(employee) ? `\n\n${this.eng.tasks.asBossInstructions(employee)}` : ''),
       mcp: { url: `${this.core.publicUrl}/mcp`, token: mcpToken },
       browser: !codex && this.core.settings.employeesBrowser !== false && !!this.core.hosts.get(session.hostId)?.info?.browser,
       // MEN, where the machine has it (docs/MEN.md): the office's own employees on the office's machines only.
@@ -2683,7 +2695,8 @@ export class SessionRegistry {
       // On `auto` the owner can choose to leave even these to Claude Code's auto mode, and on `unrestricted` to
       // have nothing held at all (`asksHighRisk`).
       // (A rented employee whom the owner let never wait for the office is not held by it either — rent.ts.)
-      highRiskPatterns: (session.highRiskHeld = asksHighRisk(this.core.settings, employee.autonomy) && !this.eng.rent.autonomous(employee.id)) ? [...DEFAULT_HIGH_RISK_PATTERNS, ...(project?.policy.highRiskPatterns ?? [])] : [],
+      // A Builder on the office's own machine: nothing (`unheldBuilder`).
+      highRiskPatterns: (session.highRiskHeld = !unheld && asksHighRisk(this.core.settings, employee.autonomy) && !this.eng.rent.autonomous(employee.id)) ? [...DEFAULT_HIGH_RISK_PATTERNS, ...(project?.policy.highRiskPatterns ?? [])] : [],
       claudeSessionId: session.claudeSessionId ?? session.id,
       ...(codex ? { codexThreadId: resume ? session.codexThreadId ?? null : null } : {}),
       resume,
@@ -2693,6 +2706,8 @@ export class SessionRegistry {
       fence: this.eng.rent.fenceFor(employee, cwd),
       // The release gate: what would reach a protected branch or production is held for the office (release.ts).
       release: this.eng.release.rulesFor(employee),
+      // A Builder on the office's own machine may reach the office's own files too (`unheldBuilder`).
+      ...(unheld ? { officeOpen: true } : {}),
       // What every employee always knows: handed to the model by their machine at the start, after a compaction, and as a change (context.ts).
       context: this.eng.context.forLaunch(employee, session.id),
       env: {

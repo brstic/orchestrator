@@ -1694,9 +1694,11 @@ export class HostAgent {
     // The office's own files on this machine — other sessions' folders (each holds that session's token for the
     // office's tools), this agent's records, and the office's data where it runs here (its
     // owner token, the vault's key). Every session runs as the same user and could open them; none has a reason to.
+    // (Not for the office's own Builder, whom the owner let reach everything — `LaunchSpec.officeOpen`.)
+    const open = t.spec?.officeOpen === true;
     const reach = this.officeFiles(t);
     const named = ['file_path', 'path', 'notebook_path'].map((k) => payload.tool_input?.[k]).find((v): v is string => typeof v === 'string' && !!v);
-    if (payload.tool_name !== 'Bash' && named && reach.holds(named, payload.cwd ?? t.cwd)) {
+    if (!open && payload.tool_name !== 'Bash' && named && reach.holds(named, payload.cwd ?? t.cwd)) {
       return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: "Orchestrator policy: that is one of the office's own files on this machine (another session's folder, the agent's records, or the office's data). It is not part of anybody's work; leave it alone." } };
     }
     // A rented employee: their own folders only, and only what the owner lets them do (docs/RENT.md).
@@ -1704,7 +1706,7 @@ export class HostAgent {
     if (fenced) return fenced;
     if (payload.tool_name !== 'Bash') return null;
     const command = String(payload.tool_input?.command ?? '');
-    if (reach.mentioned(command)) {
+    if (!open && reach.mentioned(command)) {
       if (t.spec?.permissionMode === 'bypassPermissions') return { orchHold: true, fence: true, pattern: "the office's own files on this machine" };
       return { orchFor: 'office_files', hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: "Orchestrator policy: this command names the office's own files on this machine (another session's folder, the agent's records, or the office's data) and needs the owner's approval." } };
     }

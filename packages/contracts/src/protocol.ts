@@ -144,6 +144,11 @@ export interface LaunchSpec {
   continueLast?: boolean;
   /** A rented employee: the folders they may reach and what they may do there (`docs/RENT.md`). Changed live with `session.fence`. */
   fence?: RentFence | null;
+  /**
+   * The office's own Builder on the office's own machine (`docs/plans/BUILDERS.md`, the owner's decision of 2026-12-17): the
+   * fence around the office's own files on that machine does not hold it.
+   */
+  officeOpen?: boolean;
   /** The release gate's rules (docs/RELEASE-GATE.md): a command that releases is held for the office to decide. Changed live with `session.release`. */
   release?: ReleaseRules | null;
   /** The central context this employee holds (`docs/CONTEXT.md`); changed live with `session.context`. */

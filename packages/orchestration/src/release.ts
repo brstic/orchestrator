@@ -45,7 +45,8 @@ export class Release {
   /** The rules a session of this employee is started with (none while rented: a client's work has its own terms). */
   rulesFor(employee: Employee): ReleaseRules | null {
     const r = this.rules();
-    return r.on && !this.eng.rent.isRented(employee.id) ? r : null;
+    // A Builder on the office's own machine is held by nothing of the office's (`SessionRegistry.unheldBuilder`).
+    return r.on && !this.eng.rent.isRented(employee.id) && !this.eng.sessions.unheldBuilder(employee) ? r : null;
   }
 
   /** Until when this pass holds, in words: a time, or "until an owner switches it off" for a standing one. */

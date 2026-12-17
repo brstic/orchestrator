@@ -1792,3 +1792,18 @@ carries the board and the usage clocks; no room for a door), south (the camera's
 the office is developed), and in the scene a Builder with nothing of their work to show is at the drawing board — the
 one place the office shows work it cannot see, by the owner's word, and only as a pose: the label stays true
 (*Session stopped* when there is no session) and real work is shown as for everyone.
+
+## A Builder is held by nothing of the office's (2026-12-17)
+The Builder on the server, asked to go on without asking the owner, answered that the repository's rules let it change
+nothing about its own gates and listed three of the owner's switches to flip (the high-risk switch for Unrestricted,
+*May release* on it, and the office's own files, which nobody could open). The owner: "this is completely wrong — he has
+to have ALL permissions and do everything, not ask me about permissions and allow". So the office's own Builder (role
+`builder`), on the office's own machine and not rented out, is held by nothing of the office's: the high-risk list is not
+given to its session (and its prompt says nothing is held), the release gate's rules are none for it (no pass needed to
+push a protected branch), and its machine does not fence it from the office's own files (`LaunchSpec.officeOpen`; it
+works on the office itself — the MEN store, the data, the logs are there). Claude Code itself asks nothing of it as it is
+on Unrestricted. Kept: the project's deny rules and the employee's disallowed tools (the owner's own, explicit lists),
+the audit of every step, Put live as the one way to put a version live, and the exception for this role only — not a
+Builder on a member's computer, not one rented out, and no other role. Rejected: flipping the owner's switches for them
+(they would loosen every Unrestricted employee, and the office-files fence had no switch at all); a per-employee
+"trusted" switch (one more setting to find, for the one employee the owner already put above every gate).

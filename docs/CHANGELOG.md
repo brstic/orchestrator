@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- A Builder is held by nothing of the office's (the owner's word): on the office's own machine, not rented out, its session has no high-risk list, no release gate and no fence around the office's own files; the deny rules the owner set still apply. `docs/DECISIONS.md`, `SECURITY.md`, `CLAUDE.md`.
 - MEN on the server: the office project's records from the owner's computer carried over once (decisions, rules, knowledge, timeline, the task and its checkpoints, people and things; not other projects' rules, not personal account facts), so the Builder has its handoff. `docs/MEN.md`.
 - MEN for employees (`docs/MEN.md`): on a machine where MEN is installed, the office's own employees' Claude Code sessions get it — its hooks beside the office's own, its tools, one store per machine inside the office's fenced files, no MEN vault. Never a rented employee, a website's, one on a member's computer, or an SDK/Codex worker; one rented out while it runs with MEN is started again without it. Settings → Employees → *Employees have MEN, the memory* (on). Tests first-failing: `orchestration/test/men.test.ts`, `execution/test/men-launch.test.ts`.
 - Terminal: a closed terminal is disposed two drawn frames after its last write, not 150 ms — on a slow machine xterm threw `reading 'dimensions'` (seen on the server's UI run).

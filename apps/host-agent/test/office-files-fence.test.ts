@@ -60,3 +60,16 @@ test('reading a command for such paths takes time in step with its length: one b
     assert.ok(ms < 1500, `${what}: ${Math.round(ms)} ms for ${command.length} characters`);
   }
 });
+
+test("the office's own Builder (`officeOpen`) is not held at the office's own files; every other session is", () => {
+  const policy = (spec: Record<string, unknown>, tool: string, input: Record<string, unknown>) =>
+    (agent as unknown as { localPolicy: (t: unknown, p: unknown) => any }).localPolicy(
+      { sessionId: 'mine', cwd: work, spec: { highRiskPatterns: [], permissionMode: 'bypassPermissions', ...spec } },
+      { hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input, cwd: work },
+    );
+  const file = path.join(home, 'config.json');
+  assert.equal(policy({}, 'Bash', { command: `cat ${file}` })?.orchHold, true, 'held');
+  assert.equal(policy({}, 'Read', { file_path: file })?.hookSpecificOutput?.permissionDecision, 'deny', 'refused');
+  assert.equal(policy({ officeOpen: true }, 'Bash', { command: `cat ${file}` }), null);
+  assert.equal(policy({ officeOpen: true }, 'Read', { file_path: file }), null);
+});
