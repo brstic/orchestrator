@@ -674,6 +674,8 @@ Next steps:
 
 ## Not verified / known problems
 
+- **The UI suite on the server (Xvfb, no GPU) passes 147/180** (2026-12-17): the 3D steps time out at ~1 fps of software WebGL (`docs/DEVELOPMENT.md`). The windows are checked there; the 3D scene still needs a computer with a GPU. One of the failures, `Cannot read properties of undefined (reading 'dimensions')` during the terminal wall step, was seen only there — not looked into yet.
+
 - `tests/e2e/65-move-employee.test.ts`, "while it goes, the profile is told…": now and then fails (seen 2026-12-16 and 12-17, then passes twice running): while *sending*, the profile can still show the packing step for a moment. A timing flake of the test, not of moves; not fixed yet.
 - **The pulse of a turn (2026-12-07, `LIVE.md`) has not met real Claude Code.** Its working line and retry lines are read as Claude Code 2.1.337's source draws them, and tested against the scripted worker's copy; a version that draws them otherwise shows no line (steps, thoughts and the clock still come). Not seen on Telegram's real API, nor in a group (not shown there on purpose).
 - **The whole e2e suite in one go (2026-11-16, during the Rent work): 13 of 393 failed**, then each of their files passed alone (`35-unrestricted` 9/9, `37-held-through-restart` 8/8, `41-tools-and-lines` 8/8): 30-second waits that ran out late in a long run on a loaded machine. The other two (`11`, "security issues reach the owner", and `21-vault`) were the `said` bug that a co-owner fixed the same night (`37e423f`).

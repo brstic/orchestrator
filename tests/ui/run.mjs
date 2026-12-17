@@ -20,6 +20,8 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { fakeTelegram } from '../e2e/fake-telegram.ts';
 
+/** How long the driver may take: seven minutes; more where WebGL is drawn in software (a server under Xvfb — ORCH_UI_LIMIT_MIN). */
+const LIMIT_MS = Number(process.env.ORCH_UI_LIMIT_MIN || 7) * 60_000;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
 const outDir = argv.includes('--out') ? path.resolve(argv[argv.indexOf('--out') + 1]) : fs.mkdtempSync(path.join(os.tmpdir(), 'orch-ui-'));
@@ -253,9 +255,9 @@ try {
     setTimeout(() => {
       driver.kill('SIGKILL');
       resolve('timeout');
-    }, 420000);
+    }, LIMIT_MS);
   });
-  if (!fs.existsSync(resultsFile)) throw new Error(code === 'timeout' ? 'the UI driver was stopped after seven minutes without finishing: its steps are failing or waiting (see the FAILED-… pictures in the output folder)' : `the UI driver produced no results (exit ${code})`);
+  if (!fs.existsSync(resultsFile)) throw new Error(code === 'timeout' ? `the UI driver was stopped after ${Math.round(LIMIT_MS / 60000)} minutes without finishing: its steps are failing or waiting (see the FAILED-… pictures in the output folder)` : `the UI driver produced no results (exit ${code})`);
   const res = JSON.parse(fs.readFileSync(resultsFile, 'utf8'));
   console.log('In the UI (real clicks, typing and key presses):');
   for (const r of res.results) check(r.step, r.ok, r.detail);
