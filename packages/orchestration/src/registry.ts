@@ -462,6 +462,9 @@ export class HostRegistry {
     for (const old of olds) {
       const employees = this.core.employees.filter((e) => e.hostId === old.id && !e.archived);
       const sessions = this.core.sessions.filter((x) => x.hostId === old.id && x.status !== 'exited');
+      // Its ended sessions go with it too, quietly: the same computer still reports them when it connects, and each was
+      // refused as another machine's (seen live: 21 refused at every reconnect).
+      for (const x of this.core.sessions.filter((y) => y.hostId === old.id && y.status === 'exited')) this.core.put('session', { ...x, hostId: host.id });
       if (!employees.length && !sessions.length) continue;
       for (const e of employees) this.core.put('employee', { ...e, hostId: host.id });
       for (const x of sessions) this.core.put('session', { ...x, hostId: host.id });

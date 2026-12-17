@@ -37,6 +37,9 @@ test("a member's computer enrolled again takes over the employees and running se
   assert.equal(hostOf('e-3'), 'h-other', "another computer's are left where they are");
   assert.equal(hostOf('e-4'), 'h-else', "another member's are left where they are");
   assert.equal(eng.core.sessions.require('s-1').hostId, fresh, 'a session still running there reports from the new machine');
-  assert.equal(eng.core.sessions.require('s-2').hostId, 'h-old', 'an ended session stays in the record as it was');
+  // Its ended sessions too: the same computer still reports them when it connects, and each was refused as another
+  // machine's (seen live: 21 refused at every reconnect).
+  assert.equal(eng.core.sessions.require('s-2').hostId, fresh, 'an ended session goes with its computer');
+  assert.doesNotThrow(() => eng.sessions.onReport(fresh, { sessionId: 's-2', alive: false } as never));
   assert.ok(eng.core.store.queryEvents({ types: ['host.taken_over'] as never }).some((e) => /2 employees/.test(e.summary)));
 });
