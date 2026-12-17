@@ -2,6 +2,10 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-17
+- Moves: a conversation is rewritten a piece at a time — one larger than 512 MB (a long Claude Code conversation) failed to unpack (a string too long). Test first.
+- Builders, phase 6: on the server, Xvfb is installed and the Builder has a deploy key of its own with write access to the repository (made with the owner's yes).
+
 ## 2026-12-16
 - Builders, phase 5: *Put live* — a Builder's clone on the server is built and swapped in by the office itself (`scripts/self-update.sh`, as a service of its own); the version before comes back if the new one does not answer. Owners only.
 - Access: `POST /employees/:id/conversations/:cid/adopt` matched nothing for colleagues (a rule pattern with `:cid`); fixed, with a test.

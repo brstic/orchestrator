@@ -673,6 +673,8 @@ Next steps:
 - **Remodelled people** (CHANGELOG 2026-11-11): a sculpted face with real eyes and lids, hair per style, five distinct garments, small differences from person to person derived from their look.
 
 ## Not verified / known problems
+
+- `tests/e2e/65-move-employee.test.ts`, "while it goes, the profile is told…": now and then fails (seen 2026-12-16 and 12-17, then passes twice running): while *sending*, the profile can still show the packing step for a moment. A timing flake of the test, not of moves; not fixed yet.
 - **The pulse of a turn (2026-12-07, `LIVE.md`) has not met real Claude Code.** Its working line and retry lines are read as Claude Code 2.1.337's source draws them, and tested against the scripted worker's copy; a version that draws them otherwise shows no line (steps, thoughts and the clock still come). Not seen on Telegram's real API, nor in a group (not shown there on purpose).
 - **The whole e2e suite in one go (2026-11-16, during the Rent work): 13 of 393 failed**, then each of their files passed alone (`35-unrestricted` 9/9, `37-held-through-restart` 8/8, `41-tools-and-lines` 8/8): 30-second waits that ran out late in a long run on a loaded machine. The other two (`11`, "security issues reach the owner", and `21-vault`) were the `said` bug that a co-owner fixed the same night (`37e423f`).
 - **The UI suite's video step fails now and then** (2026-11-15: 3 of 9 runs that evening, with no change near it; the run before and after passed). It waits 10 s for the tiny mp4 to be decoded in the window. Not looked into yet; earlier taken for a stale server build, which it was not.

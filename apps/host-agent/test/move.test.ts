@@ -175,3 +175,19 @@ test('while a folder is packed and unpacked, the machine says what it is doing: 
   drop(a.home, 'progress1');
   drop(b.home, 'progress1');
 });
+
+test('a conversation is rewritten a piece at a time — a path or a letter cut by a piece\'s end comes out whole (a transcript can be larger than a string may be)', async () => {
+  const { rewriteJsonl } = await import('../src/move.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rewrite-'));
+  const src = path.join(dir, 'in.jsonl');
+  const lines = Array.from({ length: 300 }, (_, i) => JSON.stringify({ i, cwd: '/Users/a/Projects/office', text: `čćž read /Users/a/Projects/office/docs/STATUS.md ${i}` }));
+  fs.writeFileSync(src, lines.join('\n') + '\n');
+  const pairs = [['/Users/a/Projects/office', '/home/b/builders/office']] as Array<readonly [string, string]>;
+  for (const piece of [7, 13, 64 * 1024]) {
+    const out = path.join(dir, `out-${piece}.jsonl`);
+    await rewriteJsonl(src, out, pairs, piece);
+    const want = lines.map((l) => l.split('/Users/a/Projects/office').join('/home/b/builders/office')).join('\n') + '\n';
+    assert.equal(fs.readFileSync(out, 'utf8'), want, `pieces of ${piece} bytes`);
+  }
+  fs.rmSync(dir, { recursive: true });
+});

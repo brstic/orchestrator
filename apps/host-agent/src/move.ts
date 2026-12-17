@@ -1,4 +1,6 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { StringDecoder } from 'node:string_decoder';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -303,13 +305,41 @@ function freeFolder(parent: string, name: string): string {
 
 const jsonEscaped = (s: string) => JSON.stringify(s).slice(1, -1);
 
+/**
+ * A conversation file copied with the old paths made the new ones, a piece at a time and cut only at line ends — never
+ * read whole: a long conversation is larger than a string may be (2026-12-17: one of 1.35 GB, against V8's 512 MB).
+ */
+export async function rewriteJsonl(src: string, dst: string, pairs: ReadonlyArray<readonly [string, string]>, piece = 4 * 1024 * 1024): Promise<void> {
+  const swap = (t: string) => {
+    for (const [from, into] of pairs) t = t.split(from).join(into);
+    return t;
+  };
+  const out = fs.createWriteStream(dst, { mode: 0o600 });
+  const put = async (t: string) => {
+    if (t && !out.write(t)) await once(out, 'drain');
+  };
+  try {
+    const dec = new StringDecoder('utf8');
+    let rest = '';
+    for await (const chunk of fs.createReadStream(src, { highWaterMark: piece })) {
+      const text = rest + dec.write(chunk as Buffer);
+      const cut = text.lastIndexOf('\n') + 1;
+      rest = text.slice(cut);
+      await put(swap(text.slice(0, cut)));
+    }
+    await put(swap(rest + dec.end()));
+  } finally {
+    await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())));
+  }
+}
+
 /** The conversation, put where this machine's Claude Code looks for it for `cwd`, with the old machine's paths made the new ones. */
-function placeConversation(home: string, moveId: string, claudeBase: string, cwd: string, rewrite: Array<{ from: string; to: string }>): number {
+async function placeConversation(home: string, moveId: string, claudeBase: string, cwd: string, rewrite: Array<{ from: string; to: string }>): Promise<number> {
   const stage = path.join(moveDir(home, moveId), 'claude-in');
   fs.rmSync(stage, { recursive: true, force: true });
   fs.mkdirSync(stage, { recursive: true });
-  // (The conversation only: a handful of files.)
-  execFileSync('tar', ['-xzf', fileOf(home, moveId, 'claude.tgz'), '-C', stage], { stdio: 'ignore', timeout: 5 * 60_000 });
+  // (The conversation only: a handful of files — but a long conversation is gigabytes.)
+  await run('tar', ['-xzf', fileOf(home, moveId, 'claude.tgz'), '-C', stage], { timeout: 60 * 60_000 });
   const to = claudeProjectDir(claudeBase, cwd);
   const src = path.join(stage, 'claude');
   if (!fs.existsSync(src)) return 0;
@@ -317,26 +347,23 @@ function placeConversation(home: string, moveId: string, claudeBase: string, cwd
   // Longest first: a worktree inside the old folder is rewritten as itself, not as the folder plus a tail.
   const pairs = [...rewrite].filter((x) => x.from && x.from !== x.to).sort((a, b) => b.from.length - a.from.length).map((x) => [jsonEscaped(x.from), jsonEscaped(x.to)] as const);
   let placed = 0;
-  const copy = (rel: string) => {
+  const copy = async (rel: string) => {
     for (const d of fs.readdirSync(path.join(src, rel), { withFileTypes: true })) {
       const r = rel ? path.join(rel, d.name) : d.name;
       const target = path.join(to, r);
       if (d.isDirectory()) {
         fs.mkdirSync(target, { recursive: true });
-        copy(r);
+        await copy(r);
       } else if (d.isFile()) {
         // Never over what this machine already has of that conversation.
         if (fs.existsSync(target)) continue;
-        if (r.endsWith('.jsonl')) {
-          let text = fs.readFileSync(path.join(src, r), 'utf8');
-          for (const [from, into] of pairs) text = text.split(from).join(into);
-          fs.writeFileSync(target, text, { mode: 0o600 });
-        } else fs.copyFileSync(path.join(src, r), target);
+        if (r.endsWith('.jsonl')) await rewriteJsonl(path.join(src, r), target, pairs);
+        else fs.copyFileSync(path.join(src, r), target);
         placed++;
       }
     }
   };
-  copy('');
+  await copy('');
   return placed;
 }
 
@@ -383,7 +410,7 @@ async function unpacked(home: string, p: MoveUnpackParams, claudeBase: string): 
     let claudeFiles = 0;
     if (p.claude && p.files.some((f) => f.name === 'claude.tgz')) {
       begin(p.moveId, 'conversation', 'Putting their conversation where Claude Code finds it');
-      claudeFiles = placeConversation(home, p.moveId, claudeBase, cwd, p.claude.rewrite.map((r) => ({ from: r.from, to: r.to === '<dest>' ? real : r.to.replace(/^<dest>/, real) })));
+      claudeFiles = await placeConversation(home, p.moveId, claudeBase, cwd, p.claude.rewrite.map((r) => ({ from: r.from, to: r.to === '<dest>' ? real : r.to.replace(/^<dest>/, real) })));
     }
     return { path: real, cwd, claudeFiles };
   } catch (e) {
@@ -403,7 +430,7 @@ export async function fetchBack(home: string, p: MoveFetchBackParams, claudeBase
   const now = (await run('git', ['-C', p.repo, 'for-each-ref', '--format=%(refname)', `refs/heads/${prefix}`])).split('\n').filter(Boolean);
   fs.writeFileSync(path.join(moveDir(home, p.moveId), 'made.json'), JSON.stringify({ repo: p.repo, refs: now.filter((r) => !had.has(r)) }));
   const branches = (await run('git', ['-C', p.repo, 'for-each-ref', '--format=%(refname:short)', `refs/heads/${prefix}`])).split('\n').filter(Boolean);
-  const claudeFiles = p.claude && p.files.some((f) => f.name === 'claude.tgz') ? placeConversation(home, p.moveId, claudeBase, p.claude.cwd, p.claude.rewrite) : 0;
+  const claudeFiles = p.claude && p.files.some((f) => f.name === 'claude.tgz') ? await placeConversation(home, p.moveId, claudeBase, p.claude.cwd, p.claude.rewrite) : 0;
   return { branches, claudeFiles };
 }
 
