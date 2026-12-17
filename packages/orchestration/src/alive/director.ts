@@ -564,7 +564,7 @@ export class AliveDirector {
       if (visitRefused(fa, fb)) return void this.move(i, { kind: 'busy', now, reason: visitRefused(fa, fb)! });
       // It stays while the line is read (about as long as it takes to read it), then goes on its way.
       i = this.move(i, { kind: 'speak', now, holdMs: speakHold(i.line) });
-      this.eng.officeChat.say(a, i.line, now);
+      this.eng.officeChat.say(a, i.line, now, { among: true });
       this.delivered.set(`${i.causeId}|${i.targetId}`, now);
       const promise = this.commitmentOf(i);
       if (promise) this.commitments.set(promise.id, deliveredC(promise));

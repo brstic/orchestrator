@@ -129,3 +129,31 @@ test('three stand near: only the one spoken to answers — named, else looked at
   assert.deepEqual(eng.officeChat.heard(root, 'Dobro jutro svima!', near), near, '"svima": everyone near');
   assert.deepEqual(eng.officeChat.heard(root, 'Hey everyone', near), near);
 });
+
+test("what employees say among themselves is marked so: the chat keeps it in a channel of its own, apart from people's conversations (the owner, 2026-12-17: \"a channel of their own, as in WoW\")", () => {
+  // A person speaks: the answer is the people's.
+  eng.officeChat.heard({ name: 'Root', owner: true, boss: true }, 'Kako ide?', [id.Ava!]);
+  ends('Ava', office('Ava').at(-1)!, 'Dobro.');
+  // Two on a break: among themselves.
+  eng.officeChat.breakChat(id.Bo!, id.Cy!);
+  ends('Bo', office('Bo').at(-1)!, 'Coffee?');
+  // Free time, said where it is: among themselves.
+  eng.officeChat.tell(eng.core.employees.require(id.Cy!), 'You have no work right now…');
+  ends('Cy', office('Cy').at(-1)!, 'Anyone up for darts?');
+  // Free time, gone up to a person: the people's.
+  const ava = eng.core.employees.require(id.Ava!);
+  eng.officeChat.tell(ava, 'You have no work right now…');
+  eng.core.put('employee', { ...ava, doing: { kind: 'person', targetId: 'root', targetName: 'Root', since: new Date().toISOString() } });
+  ends('Ava', office('Ava').at(-1)!, 'Hi Root, the login is done.');
+  // Said on coming over to a person (call-on): the people's; a visit to a colleague: among themselves.
+  eng.officeChat.say(eng.core.employees.require(id.Bo!), 'Root, a question about the release.', Date.now(), { among: false });
+  eng.officeChat.say(eng.core.employees.require(id.Bo!), 'Cy, the build is green again.', Date.now(), { among: true });
+  assert.deepEqual(said.map((l) => [l.text, l.among]), [
+    ['Dobro.', false],
+    ['Coffee?', true],
+    ['Anyone up for darts?', true],
+    ['Hi Root, the login is done.', false],
+    ['Root, a question about the release.', false],
+    ['Cy, the build is green again.', true],
+  ]);
+});

@@ -663,7 +663,30 @@ export function ChatTab({ onOpen }: { onOpen: () => void }) {
 }
 
 export function ChatBox({ open, onOpen, onClose, quiet, tab = true }: { open: boolean; onOpen: () => void; onClose: () => void; quiet?: boolean; /** false: the button to open it stands elsewhere (ChatTab). */ tab?: boolean }) {
-  const chat = useOffice((s) => s.chat);
+  const all = useOffice((s) => s.chat);
+  // Two channels, as in an MMO's chat (the owner, 2026-12-17: "let them talk, but in a channel of their own, as in WoW,
+  // so it does not mix with our conversations"): Office — what people say, and employees' words with a person; and
+  // Employees — what they say among themselves. Only the channel in view wakes the chat.
+  const [channel, setChannelState] = useState<'office' | 'employees'>(() => {
+    try {
+      return localStorage.getItem('orch.chatChannel') === 'employees' ? 'employees' : 'office';
+    } catch {
+      return 'office';
+    }
+  });
+  const setChannel = (c: 'office' | 'employees') => {
+    setChannelState(c);
+    try {
+      localStorage.setItem('orch.chatChannel', c);
+    } catch {
+      /* not kept */
+    }
+  };
+  const chat = all.filter((c) => !!c.among === (channel === 'employees'));
+  const otherLast = all.filter((c) => !!c.among !== (channel === 'employees')).at(-1);
+  // When each channel was last in view: a line said in the other one since marks its tab.
+  const [seen, setSeen] = useState(() => ({ office: Date.now(), employees: Date.now() }));
+  const otherNew = !!otherLast && otherLast.at > seen[channel === 'office' ? 'employees' : 'office'];
   const [text, setText] = useState('');
   const [hover, setHover] = useState(false);
   const [, tick] = useState(0);
@@ -678,14 +701,44 @@ export function ChatBox({ open, onOpen, onClose, quiet, tab = true }: { open: bo
   useEffect(() => {
     const el = log.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [last?.id, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [last?.id, open, channel]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = !!last && Date.now() - last.at < CHAT_FRESH_MS;
   const held = open || hover;
   if (quiet && !fresh) return null;
+  const tabOf = (c: 'office' | 'employees', label: string, title: string) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={channel === c}
+      className={`chatbox-channel${channel === c ? ' on' : ''}${channel !== c && otherNew ? ' new' : ''}`}
+      title={title}
+      data-channel={c}
+      // (Pressed while typing a line: the line stays open.)
+      onMouseDown={(ev) => ev.preventDefault()}
+      onClick={() => {
+        const now = Date.now();
+        setSeen((x) => ({ ...x, [channel]: now, [c]: now }));
+        setChannel(c);
+      }}
+    >
+      {label}
+    </button>
+  );
   return (
     <div className={`chatbox${held || fresh ? ' awake' : ''}${held ? ' held' : ''}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <div ref={log} className="chatbox-log" role="log" aria-label="Office chat">
-        {chat.length === 0 && <div className="chat-line chat-system">Nothing said yet. What you say here is heard by the people in the office — and by employees standing near you away from their desks, who answer.</div>}
+      {!quiet && (
+        <div className="chatbox-channels" role="tablist" aria-label="Chat channel">
+          {tabOf('office', 'Office', 'What people say — and employees talking with a person')}
+          {tabOf('employees', 'Employees', 'What employees say among themselves')}
+        </div>
+      )}
+      <div ref={log} className="chatbox-log" role="log" aria-label={channel === 'employees' ? 'Employees chat' : 'Office chat'}>
+        {chat.length === 0 &&
+          (channel === 'employees' ? (
+            <div className="chat-line chat-system">Nothing said among the employees yet. What they say to each other — on a break, at a colleague's desk — comes here.</div>
+          ) : (
+            <div className="chat-line chat-system">Nothing said yet. What you say here is heard by the people in the office — and by employees standing near you away from their desks, who answer.</div>
+          ))}
         {chat.map((c) => (
           <div key={c.id} className={`chat-line${c.emote ? ' chat-emote' : ''}`}>
             <span className="chat-time">[{new Date(c.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}]</span>{' '}

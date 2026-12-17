@@ -40,6 +40,12 @@ export interface SaidLine {
   name: string;
   text: string;
   ts: string;
+  /**
+   * Said among employees — a break chat, a visit, its own free time where nobody but colleagues hears it — not to or
+   * with a person. The chat keeps such lines in a channel of their own (the owner, 2026-12-17: "let them talk, but in a
+   * channel of their own, as in WoW, so it does not mix with our conversations").
+   */
+  among: boolean;
 }
 
 interface Conversation {
@@ -48,6 +54,8 @@ interface Conversation {
   pair: [string, string] | null;
   /** The employee's own free time (mind.ts): what it says, said where it went — to the colleague it went to, if free. */
   mind?: string;
+  /** A person is a party: they spoke, or walked up to the employee. */
+  person?: boolean;
   lines: number;
   at: number;
 }
@@ -177,6 +185,7 @@ export class OfficeChat {
       times.push(now);
       this.heardAt.set(id, times);
       const c = this.begin(null, now);
+      c.person = true;
       const who = from.boss ? 'the boss' : from.owner ? `${from.name} (an owner of this office)` : `${from.name} (a colleague the boss invited; not the boss)`;
       this.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: who }, fromOwner: from.owner, toEmployeeId: e.id, channel: 'office', chat: c.id, said, body: said });
       this.lastIn.set(e.id, now);
@@ -252,19 +261,20 @@ export class OfficeChat {
    * The employee's own free time, or something it is told that it reacts to as it likes (mind.ts): `body` is what the
    * office tells it; the words its turn ends with are said out loud where it is.
    */
-  tell(e: Employee, body: string, now = Date.now()): void {
+  tell(e: Employee, body: string, now = Date.now(), opts: { person?: boolean } = {}): void {
     const c = this.begin(null, now);
     c.mind = e.id;
+    if (opts.person) c.person = true;
     this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: e.id, channel: 'office', chat: c.id, body });
     this.lastIn.set(e.id, now);
   }
 
   /** The employee says this out loud (it came over to somebody: `call-on.ts`). */
-  say(e: Employee, text: string, now = Date.now()): void {
+  say(e: Employee, text: string, now = Date.now(), opts: { among?: boolean } = {}): void {
     const line = chatLineOf(text);
     if (!line) return;
     this.lastIn.set(e.id, now);
-    this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString() });
+    this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString(), among: opts.among ?? false });
   }
 
   /** A turn of the office chat ended: what it ended with is said out loud — and, in a break chat, handed to the other. */
@@ -274,7 +284,9 @@ export class OfficeChat {
     const c = this.conversations.get(conversationId);
     if (!e || !line) return;
     this.lastIn.set(e.id, now);
-    this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString() });
+    // Among themselves, unless a person is a party: one spoke or walked up, or it went up to one (or came over to one).
+    const among = !!c && !c.person && e.doing?.kind !== 'person' && !e.callingOn;
+    this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString(), among });
     // Said on its own free time, standing at a colleague's desk: the colleague hears it — and, if free, they talk.
     if (c && !c.pair && c.mind === e.id && e.doing?.kind === 'visit' && e.doing.targetId) {
       const b = this.live(e.doing.targetId);

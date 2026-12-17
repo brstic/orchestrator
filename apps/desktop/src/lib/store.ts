@@ -1,4 +1,5 @@
 import { goBack, navigate, type PanelEntry } from './panel-nav.ts';
+import { keepChat } from './chat-channels.ts';
 import { create } from 'zustand';
 import { hearTableNews } from '../arcade/net.ts';
 import { mayOpenPanel, panelsFor } from './visitor-panels.ts';
@@ -163,7 +164,8 @@ export interface OfficeState {
   /** `at` is when the line arrived at this computer (0: it was said before this window came in). */
   /** What people said (and did: `emote` lines read "<name> cracks the whip at …"), oldest first. */
   /** `employeeId`: an employee said it; `heard`: employees who heard it and will answer (docs/OFFICE-CHAT.md). `at`: when this window heard it (0: from before it came in). */
-  chat: Array<{ id: string; fromId: string; name: string; role: Me['role']; text: string; ts: string; emote?: boolean; hue?: number; at: number; employeeId?: string; heard?: string[] }>;
+  /** What was said in the office; `among`: among employees, the Employees channel (docs/OFFICE-CHAT.md, "Channels"). */
+  chat: Array<{ id: string; fromId: string; name: string; role: Me['role']; text: string; ts: string; emote?: boolean; hue?: number; at: number; employeeId?: string; heard?: string[]; among?: boolean }>;
   /**
    * My own conversations with employees (this computer's, kept across a reload): whom I have told or asked
    * something and not heard back from yet, and whose answer is waiting for me to read. Only what I said
@@ -767,7 +769,7 @@ function handle(msg: ServerToClient): void {
       break;
     case 'chat.history':
       // What was said before this window walked in (only if nothing has been heard here yet).
-      if (!useOffice.getState().chat.length) useOffice.setState({ chat: msg.lines.map((l, i) => ({ id: `h-${l.ts}-${i}`, fromId: l.from.id, name: l.from.name, role: l.from.role, hue: l.from.hue, text: l.text, ts: l.ts, emote: l.emote, at: 0, ...(l.from.employeeId ? { employeeId: l.from.employeeId } : {}) })) });
+      if (!useOffice.getState().chat.length) useOffice.setState({ chat: msg.lines.map((l, i) => ({ id: `h-${l.ts}-${i}`, fromId: l.from.id, name: l.from.name, role: l.from.role, hue: l.from.hue, text: l.text, ts: l.ts, emote: l.emote, at: 0, ...(l.from.employeeId ? { employeeId: l.from.employeeId } : {}), ...(l.among ? { among: true } : {}) })) });
       break;
     case 'whipped': {
       const st = useOffice.getState();
@@ -781,11 +783,11 @@ function handle(msg: ServerToClient): void {
         const personId = msg.personId;
         // My own crack: already swung and heard here; only the line for the chat.
         if (mine) {
-          useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), line] }));
+          useOffice.setState((s) => ({ chat: keepChat<OfficeState['chat'][number]>([...s.chat, line]) }));
           break;
         }
         const swing = msg.from.employeeId ? { employeeSwings: { ...useOffice.getState().employeeSwings, [msg.from.employeeId]: now } } : { peopleWhips: { ...useOffice.getState().peopleWhips, [msg.from.id]: now } };
-        useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), line], ...swing, ...(atMe ? { ouchAt: now + 230 } : { peopleOuch: { ...s.peopleOuch, [personId]: now + 230 } }) }));
+        useOffice.setState((s) => ({ chat: keepChat<OfficeState['chat'][number]>([...s.chat, line]), ...swing, ...(atMe ? { ouchAt: now + 230 } : { peopleOuch: { ...s.peopleOuch, [personId]: now + 230 } }) }));
         // Heard from where it cracks: loud beside it, faint from the other end of the floor.
         const loud = crackHeard(st.people, msg.from.id, personId);
         if (loud > 0.02) {
@@ -799,12 +801,12 @@ function handle(msg: ServerToClient): void {
       const what = [msg.approved ? `approves what ${msg.approved === 1 ? 'was' : 'they'} asked` : '', msg.woke ? 'gets them up' : ''].filter(Boolean).join(', and ');
       const line = say(`cracks the whip at ${victim?.name ?? 'someone'}${what ? ` — and ${what}` : ''}`);
       if (mine) {
-        useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), line] }));
+        useOffice.setState((s) => ({ chat: keepChat<OfficeState['chat'][number]>([...s.chat, line]) }));
         if (msg.approved) st.toast(`Approved: ${victim?.name ?? 'they'} can go on`, 'success');
         if (msg.woke) st.toast(`${victim?.name ?? 'They'} is getting up: their session is being started`, 'success');
         break;
       }
-      useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), line], peopleWhips: { ...s.peopleWhips, [msg.from.id]: now }, whips: { ...s.whips, [employeeId]: now + 230 } }));
+      useOffice.setState((s) => ({ chat: keepChat<OfficeState['chat'][number]>([...s.chat, line]), peopleWhips: { ...s.peopleWhips, [msg.from.id]: now }, whips: { ...s.whips, [employeeId]: now + 230 } }));
       const loud = crackHeard(st.people, msg.from.id, null);
       if (loud > 0.02) {
         playWhip(0.7 * loud);
@@ -827,7 +829,7 @@ function handle(msg: ServerToClient): void {
       heardEnd(msg.from);
       break;
     case 'said':
-      useOffice.setState((s) => ({ chat: [...s.chat.slice(-49), { id: `${msg.ts}-${msg.from.id}-${s.chat.length}`, fromId: msg.from.id, name: msg.from.name, role: msg.from.role, hue: msg.from.hue, text: msg.text, ts: msg.ts, at: Date.now(), ...(msg.from.employeeId ? { employeeId: msg.from.employeeId } : {}), ...(msg.heard?.length ? { heard: msg.heard } : {}) }] }));
+      useOffice.setState((s) => ({ chat: keepChat<OfficeState['chat'][number]>([...s.chat, { id: `${msg.ts}-${msg.from.id}-${s.chat.length}`, fromId: msg.from.id, name: msg.from.name, role: msg.from.role, hue: msg.from.hue, text: msg.text, ts: msg.ts, at: Date.now(), ...(msg.from.employeeId ? { employeeId: msg.from.employeeId } : {}), ...(msg.heard?.length ? { heard: msg.heard } : {}), ...(msg.among ? { among: true } : {}) }]) }));
       break;
     case 'entity': {
       const key = KIND_TO_KEY[msg.kind];

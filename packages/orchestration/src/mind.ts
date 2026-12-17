@@ -268,7 +268,7 @@ export class Mind {
     this.approachedAt.set(key, now);
     this.startedAt.push(now);
     const who = person.boss ? 'the boss' : person.owner ? `${person.name}, an owner of this office` : `${person.name}, a colleague the boss invited`;
-    this.eng.officeChat.tell(e, `${who[0]!.toUpperCase()}${who.slice(1)} just walked up to you where you are standing (you are away from your desk). React as you would: a word, a question, a gesture (gesture tool) — or nothing (NO_REPLY). What you end with is said to them out loud.`, now);
+    this.eng.officeChat.tell(e, `${who[0]!.toUpperCase()}${who.slice(1)} just walked up to you where you are standing (you are away from your desk). React as you would: a word, a question, a gesture (gesture tool) — or nothing (NO_REPLY). What you end with is said to them out loud.`, now, { person: true });
     return true;
   }
 

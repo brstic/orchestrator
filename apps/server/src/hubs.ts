@@ -383,7 +383,7 @@ export class ClientHub {
     engine.core.bus.on('event', (event: OrchestratorEvent) => this.broadcast({ t: 'event', event }));
     // What an employee says in the office chat (docs/OFFICE-CHAT.md): heard by whoever may read what is said to it.
     engine.officeChat.onSaid = (l) => {
-      const line = { from: { id: `employee:${l.employeeId}`, name: l.name, role: 'colleague' as const, hue: hueOf(l.employeeId), employeeId: l.employeeId }, text: l.text, ts: l.ts };
+      const line = { from: { id: `employee:${l.employeeId}`, name: l.name, role: 'colleague' as const, hue: hueOf(l.employeeId), employeeId: l.employeeId }, text: l.text, ts: l.ts, ...(l.among ? { among: true } : {}) };
       this.remember(line);
       // (And the person it came over to, whoever's employee it is: it is talking to them.)
       const to = engine.core.employees.get(l.employeeId)?.callingOn?.personId;
@@ -596,10 +596,13 @@ export class ClientHub {
   }
 
   /** The last things said in the office (kept in memory only): shown to whoever walks in. */
-  private recent: Array<{ from: { id: string; name: string; role: Who['role']; hue: number; employeeId?: string }; text: string; ts: string; emote?: boolean }> = [];
+  private recent: Array<{ from: { id: string; name: string; role: Who['role']; hue: number; employeeId?: string }; text: string; ts: string; emote?: boolean; among?: boolean }> = [];
   private remember(line: (typeof this.recent)[number]): void {
     this.recent.push(line);
-    if (this.recent.length > 40) this.recent.shift();
+    // (40 of each channel: what employees say among themselves does not push the people's conversation out.)
+    const among = (l: (typeof this.recent)[number]) => !!l.among;
+    const mine = this.recent.filter((l) => among(l) === among(line));
+    if (mine.length > 40) this.recent.splice(this.recent.indexOf(mine[0]!), 1);
   }
 
   /** Whose movement (or arrival, or leaving: '*') has not been passed on yet. */

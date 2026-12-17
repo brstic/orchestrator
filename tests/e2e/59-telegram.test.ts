@@ -184,12 +184,15 @@ test('her question comes to Telegram, and a reply to it answers it', async () =>
   await tg.waitSent((s) => s.method === 'editMessageText' && s.body.message_id === asked.messageId && /Answered: Yes, Friday morning/.test(s.body.text));
 });
 
-test('what she writes to the boss (message_person) comes to Telegram as well, from her own bot', async () => {
+test('what she writes to the boss (message_person) comes to Telegram as well, from her own bot — and then the end of that turn is not sent after it (the owner, 2026-12-17: "two of the same, one looks like a bug in English")', async () => {
   tg.message(TOKEN, ME, 'Tell me when the notes are ready @@fake: mcp message_person {"to":"boss","message":"The release notes are ready for you to read.","urgent":true}; say wrote-to-the-boss@@');
   await tg.waitSent(textTo(ME.id, /^❗ The release notes are ready for you to read\.$/), 30_000);
   const n = (await h.state()).notifications.find((x) => x.kind === 'message' && x.employeeId === kira.id)!;
   assert.deepEqual([n.for, n.severity, n.title], [['#owners'], 'warning', 'Kira · urgent: The release notes are ready for you to read.']);
-  await tg.waitSent(textTo(ME.id, /wrote-to-the-boss/));
+  // Her turn ends ("I told the boss…" — about the message, not to them): it is not sent as a second answer.
+  await waitFor(async () => ((await h.session(kira.id))?.inTurn === false ? true : null), { label: 'her turn ended', timeout: 20000 });
+  await sleep(1500);
+  assert.equal(tg.sent.filter(textTo(ME.id, /wrote-to-the-boss/)).length, 0, 'the end of the turn is not sent after what she wrote');
   // What went to the phone is on the record — the kind, never the text — and out of the feed.
   const sent = (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=200`)).filter((e) => e.type === 'telegram.sent');
   assert.ok(sent.some((e) => e.data?.what === 'message' && e.data?.quiet === true), JSON.stringify(sent));

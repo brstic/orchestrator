@@ -744,6 +744,12 @@ export class Telegram {
       const { text: said, replyTo } = answerOf(last, new Set(how.group ? (this.heard.get(chat) ?? []).map((h) => h.id).filter(Boolean) : []));
       // In a group they may decide that nothing was for them: then nothing is posted.
       if (how.group && (!said || /^NO_REPLY\b/.test(said))) continue;
+      // They already wrote to this person in this turn (message_person): that was the answer.
+      const wrote = this.wroteTo.get(`${employeeId}:${chat}`);
+      if (!how.group && wrote !== undefined && wrote >= w.since) {
+        this.wroteTo.delete(`${employeeId}:${chat}`);
+        continue;
+      }
       let first = 0;
       for (const [i, part] of pieces(said || '(They finished without a word.)').entries()) {
         const id = await this.send(b, chat, part, i === 0 ? replyTo : null, true).catch(() => 0);
@@ -1000,7 +1006,11 @@ export class Telegram {
       this.toldPeople.add(key);
       const text = review ? `🔎 ${n.title}\n${n.body}\n\nDecide it in the office (Tasks → ${this.deps.engine.core.tasks.get(n.taskId!)?.key ?? 'the ticket'}).` : `${n.severity === 'warning' ? '❗ ' : ''}${n.body}`;
       const ok = await this.sendRich(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars) }).then(() => true, () => false);
-      if (ok) this.noteSent(b.employeeId, p.as.id, review ? 'review' : 'message');
+      if (ok) {
+        this.noteSent(b.employeeId, p.as.id, review ? 'review' : 'message');
+        // Written to this chat in the middle of the turn that answers it: the end of that turn is not sent after it.
+        if (!review) this.wroteTo.set(`${b.employeeId}:${p.chatId}`, Date.now());
+      }
     }
   }
 
@@ -1033,6 +1043,13 @@ export class Telegram {
     };
     return on.sort((a, b) => leads(a) - leads(b))[0];
   }
+
+  /**
+   * When an employee last wrote (`message_person`) into a private chat: a turn that answers that chat and ends after it
+   * is not sent too (the owner, 2026-12-17: "two of the same — one for me, the other looks like a bug, in English": the
+   * answer went as `message_person`, and the turn ended with "I told Branko…", which went after it).
+   */
+  private readonly wroteTo = new Map<string, number>();
 
   /** The messages to people already sent on (`personMessage`). */
   private readonly toldPeople = new Set<string>();

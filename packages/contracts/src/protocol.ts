@@ -542,9 +542,9 @@ export type ServerToClient =
   | { t: 'radio'; radio: RadioNow | null }
   /** The colleagues remembered in the office (docs/MEMORIAL.md): told to everyone when they come in and when it changes. */
   | { t: 'memorials'; memorials: Memorial[] }
-  | { t: 'said'; from: ChatFrom; text: string; ts: string; /** Employees who heard it and will answer (docs/OFFICE-CHAT.md). */ heard?: string[] }
+  | { t: 'said'; from: ChatFrom; text: string; ts: string; /** Employees who heard it and will answer (docs/OFFICE-CHAT.md). */ heard?: string[]; /** Said among employees, not with a person: the chat's Employees channel (docs/OFFICE-CHAT.md, "Channels"). */ among?: boolean }
   /** What was said in the office lately, for someone who has just walked in. */
-  | { t: 'chat.history'; lines: Array<{ from: ChatFrom; text: string; ts: string; emote?: boolean }> }
+  | { t: 'chat.history'; lines: Array<{ from: ChatFrom; text: string; ts: string; emote?: boolean; among?: boolean }> }
   /**
    * Someone cracked the whip: at an employee, or at another person (`personId`: that person's window).
    * `approved`: how many permission requests of that employee the crack approved (absent: none).
