@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- Moves from a Mac: no more `._` AppleDouble files beside every file with extended attributes (`COPYFILE_DISABLE=1`). Test first (it reads the archive itself: the Mac's tar hides them).
+- Builders: the conversation that built the office was carried to the server as the Builder — the plan is done.
 - Moves: a conversation is rewritten a piece at a time — one larger than 512 MB (a long Claude Code conversation) failed to unpack (a string too long). Test first.
 - Builders, phase 6: on the server, Xvfb is installed and the Builder has a deploy key of its own with write access to the repository (made with the owner's yes).
 

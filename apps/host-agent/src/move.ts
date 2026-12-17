@@ -23,9 +23,15 @@ export const MOVE_LIMIT = 20 * 1024 ** 3;
 export const PIECE = 2 * 1024 * 1024;
 const FILES: MoveFileName[] = ['folder.tgz', 'repo.bundle', 'claude.tgz'];
 
+/**
+ * For git and tar. `COPYFILE_DISABLE`: the Mac's tar otherwise packs every file's extended attributes as an AppleDouble
+ * file beside it (`._name`) — on another machine a stray file each (2026-12-17: `._<id>.jsonl` beside a moved
+ * conversation). Hidden on the Mac, whose tar folds them back in when it lists or unpacks.
+ */
+const TAR_ENV = { ...process.env, GIT_TERMINAL_PROMPT: '0', COPYFILE_DISABLE: '1' };
 const run = (cmd: string, args: string[], opts: { cwd?: string; timeout?: number } = {}): Promise<string> =>
   new Promise((resolve, reject) => {
-    execFile(cmd, args, { cwd: opts.cwd, timeout: opts.timeout ?? 30 * 60_000, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }, (error, stdout, stderr) => {
+    execFile(cmd, args, { cwd: opts.cwd, timeout: opts.timeout ?? 30 * 60_000, maxBuffer: 64 * 1024 * 1024, env: TAR_ENV }, (error, stdout, stderr) => {
       if (error) reject(new Error(`${cmd} ${args[0] ?? ''} failed: ${String(stderr || error.message).trim().slice(0, 400)}`));
       else resolve(String(stdout));
     });
@@ -74,7 +80,7 @@ const sha256Of = (file: string, onBytes?: (n: number) => void): Promise<string> 
  */
 export function tarCounted(args: string[], onEntry: (done: number, name: string) => void, timeoutMs = 60 * 60_000): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn('tar', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('tar', args, { stdio: ['ignore', 'pipe', 'pipe'], env: TAR_ENV });
     let done = 0;
     let errors = '';
     const take = (from: NodeJS.ReadableStream) => {

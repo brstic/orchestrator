@@ -63,6 +63,8 @@ How it gets there: `EmployeeMoving.stage` (`MoveStage`: `kind`, `step`, `file`, 
 - `packages/contracts/src/protocol.ts` — the `move.*` RPCs; `entities.ts` — `EmployeeMoving`, `Project.copiedFrom`, `HostInfo.moves`.
 - `apps/desktop/src/hud/panels/move-employee.tsx` — the profile's *Machine* part; `lib/move.ts` — the percent and the line.
 
+**From a Mac, no `._` files**: the Mac's `tar` packs each file's extended attributes as an AppleDouble file beside it (`._name`), which it folds back in when it lists or unpacks — so on a Mac nobody sees them, and on Linux they are stray files (2026-12-17: 140 of them beside a conversation moved to the server, among them `._<id>.jsonl`). Every `tar` and `git` of a move runs with `COPYFILE_DISABLE=1`.
+
 **A long conversation** is carried as it is: its files are rewritten a piece at a time, cut at line ends (`rewriteJsonl`), never read whole — before 2026-12-17 the machine unpacking read each `.jsonl` into one string, and a conversation of 1.35 GB is more than a string may be (V8: 512 MB), so such a move would have failed at the very end. Unpacking the conversation may take up to an hour.
 
 **A Builder** (`docs/plans/BUILDERS.md`) with a project takes the repository as a git bundle, like a copy, even when the project is theirs alone: the office's own folder holds builds and releases of many GB that git ignores. Their uncommitted changes are left where they are, not committed for them (the folder is a person's too); the plan says so.

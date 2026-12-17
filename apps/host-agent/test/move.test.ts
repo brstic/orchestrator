@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { claudeProjectDir, drop, fetchBack, moveList, pack, readPiece, status, unpack, writePiece, PIECE } from '../src/move.ts';
 import type { MoveStage } from '@orchestrator/contracts';
 import type { MoveFile } from '@orchestrator/contracts';
@@ -190,4 +191,34 @@ test('a conversation is rewritten a piece at a time — a path or a letter cut b
     assert.equal(fs.readFileSync(out, 'utf8'), want, `pieces of ${piece} bytes`);
   }
   fs.rmSync(dir, { recursive: true });
+});
+
+test('from a Mac, no AppleDouble files (._name) go along: a file with extended attributes is packed as itself alone', { skip: process.platform !== 'darwin' && 'macOS only: its tar writes ._ files for extended attributes' }, async () => {
+  const src = path.join(a.work, 'attrs');
+  write(path.join(src, 'notes.md'), 'hello\n');
+  execFileSync('xattr', ['-w', 'com.example.note', 'kept on this Mac', path.join(src, 'notes.md')]);
+  const sid = '22222222-3333-4444-5555-666666666666';
+  const convo = claudeProjectDir(a.claude, src);
+  write(path.join(convo, `${sid}.jsonl`), '{}\n');
+  execFileSync('xattr', ['-w', 'com.example.note', 'kept on this Mac', path.join(convo, `${sid}.jsonl`)]);
+  const packed = await pack(a.home, { moveId: 'move-attrs', kind: 'folder', path: src, claude: { configDir: null, cwd: src, sessionIds: [sid] } }, a.claude);
+  // (Not `tar -t`: the Mac's own tar folds ._ entries back into their files when it lists, so it never shows them.)
+  const entries = (file: string) => {
+    const buf = zlib.gunzipSync(fs.readFileSync(file));
+    const out: string[] = [];
+    for (let at = 0; at + 512 <= buf.length; ) {
+      const name = buf.toString('utf8', at, at + 100).replace(/\0.*$/s, '');
+      if (!name) break;
+      const size = parseInt(buf.toString('utf8', at + 124, at + 136).replace(/\0.*$/s, '').trim() || '0', 8);
+      if (String.fromCharCode(buf[at + 156]!) !== 'x') out.push(name);
+      at += 512 + Math.ceil(size / 512) * 512;
+    }
+    return out;
+  };
+  for (const f of ['folder.tgz', 'claude.tgz']) {
+    const names = entries(path.join(a.home, 'moves', 'move-attrs', f));
+    assert.deepEqual(names.filter((n) => path.basename(n).startsWith('._')), [], `${f}: ${names.join(' ')}`);
+  }
+  assert.equal(packed.files.length, 2);
+  drop(a.home, 'move-attrs');
 });
