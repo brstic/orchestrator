@@ -172,8 +172,22 @@ export class Mind {
       .join('\n');
   }
 
-  /** When each employee was last asked to propose work for its project (once a day at most). */
-  private proposeAt = new Map<string, number>();
+  /**
+   * When each employee was last asked to propose work for its project, and told of a task it may take over (once a day
+   * at most) — kept in the store: every new version restarts the office, and "once a day" is to hold across that.
+   */
+  private daily: Record<string, number> | null = null;
+  private lastAsked(key: string): number {
+    this.daily ??= this.eng.core.store.kvGet<Record<string, number>>('mind.daily', {});
+    return this.daily[key] ?? -Infinity;
+  }
+  private asked(key: string, now: number): void {
+    this.lastAsked(key);
+    const d = this.daily!;
+    d[key] = now;
+    for (const [k, at] of Object.entries(d)) if (now - at > 2 * 86_400_000) delete d[k];
+    this.eng.core.store.kvSet('mind.daily', d);
+  }
 
   /**
    * Work of their own making (the owner, 2026-12-17: "agents must be more and more autonomous, work by themselves"):
@@ -184,14 +198,11 @@ export class Mind {
   private somethingToPropose(e: Employee, now: number): string | null {
     const project = e.projectId ? this.eng.core.projects.get(e.projectId) : undefined;
     if (!project || (project as { status?: string }).status === 'archived') return null;
-    if (now - (this.proposeAt.get(e.id) ?? -Infinity) < 86_400_000) return null;
+    if (now - this.lastAsked(`propose:${e.id}`) < 86_400_000) return null;
     if (this.eng.core.tasks.filter((t) => t.projectId === project.id && t.status !== 'DONE').length) return null;
-    this.proposeAt.set(e.id, now);
+    this.asked(`propose:${e.id}`, now);
     return `Nothing is open in ${project.name}, your project. Look at it as its owner would — a bug you noticed, a test that is missing, a rough edge, the next thing it needs — and if you find one worth doing, propose it with propose_tasks (one concrete task, with why); the boss releases it. Then tell a colleague about it if you like.`;
   }
-
-  /** Which ready task each employee was last told it may take over, and when (once a day per task). */
-  private takeOnAt = new Map<string, number>();
 
   /**
    * Work waiting behind somebody busy (the owner, 2026-12-17: "agents must work by themselves"): ready work in their
@@ -208,11 +219,11 @@ export class Mind {
         const who = this.eng.core.employees.get(t.assigneeId!);
         return !!who && !who.archived && !this.isFree(who) && this.eng.core.tasks.get(t.reviewOf ?? '')?.assigneeId !== e.id;
       })
-      .filter((t) => now - (this.takeOnAt.get(`${e.id}:${t.id}`) ?? -Infinity) >= 86_400_000)
+      .filter((t) => now - this.lastAsked(`take:${e.id}:${t.id}`) >= 86_400_000)
       .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
     const t = waiting[0];
     if (!t) return null;
-    this.takeOnAt.set(`${e.id}:${t.id}`, now);
+    this.asked(`take:${e.id}:${t.id}`, now);
     const who = this.eng.core.employees.require(t.assigneeId!);
     const hours = Math.floor((now - Date.parse(t.updatedAt)) / 3600_000);
     return `Ready work is waiting: ${t.key} "${t.title.slice(0, 80)}" has waited ${hours} h for ${who.name}, who is busy with something else. If it is in your line, take it over — give_task with ${t.key} and your own name — and tell ${who.name} you did; if it is not yours, leave it.`;

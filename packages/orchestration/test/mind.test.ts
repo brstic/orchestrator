@@ -241,3 +241,17 @@ test("free, while ready work in its project waits for a colleague who is busy: t
   eng.mind.tick(T0 + 2 * FREE_EVERY_MS + 2);
   assert.equal(office('Ava').filter((m) => /has waited/.test(m.body)).length, 1);
 });
+
+test('once a day holds across a restart of the office (every new version restarts it)', () => {
+  eng.comms.pending = () => 0 as never;
+  here.clear();
+  eng.core.put('project', { id: 'p-shop', name: 'Shop', status: 'active', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as never);
+  eng.core.put('employee', { ...emp('Ava'), projectId: 'p-shop' });
+  assert.deepEqual(eng.mind.tick(T0), [id.Ava]);
+  // The office restarts on the same store.
+  const store = eng.core.store;
+  eng = new Engine({ store, agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
+  eng.comms.pending = () => 0 as never;
+  eng.core.put('session', { ...eng.core.sessions.require('s-Ava') });
+  assert.deepEqual(eng.mind.tick(T0 + FREE_EVERY_MS + 1), [], 'not asked again the same day');
+});
