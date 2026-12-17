@@ -348,8 +348,8 @@ export class HookReceiver {
     if (task.nudges >= limit) {
       // The nudges spent and it stops again: somebody is told, once — the project manager whose work it is, or else the
       // owner (the foreman used to notice an idle employee; since it is gone nobody did, and the ticket stood "in progress").
-      if (limit > 0 && task.nudges === limit) {
-        task.nudges++;
+      if (limit > 0 && !task.stalledReported) {
+        task.stalledReported = true;
         this.core.put('task', task);
         this.stalled(task, employee, limit);
       }

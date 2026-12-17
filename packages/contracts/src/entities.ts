@@ -1097,6 +1097,8 @@ export interface Task {
   released: boolean;
   /** How many times Orchestrator nudged the agent to continue this task. */
   nudges: number;
+  /** The nudges were spent and it stopped again: somebody was told (once; cleared with `nudges`). */
+  stalledReported?: boolean;
   /** Counted problems on the way to done. Input for retrospectives and learned routing. */
   friction: { failedVerifications: number; reviewRejections: number; mergeConflicts: number; blockers: number; questions: number; denials: number };
   blockedReason: string | null;

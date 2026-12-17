@@ -681,6 +681,7 @@ export class TaskManager {
     task.released = false;
     task.blockedReason = null;
     task.nudges = 0;
+    task.stalledReported = false;
     task.delivery = { status: 'none', via: null, ts: null, detail: null };
     task.progress = { percent: null, note: null, ts: null };
     this.history(task, `Stopped by ${who}${note ? `: ${note}` : ''} — ${then === 'delete' ? 'and removed' : 'on hold until it is released again'}`, actor);
@@ -763,6 +764,7 @@ export class TaskManager {
     const kept = note ? this.eng.vault.capture(note, { kind: 'owner', id: null, name: who }, [this.core.employees.get(task.assigneeId)?.name ?? '']).text : '';
     this.history(task, `Corrected by ${who}${kept ? `: ${truncate(kept, 300)}` : ''}${changed.length ? ` (changed: ${changed.join(', ')})` : ''}`, actor);
     task.nudges = 0;
+    task.stalledReported = false;
     task.updatedAt = nowIso();
     this.core.put('task', task);
     const employee = this.core.employees.get(task.assigneeId);
@@ -1193,6 +1195,7 @@ export class TaskManager {
       task.reviewStage = null;
       task.startedAt = task.startedAt ?? nowIso();
       task.nudges = 0;
+      task.stalledReported = false;
       task.progress = { percent: null, note: null, ts: null };
       task.delivery = { status: 'queued', via: null, ts: nowIso(), detail: 'Waiting for the session to be ready for input' };
       this.history(task, `Handed to ${employee.name}`, 'scheduler');
@@ -1336,6 +1339,7 @@ export class TaskManager {
     task.released = true;
     task.worktree = null;
     task.nudges = 0;
+    task.stalledReported = false;
     task.delivery = { status: 'none', via: null, ts: null, detail: null };
     task.description = `${task.description}\n\nHandoff from ${from.name} (${nowIso().slice(0, 16).replace('T', ' ')} UTC)${task.branch ? `, work so far is on branch ${task.branch}` : ''}:\n${note}`.trim();
     this.history(task, `Handed off by ${from.name} to ${to.name}`, `employee:${from.name}`);
@@ -2526,6 +2530,7 @@ export class TaskManager {
     task.touched = [];
     task.sharedWith = [];
     task.nudges = 0;
+    task.stalledReported = false;
     task.progress = { percent: null, note: null, ts: null };
     task.delivery = { status: 'none', via: null, ts: null, detail: null };
     if (PRIORITY_ORDER[task.priority] > PRIORITY_ORDER.high) task.priority = 'high';

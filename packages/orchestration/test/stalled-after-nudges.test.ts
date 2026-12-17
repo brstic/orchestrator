@@ -39,6 +39,7 @@ test("the nudges spent, the manager whose work it is is told, once", () => {
   assert.equal(o.toOwner().length, 0);
   o.stop();
   assert.equal(o.toMia().length, 1, 'once');
+  assert.equal(o.eng.core.tasks.require(o.task.id).nudges, 1, 'the count is of the nudges given: telling somebody is not one more');
 });
 
 test('no manager: the owner is told, once', () => {
