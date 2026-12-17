@@ -41,7 +41,11 @@ This page is the plan. Each phase ends with something the owner can use, and is 
   clone of the office's repository on the office's machine.
 - The room: placed by the member-room machinery (a wall slot, or the wing), a closed room: only owners go in, see its
   screens, open its terminal or its window. A colleague sees a closed door; a visitor sees nothing of it.
-  *Changed 2026-12-17 — see "The Builders' room, as the owner wants it" below.*
+  *Changed 2026-12-17 — see "The Builders' room, as the owner wants it" below. What holds now: the room is always
+  there, like the CEO's; a colleague **and a visitor** see it from outside with its door shut (a closed door with a bar,
+  the plaque "Owners only"), and nobody but an owner can walk in or reach the Builder's conversation, terminal or Put
+  live. A visitor does see the room and the Builder at the desk, as they see the CEO's office — "a visitor sees nothing
+  of it" never held (it was a closed room for every non-owner from phase 2 on).*
 - Desk set: one large desk with three screens for the main Builder, a bench of six small desks for helpers, a wall
   screen (branch, last check, live version).
 
@@ -123,7 +127,10 @@ sleeps — always at work, drawing, designing.
   over the sheet in strokes, the other hand holds it, now and then they sit back to look it over; test
   `office-3d/test/drawing.test.ts`), never asleep and never greyed out; with no session the label says *Session
   stopped*, not *Sleeping*. Their real work (coding, reading, a question…) is shown as for everyone.
-- Seen in the dev office (owner): the room beside the CEO's office, its props, the Builder drawing.
+- Checked as each role in the dev office (2026-12-17): **owner** — the door open, the Builder drawing, the room's props;
+  **colleague** and **visitor** — the same room from outside, the door shut with a bar, the plaque "Owners only"; the
+  server answers them 403 for the Builder's conversations, an interrupt and Put live (owner: 200). The Builder at the
+  server: the office restarted for this version and the Builder's tmux session lived on.
 
 ## Questions for the owner (answered 2026-12-17: autonomy **Unrestricted**, deploy key **made**, Xvfb **installed**; Put live by the Builder itself: not asked, stays **no**)
 1. The Builder's autonomy level — default **Standard**; Unrestricted if you say so.
