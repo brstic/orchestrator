@@ -697,7 +697,7 @@ export const FILE_TOOLS: McpToolSpec[] = [
     name: 'watch_video',
     description:
       "Look at a video attached to a task, as far as you can: the office's machine takes it apart — nine frames spread over it in one picture (3 × 3, in time order, with when each is), how long and how big it is, whether it has sound and how loud, and what is said in it, written down. Open the picture with the Read tool. Use it to check a video (a reel, a screen recording, a bug shown in a video) instead of saying you cannot play it.",
-    inputSchema: { type: 'object', properties: { task: str('Task key, e.g. "T-7". Default: your current task'), file: str('The video\'s file name (or part of it). Default: the newest video on the task') } },
+    inputSchema: { type: 'object', properties: { task: str('Task key, e.g. "T-7". Default: your current task'), file: str('The video\'s file name (or part of it). Default: the newest video on the task'), from: { type: 'number', description: 'To look closely at a moment: from this second (the nine frames are spread over from–to)' }, to: { type: 'number', description: '…to this second' } } },
   },
   {
     name: 'get_task_files',

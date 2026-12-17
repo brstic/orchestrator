@@ -51,7 +51,7 @@ const FRAMES = 9;
 /** The size of a frame in the picture: wide for a wide video, tall for a tall one (a reel). */
 const cell = (w?: number, h?: number) => (w && h && h > w ? { W: 240, H: 426 } : { W: 426, H: 240 });
 
-export async function lookAtVideo(file: string, outDir: string, opts: { ffmpeg?: string; ffprobe?: string; hear?: ((media: Buffer) => Promise<string | null>) | null } = {}): Promise<VideoLook> {
+export async function lookAtVideo(file: string, outDir: string, opts: { ffmpeg?: string; ffprobe?: string; hear?: ((media: Buffer) => Promise<string | null>) | null; /** Only this part (seconds): the nine frames spread over it — a moment looked at closely. */ from?: number; to?: number } = {}): Promise<VideoLook> {
   const ffmpeg = opts.ffmpeg ?? process.env.ORCH_FFMPEG_BIN ?? 'ffmpeg';
   const ffprobe = opts.ffprobe ?? process.env.ORCH_FFPROBE_BIN ?? 'ffprobe';
   fs.mkdirSync(outDir, { recursive: true, mode: 0o700 });
@@ -60,7 +60,11 @@ export async function lookAtVideo(file: string, outDir: string, opts: { ffmpeg?:
   const video = probe.streams?.find((s) => s.codec_type === 'video');
   if (!video || !(duration > 0)) throw new Error('not a video ffmpeg can read');
   const { W, H } = cell(video.width, video.height);
-  const at = Array.from({ length: FRAMES }, (_, i) => Math.round(((i + 0.5) / FRAMES) * duration * 10) / 10);
+  // The whole video, or the part asked for: nine frames spread over it (a short part: its first and last moment too).
+  const from = Math.max(0, Math.min(duration, opts.from ?? 0));
+  const to = Math.max(from, Math.min(duration, opts.to ?? duration));
+  const part = opts.from !== undefined || opts.to !== undefined;
+  const at = Array.from({ length: FRAMES }, (_, i) => Math.round((part ? from + (i / (FRAMES - 1)) * (to - from) : ((i + 0.5) / FRAMES) * duration) * 100) / 100);
   // Each frame the same size (scaled into 426 × 240, padded), so they tile.
   for (const [i, t] of at.entries())
     await run(ffmpeg, ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-ss', String(t), '-i', file, '-frames:v', '1', '-vf', `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2`, path.join(outDir, `f${String(i + 1).padStart(2, '0')}.jpg`)], 60_000);

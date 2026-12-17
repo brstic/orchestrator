@@ -212,7 +212,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const publicUrl = (opts.publicUrl ?? `${scheme}://${isLoopbackHost(opts.host) ? '127.0.0.1' : opts.host}:${opts.port}`).replace(/\/+$/, '');
   const engine = new Engine({ store, agents, publicUrl, timings: opts.timings, log, vaultKeyFile: path.join(opts.dataDir, 'vault.key'), filesDir: path.join(opts.dataDir, 'files'), memory: { bin: opts.memoryBin === undefined ? findMemPalace() : opts.memoryBin, dir: path.join(opts.dataDir, 'palace') } }, { send: (clientId, msg) => clients.send(clientId, msg) });
   // Videos on tasks are taken apart on this machine for an employee who asks (`watch_video`; video-look.ts), when it has ffmpeg.
-  if (hasFfmpeg()) engine.attachments.looker = (file, outDir) => lookAtVideo(file, outDir, { hear: async (media) => { const cfg = voiceConfig(opts.dataDir); return cfg ? transcribe(cfg, media) : null; } });
+  if (hasFfmpeg()) engine.attachments.looker = (file, outDir, part) => lookAtVideo(file, outDir, { ...part, hear: async (media) => { const cfg = voiceConfig(opts.dataDir); return cfg ? transcribe(cfg, media) : null; } });
   agents.attach(engine);
   clients.attach(engine);
   const characters = new Characters(engine);

@@ -72,7 +72,7 @@ test('watch_video: the office takes a video on a task apart and puts the picture
   const text = await call({ task: 'T-1' });
   assert.match(text, /reel\.mp4 on T-1: 15 s, 1080×1920/);
   assert.match(text, /\/agent\/files\/T-1\/reel-frames\.jpg/);
-  assert.match(text, /0:00\.8, 0:02\.5/);
+  assert.match(text, /0:00\.80, 0:02\.50/);
   assert.match(text, /loudest -1\.2 dB/);
   assert.match(text, /Mačke napadaju!/);
   assert.ok(put.includes('reel-frames.jpg'));

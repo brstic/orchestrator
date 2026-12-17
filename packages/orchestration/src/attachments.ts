@@ -313,23 +313,24 @@ export class Attachments {
    * How the office's machine looks at a video (set by the server: `apps/server/src/video-look.ts` — ffmpeg, and Whisper
    * when voice is set up). Null: it cannot.
    */
-  looker: ((file: string, outDir: string) => Promise<VideoLookResult>) | null = null;
+  looker: ((file: string, outDir: string, part?: { from?: number; to?: number }) => Promise<VideoLookResult>) | null = null;
 
   /**
    * An employee "watches" a video of a task (`watch_video`; 2026-12-17: a ticket stood blocked because its employee
    * could not play the MP4 on it): the office takes it apart once — nine frames in one picture, how loud, what is said —
    * and puts the picture on the employee's machine. Returns what to tell them.
    */
-  async watch(task: Task, employee: Employee, name: string | null): Promise<{ look: VideoLookResult; attachment: TaskAttachment; picture: string }> {
+  async watch(task: Task, employee: Employee, name: string | null, part: { from?: number; to?: number } = {}): Promise<{ look: VideoLookResult; attachment: TaskAttachment; picture: string }> {
     if (!this.dir || !this.looker) throw new EngineError('this office cannot look at videos (no ffmpeg on its machine)');
     const videos = this.list(task).filter((a) => /^video\//.test(a.mime) || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(a.name));
     const wanted = name ? name.trim().toLowerCase() : null;
     const a = wanted ? videos.find((v) => v.name.toLowerCase() === wanted) ?? videos.find((v) => v.name.toLowerCase().includes(wanted)) : videos.at(-1);
     if (!a) throw new EngineError(videos.length ? `${task.key} has no video called "${name}". Its videos: ${videos.map((v) => v.name).join(', ')}.` : `${task.key} has no video attached.`);
-    const look = await this.looker(this.fileOf(task.id, a.id), path.join(this.dir, task.id, `${a.id}.look`));
+    const range = part.from !== undefined || part.to !== undefined ? `-${part.from ?? 0}-${part.to ?? 'end'}` : '';
+    const look = await this.looker(this.fileOf(task.id, a.id), path.join(this.dir, task.id, `${a.id}.look${range}`), part);
     const hostId = this.core.runningSessionOf(employee.id)?.hostId ?? employee.hostId;
     if (!hostId || !this.core.agents.isOnline(hostId)) throw new EngineError('your machine is not reachable by the office right now; try again shortly');
-    const picture = await this.put(hostId, task.key, `${a.name.replace(/\.[^.]+$/, '')}-frames.jpg`, look.sheet);
+    const picture = await this.put(hostId, task.key, `${a.name.replace(/\.[^.]+$/, '')}-frames${range}.jpg`, look.sheet);
     return { look, attachment: a, picture };
   }
 

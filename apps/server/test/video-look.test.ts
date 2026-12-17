@@ -33,6 +33,9 @@ test('a video is taken apart for an employee: nine frames in one picture, how lo
     assert.ok(look.audio.maxDb !== null && look.audio.maxDb > -30, JSON.stringify(look.audio));
     assert.equal(look.transcript, 'a test tone');
     assert.equal(heard, 1);
+    // A moment looked at closely: the nine frames spread over that part only.
+    const close = await lookAtVideo(mp4, path.join(dir, 'close'), { from: 1, to: 1.8 });
+    assert.deepEqual([close.at[0], close.at[8]], [1, 1.8]);
     // Without sound: no transcript asked for.
     const mute = path.join(dir, 'mute.mp4');
     execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=10:duration=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', mute]);

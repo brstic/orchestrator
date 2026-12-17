@@ -675,8 +675,9 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const task = a.task ? seen(employee, a.task) : eng.tasks.currentTask(employee.id);
       if (!task) return a.task ? noTask(a.task) : err('You have no task in progress: say which task, e.g. task "T-7".');
       try {
-        const { look, attachment, picture } = await eng.attachments.watch(task, employee, a.file ? String(a.file) : null);
-        const t = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+        const num = (v: unknown) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
+        const { look, attachment, picture } = await eng.attachments.watch(task, employee, a.file ? String(a.file) : null, { from: num(a.from), to: num(a.to) });
+        const t = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0')}`;
         const sound = !look.audio.present
           ? 'No sound track.'
           : `Sound: mean ${look.audio.meanDb ?? '?'} dB, loudest ${look.audio.maxDb ?? '?'} dB${look.audio.maxDb !== null && look.audio.maxDb < -45 ? ' (practically silent)' : ''}.`;
