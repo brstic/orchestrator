@@ -270,8 +270,9 @@ export function TerminalView({ sessionId, interactive = true, fitPane = false, w
       connection.send({ t: 'term.close', sessionId });
       termRef.current = null;
       // xterm still has a repaint queued for what was written last; disposing under it throws
-      // ("reading 'dimensions'"). Let that settle, then dispose.
-      term.write('', () => window.setTimeout(() => term.dispose(), 150));
+      // ("reading 'dimensions'"). Let that settle — two drawn frames, not a fixed time: where frames are slow (software
+      // WebGL on a server, ~1 fps — 2026-12-17) 150 ms was not enough — then dispose.
+      term.write('', () => requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => term.dispose(), 50))));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, interactive]);
