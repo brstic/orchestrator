@@ -280,6 +280,8 @@ function OfficeMenu({ onDone, view }: { onDone: () => void; view: 'office' | 'ta
         ]
       : []),
     ...MODES.map((m) => ({ id: `camera-${m.id}`, label: m.id === 'command' ? 'Office from above' : `Camera: ${m.label}`, sub: m.hint, also: `camera view ${m.label}`, run: () => (s.openPanel(null), s.setCameraMode(m.id)) })),
+    // The office without the 3D room (docs/CHAT-VIEW.md): the same windows, beside a side bar of the team.
+    { id: 'chat-view', label: 'Chat view', sub: 'The office without the 3D room: the team in a side bar, a conversation beside it', also: 'chat view sidebar 2d flat list conversations no 3d', run: () => window.location.assign('/chat') },
     { id: 'chat', label: 'Office chat', sub: 'Say something to everyone here (Enter)', also: 'chat say talk message people', run: () => window.dispatchEvent(new Event('orch:chat')) },
     // The game's ways stay findable (docs/UI-REDESIGN.md, "First remove the excess"): the city past the terrace's edge.
     { id: 'city', label: 'Go out to the city', sub: 'Over the terrace with a parachute; back through the door', also: 'city outside parachute walk town', run: () => (s.openPanel(null), s.goOutside()) },

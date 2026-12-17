@@ -19,6 +19,8 @@ function onAPhone(): boolean {
 /** The Rent portal (docs/RENT.md): a client's chat at the office's address — no office around it, and fine on a phone. */
 const portal = /^\/(rent\/?$|r\/[A-Za-z0-9.-]+$)/.test(window.location.pathname);
 /** A website's chat (docs/EMBED.md): in a frame on that website, or at its own address. Nothing of the office around it. */
+/** The office as a chat (docs/CHAT-VIEW.md): the same office and its windows, without the 3D room. */
+const chat = /^\/chat\/?$/.test(window.location.pathname);
 const embed = /^\/embed\/[A-Za-z0-9_-]{8,80}\/?$/.test(window.location.pathname);
 
 if (embed) {
@@ -35,6 +37,18 @@ if (embed) {
       <StrictMode>
         <Boundary fallback={(error, again) => <PageFailed error={error} again={again} />}>
           <RentPortal />
+        </Boundary>
+      </StrictMode>,
+    ),
+  );
+} else if (chat && !onAPhone()) {
+  void import('./chat/ChatOffice.tsx').then(({ ChatOffice }) =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <Boundary fallback={(error, again) => <PageFailed error={error} again={again} />}>
+          <QueryClientProvider client={queryClient}>
+            <ChatOffice />
+          </QueryClientProvider>
         </Boundary>
       </StrictMode>,
     ),

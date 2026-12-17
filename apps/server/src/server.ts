@@ -332,6 +332,18 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   // ── External Rent: an employee in a chat on a website, by the site's public key (docs/EMBED.md) ──
   const embedDoor = new EmbedDoor({ engine, addressOf, page: pageAt(opts.uiDir ?? null) });
   embedDoor.register(app);
+  // The office as a chat (docs/CHAT-VIEW.md): the office's own page at /chat, which opens as the chat — the same sign-in, the
+  // same API and windows; only the 3D room is left out. Like the office itself, not for a phone.
+  {
+    const chatPage = pageAt(opts.uiDir ?? null);
+    const chat = async (_req: FastifyRequest, reply: FastifyReply) => {
+      const html = chatPage();
+      void reply.header('cache-control', 'no-store');
+      return html ? reply.type('text/html; charset=utf-8').send(html) : reply.type('text/plain').send('The office UI is not built on this server.');
+    };
+    app.get('/chat', chat);
+    app.get('/chat/', chat);
+  }
 
   app.setErrorHandler((err: any, _req, reply) => {
     if (err instanceof EngineError) return reply.code(err.status).send({ error: err.message });

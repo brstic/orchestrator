@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- **Chat view** (`/chat`): the office without the 3D room — a side bar like the Rent portal's (the team with their state and new answers, New task, Inbox, a search, every window of the office's menu by role) and beside it the conversation or any window, the terminal too; signs in at the office's own door. `docs/CHAT-VIEW.md`.
 - An owner's status can be taken away only by that owner or from the office's own computer: another owner can no longer make them a colleague or visitor, or revoke them (403; in Access the role and Revoke are disabled with why). `docs/ACCESS.md`.
 - A member's computer enrolled again takes back the employees (and the sessions still running) left on its revoked self — the same member, the same hostname — when it enrolls and whenever it connects. Seen live: a member made a visitor and back an owner seconds later had their computer revoked, the app enrolled it again, and their twenty employees stayed on the revoked machine with no room, standing at the entrance. Test: `orchestration/test/host-reenrolled.test.ts`.
 - An employee with a routine that is on is no longer put to sleep between its runs (the owner's word): the session stays running as long as one of their routines is on; pause or remove the routine and they sleep as before. Tests: `orchestration/test/routines-sleep.test.ts`, e2e `16-routines-sleep`.
