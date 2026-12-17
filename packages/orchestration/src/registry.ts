@@ -1266,13 +1266,19 @@ export class SessionRegistry {
   /** Full sync after a host (re)connects: anything it no longer reports is gone. */
   onSync(hostId: string, reports: AgentSessionReport[]): void {
     const seen = new Set(reports.map((r) => r.sessionId));
+    // One line per sync, naming the machines (was one bare line per session, every reconnect — nothing to go on).
+    const rejected = new Map<string, string[]>();
     for (const r of reports) {
       try {
         this.onReport(hostId, r);
       } catch (e) {
-        this.core.log('warn', `session report rejected: ${(e as Error).message}`);
+        const other = this.core.sessions.get(r.sessionId)?.hostId;
+        const why = other && other !== hostId ? `they belong to ${this.core.hosts.get(other)?.name ?? other} (${other.slice(0, 8)})` : (e as Error).message;
+        rejected.set(why, [...(rejected.get(why) ?? []), r.sessionId.slice(0, 8)]);
       }
     }
+    const from = this.core.hosts.get(hostId);
+    for (const [why, ids] of rejected) this.core.log('warn', `${ids.length} session report(s) from ${from?.name ?? hostId} (${hostId.slice(0, 8)}) rejected: ${why} — ${ids.join(', ')}`);
     for (const s of this.core.sessions.filter((x) => x.hostId === hostId && !seen.has(x.id) && (x.status === 'running' || x.status === 'starting' || x.status === 'host_offline'))) {
       this.onGone(hostId, s.id, 'the host no longer has this session');
     }
