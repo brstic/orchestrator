@@ -706,6 +706,8 @@ export interface AgentSession {
   hooksVersion?: number;
   /** Was this session started with the office's high-risk list in front of it? (false: its machine holds nothing of it.) Absent on older records. */
   highRiskHeld?: boolean;
+  /** The office's tools this session listed when it started (Claude Code keeps that list until it reconnects). */
+  tools?: string[];
   /** Was this session offered MEN at its start (`LaunchSpec.men`)? A session that has it is started again when its employee is rented out. */
   men?: boolean;
   model: string | null;

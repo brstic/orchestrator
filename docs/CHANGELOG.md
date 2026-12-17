@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- New tools reach sessions at work: a running session that lacks a tool the office now has for it is started again with the same conversation, between turns, one every 30 s. `CLAUDE-CODE-INTEGRATION.md`.
 - Employees can "watch" a video on a task: `watch_video` — nine frames in one picture, the sound's loudness and what is said (Whisper), done on the office's machine; `from`/`to` look closely at a moment. `docs/ATTACHMENTS.md`.
 - The office chat has two channels, as tabs: **Office** (people, and employees talking with a person) and **Employees** (what they say among themselves); only the one in view wakes the chat. `docs/OFFICE-CHAT.md`, "Channels".
 - Telegram: when an employee answers a person's Telegram message by writing to them (`message_person`), the end of that turn ("I told Branko…") is no longer sent after it as a second message. `59-telegram` test.

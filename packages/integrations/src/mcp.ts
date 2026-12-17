@@ -33,6 +33,8 @@ export interface McpServerOptions<Ctx> {
    * a handler that is not for everyone must refuse by itself.
    */
   listed?: (tool: McpToolSpec, ctx: Ctx) => boolean;
+  /** Told what a caller was shown by tools/list (it keeps that list until it reconnects). */
+  onListed?: (names: string[], ctx: Ctx) => void;
 }
 
 const SUPPORTED_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
@@ -103,8 +105,11 @@ async function handleOne<Ctx>(req: JsonRpcRequest, opts: McpServerOptions<Ctx>, 
     }
     case 'ping':
       return { jsonrpc: '2.0', id: req.id, result: {} };
-    case 'tools/list':
-      return { jsonrpc: '2.0', id: req.id, result: { tools: opts.listed ? opts.tools.filter((t) => opts.listed!(t, ctx)) : opts.tools } };
+    case 'tools/list': {
+      const tools = opts.listed ? opts.tools.filter((t) => opts.listed!(t, ctx)) : opts.tools;
+      opts.onListed?.(tools.map((t) => t.name), ctx);
+      return { jsonrpc: '2.0', id: req.id, result: { tools } };
+    }
     case 'tools/call': {
       const name = String(req.params?.name ?? '');
       const spec = opts.tools.find((t) => t.name === name);

@@ -1736,6 +1736,43 @@ export class SessionRegistry {
     return n;
   }
 
+  /** What a session listed of the office's tools (`tools/list`, at its start): kept on it. */
+  noteTools(sessionId: string, names: string[]): void {
+    const s = this.core.sessions.get(sessionId);
+    if (!s) return;
+    const sorted = [...new Set(names)].sort();
+    if (s.tools && s.tools.join(',') === sorted.join(',')) return;
+    this.core.put('session', { ...s, tools: sorted });
+  }
+
+  /** When a session was last started again for new tools (one at a time), and which were asked about. */
+  private toolsRestartAt = -Infinity;
+  private toolsAsked = new Map<string, string>();
+
+  /**
+   * New tools reach sessions at work (2026-12-17: office_help and watch_video went live and nobody at work had them —
+   * Claude Code lists the tools when it connects and keeps that list): a running session that lacks a tool the office
+   * now has for it is started again with the same conversation, between turns, one every 30 s — so a new version does
+   * not start the whole office at once. Only tools added count (one taken away refuses by itself); a session that never
+   * said what it listed (started before this was kept) is left alone.
+   */
+  newTools(now = Date.now()): void {
+    if (now - this.toolsRestartAt < 30_000) return;
+    for (const s of this.core.sessions.filter((x) => x.status === 'running' && x.origin === 'managed' && x.mode === 'interactive_cli' && !!x.tools && x.inTurn !== true)) {
+      const e = s.employeeId ? this.core.employees.get(s.employeeId) : undefined;
+      if (!e || e.archived || this.restartWhy.has(e.id) || this.restarting.has(e.id)) continue;
+      const had = new Set(s.tools);
+      const added = this.eng.mcp.tools.filter((t) => !had.has(t.name) && (this.eng.mcp.listed?.(t, { employee: e, session: s }) ?? true)).map((t) => t.name);
+      if (!added.length) continue;
+      const key = `${s.id}:${added.join(',')}`;
+      if (this.toolsAsked.get(s.id) === key) continue;
+      this.toolsAsked.set(s.id, key);
+      this.toolsRestartAt = now;
+      this.restartForChange(e.id, `the office has new tools for you (${added.join(', ')})`);
+      return;
+    }
+  }
+
   /** Employees whose running session has to be started again because what it was started with has changed, and why. */
   private restartWhy = new Map<string, string>();
 

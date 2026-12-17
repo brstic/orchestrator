@@ -255,7 +255,11 @@ export class Engine {
     this.accountsTimer = setInterval(() => void this.sessions.failover(), this.core.timings.accountFailoverMs ?? 60_000);
     this.accountsTimer.unref?.();
     // A question of Claude Code's start that stands still sends no screens: looked at (`Sessions.lookAtStarts`).
-    this.startLooks = setInterval(() => void this.sessions.lookAtStarts(), this.core.timings.startLookMs ?? 30_000);
+    this.startLooks = setInterval(() => {
+      void this.sessions.lookAtStarts();
+      // New tools reach sessions at work, one at a time (`Sessions.newTools`).
+      this.sessions.newTools();
+    }, this.core.timings.startLookMs ?? 30_000);
     this.startLooks.unref?.();
     void this.employees.retireForemen();
     this.routines.start();
