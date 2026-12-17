@@ -1524,7 +1524,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
           </Button>
         </div>
       )}
-      {!!q.risks?.length && <div className="small warn-text">High-risk: {q.risks.map((r) => r.label).join(', ')}.</div>}
+      {!!q.risks?.length && <div className="small warn-text">{q.ownerOnly ? 'Money or contact' : 'High-risk'}: {q.risks.map((r) => r.label).join(', ')}.</div>}
       {q.kind === 'permission' && (q.context || q.why) ? (
         <More summary="Details: where it runs, and why it asks">
           <div className="col" style={{ gap: 8, paddingTop: 8 }}>
@@ -1548,7 +1548,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
               Allow this once
             </Button>
             {/* A held high-risk command: an owner may allow its reasons for this employee from now on (docs/HELD-REQUESTS.md). */}
-            {!!q.risks?.length && !q.tool?.notShown && s.me?.kind !== 'guest' && (
+            {!!q.risks?.length && !q.ownerOnly && !q.tool?.notShown && s.me?.kind !== 'guest' && (
               <Button disabled={busy} data-always-allow title={`From now on ${e?.name ?? 'they'} run${e ? 's' : ''} commands that are high-risk only for this without asking you. Take it back in their window (Permissions).`} onClick={() => send({ decision: 'allow', always: true })}>
                 Always allow {q.risks.length === 1 ? q.risks[0]!.label : 'these'} for {e?.name ?? 'them'}
               </Button>

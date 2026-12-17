@@ -761,7 +761,7 @@ export class ClientHub {
             // for someone who may decide it anyway (the same rule as the Inbox: `access.ts`), and on the record as theirs.
             let approved = 0;
             if (this.engine.core.settings.whipApproves === true) {
-              for (const q of this.engine.core.questions.filter((x) => x.employeeId === employee.id && x.kind === 'permission' && x.status === 'open')) {
+              for (const q of this.engine.core.questions.filter((x) => x.employeeId === employee.id && x.kind === 'permission' && x.status === 'open' && !x.ownerOnly)) {
                 if (!mayCall(this.engine, who, 'POST', `/questions/${q.id}/answer`, null).ok) continue;
                 approved++;
                 void this.engine.comms.answer(q.id, { decision: 'allow' }, who.id === 'owner' ? 'owner' : `member:${who.name}`).catch((e) => this.log('warn', `the whip could not approve ${q.id}: ${(e as Error).message}`));

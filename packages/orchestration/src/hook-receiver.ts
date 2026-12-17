@@ -2,7 +2,7 @@ import type { AgentSession, Employee, HookPayload, Question, QuestionOption, Raw
 import { containsKnownSecret, redactSecrets, truncate } from '@orchestrator/contracts';
 import { describeTool, interpretHook } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
-import { asksHighRisk, nudgePrompt } from './prompts.ts';
+import { asksHighRisk, nudgePrompt, ownerOnlyRisks } from './prompts.ts';
 import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
 import { nextHelpers, sameHelpers, type HelperState } from './helpers.ts';
@@ -89,6 +89,12 @@ export class HookReceiver {
         const rt = this.runtime(session.id);
         const asked = !!rt.highRisk && rt.highRisk.tool === tool && rt.highRisk.input === JSON.stringify(payload.tool_input ?? null) ? rt.highRisk : null;
         const highRisk = payload.orch_policy === 'high_risk' || !!asked;
+        // Spends money or credits, or contacts somebody outside: the owner's alone (no manager, client or "always").
+        const money = highRisk && tool === 'Bash' ? ownerOnlyRisks(String(payload.tool_input?.command ?? '')) : [];
+        if (money.length) {
+          rt.highRisk = null;
+          return void this.askOwnerOnly(employee, session, tool, payload, money, { hostId, requestId, kind: 'permission', eventId: raw.id });
+        }
         // A client renting them may decide it too (docs/RENT.md, "The client approves") — not what names the office's own
         // files, nor a high-risk ask from a machine too old to say which of the two it is: those are the owner's.
         const client = highRisk && asked?.for !== 'pattern' ? null : this.eng.rent.approverOf(employee?.id);
@@ -146,6 +152,9 @@ export class HookReceiver {
           // An employee in bypass mode ran into the high-risk list: Claude Code would ask nobody, so the machine
           // holds the call and the owner decides here.
           const tool = payload.tool_name ?? 'tool';
+          // Spends money or credits, or contacts somebody outside: the owner's alone, whatever else holds (prompts.ts).
+          const money = payload.orch_held_for === 'pattern' && tool === 'Bash' ? ownerOnlyRisks(String(payload.tool_input?.command ?? '')) : [];
+          if (money.length) return void this.askOwnerOnly(employee, session, tool, payload, money, { hostId, requestId, kind: 'pretool', eventId: raw.id });
           // …unless the owner has since said that Unrestricted employees are not to be held (Settings → Employees):
           // the session was started when they still were, and its machine goes on holding until it is started again.
           // That is the owner's standing answer, given at once and written down — nobody is asked. Only for the
@@ -264,6 +273,34 @@ export class HookReceiver {
    */
   private trimInput(input: any): unknown {
     return this.toolShown('', input).input;
+  }
+
+  /**
+   * A command that spends money or credits, or contacts somebody outside the office (prompts.ts `OWNER_ONLY_PATTERNS`):
+   * put to the owner alone and held until they answer — no Project Manager, client, switch or "always allow" lets it through.
+   */
+  private askOwnerOnly(employee: Employee | null | undefined, session: AgentSession, tool: string, payload: HookPayload, risks: Array<{ pattern: string; label: string }>, hold: { hostId: string; requestId: string; kind: 'pretool' | 'permission'; eventId: string }): void {
+    const labels = [...new Set(risks.map((r) => r.label))];
+    const q = this.eng.comms.createQuestion({
+      kind: 'permission',
+      channel: 'permission_hook',
+      employee: employee ?? null,
+      session,
+      risks,
+      ownerOnly: true,
+      text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
+      context: this.permissionContext(payload),
+      why: `It ${labels.join(', and ')}: anything that spends money or credits, or contacts somebody outside the office, waits for you first — whatever else is switched off.`,
+      options: [
+        { label: 'Allow', description: 'Let this one action run' },
+        { label: 'Deny', description: 'Refuse it; the agent is told and continues without it' },
+      ],
+      tool: this.toolShown(tool, payload.tool_input),
+      quietEvent: true,
+    });
+    if (employee) this.core.audit('office', 'owner_only.asked', employee.id, { employee: employee.name, tool, risks: labels, what: truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300) });
+    if (session.activity !== 'paused') this.eng.sessions.setActivity(session, 'needs_approval', describeTool(tool, payload.tool_input, payload.cwd));
+    this.eng.comms.holdHook(q, { hostId: hold.hostId, requestId: hold.requestId, kind: hold.kind, toolInput: payload.tool_input, eventId: hold.eventId });
   }
 
   private toolShown(name: string, input: any): { name: string; input: unknown; notShown?: number } {

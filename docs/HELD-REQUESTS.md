@@ -103,3 +103,15 @@ In tests the times are short: `approvalWaitSeconds`, `agentCfg.linkGraceSeconds`
 - That Claude Code runs hook commands with a shell in which the loop is valid, and honours the configured time limit while it runs.
 - That its `SessionEnd` hook is what arrived late in the live incident of 15:24 UTC (the log shows the typing and the exit).
 - What its question dialog looks like in a terminal.
+
+## Money and contacting people: always the owner's (2026-12-17)
+The owner's word: *"never let them do, without me, things that spend real money or credits, or send someone emails, i.e. contact anyone — all that with my permission first."* A second list, `OWNER_ONLY_PATTERNS` (`packages/orchestration/src/prompts.ts`), stands in front of **every** employee whatever its level and whatever the high-risk switches say — everyone but the office's own Builder on the office's machine (`unheldBuilder`). It catches commands that **send email** (sendmail, mail -s, swaks, smtp://, smtplib, nodemailer, the mail services' APIs, Amazon SES), **message or post to people** (Telegram bots, Twilio, Slack, Discord webhooks, Facebook/Instagram Graph, X, LinkedIn, WhatsApp, TikTok), **spend AI credits** (OpenAI, Anthropic, Gemini, Replicate, fal, ElevenLabs, Runway, Stability…, and `claude -p`) and **spend money** (Stripe, PayPal, Google Ads, domain registrars, creating a paid server on Hetzner/AWS/GCP/DigitalOcean).
+
+Such a command is held and put to the owner as a request marked **Money or contact** (`Question.ownerOnly`). Unlike the high-risk list:
+- it is not let through on Unrestricted or Auto with the high-risk switch off;
+- a Project Manager does not decide it — not in the boss's place, not handed over, not its own (`answerAsManager`, `handOverToManagers`, `createQuestion`);
+- a renting client does not decide it, and a rented employee who "never waits for the office" is held by it all the same (`LaunchSpec.ownerOnlyPatterns`, matched by the machine);
+- an owner's *Always allow* does not cover it and is not offered on it (Inbox, Telegram); the whip does not approve it;
+- only an owner answers it (`comms.answer` refuses anybody else, a member included).
+
+A command is only what the machine sees: a program the employee writes and runs that sends mail is not caught here. So every employee's instructions carry the rule too (`systemPromptFor`: ask first, say what it costs or whom it reaches; code against a sandbox or test mode is fine). Sessions started before this are started again once, between turns (`restartDue`: `AgentSession.ownerOnlyHeld`). Tests: `packages/orchestration/test/owner-only.test.ts`. Not verified live with a real held command; the SDK-managed worker has not been checked against it.

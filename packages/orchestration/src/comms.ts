@@ -457,6 +457,8 @@ export class Comms {
     onTask?: boolean;
     /** A permission request the client whose turn it is may decide on the Rent portal (rent.ts `approverOf`). */
     rentClientId?: string | null;
+    /** The owner's alone to decide: it spends money or credits, or contacts somebody outside (prompts.ts `OWNER_ONLY_PATTERNS`). */
+    ownerOnly?: boolean;
   }): Question {
     const task = q.employee ? this.eng.tasks.currentTask(q.employee.id) : undefined;
     const question: Question = {
@@ -477,7 +479,8 @@ export class Comms {
       options: (q.options?.length ? q.options : q.channel === 'mcp_tool' && q.kind !== 'permission' ? optionsIn(q.text) : []).slice(0, 24),
       tool: q.tool ?? null,
       ...(q.risks?.length ? { risks: q.risks } : {}),
-      ...(q.rentClientId ? { rentClientId: q.rentClientId } : {}),
+      ...(q.rentClientId && !q.ownerOnly ? { rentClientId: q.rentClientId } : {}),
+      ...(q.ownerOnly ? { ownerOnly: true } : {}),
       parts: q.parts ?? [],
       answers: null,
       status: 'open',
@@ -494,7 +497,7 @@ export class Comms {
     const answeredBefore = this.eng.improver.capture.repeatedQuestion(question);
     // About work a Project Manager put on the board: its to answer first (set before it is stored, so that nothing —
     // Telegram included — takes it to the boss meanwhile).
-    const manager = q.channel === 'mcp_tool' || (q.kind === 'permission' && this.eng.tasks.managersAsBoss()) ? this.eng.tasks.managerForQuestion(question) : null;
+    const manager = !q.ownerOnly && (q.channel === 'mcp_tool' || (q.kind === 'permission' && this.eng.tasks.managersAsBoss())) ? this.eng.tasks.managerForQuestion(question) : null;
     if (manager) question.managerId = manager.id;
     this.core.put('question', question);
     if (question.taskId && q.channel !== 'system' && q.kind !== 'permission' && q.kind !== 'trust_prompt') {
@@ -804,7 +807,7 @@ export class Comms {
    * manager (the owner's Inbox line is closed; the boss may still answer it).
    */
   handOverToManagers(): void {
-    for (const q of this.core.questions.filter((x) => x.status === 'open' && !x.managerId && !x.escalated)) {
+    for (const q of this.core.questions.filter((x) => x.status === 'open' && !x.managerId && !x.escalated && !x.ownerOnly)) {
       const manager = this.eng.tasks.managerForQuestion(q);
       if (!manager) continue;
       q.managerId = manager.id;
@@ -823,7 +826,8 @@ export class Comms {
     // is almost the owner … its own too"). Not its own questions to the boss: those it asks to consult them.
     const mine = !!q && q.employeeId === manager.id;
     // (What a manager handed to the boss stays the boss's: it asked them.)
-    const asBoss = !!q && q.status === 'open' && !q.escalated && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
+    const asBoss = !!q && q.status === 'open' && !q.escalated && !q.ownerOnly && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
+    if (q?.ownerOnly) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only the boss decides it.');
     if (!q || (q.managerId !== manager.id && !asBoss)) throw new EngineError(mine ? 'That is your own question to the boss: they answer it.' : 'That question is not waiting for your answer.');
     if (asBoss) q.managerId = manager.id;
     return this.answer(q.id, q.kind === 'permission' ? { decision: input.decision ?? null } : input, `employee:${manager.name}`, { kind: 'manager', id: manager.id, name: manager.name });
@@ -885,6 +889,7 @@ export class Comms {
     const q = this.core.questions.require(questionId);
     // A client of the office deciding on the Rent portal: only a permission request asked in their own turn (rent.ts).
     if (client && (q.kind !== 'permission' || q.rentClientId !== client.id || input.always)) throw new EngineError('That is not yours to decide.', 403);
+    if (q.ownerOnly && (by || client || !caller.owner)) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only an owner decides it.', 403);
     if (by && !(this.eng.tasks.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) throw new EngineError('Only the owner can decide this.', 403);
     if (q.status !== 'open') throw new EngineError(`this ${q.kind === 'permission' ? 'request' : 'question'} is no longer open (${q.status})`, 409);
     const employee = this.core.employees.get(q.employeeId);
@@ -897,6 +902,7 @@ export class Comms {
       // boss's place: a standing exception to the high-risk list is a person's to make).
       if (input.always) {
         if (input.decision !== 'allow' || !q.risks?.length) throw new EngineError('Only a held high-risk command can be always allowed.');
+        if (q.ownerOnly) throw new EngineError('What spends money or credits, or contacts somebody, is asked about every time.');
         if (by || !caller.owner) throw new EngineError('Only an owner can always allow a high-risk command.', 403);
       }
     } else if (q.parts.length) {

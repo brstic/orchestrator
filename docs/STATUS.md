@@ -4,6 +4,10 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Money and contacting people wait for an owner, always** (2026-12-17, the owner's word): commands that send email, message or post to people, spend AI credits or money are held for an owner on every level, whatever the high-risk switches say; no Project Manager, client or "always allow" decides them; the rule is in every employee's instructions; running sessions are started again once to get it (`docs/HELD-REQUESTS.md`). Unit-tested; not yet seen live with a real held command; the SDK-managed worker not checked.
+
+**New tools reach sessions at work, and `watch_video`** (2026-12-17): a session lacking a tool the office now has for it is started again between turns, one every 30 s (`CLAUDE-CODE-INTEGRATION.md`); employees can look at a video on a task — frames, loudness, words (`ATTACHMENTS.md`). A free employee is reminded of a colleague's request left unanswered (`ALIVE.md`).
+
 **A goal is Claude Code's `/goal` too** (2026-12-17, the owner's word): a person's goal is typed into the employee's interactive session as `/goal <condition>` at its prompt, `/goal clear` when it ends; the office's goal runs beside it. Tests `goals.test.ts` 9/9 (two new, failing first), e2e `57-goal` 2/2 (the `/goal` seen as the session's prompt, and cleared after), `77-rent-goal` 3/3. Not yet seen with real Claude Code on the server (2.1.352 there has `/goal`).
 
 **Alive: they talk** (2026-12-17, the owner's goal "agents must be alive, talk to each other, plan, improve"): on the server office nearly every free-time turn ended NO_REPLY and nearly every Alive v2 question SKIP. The free-time prompt now names a free colleague to go to with something real to talk about, and the v2 question makes going the usual answer (`ALIVE.md`, `ALIVE-V2.md`). Tests `mind.test.ts` 10/10, `alive-director.test.ts` 11/11.

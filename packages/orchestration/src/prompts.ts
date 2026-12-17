@@ -43,6 +43,47 @@ export const DEFAULT_HIGH_RISK_PATTERNS = [
 ];
 
 /**
+ * What spends real money or credits, or reaches somebody outside the office — an email, a message, a post — and so
+ * always waits for the owner (the owner, 2026-12-17: "never let them do, without me, things that spend real money or
+ * credits, or send someone emails, i.e. contact anyone — all that with my permission first"). Unlike the high-risk list
+ * it is not switched off for any level, a Project Manager does not decide it (not even its own), an owner's "always
+ * allow" does not cover it, and a renting client does not decide it. Plain alternations of words and hosts: each takes
+ * time in step with the command. A command that does these things by a program of its own (a script that sends mail)
+ * is not seen here — the standing rule in every employee's instructions covers that.
+ */
+export const OWNER_ONLY_PATTERNS = [
+  // Email.
+  '\\b(?:sendmail|mailx|mutt|msmtp|swaks|smtplib|nodemailer)\\b',
+  '(?:^|[\\s|;&(])mail\\s+-s\\b',
+  '\\bsmtps?://',
+  '\\b(?:api\\.sendgrid\\.com|api\\.mailgun\\.net|api\\.postmarkapp\\.com|api\\.resend\\.com|api\\.brevo\\.com|api\\.sparkpost\\.com|mandrillapp\\.com|api\\.mailjet\\.com|api\\.mailchimp\\.com)\\b',
+  '\\bsesv?2?\\s+send(?:-email|-raw-email|-templated-email|-bulk-email)?\\b',
+  // Messages and posts to people.
+  '\\b(?:api\\.telegram\\.org/bot|api\\.twilio\\.com|hooks\\.slack\\.com|slack\\.com/api/chat\\.|discord(?:app)?\\.com/api/webhooks|graph\\.facebook\\.com|graph\\.instagram\\.com|api\\.twitter\\.com|api\\.x\\.com|api\\.linkedin\\.com|api\\.whatsapp\\.com|open\\.tiktokapis\\.com)',
+  // Paid AI and credits.
+  '\\b(?:api\\.openai\\.com|api\\.anthropic\\.com|generativelanguage\\.googleapis\\.com|api\\.replicate\\.com|fal\\.run|api\\.elevenlabs\\.io|api\\.runwayml\\.com|api\\.stability\\.ai|api\\.together\\.xyz|openrouter\\.ai/api|api\\.lumalabs\\.ai|api\\.ideogram\\.ai|api\\.mistral\\.ai|api\\.deepseek\\.com|api\\.x\\.ai)\\b',
+  '(?:^|[\\s|;&(])claude\\s+(?:-p|--print)\\b',
+  // Money: payments, and servers or ads that are paid for.
+  '\\b(?:api\\.stripe\\.com|api(?:-m)?\\.paypal\\.com|googleads\\.googleapis\\.com|api\\.namecheap\\.com|api\\.porkbun\\.com|api\\.godaddy\\.com)\\b',
+  '\\bhcloud\\s+(?:server|volume|load-balancer|floating-ip|primary-ip|storage-box)\\s+create\\b',
+  '\\baws\\s+ec2\\s+run-instances\\b',
+  '\\bgcloud\\s+compute\\s+instances\\s+create\\b',
+  '\\bdoctl\\s+compute\\s+droplet\\s+create\\b',
+];
+
+/** What each of `OWNER_ONLY_PATTERNS` is about (same order). */
+export const OWNER_ONLY_LABELS = [
+  'sends email', 'sends email', 'sends email', 'sends email through a mail service', 'sends email (Amazon SES)',
+  'messages or posts to people', 'spends AI credits', 'spends Claude usage (claude -p)',
+  'spends money (payments, ads or domains)', 'pays for a server', 'pays for a server', 'pays for a server', 'pays for a server',
+];
+
+/** Which of `OWNER_ONLY_PATTERNS` a command matches (as the machine matches them: case ignored). */
+export function ownerOnlyRisks(command: string): Array<{ pattern: string; label: string }> {
+  return OWNER_ONLY_PATTERNS.flatMap((pattern, i) => (new RegExp(pattern, 'i').test(command) ? [{ pattern, label: OWNER_ONLY_LABELS[i]! }] : []));
+}
+
+/**
  * Does the office's high-risk list stand in front of an employee of this level? Always below Auto; on Auto and on
  * Unrestricted it is the owner's choice, one switch each (Settings → Employees).
  */
@@ -244,6 +285,9 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
           : `- You work in your own git worktree on a task branch that is already checked out. Commit your work there. Never push, never switch to or modify other branches, and never touch other employees' worktrees.`,
       // (The owner, 2026-12-17, after one search over the whole disk ran an hour and slowed the office for everyone.)
       `- The machine is shared with the whole office. Never search the whole disk (grep -r, find, rg or du over /, /home, /srv, /var, /root or every project at once): look where the thing can be, and when you do not know where, ask the boss where it is${hasMcp ? ' (ask_boss)' : ''} — do not search for it. Run anything heavy (a search across many folders, a big build, a render) with nice -n 19 ionice -c3 and a timeout.`,
+      // (The owner, 2026-12-17: "never let them do, without me, things that spend real money or credits, or send someone
+      // emails, i.e. contact anyone — all that with my permission first".) `OWNER_ONLY_PATTERNS` holds the commands it sees.
+      `- Never, without the boss's permission first: spend real money or credits (a purchase, a payment, an ad, a paid server or domain, a paid API — AI generation, voice, SMS — or claude -p), or contact anybody outside the office (an email, an SMS, a message, a call, a post or comment on social media, a form sent to someone). Not by a command, not by a script or program you write and run, not through a tool. Ask first (ask_boss, or on the ticket with ask: true), say what it costs or whom it reaches, and wait for the answer. Writing the code that would do it, and testing it against a sandbox or test mode that sends and charges nothing, is fine.`,
       `- Be truthful. Never say tests passed unless you ran them and saw them pass; report failures as failures.`,
       `- Stay inside the scope of your task. If you notice something outside it, tell the boss or the relevant teammate instead of changing it.`,
       `- When you have no task, wait. Do not invent work.`,

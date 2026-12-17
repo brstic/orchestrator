@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- What spends money or credits, or contacts somebody outside (email, messages, posts, paid AI, paid servers), always waits for an owner: no switch, manager, client or "always allow" lets it through. `docs/HELD-REQUESTS.md`.
 - Alive: a free employee is reminded of a colleague's request to it left unanswered for half an hour (once a day per request, none older than a week). `docs/ALIVE.md`.
 - New tools reach sessions at work: a running session that lacks a tool the office now has for it is started again with the same conversation, between turns, one every 30 s. `CLAUDE-CODE-INTEGRATION.md`.
 - Employees can "watch" a video on a task: `watch_video` — nine frames in one picture, the sound's loudness and what is said (Whisper), done on the office's machine; `from`/`to` look closely at a moment. `docs/ATTACHMENTS.md`.

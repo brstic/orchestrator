@@ -1719,7 +1719,8 @@ export class HostAgent {
     }
     // A rented employee the owner let never wait for the office: the high-risk list does not hold them (docs/RENT.md).
     const rented = t.fence !== undefined ? t.fence : (t.spec?.fence ?? null);
-    for (const pattern of rented?.autonomous ? [] : (t.spec?.highRiskPatterns ?? [])) {
+    // (What spends money or contacts people is the owner's even then: `ownerOnlyPatterns`.)
+    for (const pattern of rented?.autonomous ? (t.spec?.ownerOnlyPatterns ?? []) : (t.spec?.highRiskPatterns ?? [])) {
       try {
         if (new RegExp(pattern, 'i').test(command)) {
           // In bypass mode Claude Code asks nobody, so "ask" would mean nothing there: the call is held here until

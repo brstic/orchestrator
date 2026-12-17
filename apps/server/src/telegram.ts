@@ -966,7 +966,7 @@ export class Telegram {
         continue;
       }
       // An owner may also say "always" to a held high-risk command: for this employee, for these reasons (docs/HELD-REQUESTS.md).
-      const always = q.kind === 'permission' && q.risks?.length && !q.tool?.notShown && this.deps.mayWork(p.as.id, q.employeeId)?.owner ? [[{ text: `♾ Always allow ${q.risks.length === 1 ? q.risks[0]!.label : 'these'} for ${name}`.slice(0, 60), callback_data: `p:${q.id}:always` }]] : [];
+      const always = q.kind === 'permission' && q.risks?.length && !q.ownerOnly && !q.tool?.notShown && this.deps.mayWork(p.as.id, q.employeeId)?.owner ? [[{ text: `♾ Always allow ${q.risks.length === 1 ? q.risks[0]!.label : 'these'} for ${name}`.slice(0, 60), callback_data: `p:${q.id}:always` }]] : [];
       const keys = [...buttons, ...always];
       const r = await this.sendRich<{ message_id: number }>(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(keys.length ? { reply_markup: { inline_keyboard: keys } } : {}) }).catch(() => null);
       if (r) {
@@ -1064,7 +1064,7 @@ export class Telegram {
     if (!q || q.employeeId !== b.employeeId) return void (await reply('That is no longer here.'));
     if (q.status !== 'open') return void (await reply('Already answered.'));
     try {
-      if (kind === 'p' && (choice === 'allow' || choice === 'deny')) await this.deps.engine.comms.answer(q.id, { decision: choice }, this.actor(as));
+      if (kind === 'p' && (choice === 'allow' || choice === 'deny')) await this.deps.engine.comms.answer(q.id, { decision: choice }, this.actor(as), null, { owner: as.owner });
       else if (kind === 'p' && choice === 'always') await this.deps.engine.comms.answer(q.id, { decision: 'allow', always: true }, this.actor(as), null, { owner: as.owner });
       else if (kind === 'q' && q.options[Number(choice)]) await this.deps.engine.comms.answer(q.id, { answer: q.options[Number(choice)]!.label }, this.actor(as), null, { owner: as.owner });
       else return void (await reply('That button does not fit this question.'));

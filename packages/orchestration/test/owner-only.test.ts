@@ -1,0 +1,104 @@
+/**
+ * What spends real money or credits, or reaches somebody outside the office (an email, a message, a post), waits for
+ * the owner — whatever else is switched off (the owner, 2026-12-17: "never let them do, without me, things that spend
+ * real money or credits, or send someone emails, i.e. contact anyone — all that with my permission first").
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AgentSession, Employee, Host } from '@orchestrator/contracts';
+import { Store } from '@orchestrator/database';
+import { Engine, type AgentLink } from '../src/index.ts';
+import { OWNER_ONLY_PATTERNS, ownerOnlyRisks } from '../src/prompts.ts';
+
+const answered: Array<{ requestId: string; output: any }> = [];
+const link: AgentLink = { rpc: async () => ({ ok: true }) as never, isOnline: () => true, respondHook: (_h, requestId, output) => (answered.push({ requestId, output }), true), disconnect: () => undefined };
+const host: Host = { id: 'host-1', name: 'box', status: 'online', info: null, resources: null, enrolledAt: new Date().toISOString(), lastSeenAt: null, revokedAt: null, local: true };
+
+test('the list: email, messages and posts to people, paid AI and cloud spending — not ordinary work', () => {
+  const held = [
+    'sendmail -t < mail.txt',
+    'echo hi | mail -s "Offer" client@example.com',
+    'swaks --to a@example.com --server smtp.example.com',
+    'curl -s --url smtps://smtp.example.com:465 --mail-rcpt a@example.com',
+    'curl -X POST https://api.sendgrid.com/v3/mail/send -d @m.json',
+    'curl https://api.mailgun.net/v3/x/messages',
+    'python3 -c "import smtplib; s=smtplib.SMTP(\'x\')"',
+    'aws sesv2 send-email --from-email-address a@b',
+    'curl "https://api.telegram.org/bot123:abc/sendMessage?chat_id=1&text=hi"',
+    'curl -X POST https://api.twilio.com/2010-04-01/Accounts/x/Messages.json',
+    'curl -X POST https://hooks.slack.com/services/T/B/x -d "{}"',
+    'curl https://discord.com/api/webhooks/1/x -d "{}"',
+    'curl -X POST "https://graph.facebook.com/v19.0/123/videos"',
+    'curl https://api.openai.com/v1/images/generations -d "{}"',
+    'curl https://api.anthropic.com/v1/messages',
+    'curl https://fal.run/fal-ai/flux -d "{}"',
+    'curl https://api.replicate.com/v1/predictions',
+    'curl https://api.elevenlabs.io/v1/text-to-speech/x',
+    'claude -p "write the post"',
+    'curl https://api.stripe.com/v1/charges -u sk_x:',
+    'hcloud server create --name x --type cx22',
+    'aws ec2 run-instances --image-id ami-1',
+    'gcloud compute instances create vm-1',
+  ];
+  for (const c of held) assert.ok(ownerOnlyRisks(c).length, `held: ${c}`);
+  const free = ['git status', 'pnpm test', 'grep -r mail src/', 'cat docs/email.md', 'curl -s https://example.com/', 'node scripts/send-mail.test.ts --dry', 'ls ~/mailbox', 'claude --version', 'hcloud server list'];
+  for (const c of free) assert.deepEqual(ownerOnlyRisks(c), [], `not held: ${c}`);
+  // Each takes time in step with the command (no pattern that backtracks): a long command is still quick.
+  const long = 'x'.repeat(200_000) + ' curl ' + 'a '.repeat(50_000);
+  const t = Date.now();
+  for (const p of OWNER_ONLY_PATTERNS) new RegExp(p, 'i').test(long);
+  assert.ok(Date.now() - t < 500, `took ${Date.now() - t} ms`);
+});
+
+test('held for the owner even on Unrestricted with the high-risk list off, for a project manager, an always-allow or a client — and no manager may answer it', async () => {
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
+  eng.core.put('host', host);
+  eng.core.settings.unrestrictedAsksHighRisk = false;
+  eng.core.settings.autoAsksHighRisk = false;
+  const at = new Date().toISOString();
+  const seat = (e: Employee) =>
+    eng.core.put('session', {
+      id: `s-${e.name}`, employeeId: e.id, hostId: host.id, origin: 'managed', mode: 'interactive_cli', tmuxSession: `orch-${e.name}`, tmuxPane: '%1', cwd: '/tmp/x', repoRoot: null, branch: null, claudeSessionId: 'c',
+      status: 'running', activity: 'idle', activityDetail: null, activitySince: at, inTurn: false, control: 'AGENT_CONTROLLED', controllerId: null,
+      capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false },
+      permissionMode: 'bypassPermissions', model: null, cols: 120, rows: 34, pid: 1, usage: null, startedAt: at, endedAt: null, lastEventAt: at, exitReason: null,
+    } as AgentSession);
+  const mia = eng.employees.create({ name: 'Mia', roleKey: 'pm', hostId: host.id, workingDir: '/tmp/x' });
+  const alex = eng.employees.create({ name: 'Alex', roleKey: 'backend', hostId: host.id, workingDir: '/tmp/x' });
+  for (const e of [mia, alex]) {
+    eng.core.put('employee', { ...eng.core.employees.require(e.id), autonomy: 'unrestricted' });
+    seat(e);
+  }
+  let n = 0;
+  const held = (who: Employee, command: string) => {
+    const id = `held-${++n}`;
+    eng.hooks.onHookRequest(host.id, id, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, orch_policy: 'high_risk_held', orch_held_for: 'pattern' } as any });
+    return answered.find((a) => a.requestId === id)?.output?.hookSpecificOutput?.permissionDecision ?? null;
+  };
+  // An ordinary high-risk command: let through, as the owner switched it.
+  assert.equal(held(alex, 'git push origin main'), 'allow');
+  // Spending or contacting: waits for the owner.
+  assert.equal(held(alex, 'curl -X POST https://api.sendgrid.com/v3/mail/send -d @m.json'), null);
+  const q = eng.core.questions.find((x) => x.employeeId === alex.id && x.status === 'open')!;
+  assert.ok(q.ownerOnly, 'marked as the owner\'s');
+  assert.match(q.why ?? '', /money|contact/i);
+  // A project manager may not answer it — not in the boss's place, not handed over.
+  await assert.rejects(eng.comms.answerAsManager(eng.core.employees.require(mia.id), q.id, { decision: 'allow' }), /only the boss/);
+  eng.comms.handOverToManagers();
+  assert.ok(!eng.core.questions.require(q.id).managerId);
+  // Not its own either.
+  assert.equal(held(mia, 'curl https://api.openai.com/v1/images/generations'), null);
+  // An owner's "always allow" for this employee does not cover it.
+  eng.core.put('employee', { ...eng.core.employees.require(alex.id), alwaysAllowed: OWNER_ONLY_PATTERNS.map((pattern) => ({ pattern, at: at, by: 'owner' })) } as never);
+  assert.equal(held(alex, 'hcloud server create --name x'), null);
+});
+
+test('every employee is told the rule in its instructions', async () => {
+  const { systemPromptFor } = await import('../src/prompts.ts');
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
+  eng.core.put('host', host);
+  const e = eng.employees.create({ name: 'Ava', roleKey: 'backend', hostId: host.id, workingDir: '/tmp/a' });
+  const text = systemPromptFor(e, undefined, 'Office', true);
+  assert.match(text, /without the boss's permission first: spend real money or credits/);
+  assert.match(text, /contact anybody outside the office/);
+});

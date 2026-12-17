@@ -127,6 +127,8 @@ export interface LaunchSpec {
   strictMcp: boolean;
   /** Regexes for shell commands that must always go through an approval. */
   highRiskPatterns: string[];
+  /** Of those, what only the owner decides (money, credits, contacting people): held also where nothing else is (a rented employee who never waits). */
+  ownerOnlyPatterns?: string[];
   /** Fixed Claude session id so the conversation can be resumed after a crash. */
   claudeSessionId: string;
   codexThreadId?: string | null;

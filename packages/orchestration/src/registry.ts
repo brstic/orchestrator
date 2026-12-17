@@ -26,7 +26,7 @@ import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, dialogOn
 import { EngineError, within } from './core.ts';
 import { pulseScreen, pulseStart } from './pulse.ts';
 import type { Engine } from './engine.ts';
-import { DEFAULT_HIGH_RISK_PATTERNS, asksHighRisk, permissionsFor, systemPromptFor } from './prompts.ts';
+import { DEFAULT_HIGH_RISK_PATTERNS, OWNER_ONLY_PATTERNS, asksHighRisk, permissionsFor, systemPromptFor } from './prompts.ts';
 
 const SKINS = ['#f1c9a5', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#a9745a'];
 const HAIRS = ['#2b1d0e', '#4a2f1b', '#0f0f0f', '#b5651d', '#d9b380', '#6b6b6b', '#7a3b1d'];
@@ -1815,6 +1815,11 @@ export class SessionRegistry {
     // without Claude Code's checks while its employee's level says the opposite.
     const e = this.core.employees.get(s.employeeId);
     if (!e || s.status !== 'running' || s.origin !== 'managed' || s.mode !== 'interactive_cli' || !s.permissionMode) return false;
+    // Started before what spends money or contacts people was held for the owner (2026-12-17): once, between turns.
+    if (s.ownerOnlyHeld !== true && !this.unheldBuilder(e, s.hostId)) {
+      this.restartWhy.set(s.employeeId, 'the boss decides first, from now on, anything that spends money or credits or contacts somebody');
+      return true;
+    }
     const wantsBypass = e.autonomy === 'unrestricted';
     const hasBypass = s.permissionMode === 'bypassPermissions';
     if (wantsBypass !== hasBypass) {
@@ -2769,7 +2774,13 @@ export class SessionRegistry {
       // have nothing held at all (`asksHighRisk`).
       // (A rented employee whom the owner let never wait for the office is not held by it either — rent.ts.)
       // A Builder on the office's own machine: nothing (`unheldBuilder`).
-      highRiskPatterns: (session.highRiskHeld = !unheld && asksHighRisk(this.core.settings, employee.autonomy) && !this.eng.rent.autonomous(employee.id)) ? [...DEFAULT_HIGH_RISK_PATTERNS, ...(project?.policy.highRiskPatterns ?? [])] : [],
+      // What spends money or credits, or contacts somebody outside, is held for the owner whatever the level (prompts.ts
+      // `OWNER_ONLY_PATTERNS`; the owner, 2026-12-17) — for everyone but the office's own Builder.
+      highRiskPatterns: [
+        ...((session.highRiskHeld = !unheld && asksHighRisk(this.core.settings, employee.autonomy) && !this.eng.rent.autonomous(employee.id)) ? [...DEFAULT_HIGH_RISK_PATTERNS, ...(project?.policy.highRiskPatterns ?? [])] : []),
+        ...((session.ownerOnlyHeld = !unheld) ? OWNER_ONLY_PATTERNS : []),
+      ],
+      ownerOnlyPatterns: unheld ? [] : OWNER_ONLY_PATTERNS,
       claudeSessionId: session.claudeSessionId ?? session.id,
       ...(codex ? { codexThreadId: resume ? session.codexThreadId ?? null : null } : {}),
       resume,

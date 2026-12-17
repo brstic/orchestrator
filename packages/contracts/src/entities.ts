@@ -706,6 +706,8 @@ export interface AgentSession {
   hooksVersion?: number;
   /** Was this session started with the office's high-risk list in front of it? (false: its machine holds nothing of it.) Absent on older records. */
   highRiskHeld?: boolean;
+  /** Started with the list of what only the owner decides (money, credits, contacting people) in front of it. */
+  ownerOnlyHeld?: boolean;
   /** The office's tools this session listed when it started (Claude Code keeps that list until it reconnects). */
   tools?: string[];
   /** Was this session offered MEN at its start (`LaunchSpec.men`)? A session that has it is started again when its employee is rented out. */
@@ -1191,6 +1193,8 @@ export interface Question {
   tool: { name: string; input: unknown; notShown?: number } | null;
   /** A held high-risk command: why it is high-risk (the patterns it matched). An owner may "Always allow" these for the employee. */
   risks?: Array<{ pattern: string; label: string }>;
+  /** It spends money or credits, or contacts somebody outside: the owner's alone to decide (no manager, client or "always"). */
+  ownerOnly?: boolean;
   /** Allowed with "Always allow": its risks are always allowed for the employee from then on. */
   always?: boolean;
   /** For multi-part questions (Claude Code's AskUserQuestion): every part needs an answer. */
