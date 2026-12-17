@@ -45,6 +45,8 @@ Flags: `--session-id <uuid>` (or `--resume <uuid>` after a crash), `--permission
 
 Hook events are version-gated (`HOOK_EVENTS`): events newer than the installed CLI are not written into settings.
 
+**MEN** (`docs/MEN.md`): when the server offers it (`LaunchSpec.men`, decided by `SessionRegistry.menFor`) and the machine has it (`findMen`, `HostInfo.men`), `planClaudeLaunch` adds MEN's hooks after the office's own in `settings.json` (`MEN_HOOKS`, version-gated too), its MCP server to `mcp.json`, `MEN_HOME` (one store per machine, `<agent home>/men`, inside the office's fenced files) and `MEN_VAULT_KEYSTORE=off` to the environment, and its words after the instructions (`MEN_INSTRUCTIONS`). `hookEvents` stays the office's own.
+
 ### Git and verification
 
 `ensureWorktree`, `startBranch`, `mergeBranch` and `runVerify` run on the host. Repository mutations by Orchestrator are serialised per host. A merge that conflicts is aborted and reported. Operations are refused outside the agent's `allowedRoots`.

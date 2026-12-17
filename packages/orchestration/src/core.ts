@@ -196,6 +196,7 @@ const DEFAULT_SETTINGS: OwnerSettings = {
   workersInheritMcp: false,
   employeesManageBoard: true,
   employeesBrowser: true,
+  employeesMen: true,
   longMemory: true,
   accountFailover: true,
   whipApproves: false,
@@ -455,6 +456,7 @@ export class Core {
       // A switch is on or off (anything that is not a plain "off" keeps the hold).
       ...(patch.unrestrictedAsksHighRisk === undefined ? {} : { unrestrictedAsksHighRisk: patch.unrestrictedAsksHighRisk !== false }),
       ...(patch.acceptStartPrompts === undefined ? {} : { acceptStartPrompts: patch.acceptStartPrompts !== false }),
+      ...(patch.employeesMen === undefined ? {} : { employeesMen: patch.employeesMen !== false }),
       ...(patch.breakChat === undefined ? {} : { breakChat: patch.breakChat !== false }),
       ...(patch.comeToYou === undefined ? {} : { comeToYou: patch.comeToYou !== false }),
       ...(patch.freeTime === undefined ? {} : { freeTime: patch.freeTime !== false }),

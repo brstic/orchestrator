@@ -37,6 +37,11 @@ export interface HostInfo {
    * browser it runs. Absent or null: none is installed here.
    */
   browser?: { mcp: string; engine: string } | null;
+  /**
+   * MEN, the persistent memory for Claude Code (`docs/MEN.md`), installed on this machine: its version. The office gives
+   * it to the sessions that may have it (`LaunchSpec.men`). Absent or null: not installed here.
+   */
+  men?: { version: string } | null;
   cpus: number;
   totalMemBytes: number;
   user: string;
@@ -693,6 +698,8 @@ export interface AgentSession {
   hooksVersion?: number;
   /** Was this session started with the office's high-risk list in front of it? (false: its machine holds nothing of it.) Absent on older records. */
   highRiskHeld?: boolean;
+  /** Was this session offered MEN at its start (`LaunchSpec.men`)? A session that has it is started again when its employee is rented out. */
+  men?: boolean;
   model: string | null;
   /** The effort this session was started with (null: Claude Code's default). */
   effort?: string | null;
@@ -2308,6 +2315,12 @@ export interface OwnerSettings {
    * (open a page, click, read it, take a screenshot). false: no session gets it.
    */
   employeesBrowser?: boolean;
+  /**
+   * true (default): on machines where MEN is installed (`HostInfo.men`, `docs/MEN.md`), the office's own employees
+   * there get it — the persistent memory, its hooks and tools. Never a rented employee, a website's, or one on a member's
+   * computer. false: no session gets it.
+   */
+  employeesMen?: boolean;
   /**
    * true (default): where MemPalace is installed on the office's own machine, the office keeps a long memory in it —
    * finished tasks, answers, resolved blockers, lessons, meeting decisions, employees' notes — and employees can ask it.

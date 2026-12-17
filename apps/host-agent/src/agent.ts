@@ -35,6 +35,7 @@ import {
   claudeVersion,
   claudeEffortLevels,
   findBrowserMcp,
+  findMen,
   agentAwayMark,
   currentBranch,
   ensureWorktree,
@@ -365,6 +366,7 @@ export class HostAgent {
       claudeVersion: await claudeVersion(this.cfg.claudeBin),
       claudeEffortLevels: await claudeEffortLevels(this.cfg.claudeBin),
       browser: ((b) => (b ? { mcp: b.version, engine: b.engine } : null))(this.browserMcp()),
+      men: ((m) => (m ? { version: m.version } : null))(findMen()),
       cpus: os.cpus().length,
       totalMemBytes: os.totalmem(),
       user: os.userInfo().username,
@@ -866,6 +868,7 @@ export class HostAgent {
           hookLaunch,
           effortLevels: spec.effort ? (this.info?.claudeEffortLevels ?? (await claudeEffortLevels(this.cfg.claudeBin))) : null,
           browser: spec.browser ? this.browserMcp() : null,
+          men: spec.men ? this.menHere() : null,
         });
     for (const f of plan.files) {
       writePrivate(f.path, f.content);
@@ -1917,6 +1920,27 @@ export class HostAgent {
   /** Where the files attached to tasks stand on this machine: a folder of the agent's own, outside every repository. */
   private filesRoot(): string {
     return path.join(path.dirname(this.p.sessions), 'files');
+  }
+
+  /**
+   * MEN here, for a session the office offers it to (`docs/MEN.md`): its program, and one store for every such session
+   * on this machine, in this agent's own home — inside the office's own files, so no session reaches it but through
+   * MEN's hooks and tools (`officeFiles`). A store not made yet is made now (`men init` of the store's own folder,
+   * nothing integrated: the office puts MEN into each session itself).
+   */
+  private menHere(): { command: string; home: string } | null {
+    const m = findMen();
+    if (!m) return null;
+    const home = path.join(path.dirname(this.p.sessions), 'men');
+    if (!fs.existsSync(path.join(home, 'men.db'))) {
+      try {
+        fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+        execFileSync(m.command, ['init', '--home', home, '--no-integrate', '--no-scan', '--cwd', home], { timeout: 30_000, env: { ...process.env, MEN_HOME: home, MEN_VAULT_KEYSTORE: 'off', MEN_IN_HOOK: '1' }, stdio: 'ignore' });
+      } catch {
+        // MEN's hooks do nothing without a store; the session starts all the same.
+      }
+    }
+    return { command: m.command, home };
   }
 
   /** The browser employees here can drive, if one is installed (beside the office program, or in this agent's home). */

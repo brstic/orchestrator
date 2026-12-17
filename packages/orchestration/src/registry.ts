@@ -2642,6 +2642,18 @@ export class SessionRegistry {
     };
   }
 
+  /**
+   * Does this employee's session get MEN (`docs/MEN.md`)? Only an interactive Claude Code session, on a machine that has
+   * MEN, of the office's own: never on a member's computer (their own employees, their own memory), never a rented
+   * employee or a website's (a client or a visitor must not reach what the owner's memory holds) — and not when the
+   * owner switched it off (Settings → Employees).
+   */
+  menFor(employee: Employee, hostId: string, mode: Employee['executionMode'] = 'interactive_cli'): boolean {
+    if (mode !== 'interactive_cli' || this.core.settings.employeesMen === false) return false;
+    if (!this.core.hosts.get(hostId)?.info?.men || this.eng.hosts.memberOfHost(hostId)) return false;
+    return !this.eng.rent.isRented(employee.id);
+  }
+
   buildSpec(employee: Employee, session: AgentSession, cwd: string, resume: boolean, mcpToken: string, mode: Employee['executionMode'] = 'interactive_cli'): LaunchSpec {
     const project = this.core.projects.get(employee.projectId);
     const host = this.core.hosts.get(session.hostId);
@@ -2665,6 +2677,8 @@ export class SessionRegistry {
       appendSystemPrompt: systemPromptFor(employee, project, this.core.settings.companyName, true, this.eng.improver.playbookBlock(employee, project?.id ?? null, false), this.core.settings.employeesManageBoard !== false, this.eng.memory.available(), !codex && this.eng.attachments.available(), !codex && this.core.settings.employeesBrowser !== false && !!this.core.hosts.get(session.hostId)?.info?.browser, asksHighRisk(this.core.settings, employee.autonomy), this.eng.release.branchPush(employee, project)) + (this.eng.release.instructions(employee) ? `\n\n${this.eng.release.instructions(employee)}` : '') + (this.eng.tasks.asBossInstructions(employee) ? `\n\n${this.eng.tasks.asBossInstructions(employee)}` : ''),
       mcp: { url: `${this.core.publicUrl}/mcp`, token: mcpToken },
       browser: !codex && this.core.settings.employeesBrowser !== false && !!this.core.hosts.get(session.hostId)?.info?.browser,
+      // MEN, where the machine has it (docs/MEN.md): the office's own employees on the office's machines only.
+      men: (session.men = this.menFor(employee, session.hostId, mode)),
       strictMcp: !this.core.settings.workersInheritMcp,
       // On `auto` the owner can choose to leave even these to Claude Code's auto mode, and on `unrestricted` to
       // have nothing held at all (`asksHighRisk`).

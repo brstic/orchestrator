@@ -1755,6 +1755,18 @@ Rejected: the portal's card as it is (it names files and commands; a client is k
 The owner sees the whole of it — the Telegram block with the thought — under the conversation in Access → Rent, since
 the owner may read every thought of their employees anyway (Talk).
 
+## MEN in the sessions of the office's own employees, never anyone else's (2026-12-17)
+The owner, once the work moved into the Builder on the server: "can we move MEN there too and run it with all the
+sessions there". Asked, they chose: the Builder **and their own employees** (not rented ones, not members'); the server
+**its own MEN, no sync** with their computer (MEN's hub would have carried every project of theirs to the server — it
+has no filter per project); consolidation **on, as on their computer** (it spends their Claude usage). How: the office
+puts MEN into each session it offers it to (hooks beside its own, MCP, words) — not MEN's global integration, which
+would have given it to every session of that Linux user, rented and website employees included, who could then read the
+owner's memory. The store lives in the agent's own home, inside the office's fenced files; MEN's vault is off there (a
+file key any process of the user could read; the office has its own vault). Rejected: every session (a client or a
+website visitor could reach what the owner's memory holds); a per-employee switch (one switch for the office is enough
+for now). `docs/MEN.md`.
+
 ## The Builders' room at the other end of the building; a workshop with a crew (2026-12-17)
 Supersedes the place and the look in the entry below (the rest — its own room, always there, a Builder never sleeps —
 stands). The owner, seeing the first site: the room looked bad, the Builder should sit alone, the subagents should be

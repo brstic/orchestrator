@@ -381,6 +381,9 @@ function Machine({ host, link, reload, startOpen }: { host: Host; link: Link | n
                   <Fact name="Browser for employees" title="A browser of their own to look at what they build (Settings → Employees)">
                     {info!.browser ? info!.browser.engine : <span className="muted">not installed</span>}
                   </Fact>
+                  <Fact name="MEN, the memory" title="Persistent memory for the office's own employees here, never rented or a website's (Settings → Employees; docs/MEN.md)">
+                    {info!.men ? `MEN ${info!.men.version}` : <span className="muted">not installed</span>}
+                  </Fact>
                 </dl>
               </div>
             )}

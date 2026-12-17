@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- MEN for employees (`docs/MEN.md`): on a machine where MEN is installed, the office's own employees' Claude Code sessions get it — its hooks beside the office's own, its tools, one store per machine inside the office's fenced files, no MEN vault. Never a rented employee, a website's, one on a member's computer, or an SDK/Codex worker; one rented out while it runs with MEN is started again without it. Settings → Employees → *Employees have MEN, the memory* (on). Tests first-failing: `orchestration/test/men.test.ts`, `execution/test/men-launch.test.ts`.
 - Terminal: a closed terminal is disposed two drawn frames after its last write, not 150 ms — on a slow machine xterm threw `reading 'dimensions'` (seen on the server's UI run).
 - UI suite: on Linux the driver draws WebGL in software (SwiftShader) — under Xvfb the 3D was blank; `ORCH_UI_LIMIT_MIN` gives the driver more than seven minutes. On the server: 147/180, the 3D steps too slow at ~1 fps.
 - Builders: a Builder never goes to the break room — not while waiting for an answer, not idle, not of its own choosing; it stays at its desk drawing (seen live: the Builder was in the kitchen with a question waiting). `takesABreak` in `break-room.ts`; test first (`office-3d/test/builder-no-break.test.ts`).

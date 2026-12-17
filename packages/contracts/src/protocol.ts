@@ -135,6 +135,11 @@ export interface LaunchSpec {
   addDirs?: string[];
   /** Give the session this machine's browser tools, if it has them (see `HostInfo.browser`). */
   browser?: boolean;
+  /**
+   * Give the session MEN, if its machine has it (`HostInfo.men`; `docs/MEN.md`): the office's own employees on the
+   * office's machines, never a rented one, a website's, or one on a member's computer.
+   */
+  men?: boolean;
   /** Start by continuing the latest conversation Claude Code already has in this folder, instead of a new one. */
   continueLast?: boolean;
   /** A rented employee: the folders they may reach and what they may do there (`docs/RENT.md`). Changed live with `session.fence`. */

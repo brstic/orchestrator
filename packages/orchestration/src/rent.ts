@@ -444,6 +444,8 @@ export class Rent {
   /** A rental changed: the fences of those it touches follow at once, and the office's windows are told. */
   private changed(client: RentClient, employeeIds: string[]): void {
     this.pushFences(employeeIds);
+    // Rented out (to a client or a website) while their session runs with MEN: started again without it (docs/MEN.md).
+    for (const id of employeeIds) if (this.isRented(id) && this.core.runningSessionOf(id)?.men) this.eng.sessions.restartForChange(id, 'they were rented out: MEN is not theirs while they are');
     this.core.event({ type: 'rent.changed', source: 'server', summary: `Rent: ${client.name}`, data: { clientId: client.id, quiet: true } });
   }
 

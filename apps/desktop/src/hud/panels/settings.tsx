@@ -1024,6 +1024,10 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     On: on machines where a browser for employees is installed (Machines shows which), every session gets one of its own — headless, empty at each start — to look at what it builds, read documentation and take the screenshots it
                     leaves as evidence. A page an employee opens can say anything, and what a page says can steer a model: leave this off for work that must not touch the web. Takes effect for a session the next time it starts.
                   </Toggle>
+                  <Toggle checked={settings.employeesMen !== false} onChange={(employeesMen) => void save({ employeesMen })} title="Employees have MEN, the memory">
+                    On: on machines where MEN is installed (Machines shows which), your own employees there get it — a memory that keeps what was decided, done and learned across sessions, and hands it back when it matters. Never a rented
+                    employee, a website's, or one on a member's computer. What MEN keeps there is shared by every employee who has it. Takes effect for a session the next time it starts.
+                  </Toggle>
                   <Toggle checked={settings.employeesSetModels !== false} onChange={(employeesSetModels) => void save({ employeesSetModels })} title="Employees may change models and effort">
                     An employee may set the <b>model</b> and the <b>effort</b> of their own and their colleagues' sessions — a project manager putting routine work on a lighter model, say — with a reason that is in the feed and the audit log.
                     Never the level, never the Claude account, never a member's team lead, and not across to or from a member's own computer. Off: only you change them.
