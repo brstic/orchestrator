@@ -175,6 +175,10 @@ props are replaced by this):
   waiting, had gone to the break room. A Builder now never goes there — waiting, idle or of its own choosing — and stays
   at its desk drawing (`break-room.ts` `takesABreak`; test `office-3d/test/builder-no-break.test.ts`). A visit Alive v2
   carries it through (to talk to someone) still happens: that is work.
+- **Hand-over** (the owner: "update everything and let's go and work there"): the Builder's three commits from the
+  server (UI suite under Xvfb, the terminal's dispose, the plan — with Phase 5 ticked again, it had run) taken into main;
+  its clone put on main; its memory told what was done here after the carry-over. From here on the office is developed
+  in the Builder on the server.
 
 ## Questions for the owner (answered 2026-12-17: autonomy **Unrestricted**, deploy key **made**, Xvfb **installed**; Put live by the Builder itself: not asked, stays **no**)
 1. The Builder's autonomy level — default **Standard**; Unrestricted if you say so.
