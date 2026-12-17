@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- An employee with a routine that is on is no longer put to sleep between its runs (the owner's word): the session stays running as long as one of their routines is on; pause or remove the routine and they sleep as before. Tests: `orchestration/test/routines-sleep.test.ts`, e2e `16-routines-sleep`.
 - The Builders' room, third pass (the owner: the models were awful, the little workers should do something): the crew wear hi-vis vests, jog to the job and always work there a while — a clipboard, a hammer with dust and sparks, or a drill, by what the job says — instead of turning back half way; the room lined with strand board, workshop lamps, a red tool chest, a step ladder, small stacking bins, no stray lines on the floor. `docs/plans/BUILDERS.md`.
 - `dev-office.ts --builder`: a development office with a Builder at its desk.
 - A task's "Nudges to continue" counts only the nudges given: telling somebody that an employee stopped after the last one counted as one more (3 nudges showed 4, and the employee's lesson said it had to be told 4 times). Now a flag of its own (`Task.stalledReported`). Seen as e2e `02-orchestration` failing on the server.

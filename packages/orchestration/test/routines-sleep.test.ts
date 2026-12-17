@@ -319,6 +319,11 @@ test('a session with no work for long enough is put to sleep — and only when n
   await keeps(/a question of theirs is open/, () => undefined, () => eng.comms.supersede(q.id, 'test'));
   const task = eng.tasks.createTask({ projectId: id.shop!, title: 'Something in hand', assigneeId: dee.id, released: false });
   await keeps(/a task in hand/, () => eng.core.put('task', { ...task, status: 'IN_PROGRESS' }), () => eng.core.put('task', { ...task, status: 'BACKLOG' }));
+  // A routine of theirs that is on (the owner, 2026-12-17: "as long as they have an active routine, the session is not
+  // paused or stopped"); a paused one keeps nobody awake.
+  let routine: { id: string } | null = null;
+  await keeps(/a routine of theirs is on/, () => { routine = eng.routines.create({ employeeId: dee.id, instruction: 'Look at the desk.', everyMinutes: 1440, runNow: false }); }, () => eng.routines.update(routine!.id, { enabled: false }));
+  eng.routines.remove(routine!.id);
   await keeps(/sleep is switched off/, () => eng.core.updateSettings({ sleepAfterMinutes: 0 }), () => eng.core.updateSettings({ sleepAfterMinutes: 60 }));
   s = eng.core.runningSessionOf(dee.id)!;
   await keeps(/did not start this session/, () => eng.core.put('session', { ...s, origin: 'attached' }), () => eng.core.put('session', { ...s, origin: 'managed' }));

@@ -13,7 +13,8 @@ const RESTING = new Set(['idle', 'waiting_input', 'task_complete', 'blocked']);
  * next needed for starts the session again, in the folder it was in, continuing that conversation (`Comms.pump`,
  * `SessionRegistry.wake`).
  *
- * A session is only put to sleep when nothing can be lost by it: it is between turns, has no task in hand, no
+ * A session is only put to sleep when nothing can be lost by it: it is between turns, has no task in hand, no routine
+ * that is on, no
  * question or approval open, is not waiting for a colleague, nothing on its way to it, nobody at its terminal, is
  * and is not in a meeting.
  */
@@ -78,6 +79,10 @@ export class Sleeper {
     // (What they have in hand is in the session they work in, not in a second one.)
     if (second) return null;
     if (this.eng.tasks.currentTask(employee.id) || this.eng.tasks.isStarting(employee.id)) return 'they have a task in hand';
+    // A routine that is on keeps its employee's session running between its runs (the owner, 2026-12-17: "as long as
+    // they have an active routine, the session is not paused or stopped"): each run lands in a conversation that is
+    // already there instead of waking a session every few minutes. A paused routine keeps nobody.
+    if (core.routines.filter((r) => r.employeeId === employee.id && r.enabled).length) return 'a routine of theirs is on';
     if (core.questions.find((q) => q.employeeId === employee.id && (q.status === 'open' || q.status === 'answered') && q.channel !== 'system')) return 'a question of theirs is open';
     if (s.waitingOn) return 'they are waiting for a colleague';
     if (this.eng.comms.pending(employee.id)) return 'something is on its way to them';

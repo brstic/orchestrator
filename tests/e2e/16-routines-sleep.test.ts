@@ -229,20 +229,25 @@ test('not while a question is open; and two things at once start one session', a
   assert.equal((await z.getTask(task.id)).worktree, ids.cwd);
 });
 
-test('a routine that comes due wakes its employee, does its round, and lets them sleep again', async () => {
+test('a routine that comes due wakes its employee, and keeps them awake while it is on; paused, they sleep again', async () => {
   await asleep(z, ids.Bo!, 'Bo asleep before the routine');
   const n = (await events(z, `employeeId=${ids.Bo}`)).filter((e) => e.type === 'session.woken').length;
-  // Every four "minutes" (six seconds): long enough to fall asleep in between.
+  // Every four "minutes" (six seconds): long enough to fall asleep in between, were they let.
   const r = await z.api<Routine>('POST', '/routines', { employeeId: ids.Bo, instruction: 'Look at the queue. @@fake: say queue-is-empty@@', everyMinutes: 4 });
   await turnEnded(z, ids.Bo!, /queue-is-empty/, 'the routine ran');
   const ev = await events(z, `employeeId=${ids.Bo}`);
   const woken = ev.filter((e) => e.type === 'session.woken');
   assert.equal(woken.length, n + 1);
   assert.match(woken.at(-1)!.summary, /Bo was woken for a routine that was due — continuing where they left off/);
-  assert.deepEqual([(await z.session(ids.Bo!))!.id, (await z.session(ids.Bo!))!.cwd], [ids.session, ids.cwd]);
-  // Asleep again between two runs, and woken for the next one.
-  await asleep(z, ids.Bo!, 'asleep between runs');
+  const s = (await z.session(ids.Bo!))!;
+  assert.deepEqual([s.id, s.cwd], [ids.session, ids.cwd]);
+  // Not put to sleep between two runs (the owner, 2026-12-17): the next run finds the same session running.
   await waitFor(async () => (await routine(z, r.id)).runs >= 2, { label: 'the next run', timeout: 30000 });
-  await waitFor(async () => (await events(z, `employeeId=${ids.Bo}`)).filter((e) => e.type === 'session.woken').length >= n + 2, { label: 'woken for it again' });
+  const again = (await z.session(ids.Bo!))!;
+  assert.deepEqual([again.id, again.status, again.asleepSince ?? null], [s.id, 'running', null], 'the same session, never asleep in between');
+  assert.equal((await events(z, `employeeId=${ids.Bo}`)).filter((e) => e.type === 'session.woken').length, n + 1, 'not woken again: it never slept');
+  // The routine paused: nothing keeps them, and they sleep.
+  await z.api('PATCH', `/routines/${r.id}`, { enabled: false });
+  await asleep(z, ids.Bo!, 'asleep once the routine is paused');
   await z.api('DELETE', `/routines/${r.id}`);
 });
