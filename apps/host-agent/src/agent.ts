@@ -2626,18 +2626,44 @@ const RENT_SYSTEM_ROOTS = ['/usr', '/bin', '/sbin', '/opt/homebrew', '/dev', '/t
 const FENCE_LOOKUPS = 20_000;
 
 function realpathOfDeepestExisting(abs: string): string {
+  const real = (p: string): string | null => {
+    try {
+      return fs.realpathSync(p);
+    } catch {
+      return null;
+    }
+  };
+  // Most paths are a folder or two short of one that exists: up from the end, a few steps.
   let current = abs;
   const tail: string[] = [];
-  for (;;) {
-    try {
-      return path.join(fs.realpathSync(current), ...tail);
-    } catch {
-      const parent = path.dirname(current);
-      if (parent === current) return abs;
-      tail.unshift(path.basename(current));
-      current = parent;
-    }
+  for (let step = 0; step < 8; step++) {
+    const r = real(current);
+    if (r !== null) return path.join(r, ...tail);
+    const parent = path.dirname(current);
+    if (parent === current) return abs;
+    tail.unshift(path.basename(current));
+    current = parent;
   }
+  // The deepest folder of it that exists, found by halves: a path that does not exist has no deeper one that does,
+  // so a few look-ups do it — not one per folder, each walking the whole path again (a path thousands of folders deep
+  // cost seconds that way, on the agent's one thread).
+  const root = path.parse(abs).root;
+  const parts = abs.slice(root.length).split(path.sep).filter(Boolean);
+  const at = (n: number) => path.join(root, ...parts.slice(0, n));
+  let lo = 0; // at(lo) exists (the root does)
+  let hi = parts.length - tail.length + 1; // at(hi) does not: the last of the steps above
+  // (`current`, at(hi - 1), was not looked at yet: the search does)
+  let found = real(root);
+  if (found === null) return abs;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    const r = real(at(mid));
+    if (r !== null) {
+      lo = mid;
+      found = r;
+    } else hi = mid;
+  }
+  return path.join(found, ...parts.slice(lo));
 }
 
 function safeEqual(a: string, b: string): boolean {

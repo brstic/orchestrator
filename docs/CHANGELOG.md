@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- The fence around the office's own files finds the deepest existing folder of a path by halves after a few steps up, not one look-up per folder: a command naming paths thousands of folders deep took ~1.8 s on the agent's thread (the server). Tests: `tmux.test.ts`'s streaming snapshot test no longer races a fast machine (all output was written before the stream opened).
 - Tests: a test office has no MEN (`ORCH_MEN=off`, set by the e2e harness and the UI suite) — on a machine with MEN installed every scripted session ran its hooks and some e2e files timed out; `waits.test.ts` no longer cancelled on Node 22.23.
 - Office chat: employees near you no longer all answer at once — only the one you name, else the one you look at, else the one you were talking with, else the nearest; "everyone"/"svima" still reaches all. `docs/OFFICE-CHAT.md`.
 - The Builder reaches the Windows test computer from the server (`ssh win`, through a tunnel the computer keeps to the server; Node 22 and pnpm there): for the 3D with a real GPU and building the app. `docs/DEVELOPMENT.md`.

@@ -115,11 +115,14 @@ test('dead panes are kept and reported (remain-on-exit)', async () => {
 });
 
 test('a snapshot taken while output is streaming loses nothing and duplicates nothing', async () => {
-  const pane = await tmux.newSession({ name: 'busy', cwd: process.cwd(), cols: 80, rows: 24, argv: ['/bin/sh', '-c', 'i=0; while [ $i -lt 4000 ]; do echo "line-$i"; i=$((i+1)); done; echo END-OF-STREAM; sleep 30'] });
+  const pane = await tmux.newSession({ name: 'busy', cwd: process.cwd(), cols: 80, rows: 24, argv: ['/bin/sh', '-c', 'sleep 0.3; i=0; while [ $i -lt 4000 ]; do echo "line-$i"; i=$((i+1)); [ $((i % 200)) -eq 0 ] && sleep 0.03; done; echo END-OF-STREAM; sleep 30'] });
+  // (It begins a moment later and pauses now and then, so that the snapshots below fall in the middle of it: on a fast
+  // machine all 4000 lines were written before the stream was even open, and nothing streamed at all.)
   const stream = new PaneStream(tmux, 'busy', pane.paneId);
   const chunks: Array<{ seq: number; text: string }> = [];
   stream.on('output', (seq, data) => chunks.push({ seq, text: data.toString('utf8') }));
   await stream.open();
+  await waitFor(() => chunks.length > 0, 5000, 'the stream to begin');
   // Take several snapshots mid-stream, as a viewer joining at an arbitrary moment would.
   const snaps = [];
   for (let i = 0; i < 6; i++) {
