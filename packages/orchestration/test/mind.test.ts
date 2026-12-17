@@ -271,3 +271,24 @@ test('ready work is offered only to one whose role takes that kind of work (seen
   eng.mind.tick(T0 + FREE_EVERY_MS + 1);
   assert.match(office('Ava').at(-1)!.body, /T-10 "Write the setup guide" has waited/);
 });
+
+test('free, with a colleague\'s request to it unanswered for half an hour: reminded to answer it — once a day per request, not for a week-old one', () => {
+  // (Seen live, 2026-12-17: a request between two colleagues stood open for hours, and some since November — nothing
+  // brought it back to the one it was addressed to once its turn had passed.)
+  eng.comms.pending = () => 0 as never;
+  const req = (cid: string, ago: number, status = 'open') => eng.core.put('collab', { id: cid, fromEmployeeId: id.Bo, toEmployeeId: id.Ava, projectId: null, taskId: null, summary: `Need the render ${cid}`, detail: '', status, response: null, responderTaskId: null, createdAt: new Date(T0 - ago).toISOString(), resolvedAt: null } as never);
+  req('c-new', 10 * 60_000); // just asked: may come yet
+  req('c-old', 9 * 86_400_000); // left for a week: not brought up
+  req('c-done', 3 * 3600_000, 'resolved');
+  eng.mind.tick(T0);
+  assert.ok(!office('Ava').some((m) => /unanswered/.test(m.body)));
+  req('c-1', 2 * 3600_000);
+  eng.mind.tick(T0 + FREE_EVERY_MS + 1);
+  const body = office('Ava').at(-1)!.body;
+  assert.match(body, /Bo asked you 2 h ago: "Need the render c-1"/);
+  assert.match(body, /respond_to_request/);
+  assert.match(body, /c-1/);
+  assert.doesNotMatch(body, /c-new|c-old|c-done/);
+  eng.mind.tick(T0 + 2 * FREE_EVERY_MS + 2);
+  assert.equal(office('Ava').filter((m) => /render c-1"/.test(m.body)).length, 1, 'not again the same day');
+});

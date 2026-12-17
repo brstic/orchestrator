@@ -118,7 +118,7 @@ export class Mind {
       if (!this.watched(e)) {
         // Nobody in to see it: no free time is spent on a show — but work of its own making goes on (once a day, with
         // nothing open in its project): the owner, 2026-12-17, "agents must work by themselves".
-        const plan = this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
+        const plan = this.somethingUnanswered(e, now) ?? this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
         if (!plan) continue;
         this.freeAt.set(e.id, now);
         this.startedAt.push(now);
@@ -155,7 +155,7 @@ export class Mind {
       .map((x) => (x.doing?.act ? `${x.name} (${x.doing.act})` : x.name));
     const mine = (this.choices.get(e.id) ?? []).map((c) => `${c.what} (${Math.max(1, Math.round((now - c.at) / 60_000))} min ago)`);
     const go = this.someoneToGoTo(e, member, now);
-    const plan = this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
+    const plan = this.somethingUnanswered(e, now) ?? this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
     return [
       `You have no work right now: this is your free time in the office (it is ${hour}). You are a person who works here, not a program waiting for input — decide for yourself what you do with the next few minutes, as a real colleague would. People here talk to each other: about the work, what comes next, what could be better — and about nothing much, too.`,
       `In the office now: ${people.length ? people.map((p) => `${p.name}${p.owner ? ' (owner)' : ''}`).join(', ') : 'nobody you know'}.`,
@@ -202,6 +202,26 @@ export class Mind {
     if (this.eng.core.tasks.filter((t) => t.projectId === project.id && t.status !== 'DONE').length) return null;
     this.asked(`propose:${e.id}`, now);
     return `Nothing is open in ${project.name}, your project. Look at it as its owner would — a bug you noticed, a test that is missing, a rough edge, the next thing it needs — and if you find one worth doing, propose it with propose_tasks (one concrete task, with why); the boss releases it. Then tell a colleague about it if you like.`;
+  }
+
+  /**
+   * A colleague's request left unanswered (seen live, 2026-12-17: requests between colleagues stood open for hours, some
+   * since November — once the turn it arrived in had passed, nothing brought it back): free, with a request addressed to
+   * it open for half an hour or more, it is reminded to answer it. The oldest first; once a day per request; one older
+   * than a week is left (whoever asked has moved on).
+   */
+  private somethingUnanswered(e: Employee, now: number): string | null {
+    const c = this.eng.core.collabs
+      .filter((x) => x.toEmployeeId === e.id && x.status === 'open')
+      .filter((x) => now - Date.parse(x.createdAt) >= 30 * 60_000 && now - Date.parse(x.createdAt) < 7 * 86_400_000)
+      .filter((x) => now - this.lastAsked(`answer:${x.id}`) >= 86_400_000)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    if (!c) return null;
+    this.asked(`answer:${c.id}`, now);
+    const who = this.eng.core.employees.get(c.fromEmployeeId)?.name ?? 'A colleague';
+    const mins = Math.floor((now - Date.parse(c.createdAt)) / 60_000);
+    const ago = mins >= 120 ? `${Math.floor(mins / 60)} h` : `${mins} min`;
+    return `A request to you is unanswered: ${who} asked you ${ago} ago: "${c.summary.slice(0, 160)}" (request ${c.id}). Answer it now with respond_to_request (request "${c.id}"): help and say what you did, make it a task of its own, or decline and say why — do not leave ${who} without an answer.`;
   }
 
   /**
