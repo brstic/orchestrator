@@ -9,7 +9,7 @@ import { Lineup } from './character/Lineup.tsx';
 import type { PersonView, WalkRequest } from './types.ts';
 import { deskSeat, type World } from './world.ts';
 import { MoveBox, PACKED, Thing } from './MoveBox.tsx';
-import { CHAT_WORDS, breakPlan, markInUse, plantAt, waterAt, type BreakAct } from './break-room.ts';
+import { CHAT_WORDS, breakPlan, markInUse, plantAt, takesABreak, waterAt, type BreakAct } from './break-room.ts';
 
 /** Where they are right now: the places People gave them and where they stand (for `employeesAwayNear`). */
 const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string>; speeds: Map<string, number>; talking: Set<string>; works: Map<string, { id: string; outcome: WorkOutcome; at: number }> } = { positions: null, places: new Map(), speeds: new Map(), talking: new Set(), works: new Map() };
@@ -979,19 +979,8 @@ export function People({
     const onBreak = people
       .filter((v) => {
         if (!v.live || !world.breakSpots.length || (v.moving && v.moving.phase !== 'failed')) return false;
-        // In the middle of a conversation (they think about their answer): they stay where they are.
-        if (v.chatting && awayNow.places.get(v.id) === 'break') return true;
-        if (walks.some((w) => w.fromId === v.id) || v.meetingSeat != null || v.atBoard) return false;
-        // Carried through a visit by the office (Alive v2): that, not a break.
-        if (v.alive && v.alive.action !== 'return') return false;
-        // What it decided itself (mind.ts): the break room, or its own desk.
-        if (v.doing?.kind === 'break') return true;
-        if (v.doing) return false;
-        const h = hash(v.id);
-        // Waiting for somebody's answer for a while: up and about rather than sitting and waiting (the mark over their head goes with them).
-        if (v.waitingSince && now - v.waitingSince > 45_000 + (h % 30) * 1000) return true;
-        if (!v.idleSince) return false;
-        return now - v.idleSince > 70_000 + (h % 60) * 1000 && h % 5 < 3;
+        // A conversation there, their own choice, a visit of Alive v2, waiting long, idle a while — and never a Builder.
+        return takesABreak(v, { now, walking: walks.some((w) => w.fromId === v.id), awayPlace: awayNow.places.get(v.id), hash: hash(v.id) });
       })
       .map((v) => v.id)
       .sort();

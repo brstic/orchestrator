@@ -24,6 +24,38 @@ export function inUse(act: BreakAct, slot?: number): boolean {
   return performance.now() - (lastUse.get(slot === undefined ? act : `${act}:${slot}`) ?? -1e9) < 400;
 }
 
+/** What `takesABreak` reads of a person. */
+export interface BreakCandidate {
+  roleKey?: string;
+  chatting?: boolean;
+  meetingSeat: number | null;
+  atBoard: boolean;
+  alive?: { action: string } | null;
+  doing?: { kind: string } | null;
+  waitingSince?: number | null;
+  idleSince: number | null;
+}
+
+/**
+ * Whether somebody who is live, not moving house and not walking to a colleague goes to the break room now: in the middle
+ * of a conversation there, they stay; what they decided themselves (mind.ts) or a visit the office carries them through
+ * (Alive v2) comes first; then waiting long for an answer, or idle for a while (some of them). `hash`: their own number,
+ * so not all of them get up at once. A Builder never goes (the owner, 2026-12-17: "never sleeps, always doing
+ * something") — it stays at its desk, drawing while it waits.
+ */
+export function takesABreak(v: BreakCandidate, ctx: { now: number; walking: boolean; awayPlace: string | undefined; hash: number }): boolean {
+  if (v.roleKey === 'builder') return false;
+  if (v.chatting && ctx.awayPlace === 'break') return true;
+  if (ctx.walking || v.meetingSeat != null || v.atBoard) return false;
+  if (v.alive && v.alive.action !== 'return') return false;
+  if (v.doing?.kind === 'break') return true;
+  if (v.doing) return false;
+  const h = ctx.hash;
+  if (v.waitingSince && ctx.now - v.waitingSince > 45_000 + (h % 30) * 1000) return true;
+  if (!v.idleSince) return false;
+  return ctx.now - v.idleSince > 70_000 + (h % 60) * 1000 && h % 5 < 3;
+}
+
 // ── darts: two stand at the line and take turns, three darts each ──
 
 /** One round of darts (seconds): the first player's turn, then the second's. */

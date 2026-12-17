@@ -171,6 +171,10 @@ props are replaced by this):
   meeting room and reception, worked there, and when the helpers were cleared walked back and sat down; the board
   showed *Coding*, the detail and the three jobs. Colleague and visitor: the room from outside, the door shut, the board
   shows only the plan. Not yet seen with a real subagent of the Builder on the server.
+- **Never on a break**: seen live right after: the Builder had a question waiting and, like everyone after 45 s of
+  waiting, had gone to the break room. A Builder now never goes there — waiting, idle or of its own choosing — and stays
+  at its desk drawing (`break-room.ts` `takesABreak`; test `office-3d/test/builder-no-break.test.ts`). A visit Alive v2
+  carries it through (to talk to someone) still happens: that is work.
 
 ## Questions for the owner (answered 2026-12-17: autonomy **Unrestricted**, deploy key **made**, Xvfb **installed**; Put live by the Builder itself: not asked, stays **no**)
 1. The Builder's autonomy level — default **Standard**; Unrestricted if you say so.
