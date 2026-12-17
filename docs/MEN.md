@@ -59,8 +59,16 @@ restart anyone).
 - Every session with MEN on a machine shares one memory: what one employee recorded, another one is handed. Colleagues
   who work with those employees can ask them what it holds — switch it off for a machine's employees if that is not
   wanted.
-- The office's server got its own store, empty at the start — no memory came over from the owner's computer (the
-  owner's choice of 2026-12-17; MEN's hub could share one memory between machines, it is not used).
+- The office's server has its own store, not synced with the owner's computer (the owner's choice of 2026-12-17; MEN's
+  hub would carry every project of theirs, it has no filter per project). Then, by the owner's word the same day ("bring
+  over from our MEN what we have for this session, so the Builder has it all"), **the office project's records were
+  carried over once**: its decisions, rules and knowledge, the timeline, the task with its checkpoints, the people and
+  things it mentions, and three of the owner's working preferences — not other projects' rules and not the owner's
+  personal account facts (the store is shared by every employee with MEN there). How: the server's store was served as a
+  MEN hub for the length of it (on localhost; the token made by the owner — MEN lets only the user make one), those rows
+  pushed with MEN's own sync protocol (so the hub's own code mapped the project by its root commit and merged the
+  people), the task and checkpoints given the Builder's worktree; then the hub was taken down again (its triggers, log
+  and token removed, consolidation back on). A copy of the store from before is kept beside it (`men-backups/`).
 
 ## Installing it on a machine
 
