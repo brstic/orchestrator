@@ -3,7 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
-- Alive: an employee free with nothing open in its project is asked, once a day at most, to look at it and propose one concrete task it needs (`propose_tasks`; the boss releases it). `docs/ALIVE.md`.
+- Alive: an employee free with nothing open in its project is asked, once a day at most, to look at it and propose one concrete task it needs (`propose_tasks`; the boss releases it) — also with nobody in the office. `docs/ALIVE.md`.
 - Goals: a person's goal is also Claude Code's own `/goal` — typed into the employee's interactive session at its prompt (waiting for a turn to end), and `/goal clear` when the goal ends. `CLAUDE-CODE-INTEGRATION.md`, "Goals"; DECISIONS.
 - Alive: employees free at the same time are each named to the other as someone to go to (being told one's own free time no longer counts as already being in a conversation).
 - The office chat (bottom left) is drawn under every window: it went over the side panel and wide windows and cut into them (`.left-dock` z-index 45 → 38; the side panel is 40). Test `apps/desktop/test/layers.test.ts`; checked in a browser: where the chat and an open window overlap, the window is on top.

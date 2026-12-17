@@ -114,7 +114,18 @@ export class Mind {
       if (e.alive) continue;
       const since = this.idleSince(e);
       if (since === null || now - since < FREE_AFTER_MS || now - (this.freeAt.get(e.id) ?? -Infinity) < FREE_EVERY_MS) continue;
-      if (e.callingOn || this.eng.comms.pending(e.id) || this.eng.officeChat.chatting(now).includes(e.id) || this.eng.rent.isRented(e.id) || !this.watched(e)) continue;
+      if (e.callingOn || this.eng.comms.pending(e.id) || this.eng.officeChat.chatting(now).includes(e.id) || this.eng.rent.isRented(e.id)) continue;
+      if (!this.watched(e)) {
+        // Nobody in to see it: no free time is spent on a show — but work of its own making goes on (once a day, with
+        // nothing open in its project): the owner, 2026-12-17, "agents must work by themselves".
+        const plan = this.somethingToPropose(e, now);
+        if (!plan) continue;
+        this.freeAt.set(e.id, now);
+        this.startedAt.push(now);
+        this.eng.officeChat.tell(e, [`You have no work right now, and nobody is in the office (it is ${new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}).`, plan, 'If you find nothing worth doing, end with NO_REPLY.'].join('\n'), now);
+        asked.push(e.id);
+        continue;
+      }
       this.freeAt.set(e.id, now);
       this.startedAt.push(now);
       this.eng.officeChat.tell(e, this.freeTimePrompt(e, now), now);

@@ -203,3 +203,16 @@ test('free, with nothing open in their project: they are asked to look at it and
   assert.equal(office('Ava').length, before + 2);
   assert.equal(asked(), 1);
 });
+
+test('nobody in the office: no free time is spent on a show — but one with nothing open in its project still looks for work, once a day', () => {
+  eng.comms.pending = () => 0 as never;
+  here.clear();
+  eng.core.put('project', { id: 'p-shop', name: 'Shop', status: 'active', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as never);
+  eng.core.put('employee', { ...emp('Ava'), projectId: 'p-shop' });
+  const asked = eng.mind.tick(T0);
+  assert.deepEqual(asked, [id.Ava], 'Bo has no project: nothing for it while nobody is in');
+  const body = office('Ava').at(-1)!.body;
+  assert.match(body, /Nothing is open in Shop/);
+  assert.doesNotMatch(body, /break room|Someone to go to/, 'no show for nobody');
+  assert.deepEqual(eng.mind.tick(T0 + FREE_EVERY_MS + 1), [], 'once a day');
+});
