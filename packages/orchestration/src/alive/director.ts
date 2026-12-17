@@ -198,7 +198,8 @@ export class AliveDirector {
     const style = p.conciseness > 0.65 ? ' (you are a person of few words)' : p.conciseness < 0.35 ? ' (you may say a little more, as you like to)' : '';
     const body = [
       `Something you could say to a colleague in person: ${why} ${b.name} is at their desk and free now.`,
-      `Decide as you would yourself, with choose_alive_action: "go" — you walk over to them and, once you are there, say "line": your own words, one or two short sentences${style}, for example: ${i.line} — or "later" (not now; you may be reminded), or "skip" (not worth it).`,
+      `Decide as you would yourself, with choose_alive_action: "go" — you walk over to them and, once you are there, say "line": your own words, one or two short sentences${style}, for example: ${i.line} — or "later" (you are in the middle of something; you may be reminded), or "skip" (it would be wrong or pointless to say: they know already, it is not theirs).`,
+      'People here usually go: a colleague who hears it from you in person is how an office works together. Say something real in your line — what it means for them, a question, what comes next.',
       'That is all this turn is for: call the tool once, then end with NO_REPLY. Nothing you end this turn with is said to anyone.',
       'If you do not have choose_alive_action, do not look for it: end this turn with one line instead — GO: <your own words> — or LATER — or SKIP.',
     ].join('\n');

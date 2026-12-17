@@ -232,6 +232,9 @@ test('natural: the employee\'s own model decides — asked once, its own words s
   assert.match(asked[0]!.body, /choose_alive_action/);
   assert.match(asked[0]!.body, /"Checkout t1" is done — Bo works on the same project/);
   assert.match(asked[0]!.chat!, /^alive:/);
+  // (Live, 2026-12-17: asked whether "not worth it", employees answered SKIP nearly every time. Going is the usual answer.)
+  assert.match(asked[0]!.body, /People here usually go/);
+  assert.doesNotMatch(asked[0]!.body, /not worth it/);
   assert.equal(cue('Ava'), null, 'not on the way before deciding');
   // Ava's turn: it decides (in a turn, so "busy" — that does not cancel its own decision).
   session('Ava', 'thinking', true);

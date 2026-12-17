@@ -42,6 +42,8 @@ An employee whose session has had nothing to do for **4 minutes** (`FREE_AFTER_M
 - what it worked on last;
 - what it can do.
 
+**It leans toward the others** (2026-12-17, the owner: *"agents must be alive, talk to each other, plan, improve, live"*). Told only that nothing was required and to end with NO_REPLY to stay quiet, nearly every employee on the server office answered NO_REPLY every time — nobody spoke. Now the prompt says that people here talk (about the work, what comes next, what could be better, and about nothing much), names **someone to go to** when a colleague is free (`Mind.someoneToGoTo`: in the same room, of the same project first, then whoever has the freshest work; with what they last worked on and where it stands — *"go over and talk: what comes next on it, what could be better, who does what"*), and keeps NO_REPLY for when it truly has nothing to say or do. Going to a free colleague starts the real conversation below.
+
 Then it decides, as a person would. It can:
 
 - **`go`** somewhere (a new tool): `"break room"`, a colleague's name (to their desk), a person's name (to walk up to them — they must be in), or `"desk"`;

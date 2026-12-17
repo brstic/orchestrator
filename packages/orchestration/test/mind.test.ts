@@ -150,3 +150,24 @@ test('gesture: the small things people do too — a nod, a laugh, a look at the 
   assert.match((await tool('Ava', 'gesture', { name: 'checkWatch' })).text, /look at your watch/);
   assert.equal((await tool('Ava', 'gesture', { name: 'yawn' })).isError, true, 'no tired looks: they work at full (the owner, 2026-12-16)');
 });
+
+test('free time leans toward the others: it names a free colleague to go to — one of the same project first — and something real to talk about; quiet only with nothing at all', () => {
+  // (The live office, 2026-12-17: told "nothing is required of you … end with NO_REPLY to stay quiet", nearly every
+  // employee answered NO_REPLY every time — an office where nobody speaks. The owner: "agents must be alive, talk to
+  // each other, plan, improve".)
+  const p = { id: 'p-co', name: 'Checkout' };
+  eng.core.put('project', { id: p.id, name: p.name, status: 'active', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as never);
+  eng.core.put('employee', { ...emp('Ava'), projectId: p.id });
+  eng.core.put('employee', { ...emp('Bo'), projectId: p.id });
+  eng.core.put('task', { id: 't-cp', projectId: p.id, title: 'Card payments', status: 'DONE', assigneeId: id.Bo, updatedAt: new Date(T0 - 60_000).toISOString(), createdAt: new Date(T0 - 60_000).toISOString() } as never);
+  const prompt = eng.mind.freeTimePrompt(emp('Ava'), T0);
+  assert.doesNotMatch(prompt, /Nothing is required of you/);
+  assert.match(prompt, /Someone to go to: Bo/);
+  assert.match(prompt, /also works on Checkout/);
+  assert.match(prompt, /"Card payments"/, 'something real: what Bo worked on last');
+  assert.match(prompt, /what comes next|could be better/, 'to plan and to improve, not only to chat');
+  assert.match(prompt, /NO_REPLY only if/);
+  // Nobody free: no colleague is named; going somewhere is still said.
+  session('Bo', 'working');
+  assert.doesNotMatch(eng.mind.freeTimePrompt(emp('Ava'), T0), /Someone to go to/);
+});

@@ -102,7 +102,7 @@ conversation is `alive:<visit>`: the reason, that the colleague is free now, the
 on its style — and it answers with the one tool **`choose_alive_action {action: go | later | skip, line}`** (offered
 only while v2 is on): *go* — it walks over once its turn has ended and says **its own words** there (quotes taken off,
 at most 240 characters; else the office's sentence); *later* — put off like an interruption; *skip* — let go for good
-(not proposed again; a promise let go is cancelled). No answer in two minutes: put off, and when taken up again it goes
+(not proposed again; a promise let go is cancelled). The question says that **people here usually go** and to say something real (what it means for them, a question, what comes next); *skip* is for what would be wrong or pointless to say (they know already, it is not theirs), *later* for being in the middle of something — until 2026-12-17 it offered *skip* as "not worth it", and on the server office nearly every answer was SKIP. No answer in two minutes: put off, and when taken up again it goes
 with the office's sentence without asking again. What that turn ends with is **never said out loud**
 (`office-chat.ts` leaves `alive:` turns alone), and the office's own question is not counted as somebody the employee
 waits on. Past the budget, a visit goes in the office's words without asking.

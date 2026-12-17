@@ -143,18 +143,43 @@ export class Mind {
       .filter((x) => !x.archived && x.id !== e.id && x.doing?.kind === 'break' && now - Date.parse(x.doing.since) < DOING_MS && this.memberOf(x) === member)
       .map((x) => (x.doing?.act ? `${x.name} (${x.doing.act})` : x.name));
     const mine = (this.choices.get(e.id) ?? []).map((c) => `${c.what} (${Math.max(1, Math.round((now - c.at) / 60_000))} min ago)`);
+    const go = this.someoneToGoTo(e, member, now);
     return [
-      `You have no work right now: this is your free time in the office (it is ${hour}). You are a person who works here, not a program waiting for input — decide for yourself what you do with the next few minutes, as a real colleague would. Nothing is required of you.`,
+      `You have no work right now: this is your free time in the office (it is ${hour}). You are a person who works here, not a program waiting for input — decide for yourself what you do with the next few minutes, as a real colleague would. People here talk to each other: about the work, what comes next, what could be better — and about nothing much, too.`,
       `In the office now: ${people.length ? people.map((p) => `${p.name}${p.owner ? ' (owner)' : ''}`).join(', ') : 'nobody you know'}.`,
       `Your colleagues: ${mates.length ? mates.join('; ') : 'none'}.`,
       last ? `What you worked on last: "${last.title.slice(0, 100)}".` : '',
       inBreak.length ? `In the break room now: ${inBreak.join(', ')}.` : 'The break room is empty.',
+      go ? `Someone to go to: ${go}` : '',
       mine.length ? `What you did with your last free time: ${mine.join('; ')}. People vary what they do — unless you really want the same again.` : '',
       'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room" or something to do there ("coffee", "darts" — a game with whoever joins you, "tv", "water", "plant" — water the office plant, "fridge", "phone", "read" — a magazine on the sofa), a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture` (a wave, a nod, a laugh, a stretch…); write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
-      'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near. End with NO_REPLY to stay quiet.',
+      'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near: something real, in your own words (an idea for your project, a question about theirs, what you learned, a plan for what comes next — or a joke). End with NO_REPLY only if you truly have nothing to say or do.',
     ]
       .filter(Boolean)
       .join('\n');
+  }
+
+  /**
+   * A colleague to suggest going to in free time, and why (the owner, 2026-12-17: "agents must be alive, talk to each
+   * other, plan, improve" — told only that nothing was required, they nearly always stayed quiet): somebody free, in
+   * the same room (a member's computer, or the office's own), of the same project first, then whoever was last at
+   * work; with what they did last, so there is something real to talk about. Null: nobody free.
+   */
+  private someoneToGoTo(e: Employee, member: string | null, now: number): string | null {
+    const free = this.eng.core.employees.filter((x) => !x.archived && x.id !== e.id && this.memberOf(x) === member && !this.eng.rent.isRented(x.id) && !x.alive && this.isFree(x) && !this.eng.officeChat.chatting(now).includes(x.id));
+    if (!free.length) return null;
+    const lastOf = (x: Employee) => this.eng.core.tasks.filter((t) => t.assigneeId === x.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    const same = (x: Employee) => !!e.projectId && x.projectId === e.projectId;
+    // Same project first; then whoever has the freshest work to talk about; by name to keep it the same in a tie.
+    const pick = [...free].sort((a, b) => Number(same(b)) - Number(same(a)) || (lastOf(b)?.updatedAt ?? '').localeCompare(lastOf(a)?.updatedAt ?? '') || a.name.localeCompare(b.name))[0]!;
+    const project = pick.projectId ? this.eng.core.projects.get(pick.projectId)?.name : undefined;
+    const task = lastOf(pick);
+    const about = [
+      same(pick) && project ? `${pick.name} also works on ${project} and is free` : `${pick.name} is free`,
+      task ? `; the last thing they worked on was "${task.title.slice(0, 80)}" (${task.status === 'DONE' ? 'done' : task.status.toLowerCase().replace(/_/g, ' ')})` : '',
+      same(pick) ? ' — go over (`go` with their name) and talk: what comes next on it, what could be better, who does what.' : ' — go over (`go` with their name) and ask how it went, or tell them something you learned.',
+    ];
+    return about.join('');
   }
 
   /** A person walked up to an employee away from its desk: it is told so, and reacts as it likes. False: not now. */
