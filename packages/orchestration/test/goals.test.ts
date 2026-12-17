@@ -75,9 +75,10 @@ function office() {
 }
 const BOSS = { kind: 'owner' as const, id: 'owner', name: 'the boss' };
 
-test('given a goal, they are told it, and each time their turn ends without it holding they are sent on toward it', () => {
+test('given a goal, they are told it, and each time their turn ends without it holding they are sent on toward it', async () => {
   const o = office();
   o.eng.goals.set(o.alex.id, { condition: 'Every test in packages/api passes and the branch is pushed.' }, BOSS);
+  await o.eng.goals.pump(); // (Claude Code's /goal typed at the prompt first.)
   // Told in their session.
   const told = o.eng.core.messages.find((m) => m.toEmployeeId === o.alex.id && /the boss has given you a goal:\n\nEvery test in packages\/api passes/.test(m.body));
   assert.ok(told, 'the goal is a message to them');
@@ -119,9 +120,10 @@ test('they say it holds: without a check their word ends it; with one, only a pa
   assert.equal(o.goal()!.status, 'met');
 });
 
-test('it stops by itself: three turns that did nothing, or the ceiling of turns — and the owner is told', () => {
+test('it stops by itself: three turns that did nothing, or the ceiling of turns — and the owner is told', async () => {
   const o = office();
   o.eng.goals.set(o.alex.id, { condition: 'The migration is done.' }, BOSS);
+  await o.eng.goals.pump();
   o.told();
   assert.equal(o.turn(1)?.decision, 'block');
   // Turns in which nothing was done (only words, or only the office's bookkeeping).
@@ -139,6 +141,8 @@ test('it stops by itself: three turns that did nothing, or the ceiling of turns 
 
   // The ceiling.
   o.eng.goals.set(o.alex.id, { condition: 'Something that never comes.' }, BOSS);
+  o.eng.core.put('session', { ...o.eng.core.sessions.require('sess-alex'), inTurn: false }); // (at its prompt)
+  await o.eng.goals.pump();
   o.told();
   o.eng.core.put('employee', { ...o.eng.core.employees.require(o.alex.id), goal: { ...o.goal()!, turns: GOAL_MAX_TURNS } });
   assert.equal(o.turn(5), null);
@@ -244,4 +248,24 @@ test("an employee's own goal and an SDK-managed worker's are the office's only: 
   eng.goals.set(alex.id, { condition: 'the docs are written' }, { kind: 'owner', id: 'owner', name: 'Boss' });
   await eng.goals.pump();
   assert.deepEqual(pasted.filter((t) => t.startsWith('/goal')), []);
+});
+
+test("a goal given in the middle of a turn: the office does not keep the session busy past it, so Claude Code's /goal gets typed at the prompt", async () => {
+  // (Sent on at every turn's end by the office's own goal, a session given a goal mid-turn would never come back to its
+  // prompt — and /goal would never be typed.)
+  const { eng, alex, goal, turn, told } = office();
+  pasted.length = 0;
+  eng.core.put('session', { ...eng.core.sessions.require('sess-alex'), inTurn: true });
+  eng.goals.set(alex.id, { condition: 'the report is written' }, { kind: 'owner', id: 'owner', name: 'Boss' });
+  await eng.goals.pump();
+  assert.equal(goal()?.inSession, 'to_type');
+  told();
+  // The next turn ends: not sent on by the office while /goal waits to be typed — the turn ends, the prompt comes back.
+  const a = turn(1);
+  assert.notEqual(a?.decision, 'block', 'the office lets the turn end');
+  eng.core.put('session', { ...eng.core.sessions.require('sess-alex'), inTurn: false });
+  await eng.goals.pump();
+  assert.deepEqual(pasted.filter((t) => t.startsWith('/goal')), ['/goal the report is written']);
+  // Typed: from now on the office sends them on as before (beside Claude Code's own).
+  assert.equal(turn(1)?.decision, 'block');
 });

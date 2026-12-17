@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- Goals: a goal given mid-turn is typed as Claude Code's `/goal` at the next prompt (the office no longer keeps the session busy past it); a goal set while an earlier `/goal clear` was being typed is no longer missed.
 - Alive: an employee free with nothing open in its project is asked, once a day at most, to look at it and propose one concrete task it needs (`propose_tasks`; the boss releases it) — also with nobody in the office. `docs/ALIVE.md`.
 - Goals: a person's goal is also Claude Code's own `/goal` — typed into the employee's interactive session at its prompt (waiting for a turn to end), and `/goal clear` when the goal ends. `CLAUDE-CODE-INTEGRATION.md`, "Goals"; DECISIONS.
 - Alive: employees free at the same time are each named to the other as someone to go to (being told one's own free time no longer counts as already being in a conversation).

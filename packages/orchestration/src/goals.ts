@@ -51,7 +51,8 @@ export class Goals {
     t.unref?.();
   }
 
-  private pumping = false;
+  private pumping: Promise<void> | null = null;
+  private again: Promise<void> | null = null;
 
   /**
    * Claude Code's own `/goal` (the owner, 2026-12-17: "when I set a goal it must really do /goal in Claude Code, not
@@ -59,10 +60,22 @@ export class Goals {
    * at its prompt, never over a turn in progress — and `/goal clear` when the office's goal ends. The office's goal
    * goes on beside it (seen in the office, `goal_met`, the check, the limits).
    */
-  async pump(): Promise<void> {
-    if (this.pumping) return;
-    this.pumping = true;
-    try {
+  pump(): Promise<void> {
+    // One at a time. Asked meanwhile, one more runs after the one in flight (it may have read the goals before this
+    // change), and the caller waits for that one.
+    if (!this.pumping) {
+      this.pumping = this.pumpOnce().finally(() => (this.pumping = null));
+      return this.pumping;
+    }
+    this.again ??= this.pumping.then(() => {
+      this.again = null;
+      return this.pump();
+    });
+    return this.again;
+  }
+
+  private async pumpOnce(): Promise<void> {
+    {
       for (const e of this.core.employees.filter((x) => x.goal?.inSession === 'to_type' || x.goal?.inSession === 'to_clear')) {
         const g = e.goal!;
         const s = this.core.runningSessionOf(e.id);
@@ -77,6 +90,9 @@ export class Goals {
         }
         if (!s || s.mode !== 'interactive_cli' || s.status !== 'running' || s.inTurn || !this.core.agents.isOnline(s.hostId)) continue;
         const text = g.inSession === 'to_type' ? `/goal ${g.condition.replace(/\s+/g, ' ').trim()}` : '/goal clear';
+        // Marked before it is typed: the turn the /goal starts may end before the paste answers, and that turn's Stop
+        // must see it typed (sent on as usual), not still waiting for the prompt (let end, and then nothing goes on).
+        if (g.inSession === 'to_type') this.mark(e.id, { inSession: 'typed', inSessionId: s.id });
         try {
           await this.core.agents.rpc(s.hostId, { method: 'session.paste', params: { sessionId: s.id, text, submit: true } }, 15000);
           // (Read again: the goal may have ended while it was being typed — then it is to be cleared next.)
@@ -85,11 +101,11 @@ export class Goals {
           if (g.inSession === 'to_clear') this.mark(e.id, { inSession: 'cleared' });
           else this.mark(e.id, { inSession: now.status === 'active' ? 'typed' : 'to_clear', inSessionId: s.id });
         } catch {
-          /* tried again on the next pump */
+          // Tried again on the next pump (if the goal is still the same and active).
+          const now = this.core.employees.get(e.id)?.goal;
+          if (g.inSession === 'to_type' && now?.setAt === g.setAt && now.inSession === 'typed' && now.status === 'active') this.mark(e.id, { inSession: 'to_type', inSessionId: null });
         }
       }
-    } finally {
-      this.pumping = false;
     }
   }
 
@@ -195,6 +211,9 @@ export class Goals {
     if (!g) return null;
     // They reported that they cannot go on: the owner has it; sending them on would only repeat it.
     if (session.activity === 'blocked') return null;
+    // Claude Code's own /goal waits for the prompt to be typed (`pump`): the turn is let end, so the prompt comes back —
+    // sent on from here, the session would never be at its prompt, and /goal never typed. From then on both send it on.
+    if (g.inSession === 'to_type' && session.mode === 'interactive_cli') return null;
     const client = g.setBy.kind === 'client' ? g.setBy.id : null;
     if (client) {
       // The client is no longer theirs (the rental ended, the client was let go): the goal ends with it.
