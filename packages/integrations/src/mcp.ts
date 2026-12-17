@@ -595,6 +595,12 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
       required: ['meeting_id', 'decision_doc'],
     },
   },
+  {
+    name: 'office_help',
+    description:
+      "How the office itself works, from its own manual: where an owner or a colleague clicks and what a window, a setting or a switch does — Rent and its clients, Telegram bots, Access and members, tasks and reviews, goals, the vault, the 3D office. Use it before asking a colleague or the boss how something in the office is done, and when a person asks you how to do something in the office: answer them from it, with the exact names of the buttons.",
+    inputSchema: { type: 'object', properties: { question: str('What you want to know, in a few words (in English: the manual is English), e.g. "rent an employee to a client"') }, required: ['question'] },
+  },
 ];
 
 export type OrchestratorToolName = (typeof ORCHESTRATOR_TOOLS)[number]['name'];

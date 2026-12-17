@@ -7,6 +7,7 @@ import { LEAD_ROLE } from '@orchestrator/contracts';
 import { answerLine } from './prompts.ts';
 import { GOAL_IDLE_TURNS } from './goals.ts';
 import { RELEVANT } from './memory.ts';
+import { officeHelp } from './office-help.ts';
 
 /** Who is calling: resolved from the session's bearer token, never from tool arguments. */
 export interface McpContext {
@@ -805,6 +806,14 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
 
     // ── The long memory ──
 
+    office_help: async (a) => {
+      const question = String(a.question ?? '').trim();
+      if (question.length < 3) return err('Say what you want to know, in a few words.');
+      const found = officeHelp(question, 3);
+      if (!found.length) return "The office's manual has nothing on that. Try other words (it is in English), or ask a colleague.";
+      return [`From the office's manual (docs/), best match first. It describes the office as it is now.`, ...found.map((s) => `## ${s.heading} (${s.file})\n${truncate(s.text, 3000)}`)].join('\n\n');
+    },
+
     recall: async (a) => {
       if (!eng.memory.available()) return err('This office has no long memory (MemPalace is not installed on its machine, or the owner switched it off).');
       const query = String(a.query ?? '').trim();
@@ -847,7 +856,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const leadTools = new Set(LEAD_TOOLS.map((t) => t.name));
   // What a lead is shown besides its own tools: how it asks its boss and hears back, and how colleagues reach it. Nothing
   // about tasks of its own — it has none — so that its every turn carries as little as possible.
-  const LEAD_ALSO = new Set(['ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'go', 'gesture', 'promise_to_tell', 'choose_alive_action', 'check_messages', 'respond_to_request', 'get_task_files']);
+  const LEAD_ALSO = new Set(['office_help', 'ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'go', 'gesture', 'promise_to_tell', 'choose_alive_action', 'check_messages', 'respond_to_request', 'get_task_files']);
   const boardTools = new Set(BOARD_TOOLS.map((t) => t.name));
   const memoryTools = new Set(MEMORY_TOOLS.map((t) => t.name));
   return {
