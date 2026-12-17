@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- UI suite: on Linux the driver draws WebGL in software (SwiftShader) — under Xvfb the 3D was blank; `ORCH_UI_LIMIT_MIN` gives the driver more than seven minutes. On the server: 147/180, the 3D steps too slow at ~1 fps.
 - Builders: the Builders' room is now the office's own, like the CEO's — always there, beside the CEO's office with its door in that office's wall, never taken by a member's room or the wing — and drawn as a building site (concrete with a hazard band, scaffolding, steel beams and hard hats, cones, a barrier, a work light, a blueprint of the office, drawings on the desks). A Builder never sleeps: the office's sleep leaves their session be, and at the desk with nothing else to show they draw (a new pose with a pencil). The owner's word; tests first.
 - Moves from a Mac: no more `._` AppleDouble files beside every file with extended attributes (`COPYFILE_DISABLE=1`). Test first (it reads the archive itself: the Mac's tar hides them).
 - Builders: the conversation that built the office was carried to the server as the Builder — the plan is done.

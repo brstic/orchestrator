@@ -24,6 +24,12 @@ let currentStep = 'loading';
 
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('enable-webgl');
+// A Linux server with no GPU (Xvfb — the Builder's checks on the office's server, docs/plans/BUILDERS.md): WebGL is
+// drawn in software by SwiftShader, as Chromium no longer falls back to it by itself (the GPU process died, the 3D was blank).
+if (process.platform === 'linux' && !process.env.WAYLAND_DISPLAY) {
+  app.commandLine.appendSwitch('use-angle', 'swiftshader');
+  app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+}
 
 const js = (code) => win.webContents.executeJavaScript(code, true);
 
