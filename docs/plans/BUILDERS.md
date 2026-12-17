@@ -80,7 +80,8 @@ This page is the plan. Each phase ends with something the owner can use, and is 
 
 ### Phase 6 — Git and the checks on the server
 - Push rights for the server's clone: a deploy key with write access, made by the owner and kept in the vault. The
-  release gate stands: pushing `main` waits for the owner unless the owner switched it off for the Builder.
+  release gate stood at first (pushing `main` waited for the owner); since 2026-12-17 the office's own Builder is held by
+  nothing of the office's, the release gate included (see *Rules that do not change*).
 - The checks: `pnpm check:changed` and the unit tests run on the server as they do here; the UI suite needs a virtual
   display (Xvfb) and Electron's libraries — installed once; the dev office uses its own ports so it never meets the
   live office.
