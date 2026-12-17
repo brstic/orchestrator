@@ -1816,3 +1816,8 @@ Builder's (`builder:<name>`), with `status_only` to read what is live and how th
 Builder the office holds nothing of (`unheldBuilder`) and only where the server can do it. The way back stays as it was:
 a version that does not answer is replaced by the one before. Rejected: letting it read the owner's token and call the
 owner's route (it would be recorded as the owner's act).
+
+## An owner's status is theirs; a computer enrolled again takes back its employees (2026-12-17)
+- Live: one owner made another a visitor and back five seconds later. Making someone a visitor disconnects their computers for good (a visitor has none), so the other's computer was revoked; their app enrolled it again as a new machine, and their twenty employees stayed on the revoked one, with no room, at the entrance.
+- The owner's word: "nobody may take an owner's status away from them except themselves — or you here". So lowering an owner's role, or revoking an owner, is allowed only to that owner and to the office's own computer (`ownerStatusIsTheirs` in `server.ts`; the office's own computer is where the owners and the Builder sit). Another owner is refused (403). Raising someone to owner stays any owner's.
+- And independently of who does it: a member's own computer that comes back (the same member, the same hostname) takes over the employees and running sessions left on its revoked self (`HostRegistry.takeOver`), at enrolment and at every connect. Not other machines of the member, not a shared machine, not someone else's. The sessions moved keep running, but the office tools they were given were cut at the revoke: restarting them gives them back.

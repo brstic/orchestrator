@@ -17,7 +17,7 @@ An invitation is a **short link**: the address the owner set for the office and 
 - `POST /join` and `GET /join/:code` exist only at the door (404 on the office's own port) and need no credential. Ten wrong codes from one address in ten minutes and that address waits.
 - An office with **no address set** cannot make a link (there is nothing to put in it): `POST /api/guests` then answers with the whole connection as one long text (`orch-invite-v1.…`) that the app also accepts. The Access window asks for the address first instead.
 
-Revoking, re-inviting and changing a role take effect at once. Revoked: open windows are closed (`4003`) and show the door. A role changed: open windows are closed with "come back" (`4009`), reconnect straight away and are the new role — the windows that role may not open close (fixed 2026-12-16: before, a role change looked like being thrown out).
+**An owner's status is theirs** (the owner's word, 2026-12-17): a member who is an owner can be made a colleague or a visitor, or have their access revoked, only by themselves or by someone at the office's own computer — another owner gets a 403, and in Access the role and *Revoke…* are shown disabled with why. (Making someone a visitor disconnects their computers for good; done by mistake to an owner it took their room's employees away — see `STATUS.md`.) Revoking, re-inviting and changing a role take effect at once. Revoked: open windows are closed (`4003`) and show the door. A role changed: open windows are closed with "come back" (`4009`), reconnect straight away and are the new role — the windows that role may not open close (fixed 2026-12-16: before, a role change looked like being thrown out).
 
 ## Shared and personal
 

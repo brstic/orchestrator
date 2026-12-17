@@ -115,6 +115,9 @@ function OwnerAccess({ here }: { here: Set<string> }) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const memorials = useOffice((s) => s.memorials);
+  const me = useOffice((s) => s.me);
+  /** An owner's status is theirs: only they, or someone at the office's own computer, may lower it or take it away. */
+  const ownerOnlyThem = (g: { id: string; name: string; role: string }) => (g.role === 'owner' && me?.id !== 'owner' && me?.id !== g.id ? `${g.name} is an owner: only ${g.name}, or someone at the office's own computer, can change that` : undefined);
   const load = () =>
     api<Sharing>('GET', '/sharing').then((s) => {
       setSharing(s);
@@ -256,7 +259,7 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                   </div>
                   <div className="k-sub">{here.has(g.id) ? <span className="good">here now</span> : statusOf(g)}</div>
                 </div>
-                <Select value={g.role} disabled={busy} aria-label={`Role of ${g.name}`} style={{ width: 'auto' }} onChange={(ev) => void run(() => api('PATCH', `/guests/${g.id}`, { role: ev.target.value }), `${g.name} is now a ${ev.target.value}`)}>
+                <Select value={g.role} disabled={busy || !!ownerOnlyThem(g)} title={ownerOnlyThem(g)} aria-label={`Role of ${g.name}`} style={{ width: 'auto' }} onChange={(ev) => void run(() => api('PATCH', `/guests/${g.id}`, { role: ev.target.value }), `${g.name} is now a ${ev.target.value}`)}>
                   {ROLES.map((r) => (
                     <option key={r} value={r}>
                       {r[0]!.toUpperCase() + r.slice(1)}
@@ -280,7 +283,7 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                     { label: g.hasPassword ? 'Password ✓' : 'Password…', icon: 'key', disabled: busy, title: g.hasPassword ? `${g.name} can sign in with their name and a password. Set a new one, or remove it.` : `Let ${g.name} sign in at the office's address with their name and a password.`, onClick: () => setPasswordFor(passwordFor === g.id ? null : g.id) },
                     { label: 'Remember…', icon: 'flag', hidden: memorials.some((m) => m.memberId === g.id), disabled: busy, title: `${g.name} has left: keep their room in the office, with their picture, candles and flowers at the door`, onClick: () => void run(() => api('POST', '/memorials', { memberId: g.id, words: 'Forever in our hearts' }), `${g.name} is remembered in the office`) },
                     { label: 'Sign out everywhere…', icon: 'out', disabled: busy, title: `For a lost computer, or a link that went to the wrong place: ${g.name} stays a member and comes back with a new link`, onClick: () => void ask({ title: `Sign ${g.name} out everywhere?`, body: `Every computer and browser ${g.name} is in with is signed out at once${g.hasPassword ? ', and their password is removed' : ''}. They stay a member: Link for another computer brings them back.`, ok: 'Sign out everywhere', danger: true }).then((yes) => { if (yes) void run(() => api('POST', `/guests/${g.id}/sign-out`, {}), `${g.name} is signed out everywhere`); }) },
-                    { label: 'Revoke…', icon: 'out', danger: true, disabled: busy, onClick: () => void ask({ title: `Take away ${g.name}'s access?`, body: 'They are disconnected at once and their invitation stops working.', ok: 'Take away access', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/guests/${g.id}`), `${g.name} can no longer come in`); }) },
+                    { label: 'Revoke…', icon: 'out', danger: true, disabled: busy || !!ownerOnlyThem(g), title: ownerOnlyThem(g), onClick: () => void ask({ title: `Take away ${g.name}'s access?`, body: 'They are disconnected at once and their invitation stops working.', ok: 'Take away access', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/guests/${g.id}`), `${g.name} can no longer come in`); }) },
                   ]}
                 />
                 {passwordFor === g.id && (

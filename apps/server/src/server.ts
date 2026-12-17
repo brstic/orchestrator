@@ -784,7 +784,20 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       clients.dropGuest(guest.id);
       return { ok: true };
     });
+    /**
+     * An owner's status is theirs (the owner, 2026-12-17, after another owner made them a visitor and back by mistake —
+     * which revoked their computer): only that owner, or someone at the office's own computer, may lower it or take
+     * their access away. Another owner may not.
+     */
+    const ownerStatusIsTheirs = (req: FastifyRequest, id: string, lowering: boolean) => {
+      const g = guests.get(id);
+      if (!g || g.revokedAt || g.role !== 'owner' || !lowering) return;
+      const who = whoOf(req);
+      if (who.id === 'owner' || who.id === g.id) return;
+      throw new EngineError(`${g.name} is an owner: only ${g.name} themselves, or the office's own computer, can change that or take their access away.`, 403);
+    };
     api.patch('/guests/:id', async (req) => {
+      ownerStatusIsTheirs(req, param(req, 'id'), body(req).role !== undefined && body(req).role !== 'owner');
       const guest = guests.update(param(req, 'id'), { role: body(req).role });
       clients.rejoinGuest(guest.id); // they come back in with the new role
       if (guest.role === 'visitor') dropHostsOf(guest.id);
@@ -813,6 +826,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     api.post('/logout', async (req) => ({ ok: logins.signOut(tokenOf(req)) }));
     api.delete('/guests/:id', async (req) => {
+      ownerStatusIsTheirs(req, param(req, 'id'), true);
       const guest = guests.revoke(param(req, 'id'));
       logins.clear(guest.id, actorOf(req));
       invites.drop(guest.id);

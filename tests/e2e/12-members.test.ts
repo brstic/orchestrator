@@ -253,6 +253,25 @@ test('an owner who was invited does everything, from outside', async () => {
   assert.match(msg.from.name, /Vera \(an owner of this office\)/);
 });
 
+test("an owner's status is taken away only by that owner or from the office's own machine, never by another owner", async () => {
+  // (The live office, 2026-12-17: one owner made another a visitor and back by mistake; that revoked the other's computer.)
+  const vera = invites.Vera!.t;
+  const made = await door(vera, 'POST', '/api/guests', { name: 'Lea', role: 'owner' });
+  assert.equal(made.status, 200);
+  const lea = made.body.guest.id as string;
+  const refused = await door(vera, 'PATCH', `/api/guests/${lea}`, { role: 'visitor' });
+  assert.equal(refused.status, 403, JSON.stringify(refused.body));
+  assert.match(String(refused.body.error), /only Lea .* or the office's own computer/);
+  assert.equal((await door(vera, 'PATCH', `/api/guests/${lea}`, { role: 'colleague' })).status, 403);
+  assert.equal((await door(vera, 'DELETE', `/api/guests/${lea}`)).status, 403);
+  // Lea herself may step down; the office's own computer may change it and take it away.
+  const leaToken = decode(made.body.invite).t as string;
+  assert.equal((await door(leaToken, 'PATCH', `/api/guests/${lea}`, { role: 'colleague' })).status, 200);
+  await h.api('PATCH', `/guests/${lea}`, { role: 'owner' });
+  await h.api('PATCH', `/guests/${lea}`, { role: 'visitor' });
+  await h.api('DELETE', `/guests/${lea}`);
+});
+
 test('a member’s own computer joins through the door; what is on it is theirs', async () => {
   const jovan = invites.Jovan!.t;
   const enrollment = await door(jovan, 'POST', '/api/me/host', {});
