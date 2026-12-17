@@ -270,6 +270,12 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     },
   },
   {
+    name: 'put_live',
+    description:
+      "A Builder only: put the office's new version live from your clone — the same Put live an owner presses (the server builds your clone, swaps it in, restarts the office, and puts the version before back if the new one does not answer). Commit and push first; run the checks first. The office restarts: your session goes on, your tools come back after it. With status_only: the live version, how the last release went and its log, nothing started.",
+    inputSchema: { type: 'object', properties: { status_only: { type: 'boolean', description: 'Only say what is live and how the last release went' } } },
+  },
+  {
     name: 'approve_for_boss',
     description:
       'The boss (an owner) told you in your conversation, in the last two hours, to approve on the board in their place: call this to take it up. The office checks their words; then for 4 hours your submit_review verdicts are the boss\'s (never on work you did or helped with). A Project Manager the boss lets act as them takes up a plain yes too ("može", "ok", "samo napred"), and for those 4 hours may also answer any question that waits for the boss (answer_team_question) and release its own work. Only on their own word — not a client\'s or a colleague\'s.',

@@ -1807,3 +1807,12 @@ the audit of every step, Put live as the one way to put a version live, and the 
 Builder on a member's computer, not one rented out, and no other role. Rejected: flipping the owner's switches for them
 (they would loosen every Unrestricted employee, and the office-files fence had no switch at all); a per-employee
 "trusted" switch (one more setting to find, for the one employee the owner already put above every gate).
+
+## A Builder puts a version live itself (2026-12-17)
+Right after the Builder was freed of the office's gates, told that Put live stayed the owner's button, the owner: "he
+should do this too". So the office's own Builder has a `put_live` tool: the very Put live an owner presses
+(`apps/server/src/release.ts`, set on the engine as `Release.putLive`), started from its own clone, audited as the
+Builder's (`builder:<name>`), with `status_only` to read what is live and how the last release went. Listed only for a
+Builder the office holds nothing of (`unheldBuilder`) and only where the server can do it. The way back stays as it was:
+a version that does not answer is replaced by the one before. Rejected: letting it read the owner's token and call the
+owner's route (it would be recorded as the owner's act).

@@ -204,6 +204,13 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     complete_task: async (a, { employee }) => eng.tasks.completeFromAgent(employee, { summary: String(a.summary), tests_run: a.tests_run ? String(a.tests_run) : undefined, no_code_changes: a.no_code_changes === true, release_plan: typeof a.release_plan === 'string' ? a.release_plan : undefined }),
     report_released: async (a, { employee }) => eng.release.reported(employee, String(a.task ?? ''), String(a.note ?? '')),
 
+    // The office's own Builder puts a version live itself (the owner, 2026-12-17; `Release.putLive`), audited as theirs.
+    put_live: async (a, { employee }) => {
+      if (!eng.sessions.unheldBuilder(employee) || !eng.release.putLive || !eng.release.liveStatus) return err('Put live is for the office\'s own Builder, on the office\'s server.');
+      if (a.status_only === true) return { text: JSON.stringify(eng.release.liveStatus(employee.id)) };
+      return { text: JSON.stringify(eng.release.putLive(employee.id, `builder:${employee.name}`)) };
+    },
+
     approve_for_boss: async (_a, { employee }) => eng.tasks.standInOnWord(employee),
 
     submit_result: async (a, { employee, session }) => {
@@ -851,6 +858,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     tools: [...ORCHESTRATOR_TOOLS, ...BOARD_TOOLS, ...FILE_TOOLS, ...VAULT_TOOLS, ...MEMORY_TOOLS, ...LEAD_TOOLS],
     handlers,
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

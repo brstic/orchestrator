@@ -48,3 +48,30 @@ test('not on a member\'s computer, and not while rented out', () => {
   eng.rent.create({ name: 'Ana', employeeIds: [rented.id] }, 'owner', () => false);
   assert.equal(spec(rented).officeOpen ?? false, false, 'rented');
 });
+
+test('a Builder puts a version live itself (`put_live`); nobody else has the tool', async () => {
+  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { eng, make } = office();
+  const started: Array<[string, string]> = [];
+  eng.release.putLive = (id, actor) => {
+    started.push([id, actor]);
+    return { phase: 'building' };
+  };
+  eng.release.liveStatus = () => ({ live: { version: '2026.1217.1' } });
+  const builder = make('Rafe', 'builder');
+  const colleague = make('Kira', 'backend');
+  const listed = (who: typeof builder) => eng.mcp.tools.filter((t) => eng.mcp.listed?.(t, { employee: who, session: null as never }) ?? true).map((t) => t.name);
+  assert.ok(listed(builder).includes('put_live'));
+  assert.ok(!listed(colleague).includes('put_live'));
+  assert.ok(!listed(make('Own', 'builder', member.id)).includes('put_live'), "a Builder on a member's computer");
+  const call = (who: typeof builder, args: Record<string, unknown>) =>
+    handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'put_live', arguments: args } }, eng.mcp, { employee: who, session: { id: `s-${who.id}`, employeeId: who.id, hostId: who.hostId } as never }) as Promise<any>;
+  const status = await call(builder, { status_only: true });
+  assert.match(JSON.stringify(status), /2026\.1217\.1/);
+  assert.equal(started.length, 0);
+  await call(builder, {});
+  assert.deepEqual(started, [[builder.id, `builder:${builder.name}`]]);
+  const refused = await call(colleague, {});
+  assert.match(JSON.stringify(refused), /isError|not/);
+  assert.equal(started.length, 1);
+});

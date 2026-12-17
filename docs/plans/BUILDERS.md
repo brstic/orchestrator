@@ -184,7 +184,7 @@ props are replaced by this):
   its clone put on main; its memory told what was done here after the carry-over. From here on the office is developed
   in the Builder on the server.
 
-## Questions for the owner (answered 2026-12-17: autonomy **Unrestricted**, deploy key **made**, Xvfb **installed**; Put live by the Builder itself: not asked, stays **no**)
+## Questions for the owner (answered 2026-12-17: autonomy **Unrestricted**, deploy key **made**, Xvfb **installed**; Put live by the Builder itself: at first **no**; since 2026-12-17 **yes**, the owner's word — the Builder's `put_live` tool)
 1. The Builder's autonomy level — default **Standard**; Unrestricted if you say so.
 2. May the Builder put a version live by itself — default **no** (you press Put live).
 3. A deploy key for GitHub — needed for pushing from the server; you make it (the office cannot).

@@ -29,6 +29,14 @@ export interface ReleasePass {
 export class Release {
   private readonly core: Core;
   private readonly eng: Engine;
+  /**
+   * Put live, as the server does it (`apps/server/src/release.ts`; set by the server): for the `put_live` tool of the
+   * office's own Builder (the owner, 2026-12-17: the Builder puts live itself too). Null where nothing set it.
+   */
+  putLive: ((employeeId: string, actor: string) => unknown) | null = null;
+  /** What is live and how the last release went (the same server's `GET /builders/release`). */
+  liveStatus: ((employeeId: string) => unknown) | null = null;
+
   constructor(eng: Engine) {
     this.eng = eng;
     this.core = eng.core;

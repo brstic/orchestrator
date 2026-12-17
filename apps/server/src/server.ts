@@ -975,6 +975,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const builder = String((req.query as Record<string, unknown>).employeeId ?? '');
       return { live: liveVersion(), ...releaseStatus(opts.dataDir), cannot: builder ? cannotRelease(engine, builder, opts.dataDir) : null };
     });
+    // The office's own Builder puts live itself too, through its `put_live` tool (the owner, 2026-12-17).
+    engine.release.putLive = (employeeId, actor) => startRelease(engine, employeeId, { dataDir: opts.dataDir, port: opts.port, actor });
+    engine.release.liveStatus = (employeeId) => ({ live: liveVersion(), ...releaseStatus(opts.dataDir), cannot: cannotRelease(engine, employeeId, opts.dataDir) });
     api.post('/builders/release', async (req) => startRelease(engine, String((req.body as Record<string, unknown> | null)?.employeeId ?? ''), { dataDir: opts.dataDir, port: opts.port, actor: actorOf(req) }));
     api.get('/employees/:id/conversations', async (req) => engine.sessions.conversations(param(req, 'id')));
     api.post('/employees/:id/conversations/:cid/adopt', async (req) => engine.sessions.adoptConversation(param(req, 'id'), param(req, 'cid'), actorOf(req)));
