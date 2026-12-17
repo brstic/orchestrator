@@ -13,6 +13,8 @@ export type EventType =
   | 'worker.disconnected'
   | 'host.enrolled'
   | 'host.revoked'
+  /** A member's computer enrolled again took over the employees left on its revoked self. */
+  | 'host.taken_over'
   | 'host.shared'
   | 'host.unshared'
   | 'host.resource_update'

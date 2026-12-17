@@ -281,6 +281,7 @@ export class HostRegistry {
       this.core.put('host', host);
       this.core.audit('system', 'host.enrolled', host.id, { name: host.name, hostname: hello.info.hostname });
       this.core.event({ type: 'host.enrolled', source: 'server', summary: `Host "${host.name}" was enrolled`, hostId: host.id, data: { hostname: hello.info.hostname, platform: hello.info.platform } });
+      this.takeOver(host);
       return { host, credential };
     }
     return { error: 'no credential presented; run `orchestrator-agent login` first' };
@@ -292,6 +293,7 @@ export class HostRegistry {
     host.info = info;
     host.lastSeenAt = nowIso();
     this.core.put('host', host);
+    this.takeOver(host);
     this.core.event({ type: 'worker.connected', source: 'host', summary: `Host "${host.name}" connected`, hostId, data: { claude: info.claudeVersion, tmux: info.tmuxVersion } });
     clearTimeout(this.offlineAlarms.get(hostId));
     this.offlineAlarms.delete(hostId);
@@ -442,6 +444,31 @@ export class HostRegistry {
     if (!r.sessionCount && !waiting) return;
     const running = r.sessionCount ? ` the ${r.sessionCount} session${r.sessionCount === 1 ? ' already running there is' : 's already running there are'} left alone.` : '';
     this.eng.comms.notify({ kind: 'host_resources', severity: 'warning', title: `Host "${host.name}" is running out of resources`, body: `Its ${what}. No new work will be started on it until it recovers;${running || ' work waiting for it waits until then.'}`, hostId: host.id });
+  }
+
+  /**
+   * A member's own computer enrolled again takes over what stayed on its revoked self (the live office, 2026-12-17: a
+   * member made a visitor and an owner again five seconds later had their computer revoked; the app enrolled it again
+   * as a new machine, and their twenty employees stayed on the revoked one — no room, standing at the entrance). The
+   * same member's computer with the same hostname is the same computer: its employees and the sessions still running
+   * there move to the new one. Looked at when it enrolls and whenever it connects (so one enrolled before this existed
+   * is put right too). Never a shared machine, another member's, or a computer of theirs with another name.
+   */
+  takeOver(host: Host): void {
+    if (!host.memberId || host.ownerId || host.status === 'revoked') return;
+    const hostname = host.info?.hostname;
+    if (!hostname) return;
+    const olds = this.core.hosts.filter((h) => h.id !== host.id && h.status === 'revoked' && h.memberId === host.memberId && !h.ownerId && h.info?.hostname === hostname);
+    for (const old of olds) {
+      const employees = this.core.employees.filter((e) => e.hostId === old.id && !e.archived);
+      const sessions = this.core.sessions.filter((x) => x.hostId === old.id && x.status !== 'exited');
+      if (!employees.length && !sessions.length) continue;
+      for (const e of employees) this.core.put('employee', { ...e, hostId: host.id });
+      for (const x of sessions) this.core.put('session', { ...x, hostId: host.id });
+      const n = `${employees.length} employee${employees.length === 1 ? '' : 's'}`;
+      this.core.audit('system', 'host.taken_over', host.id, { from: old.id, name: host.name, employees: employees.length, sessions: sessions.length });
+      this.core.event({ type: 'host.taken_over', source: 'server', summary: `${host.name} was enrolled again and took back its ${n} from the revoked machine`, hostId: host.id, data: { from: old.id, employees: employees.length, sessions: sessions.length } });
+    }
   }
 
   revoke(hostId: string, actor = 'owner'): void {
