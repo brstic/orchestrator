@@ -156,7 +156,7 @@ const RENT_TOOLS = new Set([
 /** A team lead's own tools: never a rented employee's (their handlers refuse other callers anyway). */
 const FOREIGN_ROLE_TOOLS = /^team_/;
 /** Tools that go with a permission. */
-const PERM_TOOLS: Record<string, keyof RentPerms> = { attach_file: 'files', vault_list: 'vault', vault_store: 'vault', vault_read: 'vault', recall: 'memory', remember: 'memory' };
+const PERM_TOOLS: Record<string, keyof RentPerms> = { attach_file: 'files', watch_video: 'files', vault_list: 'vault', vault_store: 'vault', vault_read: 'vault', recall: 'memory', remember: 'memory' };
 /** Tools that reach another employee: given only with teamwork. */
 const TEAM_TOOLS = new Set(['send_message', 'request_collaboration', 'respond_to_request', 'wait_for_colleague', 'wake_colleague', 'get_team']);
 

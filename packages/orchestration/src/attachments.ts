@@ -22,6 +22,16 @@ export const MAX_FILE_BYTES = 100 * 1024 * 1024;
 export const MAX_FILES_PER_TASK = 200;
 /** What goes to and from a machine in one message (the link carries 8 MB at most; base64 adds a third). */
 const CHUNK = 1024 * 1024;
+/** What the office's machine saw in a video (`apps/server/src/video-look.ts`). */
+export interface VideoLookResult {
+  duration: number;
+  width: number | null;
+  height: number | null;
+  sheet: string;
+  at: number[];
+  audio: { present: boolean; meanDb: number | null; maxDb: number | null };
+  transcript: string | null;
+}
 
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/;
 const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown', log: 'text/plain', json: 'application/json', csv: 'text/csv', html: 'text/html', svg: 'image/svg+xml', zip: 'application/zip', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg', oga: 'audio/ogg', flac: 'audio/flac', aac: 'audio/aac', opus: 'audio/opus' };
@@ -297,6 +307,48 @@ export class Attachments {
       throw e instanceof EngineError ? e : new EngineError((e as Error).message);
     }
     return { name, size };
+  }
+
+  /**
+   * How the office's machine looks at a video (set by the server: `apps/server/src/video-look.ts` — ffmpeg, and Whisper
+   * when voice is set up). Null: it cannot.
+   */
+  looker: ((file: string, outDir: string) => Promise<VideoLookResult>) | null = null;
+
+  /**
+   * An employee "watches" a video of a task (`watch_video`; 2026-12-17: a ticket stood blocked because its employee
+   * could not play the MP4 on it): the office takes it apart once — nine frames in one picture, how loud, what is said —
+   * and puts the picture on the employee's machine. Returns what to tell them.
+   */
+  async watch(task: Task, employee: Employee, name: string | null): Promise<{ look: VideoLookResult; attachment: TaskAttachment; picture: string }> {
+    if (!this.dir || !this.looker) throw new EngineError('this office cannot look at videos (no ffmpeg on its machine)');
+    const videos = this.list(task).filter((a) => /^video\//.test(a.mime) || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(a.name));
+    const wanted = name ? name.trim().toLowerCase() : null;
+    const a = wanted ? videos.find((v) => v.name.toLowerCase() === wanted) ?? videos.find((v) => v.name.toLowerCase().includes(wanted)) : videos.at(-1);
+    if (!a) throw new EngineError(videos.length ? `${task.key} has no video called "${name}". Its videos: ${videos.map((v) => v.name).join(', ')}.` : `${task.key} has no video attached.`);
+    const look = await this.looker(this.fileOf(task.id, a.id), path.join(this.dir, task.id, `${a.id}.look`));
+    const hostId = this.core.runningSessionOf(employee.id)?.hostId ?? employee.hostId;
+    if (!hostId || !this.core.agents.isOnline(hostId)) throw new EngineError('your machine is not reachable by the office right now; try again shortly');
+    const picture = await this.put(hostId, task.key, `${a.name.replace(/\.[^.]+$/, '')}-frames.jpg`, look.sheet);
+    return { look, attachment: a, picture };
+  }
+
+  /** Copy a file of the office's onto a machine, into the host agent's folder for that task. Returns its path there. */
+  private async put(hostId: string, folder: string, name: string, file: string): Promise<string> {
+    const size = fs.statSync(file).size;
+    const fd = fs.openSync(file, 'r');
+    let where = '';
+    try {
+      for (let offset = 0; offset < size || offset === 0; offset += CHUNK) {
+        const buf = Buffer.alloc(Math.min(CHUNK, size - offset));
+        fs.readSync(fd, buf, 0, buf.length, offset);
+        where = (await this.core.agents.rpc<{ path: string }>(hostId, { method: 'files.put', params: { folder, name, offset, dataBase64: buf.toString('base64'), last: offset + buf.length >= size } }, 30000)).path;
+        if (size === 0) break;
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+    return where;
   }
 
   async attachFrom(task: Task, employee: Employee, filePath: string, caption: string | null): Promise<TaskAttachment> {

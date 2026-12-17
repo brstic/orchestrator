@@ -14,6 +14,7 @@ import { allowed, closedTo, eventFor, mayCall, mayReadMessage, mayReadRoutine, m
 import { talkPage, talkSearch, type TalkDeps } from './talk-history.ts';
 import { Telegram } from './telegram.ts';
 import { transcribe, voiceConfig } from './speech.ts';
+import { hasFfmpeg, lookAtVideo } from './video-look.ts';
 import { RentDoor, pageAt } from './rent-door.ts';
 import { EmbedDoor } from './embed-door.ts';
 import { renderContext } from '@orchestrator/contracts';
@@ -210,6 +211,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const clients = new ClientHub(log, { showcase: !!opts.showcase });
   const publicUrl = (opts.publicUrl ?? `${scheme}://${isLoopbackHost(opts.host) ? '127.0.0.1' : opts.host}:${opts.port}`).replace(/\/+$/, '');
   const engine = new Engine({ store, agents, publicUrl, timings: opts.timings, log, vaultKeyFile: path.join(opts.dataDir, 'vault.key'), filesDir: path.join(opts.dataDir, 'files'), memory: { bin: opts.memoryBin === undefined ? findMemPalace() : opts.memoryBin, dir: path.join(opts.dataDir, 'palace') } }, { send: (clientId, msg) => clients.send(clientId, msg) });
+  // Videos on tasks are taken apart on this machine for an employee who asks (`watch_video`; video-look.ts), when it has ffmpeg.
+  if (hasFfmpeg()) engine.attachments.looker = (file, outDir) => lookAtVideo(file, outDir, { hear: async (media) => { const cfg = voiceConfig(opts.dataDir); return cfg ? transcribe(cfg, media) : null; } });
   agents.attach(engine);
   clients.attach(engine);
   const characters = new Characters(engine);

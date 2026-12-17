@@ -671,6 +671,28 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       return [`Files of ${task.key}, on this machine — open each with the Read tool:`, ...files.map((f) => `- ${f.path}${f.image ? ' (image)' : ''} — ${f.kind === 'evidence' ? `evidence from ${f.by}` : `attached by ${f.by}`}${f.caption ? `: ${f.caption}` : ''}`), missing > 0 ? `(${missing} more could not be copied; try again shortly.)` : ''].filter(Boolean).join('\n');
     },
 
+    watch_video: async (a, { employee }) => {
+      const task = a.task ? seen(employee, a.task) : eng.tasks.currentTask(employee.id);
+      if (!task) return a.task ? noTask(a.task) : err('You have no task in progress: say which task, e.g. task "T-7".');
+      try {
+        const { look, attachment, picture } = await eng.attachments.watch(task, employee, a.file ? String(a.file) : null);
+        const t = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+        const sound = !look.audio.present
+          ? 'No sound track.'
+          : `Sound: mean ${look.audio.meanDb ?? '?'} dB, loudest ${look.audio.maxDb ?? '?'} dB${look.audio.maxDb !== null && look.audio.maxDb < -45 ? ' (practically silent)' : ''}.`;
+        const said = look.transcript === null ? (look.audio.present ? 'What is said could not be written down (the office has no speech recognition set up).' : '') : look.transcript ? `What is said (written down by the office's machine; it may mishear):\n${truncate(look.transcript, 4000)}` : 'Nothing said that could be heard (music or noise only, or silence).';
+        return [
+          `${attachment.name} on ${task.key}: ${look.duration} s${look.width ? `, ${look.width}×${look.height}` : ''}.`,
+          `Nine frames, in one picture — open it with the Read tool: ${picture}`,
+          `They are at ${look.at.map(t).join(', ')} (left to right, top to bottom). Between them you see nothing: motion, timing and transitions are not in it.`,
+          sound,
+          said,
+        ].filter(Boolean).join('\n');
+      } catch (e) {
+        return err((e as Error).message);
+      }
+    },
+
     release_task: async (a, { employee }) => {
       if (!managing()) return OFF;
       const task = seen(employee, a.task);
@@ -837,7 +859,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     ...eng.lead.handlers(),
   };
 
-  const codexUnavailable = new Set(['attach_file', 'get_task_files', 'vault_read']);
+  const codexUnavailable = new Set(['attach_file', 'get_task_files', 'watch_video', 'vault_read']);
 
   // A rented employee is given the office's tools only as far as its rental lets it (rent.ts, `toolAllowed`): the rest
   // is neither listed nor answered.
@@ -867,6 +889,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     tools: [...ORCHESTRATOR_TOOLS, ...BOARD_TOOLS, ...FILE_TOOLS, ...VAULT_TOOLS, ...MEMORY_TOOLS, ...LEAD_TOOLS],
     handlers,
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }
