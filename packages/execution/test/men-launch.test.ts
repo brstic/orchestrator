@@ -70,6 +70,7 @@ test('MEN on the machine is found where it is installed, and only if it answers'
     const broken = path.join(dir, 'broken');
     fs.writeFileSync(broken, '#!/bin/sh\nexit 3\n', { mode: 0o755 });
     assert.deepEqual(findMen({ ORCH_MEN: broken }, dir), { command: bin, version: '0.1.0' }, 'one that does not answer is passed over');
+    assert.equal(findMen({ ORCH_MEN: 'off' }, dir), null, 'switched off (the test offices: a machine with MEN made every scripted session run it)');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

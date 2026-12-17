@@ -465,9 +465,10 @@ export function looksLikeClaude(pane: { currentCommand: string; startCommand: st
 
 /**
  * MEN on this machine (`docs/MEN.md`), if it is installed: `ORCH_MEN`, else `~/.local/bin/men`, else
- * `/usr/local/bin/men` — the first that answers `--version`.
+ * `/usr/local/bin/men` — the first that answers `--version`. `ORCH_MEN=off`: none (the test offices set it).
  */
 export function findMen(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): { command: string; version: string } | null {
+  if (env.ORCH_MEN === 'off') return null;
   for (const command of [env.ORCH_MEN, path.join(home, '.local', 'bin', 'men'), '/usr/local/bin/men'].filter((x): x is string => !!x)) {
     try {
       if (!fs.existsSync(command)) continue;

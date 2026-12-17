@@ -31,7 +31,7 @@ first message is handed over. What MEN told that conversation before stays in it
 The machine's agent (`apps/host-agent/src/agent.ts`, `menHere`) and the launch plan (`packages/execution/src/claude.ts`,
 `planClaudeLaunch`, `MEN_HOOKS`, `MEN_INSTRUCTIONS`, `findMen`):
 
-- **The program**: `ORCH_MEN`, else `~/.local/bin/men`, else `/usr/local/bin/men` — the first that answers `--version`.
+- **The program**: `ORCH_MEN`, else `~/.local/bin/men`, else `/usr/local/bin/men` — the first that answers `--version`. `ORCH_MEN=off`: no MEN; the e2e harness and the UI suite set it, so a test office on a machine with MEN does not run it for its scripted sessions (on the server that made their sessions miss their start-up time).
 - **One store per machine**, in the agent's own home: `<agent home>/men` (`MEN_HOME`). It is inside the office's own
   files there, so every session — with MEN or without — is fenced off from it (`officeFiles`: a file tool is refused,
   a command that names it is held); a session with MEN reaches it only through MEN's hooks and tools, which run outside

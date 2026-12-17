@@ -49,7 +49,7 @@ const check = (name, ok, detail = '') => {
 const telegram = await fakeTelegram();
 const TELEGRAM_TOKEN = '424242:AAuiSuiteTestToken_notReal0123456789';
 telegram.bot(TELEGRAM_TOKEN, 424242, 'ui_suite_bot', false);
-const office = spawn(process.execPath, [path.join(root, 'scripts/dev-office.ts'), '--port', String(port), '--review', 'none', '--member-room', 'Mila:3'], { stdio: ['ignore', 'pipe', 'pipe'], cwd: root, env: { ...process.env, ORCH_TELEGRAM_API: telegram.url } });
+const office = spawn(process.execPath, [path.join(root, 'scripts/dev-office.ts'), '--port', String(port), '--review', 'none', '--member-room', 'Mila:3'], { stdio: ['ignore', 'pipe', 'pipe'], cwd: root, env: { ORCH_MEN: 'off', ...process.env, ORCH_TELEGRAM_API: telegram.url } });
 let officeErr = '';
 office.stderr.on('data', (d) => (officeErr += d));
 const info = await new Promise((resolve) => {

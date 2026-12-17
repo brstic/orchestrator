@@ -213,6 +213,9 @@ export function startedWith(tmux: (...args: string[]) => string, pane?: string):
 }
 
 export async function createHarness(opts: { timings?: Record<string, number>; approvalWaitSeconds?: number; database?: string; memoryBin?: string | null; reviewDefault?: 'both' | 'boss' | 'peer' | 'none'; showcase?: boolean; telegramApi?: string; codexBin?: string } = {}): Promise<Harness> {
+  // A test office has no MEN, even on a machine where it is installed: every scripted session would run its hooks
+  // (slow enough that sessions were not ready in time on the server). A test that wants MEN sets ORCH_MEN itself.
+  process.env.ORCH_MEN ??= 'off';
   let base = os.tmpdir();
   // Unix socket paths are limited to ~104 bytes on macOS; keep the root short.
   if (base.length > 40) base = '/tmp';

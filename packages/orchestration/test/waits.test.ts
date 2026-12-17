@@ -1,4 +1,4 @@
-import { test, before } from 'node:test';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AgentSession, Host, Task } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
@@ -96,6 +96,11 @@ function move(t: Task, status: Task['status'], more: Partial<Task> = {}): void {
   Object.assign(t, { status, ...more });
   eng.core.put('task', t);
 }
+
+// The office's wait timers are unref'd (they must not keep the office running); while a test awaits one, something
+// has to keep this process alive, or node:test cancels it ("Promise resolution is still pending…") — seen on Node 22.23.
+const alive = setInterval(() => undefined, 1000);
+after(() => clearInterval(alive));
 
 before(async () => {
   store = new Store(':memory:');
