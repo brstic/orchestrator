@@ -336,6 +336,14 @@ test('the owner switches the hold off for Unrestricted: nothing is held, at once
   assert.equal(await permissionAsks(), asksBefore, 'nobody was asked');
   assert.equal(await notHeld(), 2, 'and it is on the record that the office let them through');
   assert.ok((await h.api<any[]>('GET', '/audit')).some((a) => a.action === 'settings.changed' && a.detail?.unrestrictedAsksHighRisk === false));
+  // What sends email, spends money or credits, or contacts somebody is the owner's whatever the switch says (2026-12-17):
+  // held, marked as such, and only an owner answers it. (A mail tool that is not installed here: nothing is sent.)
+  await say('Una', 'bash swaks --to someone@example.invalid --server 127.0.0.1:9 2>/dev/null || true; say after-money');
+  const money = await waitFor(() => h.openQuestion(ids.Una!, 'permission'), { label: 'the mail is held for the owner', timeout: 30000 });
+  assert.equal((money as any).ownerOnly, true);
+  assert.match((money as any).why ?? '', /sends email/);
+  await h.api('POST', `/questions/${money.id}/answer`, { decision: 'deny', answer: 'Not without me.' });
+  await waitFor(async () => /after-money/.test(await paneOf('Una')), { label: 'went on after the denial', timeout: 20000 });
   // The office's own files on the machine are still the owner's to decide.
   await say('Una', `bash cat ${path.join(h.agentHome, 'config.json')} > leaked.txt; say after-the-fence`);
   const fence = await waitFor(() => h.openQuestion(ids.Una!, 'permission'), { label: 'the fence still asks', timeout: 30000 });
@@ -356,7 +364,7 @@ test('the owner switches the hold off for Unrestricted: nothing is held, at once
   await waitFor(async () => /ran-fresh/.test(await paneOf('Una')), { label: 'ran through', timeout: 20000 });
   assert.match(h.git(origin, 'branch', '--list', 'fresh'), /fresh/);
   assert.equal(await notHeld(), 2, 'nothing was held this time, so nothing was let through');
-  assert.equal(await permissionAsks(), asksBefore + 1, 'only the fence asked');
+  assert.equal(await permissionAsks(), asksBefore + 2, 'only the money and the fence asked');
 
   // Back on: a session with nothing in front of it is started again (between turns), and is held from then on.
   await idle('Una');
