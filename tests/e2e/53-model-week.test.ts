@@ -77,6 +77,9 @@ test('a model\'s limit reported by Claude Code: those on that model go on with t
 
 test('a turn refused with Claude Code\'s own words, and its menu: the office goes on with another model and is not held by the menu', async () => {
   // Noor's model is "whatever the account uses". Her turn is refused for Fable — so that is what she thinks with.
+  // (The status line no longer reports a Fable week: what Claude Code reports itself would stand over what the refusal
+  // taught — by design — and a report coming in between, as it did on a fast machine, made this a race.)
+  limits(home);
   const t = await works('Noor', `limit You've hit your Fable limit · resets ${lifts.words}`);
   const noor = await runsOn('Noor', 'opus', null);
   const row = await account(null);

@@ -181,7 +181,8 @@ test('the other way: an employee gives the boss a file — in the conversation w
   assert.deepEqual([picture.status, picture.type, picture.bytes.equals(PNG), /^inline/.test(picture.disposition ?? '')], [200, 'image/png', true, true]);
   const sheet = await as(h.token, 'GET', `/employees/${alex}/files/${events[1]!.data.file.id}`);
   assert.deepEqual([sheet.status, sheet.type, sheet.bytes.toString(), /^attachment/.test(sheet.disposition ?? '')], [200, 'application/octet-stream', 'a,b\n1,2\n', true]);
-  assert.equal((await h.state()).notifications.filter((n) => /Alex gave you a file/.test(n.title)).length, 2);
+  // (Given one after another before the boss looked: one line in the Inbox, not one each — 2026-11-27.)
+  assert.deepEqual((await h.state()).notifications.filter((n) => /Alex gave you/.test(n.title)).map((n) => [n.title, n.body]), [['Alex gave you 2 files', 'mockup.png — The new header\nexport.csv']]);
   // A visitor does not get it; a file that is not there is said; a path outside what the machine lets be read is refused.
   assert.ok((await as(visitor, 'GET', `/employees/${alex}/files/${events[0]!.data.file.id}`)).status >= 400);
   assert.equal((await tool('attach_file', { path: 'nothing-here.png' })).isError, true);
