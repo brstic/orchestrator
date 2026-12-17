@@ -13,13 +13,18 @@ import { Engine, GOAL_IDLE_TURNS, GOAL_MAX_TURNS, endsWithQuestion, type AgentLi
 const answers: Array<Record<string, unknown> | null> = [];
 let checkExit = 0;
 const checks: Array<{ cwd: string; command: string }> = [];
+/** What was typed into the terminal (`session.paste`). */
+const pasted: string[] = [];
 const link: AgentLink = {
   rpc: async (_h, rpc: any) => {
     if (rpc.method === 'verify.run') {
       checks.push({ cwd: rpc.params.cwd, command: rpc.params.command });
       return { exitCode: checkExit, timedOut: false, outputTail: checkExit ? '2 failing' : 'all passed', durationMs: 5 } as any;
     }
-    if (rpc.method === 'session.paste') return { via: 'terminal' } as any;
+    if (rpc.method === 'session.paste') {
+      pasted.push(String(rpc.params.text));
+      return { via: 'terminal' } as any;
+    }
     throw new Error('this test host runs nothing else');
   },
   isOnline: () => true,
@@ -203,4 +208,40 @@ test('a client of the Rent portal: words only, never over somebody else\'s goal,
 test('a turn that ends asking something: its last line ends with a question mark', () => {
   for (const t of ['Which colour do you want?', 'Done the header.\n\nShould I deploy it now?  ', 'Koju boju želiš?', 'Is that OK?**', 'Ready (shall I go on?)']) assert.equal(endsWithQuestion(t), true, t);
   for (const t of ['Done. What next? I went on with the footer.', 'All three steps are done.', '', 'Why? Because the test was flaky.\nFixed it.']) assert.equal(endsWithQuestion(t), false, t);
+});
+
+test("a person's goal is Claude Code's own /goal too: typed into the session at its prompt (waiting for a turn to end), and /goal clear when it ends", async () => {
+  // (The owner, 2026-12-17: "when I set a goal it must really do /goal in Claude Code, not only in the office".)
+  const { eng, alex, goal, hook } = office();
+  pasted.length = 0;
+  const slash = () => pasted.filter((t) => t.startsWith('/goal'));
+  // In the middle of a turn: nothing is typed over what it is doing.
+  hook({ hook_event_name: 'UserPromptSubmit', prompt: 'working' });
+  eng.goals.set(alex.id, { condition: 'every test passes\nand the branch is pushed' }, { kind: 'owner', id: 'owner', name: 'Boss' });
+  await eng.goals.pump();
+  assert.deepEqual(slash(), []);
+  assert.equal(goal()?.inSession, 'to_type');
+  // At its prompt again: typed once, on one line.
+  eng.core.put('session', { ...eng.core.sessions.require('sess-alex'), inTurn: false });
+  await eng.goals.pump();
+  await eng.goals.pump();
+  assert.deepEqual(slash(), ['/goal every test passes and the branch is pushed']);
+  assert.equal(goal()?.inSession, 'typed');
+  // Cleared in the office: /goal clear in the same session.
+  eng.goals.clear(alex.id, { kind: 'owner', id: 'owner', name: 'Boss' });
+  await eng.goals.pump();
+  assert.deepEqual(slash(), ['/goal every test passes and the branch is pushed', '/goal clear']);
+  assert.equal(goal()?.inSession, 'cleared');
+});
+
+test("an employee's own goal and an SDK-managed worker's are the office's only: nothing is typed", async () => {
+  const { eng, alex, goal } = office();
+  pasted.length = 0;
+  eng.goals.set(alex.id, { condition: 'my own plan holds' }, { kind: 'employee', id: alex.id, name: 'Alex' });
+  await eng.goals.pump();
+  assert.equal(goal()?.inSession ?? null, null);
+  eng.core.put('session', { ...eng.core.sessions.require('sess-alex'), mode: 'managed_sdk' } as never);
+  eng.goals.set(alex.id, { condition: 'the docs are written' }, { kind: 'owner', id: 'owner', name: 'Boss' });
+  await eng.goals.pump();
+  assert.deepEqual(pasted.filter((t) => t.startsWith('/goal')), []);
 });

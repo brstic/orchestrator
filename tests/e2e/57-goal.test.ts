@@ -37,7 +37,11 @@ test('given a goal, they go on turn after turn until it holds — a step a turn 
   const met = await waitFor(async () => { const g = (await emp('Alex')).goal; return g?.status === 'met' ? g : null; }, { label: 'the goal is met', timeout: 60000 });
   // Exactly three steps: sent on twice, and not once more after it held.
   assert.equal(fs.readFileSync(path.join(folder.Alex!, 'steps.txt'), 'utf8').trim().split('\n').length, 3);
-  assert.equal(met.turns, 2);
+  // Claude Code's own /goal was typed into the session at its prompt (the owner, 2026-12-17): it began a turn of its
+  // own (the fake CLI takes it as a prompt), so the office sent them on once fewer.
+  assert.ok((await h.state()).events.some((e) => e.type === 'agent.prompt_submitted' && e.employeeId === ids.Alex && /^\/goal steps\.txt has three lines/.test(String((e.data as any).prompt ?? ''))), 'the /goal typed in');
+  await waitFor(async () => ((await emp('Alex')).goal?.inSession === 'cleared' ? true : null), { label: 'and /goal clear once it was met', timeout: 20000 });
+  assert.ok(met.turns <= 2);
   assert.match(String(met.outcome), /three lines/);
   await waitFor(async () => { const s = await h.session(ids.Alex!); return s?.inTurn === false ? s : null; }, { label: 'their turn ended', timeout: 20000 });
   await new Promise((r) => setTimeout(r, 1500));

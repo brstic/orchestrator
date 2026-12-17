@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- Goals: a person's goal is also Claude Code's own `/goal` — typed into the employee's interactive session at its prompt (waiting for a turn to end), and `/goal clear` when the goal ends. `CLAUDE-CODE-INTEGRATION.md`, "Goals"; DECISIONS.
+- Alive: employees free at the same time are each named to the other as someone to go to (being told one's own free time no longer counts as already being in a conversation).
 - The office chat (bottom left) is drawn under every window: it went over the side panel and wide windows and cut into them (`.left-dock` z-index 45 → 38; the side panel is 40). Test `apps/desktop/test/layers.test.ts`; checked in a browser: where the chat and an open window overlap, the window is on top.
 - Alive: free time leans toward the others — the prompt names a free colleague to go to (same project first, with what they last worked on) and something real to talk about (what comes next, what could be better); NO_REPLY only with nothing at all. Alive v2's question says people usually go; *skip* is for what would be wrong or pointless. Live, nearly every answer had been NO_REPLY / SKIP. `docs/ALIVE.md`, `docs/ALIVE-V2.md`.
 - **Chat view** (`/chat`): the office without the 3D room — a side bar like the Rent portal's (the team with their state and new answers, New task, Inbox, a search, every window of the office's menu by role) and beside it the conversation or any window, the terminal too; signs in at the office's own door. `docs/CHAT-VIEW.md`.

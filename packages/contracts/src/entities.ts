@@ -518,6 +518,14 @@ export interface EmployeeGoal {
   endedAt: ISODate | null;
   /** Met: how they showed it holds. Stopped: why it stopped (cleared, no progress, the turn limit). */
   outcome: string | null;
+  /**
+   * Claude Code's own `/goal` in their session (a person's goal, an interactive session — the owner, 2026-12-17):
+   * `to_type` waits for the session's prompt, `typed` is there, `to_clear` waits to type `/goal clear`, `cleared` done.
+   * Absent: the office's goal only (their own goal, a client's, an SDK-managed or Codex worker).
+   */
+  inSession?: 'to_type' | 'typed' | 'to_clear' | 'cleared' | null;
+  /** The session it was typed into: `/goal clear` goes there only (a new session does not have it). */
+  inSessionId?: ID | null;
 }
 
 // ─────────────────────────── Sessions ────────────────────────────

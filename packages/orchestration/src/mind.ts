@@ -166,7 +166,9 @@ export class Mind {
    * work; with what they did last, so there is something real to talk about. Null: nobody free.
    */
   private someoneToGoTo(e: Employee, member: string | null, now: number): string | null {
-    const free = this.eng.core.employees.filter((x) => !x.archived && x.id !== e.id && this.memberOf(x) === member && !this.eng.rent.isRented(x.id) && !x.alive && this.isFree(x) && !this.eng.officeChat.chatting(now).includes(x.id));
+    // In a conversation means talking with somebody — not merely having just been told one's own free time.
+    const talking = (x: Employee) => this.eng.officeChat.chatting(now).includes(x.id) && (this.freeAt.get(x.id) ?? -Infinity) !== this.eng.officeChat.lastInAt(x.id);
+    const free = this.eng.core.employees.filter((x) => !x.archived && x.id !== e.id && this.memberOf(x) === member && !this.eng.rent.isRented(x.id) && !x.alive && this.isFree(x) && !talking(x));
     if (!free.length) return null;
     const lastOf = (x: Employee) => this.eng.core.tasks.filter((t) => t.assigneeId === x.id).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     const same = (x: Employee) => !!e.projectId && x.projectId === e.projectId;

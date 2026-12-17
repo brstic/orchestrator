@@ -171,3 +171,11 @@ test('free time leans toward the others: it names a free colleague to go to — 
   session('Bo', 'working');
   assert.doesNotMatch(eng.mind.freeTimePrompt(emp('Ava'), T0), /Someone to go to/);
 });
+
+test('free at the same time: each is told about the other — being told of one\'s own free time is not being in a conversation', () => {
+  // (Live, 2026-12-17: told one after another in the same tick, the later ones were given nobody to go to — the
+  // earlier ones counted as already talking because the office had just told them their own free time.)
+  eng.mind.tick(T0);
+  assert.match(office('Ava').at(-1)!.body, /Someone to go to: Bo/);
+  assert.match(office('Bo').at(-1)!.body, /Someone to go to: Ava/);
+});

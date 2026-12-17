@@ -47,6 +47,55 @@ export class Goals {
 
   constructor(eng: Engine) {
     this.eng = eng;
+    const t = setInterval(() => void this.pump(), 3000);
+    t.unref?.();
+  }
+
+  private pumping = false;
+
+  /**
+   * Claude Code's own `/goal` (the owner, 2026-12-17: "when I set a goal it must really do /goal in Claude Code, not
+   * only in the office"): a person's goal is typed into the employee's interactive session as `/goal <condition>` —
+   * at its prompt, never over a turn in progress — and `/goal clear` when the office's goal ends. The office's goal
+   * goes on beside it (seen in the office, `goal_met`, the check, the limits).
+   */
+  async pump(): Promise<void> {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      for (const e of this.core.employees.filter((x) => x.goal?.inSession === 'to_type' || x.goal?.inSession === 'to_clear')) {
+        const g = e.goal!;
+        const s = this.core.runningSessionOf(e.id);
+        if (g.inSession === 'to_type' && g.status !== 'active') {
+          this.mark(e.id, { inSession: null });
+          continue;
+        }
+        if (g.inSession === 'to_clear' && s?.id !== g.inSessionId) {
+          // That session is gone: its /goal went with it.
+          this.mark(e.id, { inSession: 'cleared' });
+          continue;
+        }
+        if (!s || s.mode !== 'interactive_cli' || s.status !== 'running' || s.inTurn || !this.core.agents.isOnline(s.hostId)) continue;
+        const text = g.inSession === 'to_type' ? `/goal ${g.condition.replace(/\s+/g, ' ').trim()}` : '/goal clear';
+        try {
+          await this.core.agents.rpc(s.hostId, { method: 'session.paste', params: { sessionId: s.id, text, submit: true } }, 15000);
+          // (Read again: the goal may have ended while it was being typed — then it is to be cleared next.)
+          const now = this.core.employees.get(e.id)?.goal;
+          if (!now || now.setAt !== g.setAt) continue;
+          if (g.inSession === 'to_clear') this.mark(e.id, { inSession: 'cleared' });
+          else this.mark(e.id, { inSession: now.status === 'active' ? 'typed' : 'to_clear', inSessionId: s.id });
+        } catch {
+          /* tried again on the next pump */
+        }
+      }
+    } finally {
+      this.pumping = false;
+    }
+  }
+
+  private mark(employeeId: string, patch: Partial<EmployeeGoal>): void {
+    const e = this.core.employees.get(employeeId);
+    if (e?.goal) this.core.put('employee', { ...e, goal: { ...e.goal, ...patch } });
   }
 
   private get core() {
@@ -78,8 +127,13 @@ export class Goals {
     }
     // Somebody of the office gives another goal over a client's: the client is told that theirs stopped.
     if (was && was.setBy.kind === 'client' && !(by.kind === 'client' && by.id === was.setBy.id)) this.eng.rent.goalEnded(was.setBy.id!, e.id, 'stopped', 'The office gave them other work to finish first.');
-    const goal: EmployeeGoal = { condition, check, setBy: { kind: by.kind, id: by.id, name: by.name }, setAt: nowIso(), status: 'active', turns: 0, idle: 0, endedAt: null, outcome: null };
+    // Claude Code's own /goal too, for a person's goal in an interactive session (`pump`). Over a goal that was typed,
+    // the new /goal replaces it in Claude Code as it does here.
+    const interactive = (this.core.runningSessionOf(e.id)?.mode ?? e.executionMode) === 'interactive_cli';
+    const goal: EmployeeGoal = { condition, check, setBy: { kind: by.kind, id: by.id, name: by.name }, setAt: nowIso(), status: 'active', turns: 0, idle: 0, endedAt: null, outcome: null, inSession: by.kind === 'owner' && interactive ? 'to_type' : null };
     this.core.put('employee', { ...e, goal });
+    // (Typed before the office's message is delivered, so Claude Code's /goal is what the session starts on.)
+    if (goal.inSession) void this.pump();
     this.core.audit(actorOf(by), 'goal.set', e.id, { employee: e.name, condition: truncate(redactSecrets(condition), 400), check: check ? truncate(redactSecrets(check), 200) : null, replaced: was ? truncate(was.condition, 200) : null });
     this.core.event({ type: 'agent.goal', source: 'server', summary: `${e.name}'s goal${by.kind === 'owner' ? ` (from ${by.name})` : by.kind === 'client' ? ` (from ${by.name}, a client)` : ''}: ${truncate(condition, 160)}`, employeeId: e.id, projectId: e.projectId ?? null, data: { phase: 'set', condition: truncate(condition, 400), check, by: by.name } });
     // They are told in their session — unless they set it themselves, in which case they know. (A client's goal is given
@@ -179,7 +233,11 @@ export class Goals {
 
   private end(employee: Employee, g: EmployeeGoal, status: 'met' | 'stopped', outcome: string): void {
     const e = this.core.employees.require(employee.id);
-    this.core.put('employee', { ...e, goal: { ...g, status, endedAt: nowIso(), outcome } });
+    // Claude Code's /goal ends with it: typed → `/goal clear` at the next prompt; not typed yet → never.
+    const was = e.goal?.setAt === g.setAt ? e.goal.inSession : g.inSession;
+    const inSession = was === 'typed' ? 'to_clear' : was === 'to_type' ? null : was;
+    this.core.put('employee', { ...e, goal: { ...g, status, endedAt: nowIso(), outcome, inSession } });
+    if (inSession === 'to_clear') void this.pump();
     const summary = status === 'met' ? `${e.name} met their goal: ${truncate(g.condition, 140)}` : `${e.name}'s goal stopped (${truncate(outcome, 120)}): ${truncate(g.condition, 120)}`;
     this.core.event({ type: 'agent.goal', source: 'server', summary, employeeId: e.id, projectId: e.projectId ?? null, data: { phase: status, condition: truncate(g.condition, 400), turns: g.turns, outcome: truncate(outcome, 400) } });
     if (g.setBy.kind === 'client') this.eng.rent.goalEnded(g.setBy.id!, e.id, status, outcome);

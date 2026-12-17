@@ -142,6 +142,11 @@ export class OfficeChat {
   }
 
   /** Employees in a chat right now (said or were told something within `CHATTING_MS`): they stay where they are. */
+  /** When this employee was last in the office chat (told something, or said something). */
+  lastInAt(employeeId: string): number | undefined {
+    return this.lastIn.get(employeeId);
+  }
+
   chatting(now = Date.now()): string[] {
     return [...this.lastIn].filter(([, at]) => now - at < CHATTING_MS).map(([id]) => id);
   }

@@ -4,6 +4,8 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**A goal is Claude Code's `/goal` too** (2026-12-17, the owner's word): a person's goal is typed into the employee's interactive session as `/goal <condition>` at its prompt, `/goal clear` when it ends; the office's goal runs beside it. Tests `goals.test.ts` 9/9 (two new, failing first), e2e `57-goal` 2/2 (the `/goal` seen as the session's prompt, and cleared after), `77-rent-goal` 3/3. Not yet seen with real Claude Code on the server (2.1.352 there has `/goal`).
+
 **Alive: they talk** (2026-12-17, the owner's goal "agents must be alive, talk to each other, plan, improve"): on the server office nearly every free-time turn ended NO_REPLY and nearly every Alive v2 question SKIP. The free-time prompt now names a free colleague to go to with something real to talk about, and the v2 question makes going the usual answer (`ALIVE.md`, `ALIVE-V2.md`). Tests `mind.test.ts` 10/10, `alive-director.test.ts` 11/11.
 
 **Chat view** (2026-12-17, the owner's goal): `/chat` is the office without the 3D room — a side bar of the team and every window of the office, the conversation or window beside it (`docs/CHAT-VIEW.md`). Checked in a browser on a development office as owner and colleague (Talk with a reply, Settings, Tasks, terminal, sign-in with a password at `/chat`); e2e `80-chat-page` and `chat-team` unit tests. Not for a phone (the office's API is closed to phones).
