@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Desk, RoomDef, Surroundings, TerminalScreen } from '@orchestrator/contracts';
 import { drawScreen } from './terminal-texture.ts';
-import type { AwardView, BoardView, CeoView, HostView, Quality, ScreenSubscribe, UsageClockView, WallView, WhiteboardView, ZoneView } from './types.ts';
+import type { AwardView, BoardView, BuildersBoardView, CeoView, HostView, Quality, ScreenSubscribe, UsageClockView, WallView, WhiteboardView, ZoneView } from './types.ts';
 import { DESK_SIZE, WALL_T, deskBox, deskSeat, type Box, type World } from './world.ts';
 import { SMALL_RACK, memberRoomTitle, type MemberRoom } from './member-rooms.ts';
 import { ON_SURFACE } from './surface.ts';
@@ -144,7 +144,7 @@ function CanvasPanel({ width, height, px = 1024, draw, deps, emissive = true, ..
 
 // ───────────────────────────── building ─────────────────────────────
 
-export function Building({ world, cutaway, quality, memberClocks, surroundings = 'studio' }: { world: World; cutaway: boolean; quality: Quality; memberClocks?: Record<string, UsageClockView[]>; surroundings?: Surroundings }) {
+export function Building({ world, cutaway, quality, memberClocks, buildersBoard = null, surroundings = 'studio' }: { world: World; cutaway: boolean; quality: Quality; memberClocks?: Record<string, UsageClockView[]>; buildersBoard?: BuildersBoardView | null; surroundings?: Surroundings }) {
   // An office that stands somewhere has windows in its outer walls, where nothing hangs on them (see `glazed`).
   const open = hasWindows(surroundings);
   const walls = useMemo(() => (open ? glazed(world) : world.walls), [open, world]);
@@ -410,7 +410,7 @@ export function Building({ world, cutaway, quality, memberClocks, surroundings =
             </mesh>
             <MemberSigns room={r} />
             <MemberClocks room={r} clocks={memberClocks?.[r.hostId]} />
-            {r.builders && <BuildersSite room={r} world={world} />}
+            {r.builders && <BuildersSite room={r} world={world} board={buildersBoard} quality={quality} />}
           </group>
         );
       })}

@@ -2,6 +2,7 @@ import { lookKey } from './looks.ts';
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Appearance } from '@orchestrator/contracts';
 import { BADGE_Z, PIN_Z, body } from './character/body.ts';
 import { EYE_AT, EYE_YAW, LID_CLOSE, browsGeo, capGeo, eyesGeo, glassesGeo, hairGeo, headGeo, headphonesGeo, lidGeo } from './character/head.ts';
@@ -73,6 +74,11 @@ export interface CharacterProps {
   pose: PoseName;
   /** Greyed out: no live session behind this employee. */
   offline?: boolean;
+  /**
+   * A hard hat (docs/plans/BUILDERS.md; the owner: "Builders wear the hat engineers wear on a building site"): white for
+   * a Builder, yellow for its crew. Worn by the role, over whatever the person chose to wear: their look is not changed.
+   */
+  hardHat?: 'white' | 'yellow';
   /** Extra head yaw toward a point of interest (e.g. the boss when asking a question). Read every frame. */
   look?: { current: number };
   level?: number;
@@ -165,7 +171,7 @@ interface Anim {
   air: number;
 }
 
-export function Character({ appearance, pose, offline = false, look, level = 1, phase = 0, frozen, motion, jump, cue, whip = false, detail, carrying = false, packing = false, breakAct = null, speaking = false, actSlot = 0 }: CharacterProps) {
+export function Character({ appearance, pose, hardHat, offline = false, look, level = 1, phase = 0, frozen, motion, jump, cue, whip = false, detail, carrying = false, packing = false, breakAct = null, speaking = false, actSlot = 0 }: CharacterProps) {
   const breakRef = useRef({ act: breakAct, speaking, last: breakAct, w: breakAct ? 1 : 0, slot: actSlot });
   breakRef.current.act = breakAct;
   breakRef.current.speaking = speaking;
@@ -232,7 +238,8 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
     const rough = outfit === 'shirt' ? 0.68 : outfit === 'suit' ? 0.72 : outfit === 'sweater' ? 0.96 : 0.88;
     const trim: MatOptions =
       outfit === 'suit' ? {} : outfit === 'polo' ? { shade: 0.05, grain: 'weave', depth: 0.9 } : outfit === 'shirt' ? { shade: 0.06 } : outfit === 'tee' ? { shade: -0.14, grain: 'knit', depth: 0.8 } : { shade: -0.1, grain: 'knit', depth: 1.8 };
-    const hair = hairGeo(appearance.hairStyle, cap, who.flip);
+    // (Under a hat the hair is pressed down, as under a cap.)
+    const hair = hairGeo(appearance.hairStyle, cap || !!hardHat, who.flip);
     return {
       g,
       who,
@@ -273,7 +280,7 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
       badge: badgeMat(level, offline),
     };
   // (By every field of the look — `lookKey` — so that each choice of the character creator shows at once.)
-  }, [lookKey(appearance), offline, level, detail?.tie, detail?.shoes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lookKey(appearance), offline, level, detail?.tie, detail?.shoes, !!hardHat]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // In the office, this person's rigid parts are drawn together with everybody else's (`batch.tsx`): looked at again
   // after every render (a part may have come, gone or changed), let go of when the character goes.
@@ -656,7 +663,8 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
               {look3d.hair && <mesh geometry={look3d.hair} material={look3d.hairMat} castShadow />}
               {look3d.glasses && <mesh geometry={glassesGeo()} material={look3d.dark} />}
               {look3d.phones && <mesh geometry={look3d.phones} material={look3d.dark} />}
-              {appearance.accessory === 'cap' && <mesh geometry={capGeo()} material={look3d.capMat} castShadow />}
+              {appearance.accessory === 'cap' && !hardHat && <mesh geometry={capGeo()} material={look3d.capMat} castShadow />}
+              {hardHat && <mesh geometry={hardHatGeo()} material={HARD_HAT[hardHat]} castShadow />}
             </group>
           </group>
           {arm(armL, sL, eL, handL, armLm, 1)}
@@ -678,6 +686,43 @@ export function Character({ appearance, pose, offline = false, look, level = 1, 
 }
 
 /** What is in the right hand for each thing done in the break room (`breakArms`). */
+/** The hard hat: a shell over the crown with a ridge along the top, a brim all round that juts out over the brow. */
+let HARD_HAT_GEO: THREE.BufferGeometry | null = null;
+function hardHatGeo(): THREE.BufferGeometry {
+  if (HARD_HAT_GEO) return HARD_HAT_GEO;
+  const parts: THREE.BufferGeometry[] = [];
+  // The shell: a little more than half a sphere, a touch longer front to back than wide, sitting on the hair.
+  const shell = new THREE.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
+  shell.scale(0.127, 0.118, 0.137);
+  shell.translate(0, 0.052, 0.004);
+  parts.push(shell);
+  // The ridge along the top, front to back.
+  const ridge = new THREE.CapsuleGeometry(0.014, 0.17, 4, 10);
+  ridge.rotateX(Math.PI / 2);
+  ridge.scale(1, 0.9, 1);
+  ridge.translate(0, 0.165, 0.004);
+  parts.push(ridge);
+  // The brim: wider at the front (the peak) than at the sides and back.
+  const brim = new THREE.CylinderGeometry(1, 1, 1, 40, 1);
+  brim.scale(0.15, 0.01, 0.158);
+  brim.translate(0, 0.058, 0.02);
+  parts.push(brim);
+  const peak = new THREE.CylinderGeometry(1, 1, 1, 30, 1, false, -Math.PI / 2.4, Math.PI / 1.2);
+  peak.scale(0.13, 0.008, 0.085);
+  peak.rotateX(0.18);
+  peak.translate(0, 0.06, 0.13);
+  parts.push(peak);
+  const merged = mergeGeometries(parts.map((g) => g.toNonIndexed()), false)!;
+  merged.rotateX(-0.08);
+  merged.computeVertexNormals();
+  HARD_HAT_GEO = merged;
+  return merged;
+}
+const HARD_HAT: Record<'white' | 'yellow', THREE.MeshStandardMaterial> = {
+  white: new THREE.MeshStandardMaterial({ color: '#f4f5f2', roughness: 0.32, metalness: 0.02 }),
+  yellow: new THREE.MeshStandardMaterial({ color: '#f5b800', roughness: 0.34, metalness: 0.02 }),
+};
+
 const HELD: Partial<Record<BreakAct, 'dart' | 'cup' | 'can' | 'phone' | 'book'>> = { darts: 'dart', water: 'cup', plant: 'can', phone: 'phone', read: 'book' };
 const HELD_MAT = {
   steel: new THREE.MeshStandardMaterial({ color: '#c8ccd2', roughness: 0.3, metalness: 0.8 }),

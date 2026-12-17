@@ -183,6 +183,21 @@ export interface UsageClockView {
   lines: string[];
 }
 
+/**
+ * What the work board of the Builders' room shows (docs/plans/BUILDERS.md; the owner: "the board should show what the
+ * Builder is doing"): only in an owner's window — everyone else sees the plan of the office on it.
+ */
+export interface BuildersBoardView {
+  builder: string;
+  /** Their state as the label under their name says it, and what in it (the file, the command…). */
+  doing: string;
+  detail: string | null;
+  live: boolean;
+  task: { key: string; title: string; percent: number | null } | null;
+  /** What each worker it has sent out was sent to do. */
+  crew: string[];
+}
+
 export interface CeoView {
   company: string;
   tagline: string;

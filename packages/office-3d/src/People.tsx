@@ -49,6 +49,7 @@ import { bubbleAt, bubbleParts } from './bubble.ts';
 import { personalityOf } from '@orchestrator/contracts';
 import { nextGlance, type Glance, type Seen } from './attention.ts';
 import { HelperFigure, shownHelpers, type ShownHelper } from './Helpers.tsx';
+import { BuilderCrew } from './BuilderCrew.tsx';
 import { FRESH_MS, WITNESS_REACH, witnessReaction, workReaction, type WorkOutcome } from './character/reactions.ts';
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
@@ -196,11 +197,8 @@ const Person = memo(function Person({
   positions,
   lastGesture,
   music,
-  bench,
 }: {
   v: PersonView;
-  /** A Builder's bench: the free desks of the Builders' room, where its helpers sit (docs/plans/BUILDERS.md). */
-  bench?: Array<{ x: number; z: number; rot: number }>;
   /** Alive v2: this window holds the lease for this person's walk — it says when they are there. */
   reportArrival?: (intentId: string, revision: number, leaseId: string) => void;
   whippedAt: number;
@@ -732,7 +730,7 @@ const Person = memo(function Person({
         onPointerOver={() => (document.body.style.cursor = 'pointer')}
         onPointerOut={() => (document.body.style.cursor = '')}
       >
-        <Character appearance={v.appearance} pose={pose} cue={acts.cue ?? whippedAt} whip={acts.whipping} offline={!v.live && !packing && !carrying && !neverSleeps(v)} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} actSlot={dest.slot ?? 0} speaking={speaking} />
+        <Character appearance={v.appearance} pose={pose} hardHat={neverSleeps(v) ? 'white' : undefined} cue={acts.cue ?? whippedAt} whip={acts.whipping} offline={!v.live && !packing && !carrying && !neverSleeps(v)} look={look} level={v.level} phase={phase} frozen={() => far} carrying={carrying && !closing && (moving || !dest.sit)} packing={atBox} breakAct={act && act !== 'tv' ? act : null} actSlot={dest.slot ?? 0} speaking={speaking} />
       </group>
       {(atBox || (carrying && (closing || moving || !dest.sit))) && (
         // One box: on the desk in front of them, open and filling, then closed there; then in both hands in front of the chest.
@@ -749,14 +747,10 @@ const Person = memo(function Person({
           </mesh>
         </group>
       )}
-      {dest.sit && !moving && shown.length > 0 &&
-        // Its subagents: small helpers that walk in beside the chair, work there, wave and walk off (Helpers.tsx).
-        shown.map((h) => {
-          // At a desk of the bench when there is one free for its place (in this person's own frame), else beside the chair.
-          const b = bench?.[h.slot];
-          const seat = b ? toLocal(b, dest) : null;
-          return <HelperFigure key={h.id} parent={v.appearance} helper={h} index={h.slot} hideLabels={hideLabels} far={() => far} seat={seat} from={seat ? { x: 0, z: -0.3 } : undefined} />;
-        })}
+      {dest.sit && !moving && shown.length > 0 && !neverSleeps(v) &&
+        // Its subagents: small helpers that walk in beside the chair, work there, wave and walk off (Helpers.tsx). (A
+        // Builder's are its crew on the bench instead: BuilderCrew.tsx.)
+        shown.map((h) => <HelperFigure key={h.id} parent={v.appearance} helper={h} index={h.slot} hideLabels={hideLabels} far={() => far} />)}
       {said && !hideLabels && (
         <Html position={[0, labelY, 0]} center zIndexRange={[38, 0]} style={{ pointerEvents: 'none' }}>
           <div className="chat-wrap">
@@ -1113,31 +1107,20 @@ export function People({
     onBreakPair(pair[0]!, pair[1]!);
   }, [dests, onBreakPair]);
 
-  // The Builders' bench: the free desks of their room, for helpers to sit at.
-  const deskKey = people.map((p) => p.deskId ?? '').join('|');
-  const bench = useMemo(() => {
-    const taken = new Set(people.map((p) => p.deskId).filter(Boolean));
-    return world.memberDesks.filter((d) => d.id.startsWith(`m:${BUILDERS_ROOM_ID}:`) && !taken.has(d.id)).map((d) => deskSeat(d));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deskKey, world]);
+  // The Builders' crew: the workers on the bench of their room, and the ones the Builders have sent out (BuilderCrew.tsx).
+  const builders = people.filter((p) => p.roleKey === 'builder');
+  const crewRoom = world.memberRooms.find((r) => r.builders && !r.locked);
+  const crewJobs = useMemo(() => builders.flatMap((b) => b.helpers ?? []), [builders.map((b) => (b.helpers ?? []).map((h) => h.id).join(',')).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <group>
+      {crewRoom && builders.length > 0 && <BuilderCrew room={crewRoom} world={world} helpers={crewJobs} parent={builders[0]!.appearance} hideLabels={hideLabels} far={NEVER_FAR} />}
       {people.map((v) => (
-        <Person key={v.id} bench={v.roleKey === 'builder' ? bench : undefined} v={v} reportArrival={v.alive?.action === 'walk' && !!clientId && v.alive.holder === clientId ? onAliveArrived : undefined} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} lastGesture={lastGesture ?? null} music={!!music} />
+        <Person key={v.id} v={v} reportArrival={v.alive?.action === 'walk' && !!clientId && v.alive.holder === clientId ? onAliveArrived : undefined} whippedAt={whips[v.id] ?? 0} world={world} dest={dests.get(v.id)!} player={player} selected={selectedId === v.id} cutaway={cutaway} hideLabels={hideLabels} onSelect={onSelect} onContext={onContext} positions={positions} lastGesture={lastGesture ?? null} music={!!music} />
       ))}
       <Lineup />
     </group>
   );
 }
 
-/** The Builders' room's id among the rooms (apps/desktop views.ts `BUILDERS_ROOM`). */
-const BUILDERS_ROOM_ID = 'builders-room';
+const NEVER_FAR = () => false;
 
-/** A point of the floor in a person's own frame (it stands at `at`, turned `at.rot`). */
-function toLocal(p: { x: number; z: number; rot: number }, at: { x: number; z: number; rot: number }): { x: number; z: number; rot: number } {
-  const dx = p.x - at.x;
-  const dz = p.z - at.z;
-  const c = Math.cos(at.rot);
-  const n = Math.sin(at.rot);
-  return { x: dx * c - dz * n, z: dx * n + dz * c, rot: p.rot - at.rot };
-}

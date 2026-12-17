@@ -1,379 +1,884 @@
 /**
- * The Builders' room as a building site (docs/plans/BUILDERS.md; the owner, 2026-12-17: "it should look different
- * from every other room — construction things — and the Builder never sleeps, always working, drawing, designing").
- *
- * Scaffolding against the back wall, a stack of steel beams with hard hats on it, traffic cones, a striped barrier, a
- * work light on its tripod, a large blueprint of this very office on the side wall, and a drawing sheet on every desk.
- * The floor (concrete, a hazard band round the edge) is the room's floor material (`siteFloorMaterial`).
+ * The Builders' room as a workshop of the office (docs/plans/BUILDERS.md; the owner, 2026-12-17): the Builder alone at
+ * its desk, the crew's bench under the work board, a workbench of electronics with a pegboard of tools, steel racks of
+ * boxes, parts and computers, crates and cartons, a cart of computers, a cable reel, a toolbox, computers waiting to be
+ * set up, a ladder, hard hats. Where each stands is `builders-site.ts`; here is how it looks. The work board shows what
+ * the Builder is doing — in an owner's window; everyone else sees the plan of the office on it.
  */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Desk } from '@orchestrator/contracts';
 import type { MemberRoom } from './member-rooms.ts';
 import type { World } from './world.ts';
+import type { BuildersBoardView, Quality } from './types.ts';
 import { DESK_TOP } from './models/workplace.ts';
 import { ON_SURFACE } from './surface.ts';
+import { siteLayout, type SiteThing } from './builders-site.ts';
 
-/** Where a point of the room is: `a` along the wall the door is in (from the room's first corner), `v` in from that wall. */
-function frameOf(room: MemberRoom) {
-  const along = room.side === 'n' ? room.w : room.d;
-  const depth = room.side === 'n' ? room.d : room.w;
-  const at = (a: number, v: number): [number, number] =>
-    room.side === 'w' ? [room.x + room.w - v, room.z + a] : room.side === 'e' ? [room.x + v, room.z + a] : [room.x + a, room.z + room.d - v];
-  /** Turned to face the door wall (from the back of the room). */
-  const toDoor = room.side === 'w' ? Math.PI / 2 : room.side === 'e' ? -Math.PI / 2 : 0;
-  /** Turned to face along the wall, away from the first corner (things hung on the first side wall). */
-  const toAlong = room.side === 'n' ? Math.PI / 2 : 0;
-  return { along, depth, at, toDoor, toAlong };
+// ───────────────────────────── textures ─────────────────────────────
+
+function rng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
 }
 
-function useMaterials() {
+function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d')!, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Corrugated cardboard: tan, its fibres, a little darker toward the edges. */
+function cardboard(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, tone = '#b88a56') {
+  const r = rng(seed);
+  ctx.fillStyle = tone;
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = `rgba(${90 + r() * 60},${60 + r() * 40},${30 + r() * 20},${0.05 + r() * 0.08})`;
+    ctx.fillRect(r() * w, r() * h, 1 + r() * 3, 1);
+  }
+  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.max(w, h) * 0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(60,35,10,0.28)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/** Pine planks with their grain, for crates. */
+function planks(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number) {
+  const r = rng(seed);
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    const y0 = (i * h) / n;
+    const shade = 200 + Math.floor(r() * 30);
+    ctx.fillStyle = `rgb(${shade},${Math.floor(shade * 0.78)},${Math.floor(shade * 0.5)})`;
+    ctx.fillRect(0, y0, w, h / n);
+    ctx.strokeStyle = 'rgba(110,70,30,0.35)';
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 7; k++) {
+      ctx.beginPath();
+      const y = y0 + r() * (h / n);
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.03 + k) * 2 + r() * 1.5);
+      ctx.stroke();
+    }
+    // A knot now and then.
+    if (r() < 0.5) {
+      ctx.fillStyle = 'rgba(100,60,25,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(r() * w, y0 + (h / n) * 0.5, 6, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(70,40,15,0.55)';
+    ctx.fillRect(0, y0 + h / n - 2, w, 2);
+  }
+}
+
+function stencil(ctx: CanvasRenderingContext2D, w: number, h: number, text: string, color = 'rgba(30,30,30,0.78)') {
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(h * 0.2)}px "Arial Black", Impact, sans-serif`;
+  ctx.fillText(text, w / 2, h / 2);
+}
+
+function useTextures() {
+  const t = useMemo(() => {
+    const boxes = [0, 1, 2, 3].map((i) =>
+      canvasTex(256, 256, (ctx, w, h) => {
+        cardboard(ctx, w, h, 11 + i, i === 3 ? '#a87b4a' : '#b88a56');
+        // A shipping label on some, "this way up" arrows on others.
+        if (i === 1 || i === 2) {
+          ctx.fillStyle = '#f4f2ea';
+          ctx.fillRect(w * 0.12, h * 0.55, w * 0.42, h * 0.28);
+          ctx.fillStyle = '#333';
+          for (let k = 0; k < 4; k++) ctx.fillRect(w * 0.15, h * (0.6 + k * 0.055), w * (0.2 + (k % 2) * 0.12), 3);
+          ctx.fillRect(w * 0.4, h * 0.6, w * 0.1, h * 0.1);
+        }
+        if (i === 0 || i === 2) {
+          ctx.strokeStyle = 'rgba(30,30,30,0.7)';
+          ctx.lineWidth = 6;
+          for (const x of [0.7, 0.84]) {
+            ctx.beginPath();
+            ctx.moveTo(w * x, h * 0.42);
+            ctx.lineTo(w * x, h * 0.2);
+            ctx.moveTo(w * x - 12, h * 0.28);
+            ctx.lineTo(w * x, h * 0.18);
+            ctx.lineTo(w * x + 12, h * 0.28);
+            ctx.stroke();
+          }
+        }
+      }),
+    );
+    const crate = canvasTex(256, 256, (ctx, w, h) => planks(ctx, w, h, 5));
+    const crateParts = canvasTex(256, 256, (ctx, w, h) => {
+      planks(ctx, w, h, 7);
+      stencil(ctx, w, h, 'PARTS');
+    });
+    const crateFragile = canvasTex(256, 256, (ctx, w, h) => {
+      planks(ctx, w, h, 9);
+      stencil(ctx, w, h, 'FRAGILE', 'rgba(170,30,25,0.8)');
+    });
+    const peg = canvasTex(512, 256, (ctx, w, h) => {
+      ctx.fillStyle = '#b58a5e';
+      ctx.fillRect(0, 0, w, h);
+      const r = rng(3);
+      for (let i = 0; i < 1500; i++) {
+        ctx.fillStyle = `rgba(120,80,45,${r() * 0.1})`;
+        ctx.fillRect(r() * w, r() * h, 2, 2);
+      }
+      ctx.fillStyle = 'rgba(40,25,10,0.75)';
+      for (let x = 8; x < w; x += 16) for (let y = 8; y < h; y += 16) {
+        ctx.beginPath();
+        ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    // The oscilloscope's screen: a grid and a trace.
+    const scope = canvasTex(256, 180, (ctx, w, h) => {
+      ctx.fillStyle = '#04140c';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(80,200,140,0.25)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= w; x += w / 10) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= h; y += h / 8) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#7dffb8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 2) {
+        const y = h / 2 + Math.sin(x * 0.09) * h * 0.22 + (Math.floor(x / 40) % 2 ? -h * 0.08 : h * 0.08) * 0.6;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    });
+    // A small screen of code.
+    const code = canvasTex(256, 160, (ctx, w, h) => {
+      ctx.fillStyle = '#0d1420';
+      ctx.fillRect(0, 0, w, h);
+      const r = rng(21);
+      const cols = ['#7aa2f7', '#9ece6a', '#e0af68', '#bb9af7', '#c0caf5'];
+      for (let y = 10; y < h - 6; y += 11) {
+        let x = 8 + Math.floor(r() * 3) * 12;
+        while (x < w - 20 && r() < 0.85) {
+          const len = 12 + r() * 40;
+          ctx.fillStyle = cols[Math.floor(r() * cols.length)]!;
+          ctx.fillRect(x, y, len, 4);
+          x += len + 6;
+        }
+      }
+    });
+    // A circuit board: green, traces, pads.
+    const pcb = canvasTex(256, 160, (ctx, w, h) => {
+      ctx.fillStyle = '#1f6b3a';
+      ctx.fillRect(0, 0, w, h);
+      const r = rng(8);
+      ctx.strokeStyle = 'rgba(210,190,110,0.75)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 40; i++) {
+        ctx.beginPath();
+        let x = r() * w;
+        let y = r() * h;
+        ctx.moveTo(x, y);
+        for (let k = 0; k < 3; k++) {
+          if (r() < 0.5) x = r() * w;
+          else y = r() * h;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#d9c070';
+      for (let i = 0; i < 60; i++) ctx.fillRect(r() * w, r() * h, 4, 4);
+    });
+    return { boxes, crate, crateParts, crateFragile, peg, scope, code, pcb };
+  }, []);
+  useEffect(
+    () => () => {
+      for (const v of Object.values(t)) for (const x of Array.isArray(v) ? v : [v]) x.dispose();
+    },
+    [t],
+  );
+  return t;
+}
+
+type Tex = ReturnType<typeof useTextures>;
+
+function useMaterials(tex: Tex) {
   const m = useMemo(
     () => ({
-      steel: new THREE.MeshStandardMaterial({ color: '#9aa3ad', roughness: 0.45, metalness: 0.75 }),
-      plank: new THREE.MeshStandardMaterial({ color: '#b8834a', roughness: 0.85 }),
-      beam: new THREE.MeshStandardMaterial({ color: '#9c3b2a', roughness: 0.6, metalness: 0.4 }),
-      cone: new THREE.MeshStandardMaterial({ color: '#ff6a13', roughness: 0.55 }),
-      white: new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.5 }),
-      black: new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.7 }),
-      hat: new THREE.MeshStandardMaterial({ color: '#f2b705', roughness: 0.35 }),
-      lamp: new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffe28a', emissiveIntensity: 1.6, roughness: 0.3 }),
+      steel: new THREE.MeshStandardMaterial({ color: '#a7b0ba', roughness: 0.38, metalness: 0.8 }),
+      galv: new THREE.MeshStandardMaterial({ color: '#c3c8cd', roughness: 0.5, metalness: 0.65 }),
+      darkSteel: new THREE.MeshStandardMaterial({ color: '#2e333b', roughness: 0.5, metalness: 0.55 }),
+      blackPlastic: new THREE.MeshStandardMaterial({ color: '#16191e', roughness: 0.45, metalness: 0.1 }),
+      greyPlastic: new THREE.MeshStandardMaterial({ color: '#8d939b', roughness: 0.5, metalness: 0.1 }),
+      wood: new THREE.MeshStandardMaterial({ color: '#c99a62', roughness: 0.72 }),
+      butcher: new THREE.MeshStandardMaterial({ color: '#d2a46c', roughness: 0.55 }),
+      orange: new THREE.MeshStandardMaterial({ color: '#ff6a13', roughness: 0.5 }),
+      white: new THREE.MeshStandardMaterial({ color: '#f2f2ee', roughness: 0.45 }),
+      red: new THREE.MeshStandardMaterial({ color: '#c8262a', roughness: 0.35, metalness: 0.35 }),
+      yellow: new THREE.MeshStandardMaterial({ color: '#f5b800', roughness: 0.35 }),
+      blue: new THREE.MeshStandardMaterial({ color: '#2f6fd6', roughness: 0.45 }),
+      binBlue: new THREE.MeshStandardMaterial({ color: '#2a63b8', roughness: 0.5 }),
+      binRed: new THREE.MeshStandardMaterial({ color: '#c33b32', roughness: 0.5 }),
+      cable: new THREE.MeshStandardMaterial({ color: '#ef6c1a', roughness: 0.6 }),
+      cableBlack: new THREE.MeshStandardMaterial({ color: '#202226', roughness: 0.6 }),
+      tape: new THREE.MeshStandardMaterial({ color: '#d8c79f', roughness: 0.35 }),
+      chip: new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.4 }),
+      ledBlue: new THREE.MeshStandardMaterial({ color: '#4aa3ff', emissive: '#3a8cff', emissiveIntensity: 2.2 }),
+      ledGreen: new THREE.MeshStandardMaterial({ color: '#5dff9d', emissive: '#30e070', emissiveIntensity: 2 }),
+      lampGlow: new THREE.MeshStandardMaterial({ color: '#fff6da', emissive: '#ffe9a8', emissiveIntensity: 2.4 }),
+      glass: new THREE.MeshStandardMaterial({ color: '#33465e', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.45 }),
+      boxes: tex.boxes.map((map) => new THREE.MeshStandardMaterial({ map, roughness: 0.92 })),
+      crate: new THREE.MeshStandardMaterial({ map: tex.crate, roughness: 0.8 }),
+      crateParts: new THREE.MeshStandardMaterial({ map: tex.crateParts, roughness: 0.8 }),
+      crateFragile: new THREE.MeshStandardMaterial({ map: tex.crateFragile, roughness: 0.8 }),
+      batten: new THREE.MeshStandardMaterial({ color: '#a8743c', roughness: 0.8 }),
+      peg: new THREE.MeshStandardMaterial({ map: tex.peg, roughness: 0.85 }),
+      scope: new THREE.MeshBasicMaterial({ map: tex.scope, toneMapped: false }),
+      code: new THREE.MeshBasicMaterial({ map: tex.code, toneMapped: false }),
+      pcb: new THREE.MeshStandardMaterial({ map: tex.pcb, roughness: 0.5 }),
     }),
-    [],
+    [tex],
   );
-  useEffect(() => () => Object.values(m).forEach((x) => x.dispose()), [m]);
+  useEffect(
+    () => () => {
+      for (const v of Object.values(m)) for (const x of Array.isArray(v) ? v : [v]) x.dispose();
+    },
+    [m],
+  );
   return m;
 }
 
-/** A striped texture (yellow and black at 45°) for the barrier's rail. */
-function useStripes(): THREE.Texture {
-  const tex = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 32;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#f2b705';
-    ctx.fillRect(0, 0, 256, 32);
-    ctx.fillStyle = '#1b1b1b';
-    for (let s = -32; s < 288; s += 40) {
-      ctx.beginPath();
-      ctx.moveTo(s, 0);
-      ctx.lineTo(s + 20, 0);
-      ctx.lineTo(s - 12, 32);
-      ctx.lineTo(s - 32, 32);
-      ctx.closePath();
-      ctx.fill();
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, []);
-  useEffect(() => () => tex.dispose(), [tex]);
-  return tex;
+type Mats = ReturnType<typeof useMaterials>;
+
+/** Shared shapes: a rounded box of unit size (scaled per use), a unit box, a unit cylinder. */
+const ROUNDED = new RoundedBoxGeometry(1, 1, 1, 2, 0.06);
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 18);
+
+function B({ s, p, mat, r, round = false, shadow = true }: { s: [number, number, number]; p: [number, number, number]; mat: THREE.Material | THREE.Material[]; r?: [number, number, number]; round?: boolean; shadow?: boolean }) {
+  return <mesh geometry={round ? ROUNDED : BOX} material={mat} position={p} rotation={r} scale={s} castShadow={shadow} receiveShadow />;
 }
 
-/** The blueprint: this office's floor plan in white on blue — the rooms of the stored office, its desks, a title block. */
-function useBlueprint(world: World, w: number, h: number): THREE.Texture {
-  const rooms = world.base.rooms;
-  const desks = world.base.layout.desks;
-  const key = JSON.stringify([rooms.map((r) => [r.x, r.z, r.w, r.d]), desks.length]);
-  const tex = useMemo(() => {
-    const px = 1400;
-    const c = document.createElement('canvas');
-    c.width = px;
-    c.height = Math.round((px * h) / w);
-    const ctx = c.getContext('2d')!;
-    const W = c.width;
-    const H = c.height;
-    ctx.fillStyle = '#1d4e9e';
-    ctx.fillRect(0, 0, W, H);
-    // The grid.
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 20) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
-    }
-    for (let y = 0; y < H; y += 20) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }
-    // The plan, fitted into the left three quarters.
-    const b = world.base.bounds;
-    const pad = 40;
-    const s = Math.min((W * 0.74 - pad * 2) / (b.maxX - b.minX), (H - pad * 2) / (b.maxZ - b.minZ));
-    const X = (x: number) => pad + (x - b.minX) * s;
-    const Z = (z: number) => pad + (z - b.minZ) * s;
-    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(X(b.minX), Z(b.minZ), (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
-    ctx.lineWidth = 2;
-    ctx.font = `600 ${Math.round(s * 0.55)}px ui-monospace, Menlo, monospace`;
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (const r of rooms) {
-      if (r.open && r.kind !== 'open') continue;
-      ctx.strokeRect(X(r.x), Z(r.z), r.w * s, r.d * s);
-      ctx.fillText(r.name.toUpperCase(), X(r.x + r.w / 2), Z(r.z + r.d / 2));
-    }
-    ctx.lineWidth = 1.5;
-    for (const d of desks) {
-      ctx.save();
-      ctx.translate(X(d.x), Z(d.z));
-      ctx.rotate(-d.rot);
-      ctx.strokeRect(-0.85 * s, -0.42 * s, 1.7 * s, 0.85 * s);
-      ctx.restore();
-    }
-    // Dimension lines along the top and the side.
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-    ctx.beginPath();
-    ctx.moveTo(X(b.minX), pad / 2);
-    ctx.lineTo(X(b.maxX), pad / 2);
-    ctx.stroke();
-    ctx.fillText(`${Math.round(b.maxX - b.minX)} m`, X((b.minX + b.maxX) / 2), pad / 2 - 10);
-    // The title block.
-    const tx = W * 0.76;
-    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(tx, pad, W - tx - pad, H - pad * 2);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `800 ${Math.round(H * 0.07)}px system-ui, sans-serif`;
-    ctx.fillText('THE OFFICE', tx + 18, pad + H * 0.1);
-    ctx.font = `600 ${Math.round(H * 0.04)}px ui-monospace, Menlo, monospace`;
-    const lines = ['GROUND FLOOR · PLAN', `ROOMS ${rooms.length} · DESKS ${desks.length}`, 'SCALE 1:100', 'DRAWN BY: BUILDERS', 'REV. —  WORK IN PROGRESS'];
-    lines.forEach((l, i) => ctx.fillText(l, tx + 18, pad + H * 0.2 + i * H * 0.075));
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
-    return t;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, w, h]);
-  useEffect(() => () => tex.dispose(), [tex]);
-  return tex;
+function C({ rad, h, p, mat, r, shadow = true }: { rad: number; h: number; p: [number, number, number]; mat: THREE.Material; r?: [number, number, number]; shadow?: boolean }) {
+  return <mesh geometry={CYL} material={mat} position={p} rotation={r} scale={[rad, h, rad]} castShadow={shadow} />;
 }
 
-/** A drawing on a desk: a sheet of blueprint paper with a few lines on it. */
-function useSheet(): THREE.Texture {
-  const tex = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 180;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#2459b3';
-    ctx.fillRect(0, 0, 256, 180);
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(14, 14, 228, 152);
-    ctx.strokeRect(30, 30, 110, 70);
-    ctx.strokeRect(140, 30, 86, 120);
-    ctx.beginPath();
-    ctx.moveTo(30, 120);
-    ctx.lineTo(120, 120);
-    ctx.moveTo(60, 100);
-    ctx.lineTo(60, 150);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(85, 65, 18, 0, Math.PI / 2);
-    ctx.stroke();
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, []);
-  useEffect(() => () => tex.dispose(), [tex]);
-  return tex;
-}
-
-function Cone({ x, z, m }: { x: number; z: number; m: ReturnType<typeof useMaterials> }) {
+/** A cardboard carton with a strip of tape over the top and down the front. */
+function Carton({ s, p, m, n, r = 0 }: { s: [number, number, number]; p: [number, number, number]; m: Mats; n: number; r?: number }) {
   return (
-    <group position={[x, 0, z]}>
-      <mesh position={[0, 0.02, 0]} material={m.black} castShadow>
-        <boxGeometry args={[0.34, 0.04, 0.34]} />
+    <group position={p} rotation={[0, r, 0]}>
+      <B s={s} p={[0, s[1] / 2, 0]} mat={m.boxes[n % m.boxes.length]!} round />
+      <B s={[s[0] * 0.16, 0.004, s[2] * 1.01]} p={[0, s[1] + 0.001, 0]} mat={m.tape} shadow={false} />
+      <B s={[s[0] * 0.16, s[1] * 0.25, 0.004]} p={[0, s[1] * 0.875, s[2] / 2 + 0.002]} mat={m.tape} shadow={false} />
+    </group>
+  );
+}
+
+/** A wooden crate: planked sides with battens round the edges. */
+function Crate({ s, p, m, face, r = 0 }: { s: [number, number, number]; p: [number, number, number]; m: Mats; face: THREE.Material; r?: number }) {
+  const [w, h, d] = s;
+  const bt = 0.035;
+  return (
+    <group position={p} rotation={[0, r, 0]}>
+      <mesh geometry={BOX} material={[m.crate, m.crate, m.crate, m.crate, face, m.crate]} position={[0, h / 2, 0]} scale={s} castShadow receiveShadow />
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => <B key={`${sx}${sz}`} s={[bt, h + 0.01, bt]} p={[sx * (w / 2 - bt / 2 + 0.006), h / 2, sz * (d / 2 - bt / 2 + 0.006)]} mat={m.batten} shadow={false} />),
+      )}
+      {[0.02, h - 0.02].flatMap((y) => [
+        <B key={`f${y}`} s={[w + 0.012, bt, bt]} p={[0, y, d / 2 + 0.006 - bt / 2]} mat={m.batten} shadow={false} />,
+        <B key={`b${y}`} s={[w + 0.012, bt, bt]} p={[0, y, -d / 2 - 0.006 + bt / 2]} mat={m.batten} shadow={false} />,
+      ])}
+    </group>
+  );
+}
+
+/** A PC tower: a black case, a glass side with a glow inside, a strip of light down the front. */
+function Tower({ p, m, r = 0, n = 0 }: { p: [number, number, number]; m: Mats; r?: number; n?: number }) {
+  return (
+    <group position={p} rotation={[0, r, 0]}>
+      <B s={[0.21, 0.46, 0.44]} p={[0, 0.25, 0]} mat={m.blackPlastic} round />
+      <B s={[0.006, 0.36, 0.34]} p={[0.106, 0.27, -0.01]} mat={m.glass} shadow={false} />
+      <B s={[0.004, 0.3, 0.012]} p={[0.06, 0.27, 0.222]} mat={n % 2 ? m.ledGreen : m.ledBlue} shadow={false} />
+      <C rad={0.05} h={0.004} p={[0.1, 0.3, 0.05]} r={[0, 0, Math.PI / 2]} mat={n % 2 ? m.ledGreen : m.ledBlue} shadow={false} />
+      {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <B key={`${sx}${sz}`} s={[0.03, 0.02, 0.04]} p={[sx * 0.08, 0.01, sz * 0.18]} mat={m.darkSteel} shadow={false} />))}
+    </group>
+  );
+}
+
+/** A hard hat lying about: the shell, its ridge, the brim, the harness inside. */
+function Hat({ m, mat }: { m: Mats; mat: THREE.Material }) {
+  return (
+    <group>
+      <mesh position={[0, 0.005, 0]} material={mat} castShadow scale={[0.13, 0.12, 0.14]}>
+        <sphereGeometry args={[1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
       </mesh>
-      <mesh position={[0, 0.27, 0]} material={m.cone} castShadow>
-        <cylinderGeometry args={[0.025, 0.14, 0.46, 16]} />
+      <mesh position={[0, 0.005, 0.02]} material={mat} scale={[0.155, 0.012, 0.17]}>
+        <cylinderGeometry args={[1, 1, 1, 28]} />
       </mesh>
-      <mesh position={[0, 0.3, 0]} material={m.white}>
-        <cylinderGeometry args={[0.072, 0.09, 0.08, 16]} />
+      <mesh position={[0, 0.12, 0]} rotation={[Math.PI / 2, 0, 0]} material={mat}>
+        <capsuleGeometry args={[0.014, 0.17, 4, 8]} />
+      </mesh>
+      <mesh position={[0, 0.02, 0]} material={m.blackPlastic} scale={[0.115, 0.012, 0.125]}>
+        <cylinderGeometry args={[1, 1, 1, 20, 1, true]} />
       </mesh>
     </group>
   );
 }
 
-export function BuildersSite({ room, world }: { room: MemberRoom; world: World }) {
-  const m = useMaterials();
-  const stripes = useStripes();
-  const sheet = useSheet();
-  const f = frameOf(room);
-  const blueW = Math.min(4.6, f.depth - 3.2);
-  const blueH = 2.0;
-  const blueprint = useBlueprint(world, blueW, blueH);
-  const desks = useMemo(() => world.layout.desks.filter((d: Desk) => room.desks.includes(d.id)), [world.layout.desks, room.desks]);
-  if (room.locked) return null;
-
-  // Scaffolding against the back wall: two rows of standards, ledgers at three heights, a deck of planks, braces.
-  const back = f.depth;
-  const poles: Array<[number, number]> = [];
-  for (let a = 0.6; a <= f.along - 0.5; a += 1.4) for (const v of [back - 0.15, back - 0.85]) poles.push([a, v]);
-  const aEnd = poles.reduce((mx, p) => Math.max(mx, p[0]), 0);
-  const scaffold = (
-    <group>
-      {poles.map(([a, v], i) => {
-        const [x, z] = f.at(a, v);
-        return (
-          <mesh key={`p${i}`} position={[x, 1.3, z]} material={m.steel} castShadow>
-            <cylinderGeometry args={[0.024, 0.024, 2.6, 8]} />
-          </mesh>
-        );
-      })}
-      {[0.9, 1.8, 2.55].flatMap((y) =>
-        [back - 0.15, back - 0.85].map((v) => {
-          const [x0, z0] = f.at(0.6, v);
-          const [x1, z1] = f.at(aEnd, v);
-          const len = Math.hypot(x1 - x0, z1 - z0);
-          return (
-            <mesh key={`l${y}${v}`} position={[(x0 + x1) / 2, y, (z0 + z1) / 2]} rotation={[0, f.toAlong + Math.PI / 2, Math.PI / 2]} material={m.steel}>
-              <cylinderGeometry args={[0.02, 0.02, len, 8]} />
+function Thing({ t, m }: { t: SiteThing; m: Mats }) {
+  switch (t.kind) {
+    case 'bench': {
+      // A low bench of slats on steel frames: its seat at the crew's sitting height (0.6 of a chair's).
+      const H = 0.306;
+      const frames = [-t.w / 2 + 0.18, 0, t.w / 2 - 0.18];
+      return (
+        <group>
+          {[-0.14, 0, 0.14].map((z) => (
+            <B key={z} s={[t.w, 0.035, 0.12]} p={[0, H - 0.018, z]} mat={m.wood} round />
+          ))}
+          {frames.map((x) => (
+            <group key={x} position={[x, 0, 0]}>
+              {[-0.17, 0.17].map((z) => (
+                <B key={z} s={[0.04, H - 0.035, 0.04]} p={[0, (H - 0.035) / 2, z]} mat={m.darkSteel} />
+              ))}
+              <B s={[0.04, 0.04, 0.4]} p={[0, H - 0.055, 0]} mat={m.darkSteel} />
+              <B s={[0.03, 0.03, 0.36]} p={[0, 0.08, 0]} mat={m.darkSteel} shadow={false} />
+            </group>
+          ))}
+        </group>
+      );
+    }
+    case 'workbench': {
+      const H = 0.9;
+      return (
+        <group>
+          {/* The frame and the thick wooden top. */}
+          {[-1, 1].flatMap((sx) =>
+            [-1, 1].map((sz) => <B key={`${sx}${sz}`} s={[0.05, H - 0.06, 0.05]} p={[sx * (t.w / 2 - 0.06), (H - 0.06) / 2, sz * (t.d / 2 - 0.06)]} mat={m.darkSteel} />),
+          )}
+          <B s={[t.w, 0.06, t.d]} p={[0, H - 0.03, 0]} mat={m.butcher} round />
+          <B s={[t.w - 0.1, 0.025, t.d - 0.1]} p={[0, 0.2, 0]} mat={m.darkSteel} />
+          {/* On the shelf below: parts bins and a carton. */}
+          {[-0.7, -0.4, -0.1].map((x, i) => (
+            <group key={x} position={[x, 0.215, 0.05]}>
+              <B s={[0.26, 0.14, 0.34]} p={[0, 0.07, 0]} mat={i % 2 ? m.binRed : m.binBlue} round />
+            </group>
+          ))}
+          <Carton s={[0.5, 0.36, 0.42]} p={[0.55, 0.215, 0]} m={m} n={1} r={0.08} />
+          {/* On top: circuit boards with their chips, a soldering station, an oscilloscope, a meter, a screen, a lamp. */}
+          {([[-0.85, 0.12, 0.2], [-0.62, 0.02, -0.15], [-0.78, -0.18, 0.55]] as const).map(([x, z, r], i) => (
+            <group key={i} position={[x, H + 0.004, z]} rotation={[0, r, 0]}>
+              <B s={[0.2, 0.006, 0.13]} p={[0, 0.003, 0]} mat={m.pcb} shadow={false} />
+              {([[-0.05, -0.02], [0.03, 0.03], [0.06, -0.03]] as const).map(([cx, cz], k) => (
+                <B key={k} s={[0.035, 0.01, 0.035]} p={[cx, 0.011, cz]} mat={m.chip} shadow={false} />
+              ))}
+            </group>
+          ))}
+          <group position={[-0.32, H, -0.12]}>
+            <B s={[0.18, 0.1, 0.14]} p={[0, 0.05, 0]} mat={m.blue} round />
+            <C rad={0.022} h={0.012} p={[0, 0.06, 0.072]} r={[Math.PI / 2, 0, 0]} mat={m.red} shadow={false} />
+            <B s={[0.05, 0.02, 0.012]} p={[0.05, 0.075, 0.071]} mat={m.ledGreen} shadow={false} />
+            {/* The iron in its coiled holder. */}
+            <C rad={0.025} h={0.09} p={[0.15, 0.08, 0]} r={[0, 0, 0.5]} mat={m.steel} />
+            <C rad={0.01} h={0.18} p={[0.17, 0.12, 0]} r={[0, 0, 0.8]} mat={m.blackPlastic} />
+          </group>
+          <group position={[0.18, H, -0.18]}>
+            <B s={[0.38, 0.22, 0.26]} p={[0, 0.11, 0]} mat={m.greyPlastic} round />
+            <mesh geometry={BOX} material={m.scope} position={[-0.05, 0.12, 0.131]} scale={[0.22, 0.15, 0.002]} />
+            {[0, 1, 2].map((k) => (
+              <C key={k} rad={0.014} h={0.012} p={[0.12, 0.17 - k * 0.05, 0.135]} r={[Math.PI / 2, 0, 0]} mat={m.chip} shadow={false} />
+            ))}
+            {/* Its probe lead to the boards. */}
+            <C rad={0.004} h={0.6} p={[-0.35, 0.03, 0.2]} r={[0, 0, Math.PI / 2.2]} mat={m.cableBlack} shadow={false} />
+          </group>
+          <group position={[-0.05, H, 0.2]} rotation={[0, 0.3, 0]}>
+            <B s={[0.085, 0.035, 0.16]} p={[0, 0.018, 0]} mat={m.yellow} round />
+            <B s={[0.06, 0.002, 0.04]} p={[0, 0.037, 0.04]} mat={m.code} shadow={false} />
+          </group>
+          <group position={[0.75, H, -0.15]}>
+            <B s={[0.16, 0.012, 0.12]} p={[0, 0.006, 0]} mat={m.darkSteel} />
+            <B s={[0.03, 0.22, 0.02]} p={[0, 0.12, -0.02]} mat={m.darkSteel} />
+            <B s={[0.5, 0.3, 0.025]} p={[0, 0.36, 0]} mat={m.blackPlastic} round />
+            <mesh geometry={BOX} material={m.code} position={[0, 0.36, 0.0135]} scale={[0.46, 0.26, 0.002]} />
+          </group>
+          <group position={[0.45, H, 0.22]}>
+            <C rad={0.06} h={0.02} p={[0, 0.01, 0]} mat={m.darkSteel} />
+            <C rad={0.012} h={0.36} p={[0.06, 0.18, 0]} r={[0, 0, -0.35]} mat={m.darkSteel} />
+            <C rad={0.012} h={0.3} p={[-0.02, 0.42, 0]} r={[0, 0, 1.0]} mat={m.darkSteel} />
+            <mesh position={[-0.15, 0.46, 0]} rotation={[0, 0, 0.9]} material={m.darkSteel}>
+              <coneGeometry args={[0.07, 0.11, 18, 1, true]} />
             </mesh>
-          );
-        }),
-      )}
-      {(() => {
-        // The deck of planks at 1.8 m, and a few loose planks leaning against the standards.
-        const [x, z] = f.at((0.6 + aEnd) / 2, back - 0.5);
-        const len = aEnd - 0.6 + 0.3;
-        return (
-          <mesh position={[x, 1.84, z]} rotation={[0, f.toAlong, 0]} material={m.plank} castShadow receiveShadow>
-            <boxGeometry args={[0.72, 0.05, len]} />
+            <C rad={0.05} h={0.005} p={[-0.17, 0.43, 0]} r={[0, 0, 0.9]} mat={m.lampGlow} shadow={false} />
+          </group>
+          {/* A reel of solder and a coil of wire. */}
+          <C rad={0.04} h={0.035} p={[-0.2, H + 0.018, 0.25]} mat={m.galv} />
+          <mesh position={[0.95, H + 0.02, 0.18]} rotation={[Math.PI / 2, 0, 0]} material={m.binRed}>
+            <torusGeometry args={[0.07, 0.016, 8, 24]} />
           </mesh>
-        );
-      })()}
-      {Array.from({ length: Math.max(0, Math.floor((aEnd - 0.6) / 1.4)) }, (_x, i) => {
-        // A brace across each bay, on the outer row.
-        const a0 = 0.6 + i * 1.4;
-        const [x0, z0] = f.at(a0, back - 0.15);
-        const [x1, z1] = f.at(a0 + 1.4, back - 0.15);
-        const len = Math.hypot(1.4, 0.9);
-        return (
-          <mesh key={`b${i}`} position={[(x0 + x1) / 2, 1.35, (z0 + z1) / 2]} rotation={[0, f.toAlong + Math.PI / 2, Math.PI / 2 + (i % 2 ? 1 : -1) * Math.atan2(0.9, 1.4)]} material={m.steel}>
-            <cylinderGeometry args={[0.016, 0.016, len, 6]} />
-          </mesh>
-        );
-      })}
-    </group>
-  );
-
-  // Steel beams stacked beside the side wall at the back, hard hats on top.
-  const beams = (() => {
-    const [x, z] = f.at(f.along - 0.55, back - 2.6);
-    return (
-      <group position={[x, 0, z]} rotation={[0, f.toDoor, 0]}>
-        {[0, 1, 2].map((k) =>
-          [-0.14, 0.14].map((o) => (
-            <group key={`${k}${o}`} position={[o + (k % 2) * 0.04, 0.09 + k * 0.17, 0]}>
-              <mesh material={m.beam} castShadow>
-                <boxGeometry args={[0.16, 0.02, 2.2]} />
-              </mesh>
-              <mesh position={[0, 0.07, 0]} material={m.beam}>
-                <boxGeometry args={[0.02, 0.14, 2.2]} />
-              </mesh>
-              <mesh position={[0, 0.14, 0]} material={m.beam}>
-                <boxGeometry args={[0.16, 0.02, 2.2]} />
+        </group>
+      );
+    }
+    case 'pegboard': {
+      const tool = (k: number) => (k % 2 ? m.red : m.yellow);
+      return (
+        <group position={[0, 1.52, 0]}>
+          <B s={[t.w, 1.05, 0.02]} p={[0, 0, -0.01]} mat={m.peg} shadow={false} />
+          <B s={[t.w + 0.04, 0.04, 0.04]} p={[0, 0.54, 0]} mat={m.darkSteel} shadow={false} />
+          {/* Hammer, wrenches, screwdrivers, pliers, a saw, a tape measure, a coil of cable — each on its hooks. */}
+          <group position={[-0.78, 0.05, 0.03]}>
+            <B s={[0.03, 0.3, 0.025]} p={[0, -0.05, 0]} mat={m.wood} />
+            <B s={[0.13, 0.04, 0.035]} p={[0, 0.11, 0]} mat={m.darkSteel} />
+          </group>
+          {[0, 1, 2].map((k) => (
+            <group key={`w${k}`} position={[-0.55 + k * 0.08, 0.02, 0.025]}>
+              <B s={[0.022, 0.2 + k * 0.05, 0.008]} p={[0, 0, 0]} mat={m.steel} />
+              <mesh position={[0, 0.11 + k * 0.025, 0]} material={m.steel}>
+                <torusGeometry args={[0.022, 0.008, 6, 12]} />
               </mesh>
             </group>
-          )),
-        )}
-        {[-0.5, 0.35].map((dz) => (
-          <mesh key={dz} position={[0, 0.66, dz]} material={m.hat} castShadow>
-            <sphereGeometry args={[0.13, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          </mesh>
-        ))}
-      </group>
-    );
-  })();
-
-  // The barrier: two A-frame legs and a striped rail, across the corner by the scaffolding.
-  const barrier = (() => {
-    const [x, z] = f.at(1.4, back - 2.0);
-    return (
-      <group position={[x, 0, z]} rotation={[0, f.toAlong + Math.PI / 2, 0]}>
-        {[-0.7, 0.7].map((o) => (
-          <group key={o} position={[o, 0, 0]}>
-            {[-1, 1].map((sgn) => (
-              <mesh key={sgn} position={[0, 0.45, sgn * 0.12]} rotation={[sgn * 0.26, 0, 0]} material={m.black}>
-                <boxGeometry args={[0.05, 0.92, 0.05]} />
-              </mesh>
-            ))}
+          ))}
+          {[0, 1, 2, 3].map((k) => (
+            <group key={`s${k}`} position={[-0.22 + k * 0.07, 0.02, 0.03]}>
+              <C rad={0.016} h={0.1} p={[0, 0.06, 0]} mat={tool(k)} />
+              <C rad={0.004} h={0.14} p={[0, -0.06, 0]} mat={m.steel} shadow={false} />
+            </group>
+          ))}
+          <group position={[0.15, 0.02, 0.03]}>
+            <B s={[0.022, 0.2, 0.01]} p={[-0.02, -0.02, 0]} r={[0, 0, 0.15]} mat={m.red} />
+            <B s={[0.022, 0.2, 0.01]} p={[0.02, -0.02, 0]} r={[0, 0, -0.15]} mat={m.red} />
           </group>
-        ))}
-        <mesh position={[0, 0.88, 0]} castShadow>
-          <boxGeometry args={[1.8, 0.18, 0.04]} />
-          <meshStandardMaterial map={stripes} roughness={0.6} />
-        </mesh>
-      </group>
-    );
-  })();
-
-  // A work light on a tripod in the corner by the door, aimed into the room.
-  const light = (() => {
-    const [x, z] = f.at(f.along - 0.45, 0.6);
-    return (
-      <group position={[x, 0, z]} rotation={[0, f.toDoor + Math.PI, 0]}>
-        {[0, 1, 2].map((k) => (
-          <mesh key={k} position={[Math.sin((k * 2 * Math.PI) / 3) * 0.16, 0.7, Math.cos((k * 2 * Math.PI) / 3) * 0.16]} rotation={[Math.cos((k * 2 * Math.PI) / 3) * 0.22, 0, -Math.sin((k * 2 * Math.PI) / 3) * 0.22]} material={m.black}>
-            <cylinderGeometry args={[0.012, 0.012, 1.45, 6]} />
+          <group position={[0.5, -0.05, 0.025]}>
+            <B s={[0.48, 0.14, 0.006]} p={[0, 0, 0]} mat={m.steel} />
+            <B s={[0.1, 0.12, 0.03]} p={[0.28, 0.02, 0]} mat={m.red} round />
+          </group>
+          <C rad={0.045} h={0.035} p={[0.85, 0.15, 0.03]} r={[Math.PI / 2, 0, 0]} mat={m.yellow} />
+          <mesh position={[0.85, -0.22, 0.03]} material={m.cable}>
+            <torusGeometry args={[0.09, 0.014, 8, 26]} />
           </mesh>
-        ))}
-        <mesh position={[0, 1.5, 0]} rotation={[0.35, 0, 0]} material={m.hat} castShadow>
-          <boxGeometry args={[0.32, 0.24, 0.14]} />
-        </mesh>
-        <mesh position={[0, 1.48, 0.075]} rotation={[0.35, 0, 0]} material={m.lamp}>
-          <planeGeometry args={[0.26, 0.18]} />
-        </mesh>
-      </group>
-    );
-  })();
+        </group>
+      );
+    }
+    case 'rack': {
+      const H = 2.0;
+      const levels = [0.08, 0.58, 1.08, 1.58, 1.98];
+      const fill = (level: number) => {
+        // What stands on each shelf: cartons, bins, boxes of computer parts, drives, a coil of cable — different per rack.
+        const k = (level + t.n * 2) % 4;
+        if (k === 0) return [<Carton key="a" s={[0.4, 0.32, 0.4]} p={[-0.34, 0, 0]} m={m} n={level} r={0.05} />, <Carton key="b" s={[0.5, 0.36, 0.42]} p={[0.25, 0, 0]} m={m} n={level + 1} r={-0.04} />];
+        if (k === 1) return [-0.42, -0.14, 0.14, 0.42].map((x, i) => <B key={x} s={[0.24, 0.16, 0.38]} p={[x, 0.08, 0]} mat={i % 3 === 1 ? m.binRed : m.binBlue} round />);
+        if (k === 2)
+          return [
+            ...[-0.38, -0.12].map((x, i) => (
+              <group key={x} position={[x, 0, 0]}>
+                <B s={[0.22, 0.3, 0.36]} p={[0, 0.15, 0]} mat={m.blackPlastic} round />
+                <B s={[0.22, 0.04, 0.005]} p={[0, 0.22, 0.181]} mat={i ? m.ledGreen : m.red} shadow={false} />
+              </group>
+            )),
+            <group key="d" position={[0.28, 0, 0]}>
+              {[0, 1, 2, 3].map((j) => (
+                <B key={j} s={[0.15, 0.03, 0.2]} p={[0, 0.016 + j * 0.032, 0]} mat={m.galv} />
+              ))}
+            </group>,
+          ];
+        return [
+          <mesh key="c" position={[-0.3, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.cableBlack}>
+            <torusGeometry args={[0.15, 0.045, 10, 28]} />
+          </mesh>,
+          <Carton key="e" s={[0.46, 0.3, 0.4]} p={[0.25, 0, 0]} m={m} n={level + 2} />,
+        ];
+      };
+      return (
+        <group>
+          {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <B key={`${sx}${sz}`} s={[0.035, H, 0.035]} p={[sx * (t.w / 2 - 0.02), H / 2, sz * (t.d / 2 - 0.02)]} mat={m.galv} />))}
+          {levels.map((y, i) => (
+            <group key={y}>
+              <B s={[t.w, 0.025, t.d]} p={[0, y, 0]} mat={m.galv} />
+              {i < levels.length - 1 && <group position={[0, y + 0.013, 0]}>{fill(i)}</group>}
+            </group>
+          ))}
+        </group>
+      );
+    }
+    case 'pallet':
+      // A wooden pallet with cartons of computers and parts stacked on it, a strap round the stack.
+      return (
+        <group>
+          {[-0.5, 0, 0.5].map((x) => (
+            <B key={`r${x}`} s={[0.1, 0.09, t.d]} p={[x, 0.045, 0]} mat={m.wood} shadow={false} />
+          ))}
+          {[-0.42, -0.21, 0, 0.21, 0.42].map((z) => (
+            <B key={`s${z}`} s={[t.w, 0.025, 0.14]} p={[0, 0.102, z]} mat={m.wood} />
+          ))}
+          <Carton s={[0.56, 0.42, 0.46]} p={[-0.29, 0.115, -0.24]} m={m} n={0} />
+          <Carton s={[0.56, 0.42, 0.46]} p={[0.29, 0.115, -0.24]} m={m} n={2} />
+          <Carton s={[0.56, 0.42, 0.46]} p={[-0.29, 0.115, 0.24]} m={m} n={1} />
+          <Carton s={[0.56, 0.42, 0.46]} p={[0.29, 0.115, 0.24]} m={m} n={3} />
+          <Carton s={[0.6, 0.34, 0.5]} p={[-0.22, 0.535, 0.0]} m={m} n={2} r={0.06} />
+          <Carton s={[0.42, 0.3, 0.38]} p={[0.32, 0.535, 0.05]} m={m} n={0} r={-0.1} />
+          {/* A flat monitor box leaning on the stack. */}
+          <B s={[0.7, 0.48, 0.1]} p={[0.05, 0.36, 0.53]} r={[-0.18, 0, 0]} mat={m.boxes[3]!} round />
+          <B s={[1.13, 0.02, 0.006]} p={[0, 0.4, 0.465]} mat={m.blackPlastic} shadow={false} />
+        </group>
+      );
+    case 'crates':
+      return (
+        <group>
+          <Crate s={[0.62, 0.55, 0.62]} p={[-0.2, 0, 0.05]} m={m} face={m.crateParts} />
+          <Crate s={[0.5, 0.45, 0.5]} p={[0.3, 0, -0.1]} m={m} face={m.crateFragile} r={0.12} />
+          <Crate s={[0.48, 0.38, 0.48]} p={[-0.18, 0.55, 0.02]} m={m} face={m.crate} r={-0.1} />
+          <group position={[-0.15, 0.93, 0.05]}>
+            <Hat m={m} mat={m.white} />
+          </group>
+        </group>
+      );
+    case 'cartons':
+      return (
+        <group>
+          <Carton s={[0.5, 0.4, 0.44]} p={[-0.27, 0, 0.05]} m={m} n={0} r={0.04} />
+          <Carton s={[0.48, 0.38, 0.42]} p={[0.27, 0, -0.03]} m={m} n={2} r={-0.06} />
+          <Carton s={[0.46, 0.34, 0.4]} p={[0.0, 0.4, 0.0]} m={m} n={1} r={0.1} />
+          <Carton s={[0.36, 0.26, 0.3]} p={[0.05, 0.74, 0.02]} m={m} n={3} r={-0.15} />
+        </group>
+      );
+    case 'cart':
+      return (
+        <group>
+          {[0.18, 0.72].map((y) => (
+            <B key={y} s={[t.w, 0.03, t.d]} p={[0, y, 0]} mat={m.darkSteel} />
+          ))}
+          {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <B key={`${sx}${sz}`} s={[0.03, 0.62, 0.03]} p={[sx * (t.w / 2 - 0.02), 0.43, sz * (t.d / 2 - 0.02)]} mat={m.darkSteel} />))}
+          {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <C key={`w${sx}${sz}`} rad={0.045} h={0.03} p={[sx * (t.w / 2 - 0.05), 0.05, sz * (t.d / 2 - 0.05)]} r={[0, 0, Math.PI / 2]} mat={m.blackPlastic} />))}
+          <C rad={0.015} h={t.d} p={[t.w / 2 + 0.06, 0.95, 0]} r={[Math.PI / 2, 0, 0]} mat={m.steel} />
+          {[-1, 1].map((sz) => (
+            <B key={sz} s={[0.08, 0.02, 0.02]} p={[t.w / 2 + 0.02, 0.95, sz * (t.d / 2 - 0.02)]} mat={m.steel} shadow={false} />
+          ))}
+          <Tower p={[-0.25, 0.735, 0]} m={m} r={Math.PI / 2} n={0} />
+          <Tower p={[0.2, 0.195, 0]} m={m} r={Math.PI / 2} n={1} />
+          {/* A laptop, open, on the top shelf. */}
+          <group position={[0.22, 0.735, 0.02]} rotation={[0, -0.3, 0]}>
+            <B s={[0.34, 0.018, 0.24]} p={[0, 0.009, 0]} mat={m.greyPlastic} />
+            <group position={[0, 0.018, -0.12]} rotation={[-0.35, 0, 0]}>
+              <B s={[0.34, 0.22, 0.012]} p={[0, 0.11, 0]} mat={m.greyPlastic} />
+              <mesh geometry={BOX} material={m.code} position={[0, 0.11, 0.0065]} scale={[0.3, 0.19, 0.001]} />
+            </group>
+          </group>
+        </group>
+      );
+    case 'reel':
+      return (
+        <group position={[0, 0.3, 0]}>
+          {[-0.17, 0.17].map((x) => (
+            <C key={x} rad={0.3} h={0.04} p={[x, 0, 0]} r={[0, 0, Math.PI / 2]} mat={m.wood} />
+          ))}
+          <C rad={0.2} h={0.3} p={[0, 0, 0]} r={[0, 0, Math.PI / 2]} mat={m.cable} />
+          <C rad={0.05} h={0.42} p={[0, 0, 0]} r={[0, 0, Math.PI / 2]} mat={m.darkSteel} shadow={false} />
+        </group>
+      );
+    case 'toolbox':
+      return (
+        <group>
+          <B s={[t.w, 0.24, t.d]} p={[0, 0.12, 0]} mat={m.red} round />
+          <B s={[t.w + 0.004, 0.02, t.d + 0.004]} p={[0, 0.2, 0]} mat={m.darkSteel} shadow={false} />
+          <B s={[0.26, 0.02, 0.02]} p={[0, 0.31, 0]} mat={m.blackPlastic} />
+          {[-0.12, 0.12].map((x) => (
+            <B key={x} s={[0.02, 0.07, 0.02]} p={[x, 0.27, 0]} mat={m.blackPlastic} shadow={false} />
+          ))}
+          {[-0.18, 0.18].map((x) => (
+            <B key={`l${x}`} s={[0.05, 0.04, 0.01]} p={[x, 0.19, t.d / 2 + 0.005]} mat={m.steel} shadow={false} />
+          ))}
+        </group>
+      );
+    case 'tower':
+      return <Tower p={[0, 0, 0]} m={m} n={t.n} />;
+    case 'cones':
+      return (
+        <group>
+          {[-0.12, 0.14].map((x, i) => (
+            <group key={x} position={[x, 0, i ? 0.1 : -0.05]}>
+              <B s={[0.3, 0.035, 0.3]} p={[0, 0.018, 0]} mat={m.blackPlastic} />
+              <mesh position={[0, 0.26, 0]} material={m.orange} castShadow>
+                <coneGeometry args={[0.13, 0.45, 20]} />
+              </mesh>
+              <C rad={0.078} h={0.07} p={[0, 0.27, 0]} mat={m.white} shadow={false} />
+            </group>
+          ))}
+        </group>
+      );
+    case 'ladder': {
+      // An aluminium ladder leaning on the wall: its feet out in the room, its top against the wall.
+      const len = 2.5;
+      return (
+        <group position={[0, 0, 0.3]} rotation={[-0.2, 0, 0]}>
+          {[-0.2, 0.2].map((x) => (
+            <B key={x} s={[0.04, len, 0.06]} p={[x, len / 2, 0]} mat={m.galv} />
+          ))}
+          {Array.from({ length: 8 }, (_x, i) => (
+            <C key={i} rad={0.014} h={0.4} p={[0, 0.25 + i * 0.29, 0]} r={[0, 0, Math.PI / 2]} mat={m.galv} shadow={false} />
+          ))}
+        </group>
+      );
+    }
+    case 'hats':
+      return (
+        <group>
+          <Crate s={[0.5, 0.42, 0.45]} p={[0, 0, 0]} m={m} face={m.crate} />
+          <group position={[-0.08, 0.42, 0.02]}>
+            <Hat m={m} mat={m.yellow} />
+          </group>
+          <group position={[0.12, 0.42, -0.05]} rotation={[0, 0.8, 0]}>
+            <Hat m={m} mat={m.white} />
+          </group>
+          <group position={[0.02, 0.53, 0]} rotation={[0.1, 2, 0.08]}>
+            <Hat m={m} mat={m.orange} />
+          </group>
+        </group>
+      );
+  }
+}
 
-  // Cones: by the door, along the side walls, round the beams.
-  const cones: Array<[number, number]> = [
-    [0.45, 1.3],
-    [f.along - 0.45, 1.6],
-    [0.45, back - 2.9],
-    [f.along - 0.45, back - 4.2],
-    [f.along - 1.2, back - 1.4],
-  ];
+// ───────────────────────────── the work board ─────────────────────────────
 
-  // The blueprint on the first side wall, in the open part of the room.
-  const [bx, bz] = f.at(0.035, Math.max(blueW / 2 + 1.2, back - 2.4 - blueW / 2));
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number, lines: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let line = '';
+  let used = 0;
+  for (const w of words) {
+    const next = line ? `${line} ${w}` : w;
+    if (ctx.measureText(next).width <= width) {
+      line = next;
+      used++;
+      continue;
+    }
+    if (out.length === lines - 1) break;
+    if (line) out.push(line);
+    line = w;
+    used++;
+  }
+  if (line && out.length < lines) out.push(line);
+  if (used < words.length || (out.length && ctx.measureText(out[out.length - 1]!).width > width)) {
+    let last = out[out.length - 1] ?? '';
+    while (last && ctx.measureText(`${last}…`).width > width) last = last.slice(0, -1);
+    out[out.length - 1] = `${last}…`;
+  }
+  return out;
+}
 
+const SANS = 'Inter, "Helvetica Neue", Arial, sans-serif';
+const MONO = 'ui-monospace, Menlo, monospace';
+
+/** The board: what the Builder is doing (owners), or the plan of the office (everyone else). */
+function useBoard(world: World, view: BuildersBoardView | null, w: number, h: number): THREE.Texture {
+  const rooms = world.base.rooms;
+  const desks = world.base.layout.desks;
+  const planKey = JSON.stringify([rooms.map((r) => [r.x, r.z, r.w, r.d]), desks.length]);
+  const viewKey = JSON.stringify(view);
+  const tex = useMemo(() => {
+    const px = 1600;
+    return canvasTex(px, Math.round((px * h) / w), (ctx, W, H) => {
+      // A dark board, the plan of the office behind everything.
+      ctx.fillStyle = '#0f1d33';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(120,170,255,0.07)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < W; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 24) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+      const b = world.base.bounds;
+      const plan = view ? { x: W * 0.72, y: H * 0.7, w: W * 0.25, h: H * 0.26 } : { x: W * 0.05, y: H * 0.22, w: W * 0.58, h: H * 0.7 };
+      const s = Math.min(plan.w / (b.maxX - b.minX), plan.h / (b.maxZ - b.minZ));
+      const X = (x: number) => plan.x + (x - b.minX) * s;
+      const Z = (z: number) => plan.y + (z - b.minZ) * s;
+      ctx.strokeStyle = view ? 'rgba(160,200,255,0.5)' : 'rgba(190,215,255,0.9)';
+      ctx.lineWidth = view ? 2 : 3;
+      ctx.strokeRect(X(b.minX), Z(b.minZ), (b.maxX - b.minX) * s, (b.maxZ - b.minZ) * s);
+      ctx.lineWidth = view ? 1.2 : 2;
+      for (const r of rooms) if (!r.open || r.kind === 'open') ctx.strokeRect(X(r.x), Z(r.z), r.w * s, r.d * s);
+      for (const d of desks) {
+        ctx.save();
+        ctx.translate(X(d.x), Z(d.z));
+        ctx.rotate(-d.rot);
+        ctx.strokeRect(-0.85 * s, -0.42 * s, 1.7 * s, 0.85 * s);
+        ctx.restore();
+      }
+      // The header: yellow, a hazard edge, the room's word.
+      ctx.fillStyle = '#f5b800';
+      ctx.fillRect(0, 0, W, H * 0.13);
+      ctx.fillStyle = '#121212';
+      for (let x = -60; x < W; x += 60) {
+        ctx.beginPath();
+        ctx.moveTo(x, H * 0.13);
+        ctx.lineTo(x + 30, H * 0.13);
+        ctx.lineTo(x + 30 + H * 0.025, H * 0.155);
+        ctx.lineTo(x + H * 0.025, H * 0.155);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.font = `900 ${Math.round(H * 0.075)}px ${SANS}`;
+      ctx.fillText(view ? 'NOW BUILDING' : 'BUILDERS · AT WORK', W * 0.03, H * 0.068);
+      if (!view) {
+        ctx.fillStyle = 'rgba(220,232,255,0.9)';
+        ctx.font = `700 ${Math.round(H * 0.055)}px ${MONO}`;
+        ctx.fillText('THE OFFICE · PLAN', W * 0.68, H * 0.3);
+        ctx.font = `500 ${Math.round(H * 0.045)}px ${MONO}`;
+        ['ROOMS ' + rooms.length, 'DESKS ' + desks.length, 'SCALE 1:100', 'REV. — IN PROGRESS'].forEach((l, i) => ctx.fillText(l, W * 0.68, H * (0.42 + i * 0.09)));
+        return;
+      }
+      ctx.textAlign = 'right';
+      ctx.font = `800 ${Math.round(H * 0.055)}px ${SANS}`;
+      ctx.fillText(view.builder.toUpperCase(), W * 0.97, H * 0.068);
+      ctx.textAlign = 'left';
+      const left = W * 0.04;
+      const col = W * 0.57;
+      // Their state, a dot for whether their session runs.
+      ctx.fillStyle = view.live ? '#7dffb8' : '#ff9b7a';
+      ctx.beginPath();
+      ctx.arc(left + H * 0.022, H * 0.255, H * 0.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(H * 0.085)}px ${SANS}`;
+      ctx.fillText(wrap(ctx, view.doing, col - left - H * 0.07, 1)[0] ?? '', left + H * 0.07, H * 0.255);
+      // The task, when they have one in hand; then what they are at, in its own words.
+      let y = H * 0.38;
+      if (view.task) {
+        ctx.fillStyle = '#f5b800';
+        ctx.font = `700 ${Math.round(H * 0.048)}px ${MONO}`;
+        ctx.fillText(view.task.key, left, y);
+        y += H * 0.08;
+        ctx.fillStyle = '#e8efff';
+        ctx.font = `700 ${Math.round(H * 0.064)}px ${SANS}`;
+        for (const l of wrap(ctx, view.task.title, col - left, 2)) {
+          ctx.fillText(l, left, y);
+          y += H * 0.08;
+        }
+        if (view.task.percent != null) {
+          ctx.fillStyle = 'rgba(255,255,255,0.14)';
+          ctx.fillRect(left, y - H * 0.01, col - left, H * 0.034);
+          ctx.fillStyle = '#f5b800';
+          ctx.fillRect(left, y - H * 0.01, ((col - left) * Math.max(0, Math.min(100, view.task.percent))) / 100, H * 0.034);
+          y += H * 0.08;
+        }
+      }
+      if (view.detail) {
+        ctx.fillStyle = 'rgba(205,220,245,0.92)';
+        ctx.font = `600 ${Math.round(H * 0.065)}px ${MONO}`;
+        for (const l of wrap(ctx, view.detail, col - left, view.task ? 2 : 4)) {
+          ctx.fillText(l, left, y);
+          y += H * 0.085;
+        }
+      }
+      // The crew out, and what each was sent to do.
+      const cx = W * 0.63;
+      ctx.fillStyle = '#f5b800';
+      ctx.font = `800 ${Math.round(H * 0.065)}px ${SANS}`;
+      ctx.fillText(view.crew.length ? `CREW OUT · ${view.crew.length}` : 'CREW ON THE BENCH', cx, H * 0.255);
+      ctx.font = `600 ${Math.round(H * 0.056)}px ${SANS}`;
+      view.crew.slice(0, 3).forEach((c, i) => {
+        const yy = H * (0.36 + i * 0.085);
+        ctx.fillStyle = '#f5b800';
+        ctx.beginPath();
+        ctx.arc(cx + H * 0.014, yy + H * 0.008, H * 0.014, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#e8efff';
+        ctx.fillText(wrap(ctx, c, W * 0.32, 1)[0] ?? '', cx + H * 0.045, yy);
+      });
+      if (view.crew.length > 3) {
+        ctx.fillStyle = 'rgba(200,215,240,0.8)';
+        ctx.fillText(`and ${view.crew.length - 3} more`, cx + H * 0.045, H * (0.36 + 3 * 0.085));
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planKey, viewKey, w, h]);
+  useEffect(() => () => tex.dispose(), [tex]);
+  return tex;
+}
+
+/** A drawing on the Builder's desk: a sheet of blueprint paper with lines on it. */
+function useSheet(): THREE.Texture {
+  const tex = useMemo(
+    () =>
+      canvasTex(256, 180, (ctx) => {
+        ctx.fillStyle = '#2459b3';
+        ctx.fillRect(0, 0, 256, 180);
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(14, 14, 228, 152);
+        ctx.strokeRect(30, 30, 110, 70);
+        ctx.strokeRect(140, 30, 86, 120);
+        ctx.beginPath();
+        ctx.moveTo(30, 120);
+        ctx.lineTo(120, 120);
+        ctx.moveTo(60, 100);
+        ctx.lineTo(60, 150);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(85, 65, 18, 0, Math.PI / 2);
+        ctx.stroke();
+      }),
+    [],
+  );
+  useEffect(() => () => tex.dispose(), [tex]);
+  return tex;
+}
+
+export function BuildersSite({ room, world, board, quality }: { room: MemberRoom; world: World; board: BuildersBoardView | null; quality: Quality }) {
+  const tex = useTextures();
+  const m = useMaterials(tex);
+  const sheet = useSheet();
+  const site = useMemo(() => siteLayout(room), [room.x, room.z, room.w, room.d, room.side]); // eslint-disable-line react-hooks/exhaustive-deps
+  const boardTex = useBoard(world, room.closed ? null : board, site.board.w, site.board.h);
+  const desks = useMemo(() => world.layout.desks.filter((d: Desk) => room.desks.includes(d.id)), [world.layout.desks, room.desks]);
+  if (room.locked) return null;
+  const b = site.board;
   return (
     <group>
-      {scaffold}
-      {beams}
-      {barrier}
-      {light}
-      {cones.map(([a, v], i) => {
-        const [x, z] = f.at(a, v);
-        return <Cone key={i} x={x} z={z} m={m} />;
-      })}
-      <group position={[bx, 1.55, bz]} rotation={[0, f.toAlong, 0]}>
-        <mesh position={[0, 0, -0.012]} material={m.black}>
-          <boxGeometry args={[blueW + 0.1, blueH + 0.1, 0.02]} />
+      {site.things.map((t, i) => (
+        <group key={`${t.kind}${i}`} position={[t.x, 0, t.z]} rotation={[0, t.rot, 0]}>
+          <Thing t={t} m={m} />
+        </group>
+      ))}
+      {/* The work board on the wall above the crew's bench. */}
+      <group position={[b.x, b.y, b.z]} rotation={[0, b.rot, 0]}>
+        <mesh position={[0, 0, 0.012]} castShadow={quality !== 'low'}>
+          <boxGeometry args={[b.w + 0.1, b.h + 0.1, 0.04]} />
+          <meshStandardMaterial color="#1b1f26" roughness={0.4} metalness={0.4} />
         </mesh>
-        <mesh>
-          <planeGeometry args={[blueW, blueH]} />
-          <meshBasicMaterial map={blueprint} toneMapped={false} />
+        <mesh position={[0, 0, 0.033]}>
+          <planeGeometry args={[b.w, b.h]} />
+          <meshBasicMaterial map={boardTex} toneMapped={false} />
         </mesh>
       </group>
-      {/* A drawing on every desk of the room, by the chair. */}
+      {/* A drawing on the Builder's desk, on its mat, by the keyboard. */}
       {desks.map((d) => (
         <group key={d.id} position={[d.x, 0, d.z]} rotation={[0, d.rot, 0]}>
-          {/* (On top of the desk mat a Builder's specialized desk has: 6 mm over the top.) */}
           <mesh position={[0.26, DESK_TOP + 0.0075, -0.19]} rotation={[-Math.PI / 2, 0, 0.14]}>
             <planeGeometry args={[0.44, 0.3]} />
             <meshStandardMaterial map={sheet} roughness={0.8} {...ON_SURFACE} />

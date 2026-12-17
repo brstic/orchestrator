@@ -465,6 +465,7 @@ function extendWorld(core: World, layout: EffectiveLayout): World {
   const memberDesks = layout.desks.filter((d) => d.id.startsWith('m:'));
   const solids = [...core.solids];
   for (const d of memberDesks) solids.push(deskBox(d));
+  for (const r of layout.memberRooms) solids.push(...(r.solids ?? []));
   for (const d of layout.decorations) {
     if (!d.id.startsWith('m:')) continue;
     const box = decorationKind(d.kind)?.solid ? decorationBox(d) : null;

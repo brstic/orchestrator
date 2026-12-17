@@ -1,5 +1,5 @@
 import { ACTIVITY_LABEL, formatDuration, memberSeatOf, roleByKey, type Host } from '@orchestrator/contracts';
-import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type BoardView, type CeoView, type HostView, type UsageClockView, type PersonView, type WalkRequest, type WallView, type WhiteboardView, type ZoneView } from '@orchestrator/office-3d';
+import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type BoardView, type BuildersBoardView, type CeoView, type HostView, type UsageClockView, type PersonView, type WalkRequest, type WallView, type WhiteboardView, type ZoneView } from '@orchestrator/office-3d';
 import { activityOf, currentTaskOf, sessionOfEmployee, type OfficeState, machineOffline } from './store.ts';
 import { chatOf } from './office-chat.ts';
 import { movePercent } from './move.ts';
@@ -366,6 +366,22 @@ export function memberClocks(s: OfficeState): Record<string, UsageClockView[]> {
   if (lastClocks?.key === key) return lastClocks.value;
   lastClocks = { key, value: out };
   return out;
+}
+
+/** The Builders' room's work board, for owners only (`BuildersBoardView`). */
+export function buildersBoardView(s: OfficeState, people: PersonView[]): BuildersBoardView | null {
+  if (s.me?.role !== 'owner') return null;
+  const b = people.find((p) => p.roleKey === 'builder');
+  if (!b) return null;
+  const task = currentTaskOf(s.tasks, b.id);
+  return {
+    builder: b.name,
+    doing: b.label,
+    detail: b.detail,
+    live: b.live,
+    task: task ? { key: task.key, title: task.title, percent: task.progress.percent ?? null } : null,
+    crew: (b.helpers ?? []).map((h) => h.description || h.type || 'Helper'),
+  };
 }
 
 export function ceoView(s: OfficeState): CeoView {

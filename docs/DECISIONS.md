@@ -1755,6 +1755,18 @@ Rejected: the portal's card as it is (it names files and commands; a client is k
 The owner sees the whole of it — the Telegram block with the thought — under the conversation in Access → Rent, since
 the owner may read every thought of their employees anyway (Talk).
 
+## The Builders' room at the other end of the building; a workshop with a crew (2026-12-17)
+Supersedes the place and the look in the entry below (the rest — its own room, always there, a Builder never sleeps —
+stands). The owner, seeing the first site: the room looked bad, the Builder should sit alone, the subagents should be
+workers on a bench the Builder sends out round the office, hard hats, much better models with lots of boxes, tools,
+computers, parts and electronics, the board should show what the Builder is doing, and the room "across from the CEO's,
+not beside it". Asked where, they chose the opposite end of the building: outside the east wall at the end of the long
+hall that begins at the CEO's office. Rejected: across the hall from the CEO's office (pod "a" and its desks would have
+to move — desks are the owner's arrangement); making the building larger (moves everything). The bench's idle workers
+are only the room's look; a worker who goes out is a real subagent from the hooks, and where it goes is read from the
+words of its job, the same in every window (no randomness per window). The board's view of the Builder's work is built
+only for owners (`buildersBoardView` returns nothing for anyone else), as every Builder's thing is the owners'.
+
 ## The Builders' room is the office's own, like the CEO's; a Builder never sleeps (2026-12-17)
 The owner, seeing the Builders' room as one more member-style room on a wall: "not a room like an office — a room like
 the CEO's, wholly separate and always there", "it should look different from every room, with construction things, and

@@ -1,6 +1,7 @@
 import type { MemberRoomPrefs, Desk, OfficeLayout, RoomDef } from '@orchestrator/contracts';
 import { MEMBER_ROOM_LIMITS } from '@orchestrator/contracts';
 import { buildWorld, wallFixtures, type Box, type World } from './world.ts';
+import { SITE_DEPTH, siteSolids } from './builders-site.ts';
 
 /**
  * Member rooms: while a member of the office is connected, a room of their own is attached to the building and
@@ -54,6 +55,8 @@ export interface MemberRoom {
   memorial: boolean;
   /** The Builders' room (see `MemberHost.builders`). */
   builders: boolean;
+  /** What stands in the room that nobody walks through, beyond its desks (the Builders' site: `builders-site.ts`). */
+  solids: Box[];
   /** The wall of the building the room is attached to. */
   side: MemberSide;
   /** Id of the room in the effective layout: `m:<hostId>`. */
@@ -289,13 +292,19 @@ function slots(core: World, reserved: Slot | null = null): Slot[] {
 const slotCache = new WeakMap<OfficeLayout, Map<string, { core: World; slots: Slot[]; builders: Slot | null }>>();
 
 /**
- * The Builders' room's place: on the west wall, alongside the CEO's office, its door through that office's west wall
- * (clear of the armchairs at its south end) — or none, in an office whose CEO's office is not on the west wall.
+ * The Builders' room's place (the owner, 2026-12-17: "at the opposite end of the building" from the CEO's office): out
+ * from the east wall where the hall that runs past the CEO's office ends, its door at the hall's end — so it looks down
+ * the hall to the CEO's office. None in an office without such a hall (it is then the first room on the walls).
  */
 function buildersSlot(core: World): Slot | null {
-  const c = core.rooms.find((r) => r.kind === 'ceo');
-  if (!c || Math.abs(c.x - core.bounds.minX) > 0.01 || c.d < ROOM_ALONG) return null;
-  return { side: 'w', start: round(c.z), door: round(c.z + 2.6), plaqueDir: 1, quality: 2, squeezed: false };
+  const b = core.bounds;
+  const hall = core.rooms.find((r) => r.kind === 'hall' && Math.abs(r.x + r.w - b.maxX) < 0.01 && r.d >= DOOR_WIDTH + 0.2);
+  if (!hall) return null;
+  const door = hall.z + hall.d / 2;
+  const start = door - ROOM_ALONG / 2;
+  if (start < b.minZ - 1e-6 || start + ROOM_ALONG > b.maxZ + 1e-6) return null;
+  // (The plaque over the door: beside it the wall belongs to the rooms on either side of the hall.)
+  return { side: 'e', start: round(start), door: round(door), plaqueDir: 0, quality: 0, squeezed: false };
 }
 
 function slotsOf(layout: OfficeLayout, unlocked: Set<string>, withBuilders = false): { core: World; slots: Slot[]; builders: Slot | null } {
@@ -321,10 +330,11 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: Mem
   const at = (a: number, v: number): [number, number] => onWall(a, v + v0);
   const prefs = host.prefs ?? {};
   // Room for every employee, for as many desks as the member asked for, and for the furthest seat anyone chose.
-  const count = memberDeskCount(host.employeeIds.length, Math.max(prefs.desks ?? 0, ...Object.values(host.seats ?? {})));
+  // (The Builders' room: a desk for each Builder — one, as a rule: the Builder sits alone — in a room of its own depth.)
+  const count = host.builders ? Math.max(1, host.employeeIds.length) : memberDeskCount(host.employeeIds.length, Math.max(prefs.desks ?? 0, ...Object.values(host.seats ?? {})));
   // The open floor the member asked for is behind the desks, at the far end from the door.
-  const lounge = Math.max(0, Math.min(MEMBER_ROOM_LIMITS.extraDepth, prefs.extraDepth ?? 0));
-  const depth = memberRoomDepth(count) + lounge;
+  const lounge = host.builders ? 0 : Math.max(0, Math.min(MEMBER_ROOM_LIMITS.extraDepth, prefs.extraDepth ?? 0));
+  const depth = host.builders ? SITE_DEPTH : memberRoomDepth(count) + lounge;
   const furniture = prefs.furniture ?? ['plant', 'bookshelf'];
   const rect = boxOf(at(slot.start, 0), at(slot.start + ROOM_ALONG, depth));
   const roomId = `m:${host.hostId}`;
@@ -334,7 +344,13 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: Mem
   const desks: Desk[] = [];
   const lights: Array<[number, number]> = [];
   const mid = slot.start + ROOM_ALONG / 2;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; host.builders && i < count; i++) {
+    // The Builder's desk in the middle of the room, the chair on the far side: they face the door and the hall.
+    const [x, z] = at(mid + (i - (count - 1) / 2) * 2.1, depth - 3.3);
+    desks.push({ id: `${roomId}:${i + 1}`, x: round(x), z: round(z), rot: rot + Math.PI, zone: `member:${host.memberId}`, kind: 'standard' });
+  }
+  if (host.builders) for (const v of [1.6, 4.2, 6.8]) for (const side of [-1.5, 1.5]) lights.push(at(mid + side, v).map(round) as [number, number]);
+  for (let i = 0; !host.builders && i < count; i++) {
     const pod = Math.floor(i / 4);
     const n = i % 4;
     const v = POD_FIRST + POD_PITCH * pod + (n < 2 ? -0.5 : 0.5);
@@ -343,7 +359,7 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: Mem
     if (n === 0) for (const side of [-1.3, 1.3]) lights.push(at(mid + side, POD_FIRST + POD_PITCH * pod).map(round) as [number, number]);
   }
   // The open floor is lit too: a pair of panels every four metres.
-  for (let v = depth - lounge + 2; v < depth - 0.5; v += 4) for (const side of [-1.3, 1.3]) lights.push(at(mid + side, v).map(round) as [number, number]);
+  for (let v = depth - lounge + 2; !host.builders && v < depth - 0.5; v += 4) for (const side of [-1.3, 1.3]) lights.push(at(mid + side, v).map(round) as [number, number]);
   const [dx, dz] = at(slot.door, 0);
   const [px, pz] = at(slot.door + slot.plaqueDir * (DOOR_WIDTH / 2 + 0.82), -0.07);
   // Facing into the office: the opposite of "away from the building".
@@ -390,6 +406,7 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: Mem
     lights: host.locked ? [] : lights,
     color: prefs.color ?? COLORS[hash(host.memberId) % COLORS.length]!,
     reach: { minX: Math.min(rect.minX, doorIn.minX), maxX: Math.max(rect.maxX, doorIn.maxX), minZ: Math.min(rect.minZ, doorIn.minZ), maxZ: Math.max(rect.maxZ, doorIn.maxZ) },
+    solids: host.builders ? siteSolids({ x: round(rect.minX), z: round(rect.minZ), w: round(w), d: round(d), side: slot.side }) : [],
   };
   const def: RoomDef = {
     id: roomId,
@@ -408,7 +425,7 @@ function buildRoom(core: Box, slot: Slot, host: MemberHost, v0 = 0): { room: Mem
   const has = (k: string) => furniture.includes(k as never);
   const [sofaX, sofaZ] = at(mid - 0.6, depth - 0.75);
   const [lampX, lampZ] = at(slot.start + 0.6, depth - 0.6);
-  const decorations: OfficeLayout['decorations'] = [
+  const decorations: OfficeLayout['decorations'] = host.builders ? [] : [
     ...(has('plant') ? [{ id: `${roomId}:plant`, kind: 'plant', x: round(plantX), z: round(plantZ), rot: 0 }] : []),
     // Against the back wall, its front to the room.
     ...(has('bookshelf') ? [{ id: `${roomId}:shelf`, kind: 'bookshelf', x: round(shelfX), z: round(shelfZ), rot: facing }] : []),
@@ -504,7 +521,7 @@ const HALL_WIDE = 2.4;
  */
 function wing(core: Box, mouth: Slot, onWall: Array<{ slot: Slot; host: MemberHost }>, count: number): { halls: MemberHall[]; defs: RoomDef[]; rooms: Array<{ slot: Slot; v0: number }> } {
   const at = frame(core, mouth.side);
-  const depthOf = (h: MemberHost) => memberRoomDepth(memberDeskCount(h.employeeIds.length, Math.max(h.prefs?.desks ?? 0, ...Object.values(h.seats ?? {})))) + Math.max(0, Math.min(MEMBER_ROOM_LIMITS.extraDepth, h.prefs?.extraDepth ?? 0));
+  const depthOf = (h: MemberHost) => h.builders ? SITE_DEPTH : memberRoomDepth(memberDeskCount(h.employeeIds.length, Math.max(h.prefs?.desks ?? 0, ...Object.values(h.seats ?? {})))) + Math.max(0, Math.min(MEMBER_ROOM_LIMITS.extraDepth, h.prefs?.extraDepth ?? 0));
   const deepest = Math.max(0, ...onWall.filter((p) => p.slot.side === mouth.side).map((p) => depthOf(p.host)));
   // Out to a metre and a half past the deepest room on this wall (and never shorter than a room's own depth: the stem reads as a corridor).
   const stem = round(Math.max(memberRoomDepth(2), deepest + 1.5));

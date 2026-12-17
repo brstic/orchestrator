@@ -132,6 +132,46 @@ sleeps — always at work, drawing, designing.
   server answers them 403 for the Builder's conversations, an interrupt and Put live (owner: 200). The Builder at the
   server: the office restarted for this version and the Builder's tmux session lived on.
 
+## The Builders' room, second pass — 2026-12-17
+The owner, seeing the first site: the room "looks awful"; the Builder should sit alone; a bench where the small
+subagents sit, like workers the Builder sends off to build and fix whatever is needed around the office; builders wear
+the hard hats engineers wear on a site; much better models, lots of boxes, tools, computers, parts, electronics; the
+board shows what the Builder is doing; and the room not beside the CEO's — asked where, they chose **the opposite end of
+the building**. What the code does now (the section above stays as the history of the first pass; its place and its
+props are replaced by this):
+- **Its place** (`member-rooms.ts`, `buildersSlot`): outside the east wall, at the end of the long hall that starts at
+  the CEO's office — the CEO's office at one end of the hall, the Builders' room at the other, its door the hall's end.
+  8.4 m deep (`SITE_DEPTH`), 6.8 m along the wall. No desk of the office moved. The members' rooms and the wing never
+  stand on it. Test: `office-3d/test/builders-room.test.ts` (east, the hall's end, the CEO's office at the other end;
+  no member's room or the wing on it for 1–16 members).
+- **The Builder alone**: one desk for each Builder (one when there is none yet) in the middle of the room, facing the
+  door, a white engineer's hard hat (`Character` prop `hardHat`).
+- **The crew's bench** (`builders-site.ts` `siteLayout`, `BuilderCrew.tsx`, `crew.ts`): a slatted bench for five along
+  the side wall under the board, five small workers in yellow hard hats on it (the Builder's colours, 0.6 size), who
+  shift, look about, check their phones. **Only the ones who go out are real**: each subagent the Builder starts (from
+  the hooks, `AgentSession.helpers`) is one worker getting up, taking a box of parts and walking out of the room down the
+  office to the place its job is about — the words of the job pick the room (server, meeting, ops, break, reception,
+  the CEO's, the team's; anything else a free spot on the floor), the same in every window — working there at a small
+  trestle with its label, and when the subagent is done packing up, walking back and sitting down again. The workers
+  idle on the bench are the room's look, not subagents. Test: `office-3d/test/crew.test.ts` (where a job goes, through
+  the door; the phases of a round).
+- **A workshop** (`BuildersSite.tsx`, where each thing stands in `builders-site.ts`; all of it solid, a worker and the
+  Builder walk round it): a workbench of electronics (circuit boards with chips, a soldering station, an oscilloscope
+  with a trace, a meter, a screen of code, a lamp) under a pegboard of tools (hammer, wrenches, screwdrivers, pliers,
+  saw, tape, cable); two steel racks full of cartons, parts bins, boxes of computer parts, drives and cable; wooden
+  crates stencilled PARTS and FRAGILE; stacked cartons with tape, labels and this-way-up arrows; a pallet just
+  delivered; a cart of computers with an open laptop; PC towers with their lights; a cable reel; a red toolbox; a
+  ladder; a crate of hard hats by the door; cones. The floor stays concrete with the hazard band.
+- **The work board** above the bench (`BuildersBoardView`, `views.ts` `buildersBoardView`): in an owner's window,
+  *Now building* — the Builder's name, whether their session runs, what they are doing and its detail in their words,
+  the task in hand with its progress, and *Crew out · n* with what each worker was sent to do (or *Crew on the bench*).
+  Everyone else (colleague, visitor) sees the plan of the office on it — what a Builder does is the owners' alone.
+- Checked in the dev office (2026-12-17), owner: the room at the end of the hall, the Builder alone at the desk, five on
+  the bench; with three helpers injected into the window three workers got up, walked out to the server room, the
+  meeting room and reception, worked there, and when the helpers were cleared walked back and sat down; the board
+  showed *Coding*, the detail and the three jobs. Colleague and visitor: the room from outside, the door shut, the board
+  shows only the plan. Not yet seen with a real subagent of the Builder on the server.
+
 ## Questions for the owner (answered 2026-12-17: autonomy **Unrestricted**, deploy key **made**, Xvfb **installed**; Put live by the Builder itself: not asked, stays **no**)
 1. The Builder's autonomy level — default **Standard**; Unrestricted if you say so.
 2. May the Builder put a version live by itself — default **no** (you press Put live).

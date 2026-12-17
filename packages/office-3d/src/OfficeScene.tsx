@@ -18,7 +18,7 @@ import { TV as TVPart, type TvFrames, type TvView } from './TV.tsx';
 import { Building as BuildingPart, Desks as DesksPart, Lights as LightsPart, Near, Rooms as RoomsPart, Zones as ZonesPart, sceneProbe } from './Environment.tsx';
 import { People as PeoplePart, type Gesture } from './People.tsx';
 import { Rig as RigPart, type Keymap } from './Rig.tsx';
-import type { AwardView, UsageClockView, BoardView, CameraMode, CeoView, HostView, NearbyTarget, PersonView, Quality, RadioView, ScreenSubscribe, WalkRequest, WallView, WhiteboardView, ZoneView, WalkerView } from './types.ts';
+import type { AwardView, BuildersBoardView, UsageClockView, BoardView, CameraMode, CeoView, HostView, NearbyTarget, PersonView, Quality, RadioView, ScreenSubscribe, WalkRequest, WallView, WhiteboardView, ZoneView, WalkerView } from './types.ts';
 import { buildWorld } from './world.ts';
 import { STUDIO, Surroundings as SurroundingsPart } from './surroundings/index.tsx';
 import { CityWalkers } from './city/CityWalkers.tsx';
@@ -113,6 +113,8 @@ export interface OfficeSceneProps {
   memorials?: MemorialView[];
   /** Usage clocks for members' rooms: by member computer (host id), that member's Claude accounts. */
   memberClocks?: Record<string, UsageClockView[]>;
+  /** The Builders' room's work board (owners only; null: the plan of the office). */
+  buildersBoard?: BuildersBoardView | null;
   /** What the meeting-room whiteboard says (the running meeting or the last decision), and what a click on it opens. */
   whiteboard: WhiteboardView;
   /** The employee of the month (the board of that name shows them), and what a click on the board does. */
@@ -271,7 +273,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       <Surroundings kind={surroundings} world={world} quality={props.quality} />
       {surroundings === 'skyline' && <CityWalkers quality={props.quality} />}
       <Lights quality={props.quality} world={world} surroundings={surroundings} />
-      <Building world={world} cutaway={cutaway} quality={props.quality} memberClocks={props.memberClocks} surroundings={surroundings} />
+      <Building world={world} cutaway={cutaway} quality={props.quality} memberClocks={props.memberClocks} buildersBoard={props.buildersBoard ?? null} surroundings={surroundings} />
       <Desks desks={core.layout.desks} seats={seats} subscribe={props.subscribeScreen} />
       {world.memberDesks.length > 0 && <Desks desks={world.memberDesks} seats={memberSeats} subscribe={props.subscribeScreen} />}
       <Zones world={world} zones={props.zones} onOpen={props.onOpenProject} />
