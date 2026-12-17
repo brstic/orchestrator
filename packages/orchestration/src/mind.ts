@@ -144,6 +144,7 @@ export class Mind {
       .map((x) => (x.doing?.act ? `${x.name} (${x.doing.act})` : x.name));
     const mine = (this.choices.get(e.id) ?? []).map((c) => `${c.what} (${Math.max(1, Math.round((now - c.at) / 60_000))} min ago)`);
     const go = this.someoneToGoTo(e, member, now);
+    const plan = this.somethingToPropose(e, now);
     return [
       `You have no work right now: this is your free time in the office (it is ${hour}). You are a person who works here, not a program waiting for input — decide for yourself what you do with the next few minutes, as a real colleague would. People here talk to each other: about the work, what comes next, what could be better — and about nothing much, too.`,
       `In the office now: ${people.length ? people.map((p) => `${p.name}${p.owner ? ' (owner)' : ''}`).join(', ') : 'nobody you know'}.`,
@@ -151,12 +152,31 @@ export class Mind {
       last ? `What you worked on last: "${last.title.slice(0, 100)}".` : '',
       inBreak.length ? `In the break room now: ${inBreak.join(', ')}.` : 'The break room is empty.',
       go ? `Someone to go to: ${go}` : '',
+      plan ?? '',
       mine.length ? `What you did with your last free time: ${mine.join('; ')}. People vary what they do — unless you really want the same again.` : '',
       'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room" or something to do there ("coffee", "darts" — a game with whoever joins you, "tv", "water", "plant" — water the office plant, "fridge", "phone", "read" — a magazine on the sofa), a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture` (a wave, a nod, a laugh, a stretch…); write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
       'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near: something real, in your own words (an idea for your project, a question about theirs, what you learned, a plan for what comes next — or a joke). End with NO_REPLY only if you truly have nothing to say or do.',
     ]
       .filter(Boolean)
       .join('\n');
+  }
+
+  /** When each employee was last asked to propose work for its project (once a day at most). */
+  private proposeAt = new Map<string, number>();
+
+  /**
+   * Work of their own making (the owner, 2026-12-17: "agents must be more and more autonomous, work by themselves"):
+   * free, with nothing open in their project — no task waiting, ready, under way, in review or stuck — they are asked to
+   * look at it and propose one concrete thing it needs. The board takes it as any proposal (the boss releases it, or
+   * the project's policy does). Once a day per employee; never over open work.
+   */
+  private somethingToPropose(e: Employee, now: number): string | null {
+    const project = e.projectId ? this.eng.core.projects.get(e.projectId) : undefined;
+    if (!project || (project as { status?: string }).status === 'archived') return null;
+    if (now - (this.proposeAt.get(e.id) ?? -Infinity) < 86_400_000) return null;
+    if (this.eng.core.tasks.filter((t) => t.projectId === project.id && t.status !== 'DONE').length) return null;
+    this.proposeAt.set(e.id, now);
+    return `Nothing is open in ${project.name}, your project. Look at it as its owner would — a bug you noticed, a test that is missing, a rough edge, the next thing it needs — and if you find one worth doing, propose it with propose_tasks (one concrete task, with why); the boss releases it. Then tell a colleague about it if you like.`;
   }
 
   /**

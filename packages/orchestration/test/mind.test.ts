@@ -179,3 +179,27 @@ test('free at the same time: each is told about the other — being told of one\
   assert.match(office('Ava').at(-1)!.body, /Someone to go to: Bo/);
   assert.match(office('Bo').at(-1)!.body, /Someone to go to: Ava/);
 });
+
+test('free, with nothing open in their project: they are asked to look at it and propose one thing it needs — once a day, never over open work', () => {
+  // (The owner, 2026-12-17: "agents must be more and more autonomous, work by themselves".)
+  eng.core.put('project', { id: 'p-shop', name: 'Shop', status: 'active', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as never);
+  eng.core.put('employee', { ...emp('Ava'), projectId: 'p-shop' });
+  eng.core.put('task', { id: 't-old', projectId: 'p-shop', title: 'Old', status: 'DONE', assigneeId: id.Ava, updatedAt: new Date(T0 - 3600_000).toISOString(), createdAt: new Date(T0 - 3600_000).toISOString() } as never);
+  // (What it was told is taken as delivered: no tmux here.)
+  eng.comms.pending = () => 0 as never;
+  eng.mind.tick(T0);
+  const first = office('Ava').at(-1)!.body;
+  assert.match(first, /Nothing is open in Shop/);
+  assert.match(first, /propose_tasks/);
+  const asked = () => office('Ava').filter((m) => /Nothing is open in Shop/.test(m.body)).length;
+  // Not again the same day (though asked about its free time again).
+  const before = office('Ava').length;
+  eng.mind.tick(T0 + FREE_EVERY_MS + 1);
+  assert.equal(office('Ava').length, before + 1, 'asked about its free time again');
+  assert.equal(asked(), 1);
+  // Open work in the project: not asked, whatever the day.
+  eng.core.put('task', { id: 't-new', projectId: 'p-shop', title: 'New', status: 'BACKLOG', released: false, assigneeId: null, updatedAt: new Date(T0).toISOString(), createdAt: new Date(T0).toISOString() } as never);
+  eng.mind.tick(T0 + 2 * 86_400_000);
+  assert.equal(office('Ava').length, before + 2);
+  assert.equal(asked(), 1);
+});
