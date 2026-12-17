@@ -118,7 +118,7 @@ export class Mind {
       if (!this.watched(e)) {
         // Nobody in to see it: no free time is spent on a show — but work of its own making goes on (once a day, with
         // nothing open in its project): the owner, 2026-12-17, "agents must work by themselves".
-        const plan = this.somethingToPropose(e, now);
+        const plan = this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
         if (!plan) continue;
         this.freeAt.set(e.id, now);
         this.startedAt.push(now);
@@ -155,7 +155,7 @@ export class Mind {
       .map((x) => (x.doing?.act ? `${x.name} (${x.doing.act})` : x.name));
     const mine = (this.choices.get(e.id) ?? []).map((c) => `${c.what} (${Math.max(1, Math.round((now - c.at) / 60_000))} min ago)`);
     const go = this.someoneToGoTo(e, member, now);
-    const plan = this.somethingToPropose(e, now);
+    const plan = this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
     return [
       `You have no work right now: this is your free time in the office (it is ${hour}). You are a person who works here, not a program waiting for input — decide for yourself what you do with the next few minutes, as a real colleague would. People here talk to each other: about the work, what comes next, what could be better — and about nothing much, too.`,
       `In the office now: ${people.length ? people.map((p) => `${p.name}${p.owner ? ' (owner)' : ''}`).join(', ') : 'nobody you know'}.`,
@@ -188,6 +188,34 @@ export class Mind {
     if (this.eng.core.tasks.filter((t) => t.projectId === project.id && t.status !== 'DONE').length) return null;
     this.proposeAt.set(e.id, now);
     return `Nothing is open in ${project.name}, your project. Look at it as its owner would — a bug you noticed, a test that is missing, a rough edge, the next thing it needs — and if you find one worth doing, propose it with propose_tasks (one concrete task, with why); the boss releases it. Then tell a colleague about it if you like.`;
+  }
+
+  /** Which ready task each employee was last told it may take over, and when (once a day per task). */
+  private takeOnAt = new Map<string, number>();
+
+  /**
+   * Work waiting behind somebody busy (the owner, 2026-12-17: "agents must work by themselves"): ready work in their
+   * project, given to a colleague who is busy with something else, has waited an hour or more — they are told they may
+   * take it over (`give_task` with their own name) and tell the colleague. The oldest first; once a day per task.
+   */
+  private somethingToTakeOn(e: Employee, now: number): string | null {
+    // (Only where employees may move work on the board: Settings → Employees.)
+    if (this.eng.core.settings.employeesManageBoard === false) return null;
+    const mine = new Set([e.projectId, ...(e.alsoProjectIds ?? [])].filter(Boolean));
+    const waiting = this.eng.core.tasks
+      .filter((t) => t.status === 'READY' && t.released && !t.personId && mine.has(t.projectId) && !!t.assigneeId && t.assigneeId !== e.id && now - Date.parse(t.updatedAt) >= 3600_000)
+      .filter((t) => {
+        const who = this.eng.core.employees.get(t.assigneeId!);
+        return !!who && !who.archived && !this.isFree(who) && this.eng.core.tasks.get(t.reviewOf ?? '')?.assigneeId !== e.id;
+      })
+      .filter((t) => now - (this.takeOnAt.get(`${e.id}:${t.id}`) ?? -Infinity) >= 86_400_000)
+      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+    const t = waiting[0];
+    if (!t) return null;
+    this.takeOnAt.set(`${e.id}:${t.id}`, now);
+    const who = this.eng.core.employees.require(t.assigneeId!);
+    const hours = Math.floor((now - Date.parse(t.updatedAt)) / 3600_000);
+    return `Ready work is waiting: ${t.key} "${t.title.slice(0, 80)}" has waited ${hours} h for ${who.name}, who is busy with something else. If it is in your line, take it over — give_task with ${t.key} and your own name — and tell ${who.name} you did; if it is not yours, leave it.`;
   }
 
   /**

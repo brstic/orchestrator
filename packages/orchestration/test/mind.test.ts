@@ -216,3 +216,28 @@ test('nobody in the office: no free time is spent on a show — but one with not
   assert.doesNotMatch(body, /break room|Someone to go to/, 'no show for nobody');
   assert.deepEqual(eng.mind.tick(T0 + FREE_EVERY_MS + 1), [], 'once a day');
 });
+
+test("free, while ready work in its project waits for a colleague who is busy: told it may take it over — once a day per task", () => {
+  // (The owner, 2026-12-17: "agents must be more and more autonomous, work by themselves" — ready work sat for hours
+  // behind one busy colleague while others of the same project were free.)
+  eng.comms.pending = () => 0 as never;
+  eng.core.put('project', { id: 'p-shop', name: 'Shop', status: 'active', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as never);
+  for (const n of ['Ava', 'Bo']) eng.core.put('employee', { ...emp(n), projectId: 'p-shop' });
+  session('Bo', 'working', T0 - 60_000);
+  const t = (key: string, ago: number, extra = {}) => eng.core.put('task', { id: key, key, projectId: 'p-shop', title: `Work ${key}`, status: 'READY', released: true, assigneeId: id.Bo, personId: null, kind: 'feature', priority: 'normal', updatedAt: new Date(T0 - ago).toISOString(), createdAt: new Date(T0 - ago).toISOString(), ...extra } as never);
+  t('T-1', 3 * 3600_000);
+  t('T-2', 10 * 60_000); // only just ready: Bo may be at it soon
+  // The owner keeps the board to themselves: not a word of it.
+  eng.core.settings.employeesManageBoard = false;
+  eng.mind.tick(T0);
+  assert.ok(office('Ava').length && !office('Ava').some((m) => /has waited/.test(m.body)));
+  eng.core.settings.employeesManageBoard = true;
+  eng.mind.tick(T0 + FREE_EVERY_MS + 1);
+  const body = office('Ava').at(-1)!.body;
+  assert.match(body, /T-1 "Work T-1" has waited 3 h for Bo, who is busy/);
+  assert.match(body, /give_task/);
+  assert.doesNotMatch(body, /T-2/);
+  // Not again for the same task the same day.
+  eng.mind.tick(T0 + 2 * FREE_EVERY_MS + 2);
+  assert.equal(office('Ava').filter((m) => /has waited/.test(m.body)).length, 1);
+});
