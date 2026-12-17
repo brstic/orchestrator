@@ -8,7 +8,7 @@ import { setPrefs, usePrefs } from '../lib/prefs.ts';
 import { Icon } from './menu.tsx';
 import { ABOUT, GROUPS, LABEL, VIEWS, search, type Command, type Found, type SearchIn } from '../lib/menu.ts';
 import { RadioPillButtons } from './radio-bits.tsx';
-import { employeesAwayNear } from '@orchestrator/office-3d';
+import { employeeLookedAt, employeesAwayNear } from '@orchestrator/office-3d';
 import { myPlace } from './people-acts.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId, machineOffline } from '../lib/store.ts';
 import { may, memberOfEmployee, whyNot } from '../lib/access.ts';
@@ -710,7 +710,8 @@ export function ChatBox({ open, onOpen, onClose, quiet, tab = true }: { open: bo
               ev.preventDefault();
               // Employees near me, away from their desks, hear it too and answer (docs/OFFICE-CHAT.md).
               const me = myPlace();
-              useOffice.getState().say(text, employeesAwayNear(me.x, me.z));
+              // …and the one I am looking at is the one I speak to, unless I name someone (docs/OFFICE-CHAT.md, "Whom you speak to").
+              useOffice.getState().say(text, employeesAwayNear(me.x, me.z), employeeLookedAt(me.x, me.z, me.rot));
               setText('');
               onClose();
             }}

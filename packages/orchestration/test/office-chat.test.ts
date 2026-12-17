@@ -116,3 +116,16 @@ test('what is said is one plain line', () => {
   assert.equal(chatLineOf('NO_REPLY'), null);
   assert.equal(chatLineOf('x'.repeat(400))!.length, 298);
 });
+
+test('three stand near: only the one spoken to answers — named, else looked at, else the one talked with, else the nearest; "all of you" is everyone (the owner, 2026-12-17: "not all of them in one voice")', () => {
+  const near = [id.Ava!, id.Bo!, id.Cy!]; // nearest first
+  const root = { id: 'owner', name: 'Root', owner: true, boss: true };
+  assert.deepEqual(eng.officeChat.heard(root, 'Kako si?', near), [id.Ava], 'nobody named or looked at: the nearest');
+  assert.deepEqual(eng.officeChat.heard(root, 'A ti?', near, Date.now(), id.Cy), [id.Cy], 'the one looked at');
+  assert.deepEqual(eng.officeChat.heard(root, 'Bo, jel gotov login?', near, Date.now(), id.Cy), [id.Bo], 'named wins over looked at');
+  assert.deepEqual(eng.officeChat.heard(root, 'Bone, šta radiš?', near), [id.Bo], 'a Serbian vocative is the name too');
+  assert.deepEqual(eng.officeChat.heard(root, 'Ajde, kako ide?', near), [id.Bo], 'nobody named or looked at: the one just talked with goes on');
+  assert.deepEqual(eng.officeChat.heard(root, 'Ava i Cy, dođite', near), [id.Ava, id.Cy], 'two named, both');
+  assert.deepEqual(eng.officeChat.heard(root, 'Dobro jutro svima!', near), near, '"svima": everyone near');
+  assert.deepEqual(eng.officeChat.heard(root, 'Hey everyone', near), near);
+});

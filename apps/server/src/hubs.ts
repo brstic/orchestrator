@@ -708,7 +708,9 @@ export class ClientHub {
             // Employees this person is standing near, away from their desks, hear it too — those the person may write to
             // (a visitor makes nobody talk: every answer is a turn of the employee's Claude).
             const near = Array.isArray(msg.near) && who.role !== 'visitor' ? msg.near.filter((e): e is string => typeof e === 'string' && mayCall(this.engine, who, 'POST', `/employees/${encodeURIComponent(e)}/message`, {}).ok) : [];
-            const heard = near.length ? this.engine.officeChat.heard({ id: who.id, name: who.name, owner: who.kind === 'owner', boss: who.id === 'owner' }, text, near, now) : [];
+            // The one the person is looking at (their window says), to speak to when they name nobody (docs/OFFICE-CHAT.md).
+            const facing = typeof msg.facing === 'string' && near.includes(msg.facing) ? msg.facing : null;
+            const heard = near.length ? this.engine.officeChat.heard({ id: who.id, name: who.name, owner: who.kind === 'owner', boss: who.id === 'owner' }, text, near, now, facing) : [];
             const line = { from: { id, name: who.name, role: who.role, hue: hueOf(who.id) }, text, ts: new Date(now).toISOString() };
             this.remember(line);
             this.broadcast({ t: 'said', ...line, ...(heard.length ? { heard } : {}) });

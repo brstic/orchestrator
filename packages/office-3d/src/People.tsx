@@ -44,6 +44,14 @@ export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
     .sort((a, b) => a.d - b.d)
     .map((p) => p.id);
 }
+/** Of the employees away from their desks near (x, z), the one the person facing `rot` looks at, or null (`addressee.ts`). */
+export function employeeLookedAt(x: number, z: number, rot: number, reach = 4): string | null {
+  const at = awayNow.positions;
+  if (!at) return null;
+  const near = employeesAwayNear(x, z, reach).map((id) => ({ id, x: at.get(id)!.x, z: at.get(id)!.z }));
+  return lookedAt({ x, z, rot }, near);
+}
+import { lookedAt } from './addressee.ts';
 import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
 import { personalityOf } from '@orchestrator/contracts';

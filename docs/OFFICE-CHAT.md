@@ -13,12 +13,23 @@ Every line an employee says is **a turn of its own Claude** (or Codex): it uses 
 
 Read this before touching `packages/orchestration/src/office-chat.ts`, the `say` and `breakChat` messages in `apps/server/src/hubs.ts`, `employeesAwayNear` and the break plan in `packages/office-3d/src/People.tsx` / `break-room.ts`, or `chatOf` in `apps/desktop/src/lib/office-chat.ts`.
 
-1. **Who is near is the picture's.** The server does not know where anybody's character stands. The window of the person who speaks names the employees it draws near them and away from their desks (`employeesAwayNear(x, z)`, places `break` and `lobby`, nearest first, at most three): `{ t: 'say', text, near }`. The window that draws two employees at the break room's talking places asks the office to let them talk: `{ t: 'breakChat', a, b }` (once per pair per five minutes from one window; the office decides).
+1. **Who is near is the picture's.** The server does not know where anybody's character stands. The window of the person who speaks names the employees it draws near them and away from their desks (`employeesAwayNear(x, z)`, places `break` and `lobby`, nearest first, at most three), and the one of them the person is looking at: `{ t: 'say', text, near, facing }` — the office tells only the one(s) spoken to ("Whom you speak to" below). The window that draws two employees at the break room's talking places asks the office to let them talk: `{ t: 'breakChat', a, b }` (once per pair per five minutes from one window; the office decides).
 2. **The office checks the rest** (`hubs.ts`): a visitor makes nobody talk; a person may make an employee talk only if they may write to it (`mayCall … POST /employees/:id/message` — a member's own employee: that member, and owners unless the room is closed). Then `OfficeChat.heard` / `OfficeChat.breakChat`.
 3. **The employee is told as a message of its own kind**: `Message.channel = 'office'`, `chat` = the conversation. The prompt (`prompts.ts`, `OFFICE_REPLY`) says who said what out loud, and that the words the turn ends with are said out loud: one to three short sentences, no formatting; `NO_REPLY` for nothing. A person's message is answered in their language, as in Talk. A break chat begins with a message from the office ("You are on a break … standing next to Bo. Say something to them out loud"); each line after that is handed to the other as "On your break, Ava says to you out loud: …"; the one before the last says the break is nearly over.
 4. **Its turn is that conversation's** (`Comms.partyOfMessage` → `office:<conversation>`, as for Telegram and the Rent portal): only that turn's last words go to the chat. `OfficeChat` listens for `agent.turn_finished` with that party, makes one plain line of it (`chatLineOf`: formatting out, at most 300 characters), and gives it to the server (`onSaid`), which keeps it in the chat's last hour and sends it as `said` with `from.employeeId`.
 5. **Who hears an employee's line**: whoever may read a message to that employee (`hearsEmployee` → `mayReadMessage`): everybody for the office's own employees; for a member's own, that member and the owners. Lines from people are heard by everybody, as before; a line that an employee heard carries `heard: [ids]`.
 6. **In the picture** (`chatOf`): an employee's line goes over its head **a few words at a time, as subtitles** (`bubble.ts`: by sentence, a long sentence by words, at most 64 characters a bubble, each shown long enough to read; the bubble is at most 220 px wide) — never a paragraph across the screen; the whole line is in the chat (`says`). An employee the person at this window spoke to lately (`facesYou`) turns to face them while standing (within 8 m) and looks at them, and turns back when the talk is over; an employee that said or heard something in the last 90 seconds is `chatting` — it stays on its break while it thinks of its answer (it would otherwise walk back to its desk as soon as it is busy), the two of a break chat take the talking places (`breakPlan(…, talking)`), and the made-up words the break room shows otherwise are not shown in between real ones.
+
+## Whom you speak to
+
+The owner, 2026-12-17: "fix it so the agents don't all speak in one voice; make a system that recognises whom I address, whom I look at — don't have them all answer me at once". Before, everyone near (up to three) was told every line and all answered. Now only the one(s) spoken to are told (`addressees` in `office-chat.ts`), in this order:
+
+1. **Named** — a whole name, or a word of it that no other employee near shares, as a word of what was said; a Serbian vocative counts ("Bone", "Ivane", "Avo", "Marku"). Two named: both. Said to everyone ("svima", "ekipa", "everyone", "all of you", "guys"…): all of them.
+2. **Looked at** — the window sends, with `near`, `facing`: of those near, the one most straight ahead of the person's body within 40° either side (`lookedAt` in `packages/office-3d/src/addressee.ts`, `employeeLookedAt` in `People.tsx`). The server keeps it only if it is one of `near`.
+3. **Talked with** — the one(s) this person spoke to last, for two minutes (`TALKING_WITH_MS`), if still near: a conversation goes on with the same colleague.
+4. **The nearest.**
+
+The others near hear nothing and spend nothing. `said.heard` lists only those told. Tests: `packages/orchestration/test/office-chat.test.ts` ("three stand near…"), `packages/office-3d/test/addressee.test.ts`. **Not seen in a window**: the turn of the body deciding who answers was checked by the unit tests only, not walked in the 3D.
 
 ## Living people
 
@@ -63,7 +74,7 @@ Tests: `packages/orchestration/test/call-on.test.ts` (who_is_here, in person and
 | A break chat | at most 6 lines, both together (`BREAK_LINES`) |
 | The same two | not again within 20 minutes (`PAIR_REST_MS`) |
 | The office | at most 6 break chats an hour (`BREAK_CHATS_PER_HOUR`) |
-| One employee, told by people | at most 12 lines in 10 minutes (`HEARD_PER_TEN_MINUTES`); at most 3 employees hear one line |
+| One employee, told by people | at most 12 lines in 10 minutes (`HEARD_PER_TEN_MINUTES`); of at most 3 near, only those spoken to are told (above) |
 | A break chat | only between two employees with a session who are both idle, and both the office's own or both one member's own |
 
 **Settings → Employees → "Employees talk on their breaks"** (`OwnerSettings.breakChat`; absent = on): off, two on a break only seem to talk, as before. What a person says near an employee is answered either way.

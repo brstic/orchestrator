@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- Office chat: employees near you no longer all answer at once — only the one you name, else the one you look at, else the one you were talking with, else the nearest; "everyone"/"svima" still reaches all. `docs/OFFICE-CHAT.md`.
 - The Builder reaches the Windows test computer from the server (`ssh win`, through a tunnel the computer keeps to the server; Node 22 and pnpm there): for the 3D with a real GPU and building the app. `docs/DEVELOPMENT.md`.
 - A Builder puts a version live itself: the `put_live` tool (the same Put live an owner presses; `status_only` to read what is live), for the office's own Builder only. `docs/DECISIONS.md`.
 - A Builder is held by nothing of the office's (the owner's word): on the office's own machine, not rented out, its session has no high-risk list, no release gate and no fence around the office's own files; the deny rules the owner set still apply. `docs/DECISIONS.md`, `SECURITY.md`, `CLAUDE.md`.

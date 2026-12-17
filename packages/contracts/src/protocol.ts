@@ -420,7 +420,7 @@ export type ClientToServer =
    * Something said out loud in the office. `near`: the employees this window draws near the person, away from their
    * desks — they hear it too and answer in the chat (docs/OFFICE-CHAT.md).
    */
-  | { t: 'say'; text: string; near?: string[] }
+  | { t: 'say'; text: string; near?: string[]; /** Of `near`, the one the person is looking at (docs/OFFICE-CHAT.md, "Whom you speak to"). */ facing?: string }
   /** This window draws two employees on a break standing to talk: let them talk in the chat (docs/OFFICE-CHAT.md). */
   | { t: 'breakChat'; a: string; b: string }
   /** This person walked up to an employee standing away from its desk (mind.ts: it reacts as it likes). */

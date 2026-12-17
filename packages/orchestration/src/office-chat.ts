@@ -67,6 +67,49 @@ export function chatLineOf(last: string): string | null {
   return text.length > 300 ? `${text.slice(0, 297).trimEnd()}…` : text;
 }
 
+/** Words that speak to everyone near ("good morning, everyone"): then all of them hear it as theirs. */
+const EVERYONE = /\b(svima|svi vi|vi svi|ekipa|ekipo|dru[sš]tvo|narode|everyone|everybody|all of you|guys|y'all|folks|team)\b/iu;
+/** Talking on with the one just spoken to: for this long, a line naming nobody (and looking at nobody) is theirs. */
+export const TALKING_WITH_MS = 2 * 60_000;
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Does this word of what was said call `name` (a word of an employee's name), in its plain or a Serbian vocative form? */
+function calls(word: string, name: string): boolean {
+  if (word === name) return true;
+  if (name.length < 2) return false;
+  // Ivan → Ivane, Bo → Bone, Petar → Petre (a letter or two more); Ava → Avo, Marko → Marku (the last vowel changed).
+  if (word.startsWith(name) && word.length <= name.length + 2) return true;
+  return name.length >= 3 && /[aeiou]$/.test(name) && word.length === name.length && word.slice(0, -1) === name.slice(0, -1) && /[aeiou]$/.test(word);
+}
+
+/**
+ * Whom a person speaks to, of the employees near them (docs/OFFICE-CHAT.md, "Whom you speak to" — the owner,
+ * 2026-12-17: "not all of them in one voice; recognise whom I address, whom I look at"):
+ * 1. those named in it (a whole name, or a word of it no other one near shares; a Serbian vocative counts), or all of
+ *    them when it is said to everyone ("svima", "everyone");
+ * 2. else the one the person is looking at;
+ * 3. else the one(s) they were just talking with, if still near;
+ * 4. else the nearest.
+ */
+export function addressees(text: string, near: Array<{ id: string; name: string }>, facing: string | null, talkingWith: string[]): string[] {
+  if (!near.length) return [];
+  const said = plain(text);
+  if (EVERYONE.test(said)) return near.map((e) => e.id);
+  const words = said.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const named = near.filter((e) => {
+    const full = plain(e.name).trim();
+    if (full.includes(' ') && said.includes(full)) return true;
+    const own = full.split(/\s+/).filter((w) => w.length >= 2 && !near.some((o) => o.id !== e.id && plain(o.name).split(/\s+/).includes(w)));
+    return own.some((n) => words.some((w) => calls(w, n)));
+  });
+  if (named.length) return named.map((e) => e.id);
+  if (facing && near.some((e) => e.id === facing)) return [facing];
+  const still = talkingWith.filter((id) => near.some((e) => e.id === id));
+  if (still.length) return still;
+  return [near[0]!.id];
+}
+
 export class OfficeChat {
   /** Told of every line an employee says (the server puts it in the chat). */
   onSaid: ((line: SaidLine) => void) | null = null;
@@ -76,6 +119,8 @@ export class OfficeChat {
   private chatsAt: number[] = [];
   /** When each employee last was in a chat (said or was told something). */
   private lastIn = new Map<string, number>();
+  /** Whom each person spoke to last, and when: a next line naming nobody goes on with them (`addressees`). */
+  private talkingWith = new Map<string, { ids: string[]; at: number }>();
   private n = 0;
   private readonly eng: Engine;
 
@@ -111,13 +156,17 @@ export class OfficeChat {
    * A person said `text` out loud and these employees heard it (they are near, away from their desks). Each is told
    * it as a message of the office chat; its answer comes back in the chat. Returns who was told.
    */
-  heard(from: { id?: string; name: string; owner: boolean; boss: boolean }, text: string, employeeIds: string[], now = Date.now()): string[] {
+  heard(from: { id?: string; name: string; owner: boolean; boss: boolean }, text: string, employeeIds: string[], now = Date.now(), facing: string | null = null): string[] {
     const said = text.trim().slice(0, 300);
     if (!said) return [];
+    // Of those near (and able to answer), only the ones spoken to are told — not everyone around in one voice.
+    const near = [...new Set(employeeIds)].slice(0, 3).map((id) => this.live(id)).filter((e): e is Employee => !!e);
+    const key = from.id ?? from.name;
+    const lately = this.talkingWith.get(key);
+    const to = addressees(said, near, facing, lately && now - lately.at < TALKING_WITH_MS ? lately.ids : []);
     const told: string[] = [];
-    for (const id of [...new Set(employeeIds)].slice(0, 3)) {
-      const e = this.live(id);
-      if (!e) continue;
+    for (const id of to) {
+      const e = near.find((x) => x.id === id)!;
       const times = (this.heardAt.get(id) ?? []).filter((t) => now - t < 10 * 60_000);
       if (times.length >= HEARD_PER_TEN_MINUTES) continue;
       times.push(now);
@@ -130,6 +179,7 @@ export class OfficeChat {
       // It came over to tell this person something: they answered.
       if (from.id) this.eng.callOn.answeredBy(from.id, e.id);
     }
+    if (told.length) this.talkingWith.set(key, { ids: told, at: now });
     return told;
   }
 

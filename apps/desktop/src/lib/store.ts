@@ -218,7 +218,7 @@ export interface OfficeState {
   micOff: boolean;
   speaking: Record<string, true>;
   /** Say something out loud; `near`: employees away from their desks near me, who hear it too (docs/OFFICE-CHAT.md). */
-  say: (text: string, near?: string[]) => void;
+  say: (text: string, near?: string[], facing?: string | null) => void;
   /** The employee the owner is carrying to another desk (walk to a desk and press the interact key), or null. */
   movingEmployeeId: string | null;
   setMoving: (employeeId: string | null) => void;
@@ -498,9 +498,9 @@ export const useOffice = create<OfficeState>((set, get) => ({
     set({ replies });
     saveWaiting();
   },
-  say: (text, near) => {
+  say: (text, near, facing) => {
     const t = text.trim();
-    if (t) connection.send({ t: 'say', text: t.slice(0, 300), ...(near?.length ? { near: near.slice(0, 3) } : {}) });
+    if (t) connection.send({ t: 'say', text: t.slice(0, 300), ...(near?.length ? { near: near.slice(0, 3) } : {}), ...(facing && near?.includes(facing) ? { facing } : {}) });
   },
   movingEmployeeId: null,
   setMoving: (employeeId) => set({ movingEmployeeId: employeeId }),
