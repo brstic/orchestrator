@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- Alive: waiting ready work is offered only to a colleague whose role takes that kind of work (seen live: an SEO task offered to the documentation engineer); never a review.
 - A member's computer enrolled again takes its ended sessions from its revoked self too (it still reports them; 21 were refused as another machine's at every reconnect). Rejected session reports are logged once per sync, naming both machines.
 - Employees' standing instructions: never search the whole disk — ask the boss where something is; anything heavy runs with `nice -n 19 ionice -c3` and a timeout (the owner's word, after a whole-disk search slowed the office). DECISIONS.
 - Alive: "once a day" for proposing work and for taking over waiting work holds across a restart (seen live: every deploy asked again).

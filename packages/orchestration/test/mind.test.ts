@@ -255,3 +255,19 @@ test('once a day holds across a restart of the office (every new version restart
   eng.core.put('session', { ...eng.core.sessions.require('s-Ava') });
   assert.deepEqual(eng.mind.tick(T0 + FREE_EVERY_MS + 1), [], 'not asked again the same day');
 });
+
+test('ready work is offered only to one whose role takes that kind of work (seen live: SEO offered to the documentation engineer)', () => {
+  eng.comms.pending = () => 0 as never;
+  eng.core.put('project', { id: 'p-shop', name: 'Shop', status: 'active', createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString() } as never);
+  for (const n of ['Ava', 'Bo']) eng.core.put('employee', { ...emp(n), projectId: 'p-shop' });
+  eng.core.put('employee', { ...emp('Ava'), roleKey: 'docs' });
+  session('Bo', 'working', T0 - 60_000);
+  eng.core.put('task', { id: 'T-9', key: 'T-9', projectId: 'p-shop', title: 'Search Console and feeds', status: 'READY', released: true, assigneeId: id.Bo, personId: null, kind: 'feature', priority: 'normal', updatedAt: new Date(T0 - 3 * 3600_000).toISOString(), createdAt: new Date(T0 - 3 * 3600_000).toISOString() } as never);
+  eng.mind.tick(T0);
+  assert.ok(office('Ava').length, 'still told about its free time');
+  assert.ok(!office('Ava').some((m) => /has waited/.test(m.body)), 'not a documentation engineer’s feature');
+  // Docs work, though, is.
+  eng.core.put('task', { id: 'T-10', key: 'T-10', projectId: 'p-shop', title: 'Write the setup guide', status: 'READY', released: true, assigneeId: id.Bo, personId: null, kind: 'docs', priority: 'normal', updatedAt: new Date(T0 - 3 * 3600_000).toISOString(), createdAt: new Date(T0 - 3 * 3600_000).toISOString() } as never);
+  eng.mind.tick(T0 + FREE_EVERY_MS + 1);
+  assert.match(office('Ava').at(-1)!.body, /T-10 "Write the setup guide" has waited/);
+});

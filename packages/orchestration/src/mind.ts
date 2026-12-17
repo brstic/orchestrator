@@ -1,4 +1,4 @@
-import { GESTURES as ALL_GESTURES, type BreakActivity, type Employee } from '@orchestrator/contracts';
+import { GESTURES as ALL_GESTURES, roleByKey, type BreakActivity, type Employee } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 
 /**
@@ -217,7 +217,9 @@ export class Mind {
       .filter((t) => t.status === 'READY' && t.released && !t.personId && mine.has(t.projectId) && !!t.assigneeId && t.assigneeId !== e.id && now - Date.parse(t.updatedAt) >= 3600_000)
       .filter((t) => {
         const who = this.eng.core.employees.get(t.assigneeId!);
-        return !!who && !who.archived && !this.isFree(who) && this.eng.core.tasks.get(t.reviewOf ?? '')?.assigneeId !== e.id;
+        // Only work of a kind its role takes (seen live: an SEO task offered to the documentation engineer).
+        const fits = t.kind === 'review' ? false : (roleByKey(e.roleKey)?.handles.includes(t.kind) ?? false);
+        return fits && !!who && !who.archived && !this.isFree(who) && this.eng.core.tasks.get(t.reviewOf ?? '')?.assigneeId !== e.id;
       })
       .filter((t) => now - this.lastAsked(`take:${e.id}:${t.id}`) >= 86_400_000)
       .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
