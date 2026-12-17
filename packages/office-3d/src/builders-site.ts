@@ -49,7 +49,7 @@ export function siteFrame(room: SiteRoom) {
 }
 
 /** The things of the site and the bench's seats. */
-export function siteLayout(room: SiteRoom): { things: SiteThing[]; seats: Array<{ x: number; z: number; rot: number }>; board: { x: number; z: number; rot: number; w: number; h: number; y: number } } {
+export function siteLayout(room: SiteRoom): { things: SiteThing[]; seats: Array<{ x: number; z: number; rot: number }>; board: { x: number; z: number; rot: number; w: number; h: number; y: number }; lamps: Array<[number, number]> } {
   const f = siteFrame(room);
   const A = f.along;
   const V = f.depth;
@@ -72,8 +72,8 @@ export function siteLayout(room: SiteRoom): { things: SiteThing[]; seats: Array<
   });
   const [bx, bz] = f.at(0.04, benchV + 0.2);
   const board = { x: bx, z: bz, rot: toA, w: Math.min(3.6, benchLen + 0.6), h: 1.5, y: 1.95 };
-  // A ladder against the same wall, beyond the board; a stack of hard hats on a crate by the door.
-  put('ladder', 0.2, Math.min(V - 1.6, benchV + benchLen / 2 + 0.9), toA, 0.5, 0.35);
+  // A step ladder standing beyond the bench, toward the back; a stack of hard hats on a crate by the door.
+  put('ladder', 0.55, Math.min(V - 1.6, benchV + benchLen / 2 + 0.75), toA, 0.55, 0.55);
   put('hats', 0.35, 0.55, toA, 0.5, 0.5);
   // Along the back wall: the workbench of electronics with the pegboard of tools above it, then two racks of shelving.
   put('workbench', 1.55, V - 0.42, toDoor, 2.2, 0.75);
@@ -85,14 +85,16 @@ export function siteLayout(room: SiteRoom): { things: SiteThing[]; seats: Array<
   put('cartons', A - 0.5, V - 3.05, toMinusA, 1.1, 0.9, 1);
   put('cart', A - 0.55, V - 4.55, toMinusA, 1.0, 0.6);
   put('reel', A - 0.5, 2.1, toMinusA, 0.6, 0.45);
-  put('toolbox', A - 0.45, 1.05, toMinusA, 0.55, 0.28);
+  put('toolbox', A - 0.4, 1.1, toMinusA, 0.62, 0.46);
   // Computers waiting to be set up, beside the workbench; cones by the door.
   put('tower', 3.05, V - 0.45, toDoor, 0.22, 0.48, 0);
   put('tower', 3.38, V - 0.45, toDoor, 0.22, 0.48, 1);
   put('cones', A - 0.4, 0.45, 0, 0.4, 0.4);
   // A pallet of cartons just delivered, in the open part of the room beside the door.
   put('pallet', A - 1.9, 2.6, toMinusA, 1.2, 1.0);
-  return { things, seats, board };
+  // Lamps hanging over the workbench and over the bench (the Builder's desk gets its own, where the desk is).
+  const lamps: Array<[number, number]> = [f.at(1.0, V - 0.7), f.at(2.1, V - 0.7), f.at(1.2, benchV)];
+  return { things, seats, board, lamps };
 }
 
 /** What of the site nobody walks through (the bench is sat on, not walked through either). */

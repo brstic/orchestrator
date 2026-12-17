@@ -1759,6 +1759,82 @@ export function packArms(o: Pose, t: number, w: number): void {
   to('wrR', -0.3);
 }
 
+/**
+ * A worker of the Builder's crew at its job (docs/plans/BUILDERS.md, `crew.ts` `craftOf`), standing at a trestle in
+ * front of it, over the standing body; `w` 0…1 eases it in and out.
+ * - `hammer`: the left hand holds the piece, the right arm draws back slowly and strikes fast, a rest, again — one
+ *   blow every `HAMMER_CYCLE` seconds (`hammerBlow` says when it lands, for the dust and the sparks).
+ * - `drill`: both hands on the drill, pushed in and held while it bites, a shake from the motor, pulled out, moved on.
+ * - `inspect`: a clipboard held up in the right hand, the head going from it to the work and back, the left hand
+ *   pointing at what it is checking now and then.
+ */
+export const HAMMER_CYCLE = 0.8;
+export const DRILL_CYCLE = 2.6;
+/** Where in its blow a hammer is (0…1); it lands at `HAMMER_HIT`. */
+export const hammerAt = (t: number, ph: number): number => (((t + ph * 0.37) % HAMMER_CYCLE) + HAMMER_CYCLE) % HAMMER_CYCLE / HAMMER_CYCLE;
+export const HAMMER_HIT = 0.66;
+/** Whether the drill is in and turning. */
+export const drilling = (t: number, ph: number): boolean => ((((t + ph * 0.53) % DRILL_CYCLE) + DRILL_CYCLE) % DRILL_CYCLE) / DRILL_CYCLE < 0.62;
+
+export function craftArms(o: Pose, t: number, ph: number, kind: 'hammer' | 'drill' | 'inspect', w: number): void {
+  if (w <= 0) return;
+  const to = (k: keyof Pose, v: number) => (o[k] += (v - o[k]) * w);
+  if (kind === 'hammer') {
+    const c = hammerAt(t, ph);
+    // Up slowly (0 → 0.5), a short hold at the top, down fast to the hit, a little rebound.
+    const up = c < 0.5 ? smooth(0, 0.5, c) : c < 0.56 ? 1 : c < HAMMER_HIT ? 1 - smooth(0.56, HAMMER_HIT, c) : 0;
+    const rebound = c >= HAMMER_HIT ? Math.sin(((c - HAMMER_HIT) / (1 - HAMMER_HIT)) * Math.PI) * 0.12 : 0;
+    o.lean += (0.24 - 0.04 * up) * w;
+    o.headPitch += 0.38 * w;
+    o.twist += -0.08 * w;
+    to('sRx', -0.95 - 1.15 * up - rebound);
+    to('sRz', 0.18);
+    to('tR', 0.2);
+    to('eR', -0.35 - 1.25 * up);
+    to('wrR', -0.2);
+    to('sLx', -0.85);
+    to('sLz', -0.18);
+    to('tL', 0.5);
+    to('eL', -0.75);
+    to('wrL', 0.4);
+    return;
+  }
+  if (kind === 'drill') {
+    const c = ((((t + ph * 0.53) % DRILL_CYCLE) + DRILL_CYCLE) % DRILL_CYCLE) / DRILL_CYCLE;
+    const push = c < 0.12 ? smooth(0, 0.12, c) : c < 0.62 ? 1 : 1 - smooth(0.62, 0.78, c);
+    const buzz = drilling(t, ph) ? Math.sin(t * 71) * 0.018 + Math.sin(t * 53 + 1) * 0.012 : 0;
+    o.lean += (0.18 + 0.1 * push) * w;
+    o.headPitch += (0.3 + buzz) * w;
+    // Between holes the drill moves along the work: a slow sway of the body.
+    o.twist += (Math.sin((t + ph) * 0.4) * 0.12) * w;
+    to('sRx', -1.05 - 0.2 * push + buzz);
+    to('sRz', 0.12);
+    to('tR', 0.3);
+    to('eR', -0.75 + 0.35 * push);
+    to('sLx', -1.1 - 0.2 * push + buzz);
+    to('sLz', -0.05);
+    to('tL', 0.7);
+    to('eL', -0.95 + 0.3 * push);
+    to('wrL', 0.6);
+    return;
+  }
+  // inspect: the clipboard up, writing on it now and then, looking from it to the work.
+  const look = (Math.sin((t + ph) * 0.9) + 1) / 2;
+  const point = Math.max(0, Math.sin((t + ph * 2) * 0.55)) ** 3;
+  o.lean += (0.1 + 0.1 * (1 - look)) * w;
+  o.headPitch += (0.42 - 0.12 * (1 - look)) * w;
+  o.headYaw += (0.12 * (1 - look)) * w;
+  to('sRx', -0.9);
+  to('sRz', 0.1);
+  to('tR', 0.55);
+  to('eR', -1.35);
+  to('wrR', -0.3);
+  to('sLx', -0.6 - 0.55 * point + Math.sin(t * 6) * 0.04 * (1 - point));
+  to('sLz', -0.1);
+  to('tL', 0.35 - 0.2 * point);
+  to('eL', -1.1 + 0.8 * point);
+}
+
 /** How long one round of making a coffee takes (s): pressing the button, waiting for it to pour, a sip. */
 export const COFFEE_CYCLE = 9;
 /** Where in the round of making a coffee somebody is (0…1), the same in the figure and the cup in their hand. */

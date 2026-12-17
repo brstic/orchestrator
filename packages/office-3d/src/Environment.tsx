@@ -14,7 +14,7 @@ import { INSTANCED_DEPTH, instancedTwin } from './twins.ts';
 import { DESK_TOP, desk as deskModel, divider as dividerModel, lampDome, taskChair } from './models/workplace.ts';
 import { arcade, awardStand, bookshelf, coffeeTable, deskPlant, floorLamp, mug, neonBoard, notebook, plant, rug, sofa, trophyCase } from './models/decor.ts';
 import { carpetMaterial, ceilingTexture, floorMaterial, siteFloorMaterial } from './models/surfaces.ts';
-import { BuildersSite } from './BuildersSite.tsx';
+import { BuildersLining, BuildersSite } from './BuildersSite.tsx';
 import { executiveDesk, fridge, kitchen, mediaConsole, meetingTable, opsConsole, rack as rackModel, receptionDesk } from './models/rooms.ts';
 import { BreakFixtures, BreakThings } from './BreakThings.tsx';
 
@@ -410,11 +410,14 @@ export function Building({ world, cutaway, quality, memberClocks, buildersBoard 
             </mesh>
             <MemberSigns room={r} />
             <MemberClocks room={r} clocks={memberClocks?.[r.hostId]} />
-            {r.builders && <BuildersSite room={r} world={world} board={buildersBoard} quality={quality} />}
+            {r.builders && <BuildersSite room={r} world={world} board={buildersBoard} quality={quality} cutaway={cutaway} />}
           </group>
         );
       })}
       <group ref={group} scale={[1, height.current / 3, 1]}>
+        {world.memberRooms.filter((r) => r.builders).map((r) => (
+          <BuildersLining key={`lining${r.roomId}`} room={r} />
+        ))}
         {/* A locked room's door: closed, on the whole wall, with a bar across it. */}
         {world.memberRooms.filter((r) => r.locked || r.closed).map((r) => {
           const alongZ = r.side !== 'n';

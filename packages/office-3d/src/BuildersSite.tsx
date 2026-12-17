@@ -14,7 +14,7 @@ import type { World } from './world.ts';
 import type { BuildersBoardView, Quality } from './types.ts';
 import { DESK_TOP } from './models/workplace.ts';
 import { ON_SURFACE } from './surface.ts';
-import { siteLayout, type SiteThing } from './builders-site.ts';
+import { siteFrame, siteLayout, type SiteThing } from './builders-site.ts';
 
 // ───────────────────────────── textures ─────────────────────────────
 
@@ -253,6 +253,9 @@ function useMaterials(tex: Tex) {
       scope: new THREE.MeshBasicMaterial({ map: tex.scope, toneMapped: false }),
       code: new THREE.MeshBasicMaterial({ map: tex.code, toneMapped: false }),
       pcb: new THREE.MeshStandardMaterial({ map: tex.pcb, roughness: 0.5 }),
+      enamel: new THREE.MeshStandardMaterial({ color: '#2f4a3c', roughness: 0.35, metalness: 0.4, side: THREE.DoubleSide }),
+      bulb: new THREE.MeshStandardMaterial({ color: '#fff3d0', emissive: '#ffd98a', emissiveIntensity: 3 }),
+      chestRed: new THREE.MeshStandardMaterial({ color: '#b8202a', roughness: 0.3, metalness: 0.45 }),
     }),
     [tex],
   );
@@ -482,7 +485,16 @@ function Thing({ t, m }: { t: SiteThing; m: Mats }) {
         // What stands on each shelf: cartons, bins, boxes of computer parts, drives, a coil of cable — different per rack.
         const k = (level + t.n * 2) % 4;
         if (k === 0) return [<Carton key="a" s={[0.4, 0.32, 0.4]} p={[-0.34, 0, 0]} m={m} n={level} r={0.05} />, <Carton key="b" s={[0.5, 0.36, 0.42]} p={[0.25, 0, 0]} m={m} n={level + 1} r={-0.04} />];
-        if (k === 1) return [-0.42, -0.14, 0.14, 0.42].map((x, i) => <B key={x} s={[0.24, 0.16, 0.38]} p={[x, 0.08, 0]} mat={i % 3 === 1 ? m.binRed : m.binBlue} round />);
+        if (k === 1)
+          // Two rows of small stacking bins, their open fronts dark.
+          return [0, 1].flatMap((row) =>
+            [-0.44, -0.22, 0, 0.22, 0.44].map((x, i) => (
+              <group key={`${row}${x}`} position={[x, row * 0.13, 0.02]}>
+                <B s={[0.19, 0.12, 0.34]} p={[0, 0.06, 0]} mat={(i + row) % 4 === 1 ? m.binRed : m.binBlue} round />
+                <B s={[0.15, 0.05, 0.005]} p={[0, 0.085, 0.171]} mat={m.chip} shadow={false} />
+              </group>
+            )),
+          );
         if (k === 2)
           return [
             ...[-0.38, -0.12].map((x, i) => (
@@ -498,9 +510,13 @@ function Thing({ t, m }: { t: SiteThing; m: Mats }) {
             </group>,
           ];
         return [
-          <mesh key="c" position={[-0.3, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]} material={m.cableBlack}>
-            <torusGeometry args={[0.15, 0.045, 10, 28]} />
-          </mesh>,
+          // An extension cord coiled up: loops of orange cable, its plug hanging over the edge.
+          ...[0, 1, 2].map((j) => (
+            <mesh key={`c${j}`} position={[-0.3 + j * 0.012, 0.018 + j * 0.022, j * 0.01]} rotation={[Math.PI / 2, 0, j * 0.4]} material={m.cable}>
+              <torusGeometry args={[0.14 - j * 0.006, 0.012, 6, 28]} />
+            </mesh>
+          )),
+          <B key="plug" s={[0.04, 0.06, 0.03]} p={[-0.3, -0.03, 0.2]} mat={m.blackPlastic} shadow={false} />,
           <Carton key="e" s={[0.46, 0.3, 0.4]} p={[0.25, 0, 0]} m={m} n={level + 2} />,
         ];
       };
@@ -591,20 +607,36 @@ function Thing({ t, m }: { t: SiteThing; m: Mats }) {
           <C rad={0.05} h={0.42} p={[0, 0, 0]} r={[0, 0, Math.PI / 2]} mat={m.darkSteel} shadow={false} />
         </group>
       );
-    case 'toolbox':
+    case 'toolbox': {
+      // A rolling tool chest: a cabinet of drawers on castors, a top box with its lid, a handle along the side.
+      const W = t.w;
+      const D = t.d;
+      const drawers = [0.2, 0.33, 0.44, 0.55, 0.66];
       return (
         <group>
-          <B s={[t.w, 0.24, t.d]} p={[0, 0.12, 0]} mat={m.red} round />
-          <B s={[t.w + 0.004, 0.02, t.d + 0.004]} p={[0, 0.2, 0]} mat={m.darkSteel} shadow={false} />
-          <B s={[0.26, 0.02, 0.02]} p={[0, 0.31, 0]} mat={m.blackPlastic} />
-          {[-0.12, 0.12].map((x) => (
-            <B key={x} s={[0.02, 0.07, 0.02]} p={[x, 0.27, 0]} mat={m.blackPlastic} shadow={false} />
+          {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <C key={`w${sx}${sz}`} rad={0.035} h={0.03} p={[sx * (W / 2 - 0.06), 0.04, sz * (D / 2 - 0.06)]} r={[0, 0, Math.PI / 2]} mat={m.blackPlastic} shadow={false} />))}
+          <B s={[W, 0.68, D]} p={[0, 0.42, 0]} mat={m.chestRed} round />
+          {drawers.map((y) => (
+            <group key={y}>
+              <B s={[W - 0.06, 0.004, 0.004]} p={[0, y + 0.06, D / 2 + 0.002]} mat={m.darkSteel} shadow={false} />
+              <B s={[W * 0.6, 0.016, 0.02]} p={[0, y + 0.015, D / 2 + 0.01]} mat={m.steel} shadow={false} />
+            </group>
           ))}
-          {[-0.18, 0.18].map((x) => (
-            <B key={`l${x}`} s={[0.05, 0.04, 0.01]} p={[x, 0.19, t.d / 2 + 0.005]} mat={m.steel} shadow={false} />
+          <B s={[W, 0.03, D]} p={[0, 0.775, 0]} mat={m.darkSteel} />
+          <B s={[W - 0.02, 0.26, D - 0.06]} p={[0, 0.92, -0.02]} mat={m.chestRed} round />
+          {[0.84, 0.92].map((y) => (
+            <B key={y} s={[W * 0.55, 0.014, 0.02]} p={[0, y, D / 2 - 0.04]} mat={m.steel} shadow={false} />
           ))}
+          <C rad={0.012} h={D - 0.06} p={[W / 2 + 0.04, 0.72, 0]} r={[Math.PI / 2, 0, 0]} mat={m.steel} shadow={false} />
+          {/* On top: a drill and a tape measure. */}
+          <group position={[-0.1, 1.05, 0]} rotation={[0, 0.5, 0]}>
+            <B s={[0.05, 0.11, 0.05]} p={[0, 0.055, 0]} mat={m.yellow} round />
+            <C rad={0.03} h={0.16} p={[0, 0.12, 0.06]} r={[Math.PI / 2, 0, 0]} mat={m.yellow} />
+          </group>
+          <C rad={0.04} h={0.035} p={[0.15, 1.068, 0.02]} mat={m.yellow} />
         </group>
       );
+    }
     case 'tower':
       return <Tower p={[0, 0, 0]} m={m} n={t.n} />;
     case 'cones':
@@ -622,16 +654,24 @@ function Thing({ t, m }: { t: SiteThing; m: Mats }) {
         </group>
       );
     case 'ladder': {
-      // An aluminium ladder leaning on the wall: its feet out in the room, its top against the wall.
-      const len = 2.5;
+      // A step ladder standing open: two aluminium legs, treads on the front one, a tray at the top. (Not one leaning on
+      // the wall: that stood over the walls when they are cut down for the view from above.)
+      const H = 1.45;
+      const spread = 0.28;
       return (
-        <group position={[0, 0, 0.3]} rotation={[-0.2, 0, 0]}>
-          {[-0.2, 0.2].map((x) => (
-            <B key={x} s={[0.04, len, 0.06]} p={[x, len / 2, 0]} mat={m.galv} />
+        <group>
+          {[-1, 1].map((side) => (
+            <group key={side} position={[0, 0, side * spread * 0.5]} rotation={[side * -0.19, 0, 0]}>
+              {[-0.21, 0.21].map((x) => (
+                <B key={x} s={[0.035, H, 0.06]} p={[x, H / 2, 0]} mat={m.galv} />
+              ))}
+              {side > 0 &&
+                Array.from({ length: 4 }, (_x, i) => <B key={i} s={[0.42, 0.025, 0.1]} p={[0, 0.3 + i * 0.32, 0]} mat={m.galv} shadow={false} />)}
+              {side < 0 && <B s={[0.42, 0.025, 0.03]} p={[0, 0.5, 0]} mat={m.galv} shadow={false} />}
+            </group>
           ))}
-          {Array.from({ length: 8 }, (_x, i) => (
-            <C key={i} rad={0.014} h={0.4} p={[0, 0.25 + i * 0.29, 0]} r={[0, 0, Math.PI / 2]} mat={m.galv} shadow={false} />
-          ))}
+          <B s={[0.5, 0.05, 0.3]} p={[0, H - 0.02, 0]} mat={m.orange} round />
+          <C rad={0.03} h={0.1} p={[0.12, H + 0.05, 0]} mat={m.yellow} />
         </group>
       );
     }
@@ -849,7 +889,102 @@ function useSheet(): THREE.Texture {
   return tex;
 }
 
-export function BuildersSite({ room, world, board, quality }: { room: MemberRoom; world: World; board: BuildersBoardView | null; quality: Quality }) {
+/**
+ * The room lined with sheets of strand board to the height of a sheet, on the three walls that are not the door's, a
+ * steel skirting at the floor, a steel angle along the top — a workshop's walls, not an office's white. Drawn with the
+ * walls (`Environment.tsx`), so that it is cut down with them when the camera looks in from above.
+ */
+/** Where the lining stands off a wall: half the wall's thickness and a little. */
+const LINING_OFF = 0.075;
+const LINING_H = 2.44;
+
+export function BuildersLining({ room }: { room: MemberRoom }) {
+  const mats = useMemo(() => {
+    // Oriented strand board: small flakes of wood in every direction on a sheet 1.22 m by 2.44 m, its edge and screws.
+    const osb = canvasTex(512, 1024, (ctx, w, h) => {
+      ctx.fillStyle = '#cfaa72';
+      ctx.fillRect(0, 0, w, h);
+      const r = rng(33);
+      for (let i = 0; i < 9000; i++) {
+        const tone = r();
+        ctx.fillStyle = tone < 0.3 ? 'rgba(170,125,72,0.35)' : tone < 0.6 ? 'rgba(222,190,135,0.4)' : tone < 0.9 ? 'rgba(190,148,92,0.35)' : 'rgba(135,95,55,0.3)';
+        ctx.save();
+        ctx.translate(r() * w, r() * h);
+        ctx.rotate(r() * Math.PI);
+        ctx.fillRect(-3 - r() * 5, -1 - r() * 1.5, 6 + r() * 10, 2 + r() * 3);
+        ctx.restore();
+      }
+      ctx.strokeStyle = 'rgba(80,52,25,0.45)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1, 1, w - 2, h - 2);
+      ctx.fillStyle = 'rgba(70,70,70,0.6)';
+      for (let y = 40; y < h; y += 120) for (const x of [10, w - 10, w / 2]) ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
+    });
+    return {
+      osb,
+      sheet: new THREE.MeshStandardMaterial({ map: osb, roughness: 0.85 }),
+      skirt: new THREE.MeshStandardMaterial({ color: '#2e333b', roughness: 0.5, metalness: 0.55 }),
+      angle: new THREE.MeshStandardMaterial({ color: '#c3c8cd', roughness: 0.5, metalness: 0.65 }),
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      mats.osb.dispose();
+      mats.sheet.dispose();
+      mats.skirt.dispose();
+      mats.angle.dispose();
+    },
+    [mats],
+  );
+  if (room.locked) return null;
+  const f = siteFrame(room);
+  const runs: Array<{ a0: number; v0: number; a1: number; v1: number; inA: number; inV: number }> = [
+    { a0: 0, v0: 0.05, a1: 0, v1: f.depth, inA: 1, inV: 0 },
+    { a0: f.along, v0: 0.05, a1: f.along, v1: f.depth, inA: -1, inV: 0 },
+    { a0: 0, v0: f.depth, a1: f.along, v1: f.depth, inA: 0, inV: -1 },
+  ];
+  return (
+    <group>
+      {runs.map((r, k) => {
+        const len = Math.hypot(r.a1 - r.a0, r.v1 - r.v0);
+        const sheets = Math.max(1, Math.round(len / 1.22));
+        const sw = len / sheets;
+        const [ax, az] = f.at(r.a0 + r.inA * LINING_OFF, r.v0 + r.inV * LINING_OFF);
+        const [bx, bz] = f.at(r.a1 + r.inA * LINING_OFF, r.v1 + r.inV * LINING_OFF);
+        // Along the wall is the group's x.
+        const rot = Math.atan2(-(bz - az), bx - ax);
+        return (
+          <group key={k} position={[(ax + bx) / 2, 0, (az + bz) / 2]} rotation={[0, rot, 0]}>
+            {Array.from({ length: sheets }, (_x, i) => (
+              <mesh key={i} geometry={BOX} material={mats.sheet} position={[-len / 2 + sw * (i + 0.5), 0.1 + LINING_H / 2, 0]} scale={[sw - 0.006, LINING_H, 0.012]} receiveShadow />
+            ))}
+            <mesh geometry={BOX} material={mats.skirt} position={[0, 0.05, 0]} scale={[len, 0.1, 0.03]} />
+            <mesh geometry={BOX} material={mats.angle} position={[0, 0.1 + LINING_H + 0.02, 0]} scale={[len, 0.04, 0.05]} />
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+/** A workshop lamp hanging on its cord: a green enamel shade, the bulb glowing under it. */
+function Lamp({ x, z, m, drop = 0.75 }: { x: number; z: number; m: Mats; drop?: number }) {
+  const y = 3 - drop;
+  return (
+    <group position={[x, 0, z]}>
+      <C rad={0.006} h={drop} p={[0, 3 - drop / 2, 0]} mat={m.cableBlack} shadow={false} />
+      <C rad={0.03} h={0.06} p={[0, y + 0.02, 0]} mat={m.darkSteel} shadow={false} />
+      <mesh position={[0, y - 0.08, 0]} material={m.enamel}>
+        <coneGeometry args={[0.24, 0.16, 24, 1, true]} />
+      </mesh>
+      <mesh position={[0, y - 0.13, 0]} material={m.bulb}>
+        <sphereGeometry args={[0.055, 14, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
+export function BuildersSite({ room, world, board, quality, cutaway = false }: { room: MemberRoom; world: World; board: BuildersBoardView | null; quality: Quality; cutaway?: boolean }) {
   const tex = useTextures();
   const m = useMaterials(tex);
   const sheet = useSheet();
@@ -860,7 +995,10 @@ export function BuildersSite({ room, world, board, quality }: { room: MemberRoom
   const b = site.board;
   return (
     <group>
-      {site.things.map((t, i) => (
+      {/* The lamps hang from the ceiling: not when the walls are cut away and the ceiling is not drawn. */}
+      {!cutaway && site.lamps.map(([x, z], i) => <Lamp key={`lamp${i}`} x={x} z={z} m={m} />)}
+      {!cutaway && desks.map((d) => <Lamp key={`dl${d.id}`} x={d.x} z={d.z} m={m} drop={0.85} />)}
+      {site.things.map((t, i) => (cutaway && t.kind === 'pegboard' ? null :
         <group key={`${t.kind}${i}`} position={[t.x, 0, t.z]} rotation={[0, t.rot, 0]}>
           <Thing t={t} m={m} />
         </group>

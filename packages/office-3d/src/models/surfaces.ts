@@ -260,7 +260,8 @@ export function ceilingTexture(w: number, d: number): THREE.Texture {
 
 /**
  * The Builders' room's floor (docs/plans/BUILDERS.md): bare concrete, trowel marks and stains, a yellow-and-black hazard
- * band round the edge and taped marks on the floor — a building site, not an office. One picture for the whole room.
+ * band round the edge — a workshop's floor, not an office's. (No marks sprayed over the middle: seen from above they
+ * looked like stray lines, the owner's "awful" of 2026-12-17.) One picture for the whole room.
  */
 export function siteFloorMaterial(w: number, d: number): { material: THREE.MeshStandardMaterial; texture: THREE.Texture } {
   const k = 80;
@@ -336,25 +337,6 @@ export function siteFloorMaterial(w: number, d: number): { material: THREE.MeshS
   stripes(0, H - band, W, band);
   stripes(0, 0, band, H);
   stripes(W - band, 0, band, H);
-  // Layout marks taped and sprayed on the slab: crosses and a dashed line, as a site is set out.
-  ctx.strokeStyle = 'rgba(230,80,40,0.75)';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([14, 10]);
-  ctx.beginPath();
-  ctx.moveTo(band * 2, H / 2);
-  ctx.lineTo(W - band * 2, H / 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  for (let i = 0; i < 6; i++) {
-    const x = band * 2 + rnd() * (W - band * 4);
-    const y = band * 2 + rnd() * (H - band * 4);
-    ctx.beginPath();
-    ctx.moveTo(x - 10, y);
-    ctx.lineTo(x + 10, y);
-    ctx.moveTo(x, y - 10);
-    ctx.lineTo(x, y + 10);
-    ctx.stroke();
-  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;

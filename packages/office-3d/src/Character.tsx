@@ -45,6 +45,7 @@ import {
   whipArm,
   carryBox,
   packArms,
+  craftArms,
   breakArms,
   wrapPi,
   type Loco,
@@ -101,6 +102,10 @@ export interface CharacterProps {
   carrying?: boolean;
   /** Packs the desk into a box, standing at it (`packArms`); eased in and out. */
   packing?: boolean;
+  /** A worker of the Builder's crew at its job, standing at a trestle (`craftArms`): a hammer, a drill or a clipboard in hand. Eased in and out. */
+  craft?: 'hammer' | 'drill' | 'inspect' | null;
+  /** A high-visibility vest with reflective bands over whatever they wear (the Builder's crew). */
+  vest?: boolean;
   /** Doing something in the break room, standing (`breakArms`); `speaking` while talking. Eased in and out. */
   breakAct?: Exclude<BreakAct, 'tv'> | null;
   speaking?: boolean;
@@ -171,7 +176,7 @@ interface Anim {
   air: number;
 }
 
-export function Character({ appearance, pose, hardHat, offline = false, look, level = 1, phase = 0, frozen, motion, jump, cue, whip = false, detail, carrying = false, packing = false, breakAct = null, speaking = false, actSlot = 0 }: CharacterProps) {
+export function Character({ appearance, pose, hardHat, offline = false, look, level = 1, phase = 0, frozen, motion, jump, cue, whip = false, detail, carrying = false, packing = false, craft = null, vest = false, breakAct = null, speaking = false, actSlot = 0 }: CharacterProps) {
   const breakRef = useRef({ act: breakAct, speaking, last: breakAct, w: breakAct ? 1 : 0, slot: actSlot });
   breakRef.current.act = breakAct;
   breakRef.current.speaking = speaking;
@@ -183,6 +188,9 @@ export function Character({ appearance, pose, hardHat, offline = false, look, le
   const packingRef = useRef(packing);
   packingRef.current = packing;
   const packW = useRef(packing ? 1 : 0);
+  const craftRef = useRef({ kind: craft, last: craft, w: craft ? 1 : 0 });
+  craftRef.current.kind = craft;
+  if (craft) craftRef.current.last = craft;
   const outer = useRef<THREE.Group>(null);
   const root = useRef<THREE.Group>(null);
   const hips = useRef<THREE.Group>(null);
@@ -215,7 +223,7 @@ export function Character({ appearance, pose, hardHat, offline = false, look, le
   const lash = useRef<THREE.Mesh>(null);
   const spark = useRef<THREE.Mesh>(null);
   const zzz = useRef<THREE.Group>(null);
-  const heldRefs = { dart: useRef<THREE.Group>(null), cup: useRef<THREE.Group>(null), can: useRef<THREE.Group>(null), phone: useRef<THREE.Group>(null), book: useRef<THREE.Group>(null), pen: useRef<THREE.Group>(null) };
+  const heldRefs = { dart: useRef<THREE.Group>(null), cup: useRef<THREE.Group>(null), can: useRef<THREE.Group>(null), phone: useRef<THREE.Group>(null), book: useRef<THREE.Group>(null), pen: useRef<THREE.Group>(null), hammer: useRef<THREE.Group>(null), drill: useRef<THREE.Group>(null), clipboard: useRef<THREE.Group>(null) };
   const anim = useRef<Anim | null>(null);
   const poseRef = useRef(pose);
   poseRef.current = pose;
@@ -407,12 +415,15 @@ export function Character({ appearance, pose, hardHat, offline = false, look, le
     if (carryW.current > 0.01) carryBox(TARGET, carryW.current);
     packW.current += ((packingRef.current ? 1 : 0) - packW.current) * Math.min(1, dt * 3);
     if (packW.current > 0.01) packArms(TARGET, t, packW.current);
+    const K = craftRef.current;
+    K.w += ((K.kind ? 1 : 0) - K.w) * Math.min(1, dt * 4);
+    if (K.w > 0.01 && K.last) craftArms(TARGET, t, phase, K.last, K.w);
     const B = breakRef.current;
     B.w += ((B.act ? 1 : 0) - B.w) * Math.min(1, dt * 3);
     if (B.w > 0.01 && B.last) breakArms(TARGET, t, phase, B.last, B.speaking, B.w, B.slot);
     // What is in their hands for it: a dart (until it is thrown), a paper cup, a watering can, a phone — or, at the
     // drawing board, a pencil.
-    const held = B.act ? HELD[B.act] : name === 'drawing' ? 'pen' : undefined;
+    const held = K.kind ? K.kind === 'inspect' ? 'clipboard' : K.kind : B.act ? HELD[B.act] : name === 'drawing' ? 'pen' : undefined;
     for (const [k, r] of Object.entries(heldRefs)) {
       const m = r.current;
       if (!m) continue;
@@ -643,6 +654,7 @@ export function Character({ appearance, pose, hardHat, offline = false, look, le
             <mesh geometry={look3d.torso} {...bentProps(look3d.torso, look3d.shirt)} castShadow />
             <mesh geometry={g.trim[look3d.outfit]} {...bentProps(g.trim[look3d.outfit], look3d.trim)} />
             <mesh geometry={look3d.tucked ? g.neckOpen : g.neck} {...bentProps(look3d.tucked ? g.neckOpen : g.neck, look3d.skin)} />
+            {vest && <Vest torso={look3d.torso} />}
             {suit && <mesh geometry={g.tie} {...bentProps(g.tie, look3d.tie)} />}
             {suit && <mesh geometry={g.suitLapels} {...bentProps(g.suitLapels, look3d.lapel)} />}
             {suit && <mesh geometry={g.suitButtons} {...bentProps(g.suitButtons, look3d.dark)} />}
@@ -734,15 +746,109 @@ const HELD_MAT = {
   cover: new THREE.MeshStandardMaterial({ color: '#d8553f', roughness: 0.7 }),
   page: new THREE.MeshStandardMaterial({ color: '#f1eee6', roughness: 0.9 }),
   pencil: new THREE.MeshStandardMaterial({ color: '#f2b705', roughness: 0.5 }),
+  handle: new THREE.MeshStandardMaterial({ color: '#b07a3e', roughness: 0.6 }),
+  drill: new THREE.MeshStandardMaterial({ color: '#f5a300', roughness: 0.45, metalness: 0.1 }),
+  board: new THREE.MeshStandardMaterial({ color: '#8a5a2e', roughness: 0.7 }),
 };
+
+/**
+ * A high-visibility vest: the trunk's own shape a little larger (so it lies on whatever they wear), from the waist to
+ * below the shoulders, fluorescent, with two silver reflective bands round it. Cut from the torso's triangles, once
+ * per torso shape.
+ */
+const VEST_CACHE = new WeakMap<THREE.BufferGeometry, { vest: THREE.BufferGeometry; bands: THREE.BufferGeometry }>();
+const VEST_MAT = new THREE.MeshStandardMaterial({ color: '#ff7a00', emissive: '#ff5a00', emissiveIntensity: 0.18, roughness: 0.75 });
+const BAND_MAT = new THREE.MeshStandardMaterial({ color: '#e6eaee', emissive: '#c8ccd2', emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.6 });
+function vestOf(torso: THREE.BufferGeometry): { vest: THREE.BufferGeometry; bands: THREE.BufferGeometry } {
+  const hit = VEST_CACHE.get(torso);
+  if (hit) return hit;
+  const src = torso.index ? torso.toNonIndexed() : torso;
+  const pos = src.getAttribute('position') as THREE.BufferAttribute;
+  const nrm = src.getAttribute('normal') as THREE.BufferAttribute | undefined;
+  src.computeBoundingBox();
+  const bb = src.boundingBox!;
+  const h = bb.max.y - bb.min.y;
+  const cut = (y0: number, y1: number, grow: number): THREE.BufferGeometry => {
+    const p: number[] = [];
+    const n: number[] = [];
+    for (let i = 0; i < pos.count; i += 3) {
+      const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+      if (cy < y0 || cy > y1) continue;
+      for (let k = 0; k < 3; k++) {
+        p.push(pos.getX(i + k) * grow, pos.getY(i + k), pos.getZ(i + k) * grow);
+        if (nrm) n.push(nrm.getX(i + k), nrm.getY(i + k), nrm.getZ(i + k));
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    if (n.length) g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+    else g.computeVertexNormals();
+    return g;
+  };
+  const y = (f: number) => bb.min.y + h * f;
+  const vest = cut(y(0.12), y(0.8), 1.045);
+  const parts = [cut(y(0.3), y(0.36), 1.07), cut(y(0.52), y(0.58), 1.07)];
+  const bands = mergeGeometries(parts, false)!;
+  const out = { vest, bands };
+  VEST_CACHE.set(torso, out);
+  return out;
+}
+function Vest({ torso }: { torso: THREE.BufferGeometry }) {
+  const v = vestOf(torso);
+  return (
+    <>
+      <mesh geometry={v.vest} material={VEST_MAT} castShadow />
+      <mesh geometry={v.bands} material={BAND_MAT} />
+    </>
+  );
+}
 
 /**
  * The things a hand can hold, all in the right hand's own frame (the hand hangs along −y, its palm toward +x, the thumb
  * toward +z), each shown only while it is held (Character's frame loop switches them on and off).
  */
-function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone' | 'book' | 'pen', React.RefObject<THREE.Group | null>> }) {
+function HeldThings({ refs }: { refs: Record<'dart' | 'cup' | 'can' | 'phone' | 'book' | 'pen' | 'hammer' | 'drill' | 'clipboard', React.RefObject<THREE.Group | null>> }) {
   return (
     <>
+      {/* A claw hammer: the handle through the fist, along the thumb, the head at its far end. */}
+      <group ref={refs.hammer} visible={false} position={[0.01, -0.07, 0.0]}>
+        <mesh material={HELD_MAT.handle} position={[0, 0, 0.08]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.011, 0.013, 0.26, 8]} />
+        </mesh>
+        <mesh material={HELD_MAT.steel} position={[0, -0.01, 0.2]}>
+          <boxGeometry args={[0.026, 0.11, 0.03]} />
+        </mesh>
+        <mesh material={HELD_MAT.steel} position={[0, -0.075, 0.2]}>
+          <cylinderGeometry args={[0.019, 0.019, 0.03, 10]} />
+        </mesh>
+      </group>
+      {/* A cordless drill: the grip in the fist, the body ahead of it, the bit pointing on, the battery under the grip. */}
+      <group ref={refs.drill} visible={false} position={[0.012, -0.06, 0.0]}>
+        <mesh material={HELD_MAT.drill} position={[0, 0.0, 0.0]}>
+          <boxGeometry args={[0.03, 0.1, 0.035]} />
+        </mesh>
+        <mesh material={HELD_MAT.drill} position={[0, -0.075, 0.035]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.03, 0.028, 0.16, 12]} />
+        </mesh>
+        <mesh material={HELD_MAT.phone} position={[0, 0.06, 0.0]}>
+          <boxGeometry args={[0.045, 0.035, 0.06]} />
+        </mesh>
+        <mesh material={HELD_MAT.steel} position={[0, -0.075, 0.15]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.004, 0.004, 0.08, 6]} />
+        </mesh>
+      </group>
+      {/* A clipboard held up to read: the board, the sheet, the clip at the top. */}
+      <group ref={refs.clipboard} visible={false} position={[0.03, -0.06, 0.1]} rotation={[0, 0, 0]}>
+        <mesh material={HELD_MAT.board}>
+          <boxGeometry args={[0.006, 0.3, 0.22]} />
+        </mesh>
+        <mesh material={HELD_MAT.page} position={[0.0045, -0.01, 0]}>
+          <boxGeometry args={[0.002, 0.26, 0.19]} />
+        </mesh>
+        <mesh material={HELD_MAT.steel} position={[0.006, 0.135, 0]}>
+          <boxGeometry args={[0.008, 0.025, 0.08]} />
+        </mesh>
+      </group>
       {/* A pencil, held as one writes: along the fingers and down to the paper, the point below the hand. */}
       <group ref={refs.pen} visible={false} position={[0.016, -0.07, 0.018]} rotation={[0.35, 0, 0.25]}>
         <mesh material={HELD_MAT.pencil}>

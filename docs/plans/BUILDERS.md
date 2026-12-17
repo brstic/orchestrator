@@ -175,6 +175,33 @@ props are replaced by this):
   meeting room and reception, worked there, and when the helpers were cleared walked back and sat down; the board
   showed *Coding*, the detail and the three jobs. Colleague and visitor: the room from outside, the door shut, the board
   shows only the plan. Not yet seen with a real subagent of the Builder on the server.
+- **Third pass (2026-12-17, the owner: "the 3D models in the Builders' room are awful, and make your little ones do
+  something when you give them work")**. Seen first on the Windows test computer (the server has no GPU): the props
+  were there but the room read as bare white walls and empty concrete with stray lines sprayed on it, and a worker
+  sent off stood at a tiny trestle with its hands in a box — and, walking at 1.25 m/s, turned back half way whenever
+  its subagent was quicker than the walk (most are). Now:
+  - **The crew at work** (`crew.ts`, `BuilderCrew.tsx`, `character/motion.ts` `craftArms`): every worker wears a
+    hi-vis vest with reflective bands (`Character` prop `vest`, cut from the trunk's own shape); sent off, it jogs
+    (2.1 m/s) to its place and always works there at least `MIN_WORK_S` (6 s) — a quick subagent no longer turns its
+    worker round on the way. What it does follows the job's words (`craftOf`): looking into something (explore, find,
+    check, review…) — a clipboard held up, reading it, pointing at the work; putting something up (build, add, write,
+    set up…) — a hammer, a blow every 0.8 s with a puff of dust and sparks, boards and nails on the trestle; fixing
+    (fix, repair, deploy, change…) — a drill pushed in and held while it bites, sparks, a panel with its holes.
+    Anything else is chosen by the job's id, the same in every window. Packing up and back as before.
+    `window.__orchScene.crew` says where each worker out is and what it is doing (checks and captures). Tests:
+    `office-3d/test/crew.test.ts` (a quick job still worked; the craft from the words).
+  - **The room**: the three walls lined with strand-board sheets to 2.44 m, a steel skirting and a steel angle on top
+    (`BuildersLining`, drawn with the walls so it is cut down with them for the view from above); no marks sprayed over
+    the floor (the hazard band stays); green enamel workshop lamps hanging over the Builder's desk, the workbench and the
+    bench (not drawn when the walls are cut away: no ceiling then); the shelves' bins small stacking bins in two rows,
+    an orange extension cord coiled where a black ring was; a red rolling tool chest with drawers (a drill and a tape
+    on top) for the small toolbox; a step ladder standing open for the one leaning on the wall (it stood over the cut
+    walls); the pegboard not drawn when the walls are cut away (it hung in the air over them).
+  - Checked: on the Windows computer against a development office on the server (`dev-office.ts --builder`), the room
+    from five sides, three helpers injected — each jogged out, one with a clipboard in the server room, one drilling in
+    the meeting room, one hammering in the CEO's office, and all came back and sat down when they were cleared. Not yet
+    seen with a real subagent in the live office (the server did record one of the Builder's real subagents starting
+    and stopping, 2026-12-17).
 - **Never on a break**: seen live right after: the Builder had a question waiting and, like everyone after 45 s of
   waiting, had gone to the break room. A Builder now never goes there — waiting, idle or of its own choosing — and stays
   at its desk drawing (`break-room.ts` `takesABreak`; test `office-3d/test/builder-no-break.test.ts`). A visit Alive v2

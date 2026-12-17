@@ -7,8 +7,14 @@
  */
 import type { World } from './world.ts';
 
-/** How fast a worker walks (m/s): small legs, in a hurry. */
-export const CREW_SPEED = 1.25;
+/** How fast a worker goes (m/s): small legs at a jog — sent off, it hurries. */
+export const CREW_SPEED = 2.1;
+/**
+ * The least time a worker spends at its place once there (s): a subagent can be done before its worker has arrived, and
+ * a worker that turned round half way would never be seen doing anything — so it goes on, does the job a while, and
+ * comes back. (The board and the label say what the subagent is doing; this is only how long the worker is shown at it.)
+ */
+export const MIN_WORK_S = 6;
 /** After its job is done a worker packs up for a moment before it walks back (s). */
 export const PACK_UP_S = 1.2;
 /** Getting up from the bench, and sitting down on it (s). */
@@ -93,19 +99,37 @@ export type CrewPhase = 'rising' | 'out' | 'working' | 'packing-up' | 'back' | '
  */
 export function crewAt(length: number, t: number, done: number | null): { phase: CrewPhase; s: number } {
   const walkOut = (u: number) => Math.min(length, Math.max(0, (u - RISE_S) * CREW_SPEED));
-  if (t < RISE_S && done == null) return { phase: 'rising', s: 0 };
-  if (done == null || t < done) {
+  if (t < RISE_S) return { phase: 'rising', s: 0 };
+  // Its work ends when the job is done, but never before it has been at its place for `MIN_WORK_S`.
+  const arrive = RISE_S + length / CREW_SPEED;
+  const end = done == null ? null : Math.max(done, arrive + MIN_WORK_S);
+  if (end == null || t < end) {
     const s = walkOut(t);
-    return { phase: t < RISE_S ? 'rising' : s < length ? 'out' : 'working', s };
+    return { phase: s < length ? 'out' : 'working', s };
   }
-  // Done: from where it was then (at work, or still on its way), packing up a moment, then back.
-  const from = walkOut(done);
-  const since = t - done;
-  if (since < PACK_UP_S) return { phase: 'packing-up', s: from };
-  const s = from - (since - PACK_UP_S) * CREW_SPEED;
+  // Done: packing up a moment, then back the same way.
+  const since = t - end;
+  if (since < PACK_UP_S) return { phase: 'packing-up', s: length };
+  const s = length - (since - PACK_UP_S) * CREW_SPEED;
   if (s > 0) return { phase: 'back', s };
-  if (since - PACK_UP_S - from / CREW_SPEED < RISE_S) return { phase: 'sitting', s: 0 };
+  if (since - PACK_UP_S - length / CREW_SPEED < RISE_S) return { phase: 'sitting', s: 0 };
   return { phase: 'gone', s: 0 };
+}
+
+/** What a worker does at its place: looks into something (a clipboard), puts something up (a hammer), fixes (a drill). */
+export type CraftKind = 'inspect' | 'hammer' | 'drill';
+
+const CRAFT: Array<[RegExp, CraftKind]> = [
+  [/\b(explore|find|search|look|read|check|review|audit|investigate|inspect|verify|test|measure|why|where|what)/i, 'inspect'],
+  [/\b(build|make|add|write|create|draw|put|set ?up|install|new|implement)/i, 'hammer'],
+  [/\b(fix|repair|debug|patch|wire|connect|deploy|change|update|move|tidy|clean|refactor)/i, 'drill'],
+];
+
+export function craftOf(job: { id: string; type: string | null; description: string | null }): CraftKind {
+  const text = `${job.type ?? ''} ${job.description ?? ''}`;
+  for (const [re, kind] of CRAFT) if (re.test(text)) return kind;
+  const r = unit(`${job.id}:craft`);
+  return r < 0.34 ? 'inspect' : r < 0.67 ? 'hammer' : 'drill';
 }
 
 /** What a worker on the bench does while it waits: mostly sits, chats with the one beside it, looks at the board. */

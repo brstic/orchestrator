@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-17
+- The Builders' room, third pass (the owner: the models were awful, the little workers should do something): the crew wear hi-vis vests, jog to the job and always work there a while — a clipboard, a hammer with dust and sparks, or a drill, by what the job says — instead of turning back half way; the room lined with strand board, workshop lamps, a red tool chest, a step ladder, small stacking bins, no stray lines on the floor. `docs/plans/BUILDERS.md`.
+- `dev-office.ts --builder`: a development office with a Builder at its desk.
 - A task's "Nudges to continue" counts only the nudges given: telling somebody that an employee stopped after the last one counted as one more (3 nudges showed 4, and the employee's lesson said it had to be told 4 times). Now a flag of its own (`Task.stalledReported`). Seen as e2e `02-orchestration` failing on the server.
 - The fence around the office's own files finds the deepest existing folder of a path by halves after a few steps up, not one look-up per folder: a command naming paths thousands of folders deep took ~1.8 s on the agent's thread (the server). Tests: `tmux.test.ts`'s streaming snapshot test no longer races a fast machine (all output was written before the stream opened).
 - Tests: a test office has no MEN (`ORCH_MEN=off`, set by the e2e harness and the UI suite) — on a machine with MEN installed every scripted session ran its hooks and some e2e files timed out; `waits.test.ts` no longer cancelled on Node 22.23.

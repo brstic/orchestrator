@@ -4,7 +4,7 @@ import { defaultLayout } from '@orchestrator/contracts';
 import { withMemberRooms } from '../src/member-rooms.ts';
 import { siteLayout } from '../src/builders-site.ts';
 import { buildWorld } from '../src/world.ts';
-import { CREW_SPEED, PACK_UP_S, RISE_S, alongPath, crewAt, crewDestination, crewSpots, pathLength } from '../src/crew.ts';
+import { CREW_SPEED, MIN_WORK_S, PACK_UP_S, RISE_S, craftOf, alongPath, crewAt, crewDestination, crewSpots, pathLength } from '../src/crew.ts';
 
 /**
  * The Builder's crew (docs/plans/BUILDERS.md): each subagent is a worker from the bench who walks out of the Builders'
@@ -48,13 +48,29 @@ test('a round: up from the bench, out, at work until done, packs up, back the sa
   assert.ok(Math.abs(back.s - (L - 2 * CREW_SPEED)) < 1e-9);
   assert.equal(crewAt(L, done + PACK_UP_S + L / CREW_SPEED + RISE_S / 2, done).phase, 'sitting');
   assert.equal(crewAt(L, done + PACK_UP_S + L / CREW_SPEED + RISE_S + 0.1, done).phase, 'gone');
-  // Done while still on its way out: it turns back from where it is.
-  const early = crewAt(L, RISE_S + 2 + PACK_UP_S + 1, RISE_S + 2);
-  assert.equal(early.phase, 'back');
-  assert.ok(Math.abs(early.s - (2 * CREW_SPEED - CREW_SPEED)) < 1e-9);
+  // Done while still on its way out: it goes on all the same, works there a while (`MIN_WORK_S`), then comes back —
+  // a worker sent off is always seen doing the job, however quick the subagent was.
+  const arrive = RISE_S + L / CREW_SPEED;
+  const quick = RISE_S + 2;
+  assert.equal(crewAt(L, quick + 1, quick).phase, 'out');
+  assert.equal(crewAt(L, arrive + MIN_WORK_S / 2, quick).phase, 'working');
+  assert.equal(crewAt(L, arrive + MIN_WORK_S + PACK_UP_S / 2, quick).phase, 'packing-up');
+  const home = crewAt(L, arrive + MIN_WORK_S + PACK_UP_S + 1, quick);
+  assert.equal(home.phase, 'back');
+  assert.ok(Math.abs(home.s - (L - CREW_SPEED)) < 1e-9);
   // Along a path.
   const p: Array<[number, number]> = [[0, 0], [3, 0], [3, 4]];
   assert.equal(pathLength(p), 7);
   const m = alongPath(p, 5);
   assert.deepEqual([m.x, m.z], [3, 2]);
+});
+
+test('what a worker does at its place follows its job: looking into something, putting something up, fixing', () => {
+  assert.equal(craftOf({ id: 'a', type: 'Explore', description: 'Find where the fence is checked' }), 'inspect');
+  assert.equal(craftOf({ id: 'b', type: 'general-purpose', description: 'Review the release script' }), 'inspect');
+  assert.equal(craftOf({ id: 'c', type: 'general-purpose', description: 'Build the new board' }), 'hammer');
+  assert.equal(craftOf({ id: 'd', type: 'general-purpose', description: 'Fix the server deploy' }), 'drill');
+  // Anything else: chosen by its id, the same in every window.
+  const k = craftOf({ id: 'zz9', type: null, description: 'Something' });
+  assert.equal(craftOf({ id: 'zz9', type: null, description: 'Something' }), k);
 });

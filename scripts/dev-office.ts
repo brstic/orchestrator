@@ -21,6 +21,7 @@
  * their desktop app. `kill -USR1 <pid>` disconnects/reconnects all of these hosts, `kill -USR2 <pid>` only the
  * last one — to watch rooms disappear and come back. Each such member is a real member of this office, and the line
  * printed at the end gives the address that opens the office as them — to see what a member sees of their own things.
+ * `--builder` adds a Builder (role `builder`) whose session runs: the Builders' room with someone in it.
  * `--show-move` plays a move of the first employee (the profile's Moving part, the box over their head), nothing moved.
  * `--visitor "<name>"` (may be repeated) adds a visitor and prints the address that opens the office as them.
  * `--sdk <folder>` gives this machine an Agent SDK for SDK-managed employees (`tests/fixtures/fake-agent-sdk`: no model).
@@ -113,6 +114,11 @@ await api('POST', '/tasks', { projectId: project.id, title: 'Password reset flow
 await api('POST', '/tasks', { projectId: project.id, title: 'Profile page', roleHint: 'frontend', description: 'Edit name and avatar.', released: false });
 await api('POST', '/employees/' + team.Ava.id + '/start', {});
 await api('POST', '/employees/' + team.Rev.id + '/start', {});
+// DEV ONLY: `--builder` — a Builder (docs/plans/BUILDERS.md) at its desk in the Builders' room, its session running.
+if (process.argv.includes('--builder')) {
+  const b = await api('POST', '/employees', { name: 'Bob', roleKey: 'builder', projectId: project.id, hostId: en.hostId });
+  await api('POST', '/employees/' + b.id + '/start', {});
+}
 // DEV ONLY: `--alive-v2` — Alive v2 on (docs/ALIVE-V2.md), and Ava given a short task in the same project as Noor's:
 // once both are done and free, one of them walks over to the other with the news.
 if (process.argv.includes('--alive-v2')) {
