@@ -95,6 +95,11 @@ export class HookReceiver {
           rt.highRisk = null;
           return void this.askOwnerOnly(employee, session, tool, payload, money, { hostId, requestId, kind: 'permission', eventId: raw.id });
         }
+        // Held by the machine only for that list (the high-risk one is off for this level), and it only reads: nobody is asked.
+        if (asked?.for === 'pattern' && tool === 'Bash' && employee && session.ownerOnlyHeld && session.highRiskHeld === false && !asksHighRisk(this.core.settings, employee.autonomy)) {
+          rt.highRisk = null;
+          return void respond({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
+        }
         // A client renting them may decide it too (docs/RENT.md, "The client approves") — not what names the office's own
         // files, nor a high-risk ask from a machine too old to say which of the two it is: those are the owner's.
         const client = highRisk && asked?.for !== 'pattern' ? null : this.eng.rent.approverOf(employee?.id);

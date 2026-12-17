@@ -78,8 +78,30 @@ export const OWNER_ONLY_LABELS = [
   'spends money (payments, ads or domains)', 'pays for a server', 'pays for a server', 'pays for a server', 'pays for a server',
 ];
 
-/** Which of `OWNER_ONLY_PATTERNS` a command matches (as the machine matches them: case ignored). */
+/**
+ * Programs that can send, post or pay: a command none of whose parts starts with one of these only reads (seen live on
+ * the first night: two reviews grepping code for "api.openai.com" were put to the owner as spending AI credits).
+ */
+const SENDERS = new Set(['curl', 'wget', 'http', 'https', 'httpie', 'xh', 'nc', 'ncat', 'telnet', 'openssl', 'python', 'python3', 'node', 'deno', 'bun', 'php', 'ruby', 'perl', 'npx', 'tsx', 'ts-node', 'pnpm', 'npm', 'yarn', 'sendmail', 'mailx', 'mutt', 'msmtp', 'swaks', 'mail', 'aws', 'gcloud', 'hcloud', 'doctl', 'claude', 'stripe', 'gh', 'ssh', 'pwsh', 'powershell', 'invoke-webrequest', 'invoke-restmethod']);
+/** Words that run the command after them (`sudo curl …`, `timeout 30 node …`). */
+const WRAPPERS = new Set(['sudo', 'env', 'nice', 'ionice', 'timeout', 'time', 'xargs', 'nohup', 'exec', 'command', 'then', 'do', 'else', '!']);
+
+/** Does any part of the command start with a program that can send, post or pay? */
+export function mayReachOut(command: string): boolean {
+  for (const part of command.split(/\|\|?|&&|;|\n|\$\(|`|\(|\)/)) {
+    const words = part.trim().split(/\s+/);
+    let i = 0;
+    // Past variable settings and wrappers (and a wrapper's own options and numbers: `timeout 30`, `nice -n 19`).
+    while (i < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]!) || WRAPPERS.has(words[i]!.toLowerCase()) || (i > 0 && WRAPPERS.has(words[i - 1]!.toLowerCase()) && /^(-\S+|\d+[smhd]?)$/.test(words[i]!)) || (i > 1 && /^-/.test(words[i - 1]!) && /^\d+$/.test(words[i]!)))) i++;
+    const first = (words[i] ?? '').replace(/^.*\//, '').replace(/^["']|["']$/g, '').toLowerCase();
+    if (SENDERS.has(first)) return true;
+  }
+  return false;
+}
+
+/** Which of `OWNER_ONLY_PATTERNS` a command matches (as the machine matches them: case ignored) — none when it only reads. */
 export function ownerOnlyRisks(command: string): Array<{ pattern: string; label: string }> {
+  if (!mayReachOut(command)) return [];
   return OWNER_ONLY_PATTERNS.flatMap((pattern, i) => (new RegExp(pattern, 'i').test(command) ? [{ pattern, label: OWNER_ONLY_LABELS[i]! }] : []));
 }
 

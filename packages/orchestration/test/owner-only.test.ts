@@ -41,6 +41,17 @@ test('the list: email, messages and posts to people, paid AI and cloud spending 
     'gcloud compute instances create vm-1',
   ];
   for (const c of held) assert.ok(ownerOnlyRisks(c).length, `held: ${c}`);
+  // Seen live, the first night: reviews reading code for these hosts were put to the owner. Reading is not reaching out.
+  const read = [
+    'cd repo && for f in generate-image bulk-generate; do echo "== $f: $(grep -c "" supabase/functions/$f/index.ts) lines; $(grep -o "api.openai.com\\|generativelanguage\\|fal.run\\|replicate\\|anthropic" supabase/functions/$f/index.ts | sort | uniq -c)"; done',
+    'grep -rn "api.stripe.com" src/ | head',
+    'rg -l "sendmail|smtplib" .',
+    'cat src/mail.ts | grep -n "api.sendgrid.com"',
+  ];
+  for (const c of read) assert.deepEqual(ownerOnlyRisks(c), [], `only reads: ${c}`);
+  // …and what reaches out is held however it is wrapped.
+  for (const c of ['sudo curl https://api.stripe.com/v1/charges', 'timeout 30 curl https://api.openai.com/v1/x', 'X=1 node -e "fetch(\'https://api.openai.com/v1\')"', 'cd x && /usr/bin/curl https://hooks.slack.com/services/a', 'echo $(curl -s https://api.telegram.org/bot1:a/sendMessage)', 'nice -n 19 python3 -c "import smtplib"'])
+    assert.ok(ownerOnlyRisks(c).length, `held: ${c}`);
   const free = ['git status', 'pnpm test', 'grep -r mail src/', 'cat docs/email.md', 'curl -s https://example.com/', 'node scripts/send-mail.test.ts --dry', 'ls ~/mailbox', 'claude --version', 'hcloud server list'];
   for (const c of free) assert.deepEqual(ownerOnlyRisks(c), [], `not held: ${c}`);
   // Each takes time in step with the command (no pattern that backtracks): a long command is still quick.
@@ -118,4 +129,25 @@ test('a session started before the list is started again once — not on a machi
   assert.equal(eng.sessions.restartDue('s-Ann'), true);
   assert.equal(eng.sessions.restartDue('s-Ben'), false, 'its machine could not start it again');
   assert.equal(eng.sessions.restartDue('s-Cy'), false, 'already has it');
+});
+
+test('with Claude Code\'s own checks (Auto): what the machine asked about only for this list, and only reads, goes on; what reaches out waits for the owner', () => {
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
+  eng.core.put('host', host);
+  eng.core.settings.autoAsksHighRisk = false;
+  const at = new Date().toISOString();
+  const e = eng.employees.create({ name: 'Al', roleKey: 'backend', hostId: host.id, workingDir: '/tmp/x' });
+  eng.core.put('employee', { ...eng.core.employees.require(e.id), autonomy: 'auto' });
+  eng.core.put('session', { id: 's-Al', employeeId: e.id, hostId: host.id, origin: 'managed', mode: 'interactive_cli', status: 'running', activity: 'idle', activitySince: at, inTurn: false, permissionMode: 'auto', highRiskHeld: false, ownerOnlyHeld: true, startedAt: at, capabilities: { hooks: true } } as unknown as AgentSession);
+  let n = 0;
+  const raw = (payload: Record<string, unknown>) => ({ id: `r-${++n}`, ts: at, hostSeq: n, sessionId: 's-Al', tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', ...payload } as any });
+  const ask = (command: string) => {
+    eng.hooks.onHook(host.id, raw({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: `t-${n}`, tool_input: { command }, orch_policy: 'high_risk', orch_ask_for: 'pattern' }));
+    const id = `req-${n}`;
+    eng.hooks.onHookRequest(host.id, id, raw({ hook_event_name: 'PermissionRequest', tool_name: 'Bash', tool_input: { command } }));
+    return answered.find((a) => a.requestId === id)?.output?.hookSpecificOutput?.decision?.behavior ?? null;
+  };
+  assert.equal(ask('grep -rn "api.openai.com" src'), 'allow');
+  assert.equal(ask('curl https://api.openai.com/v1/images/generations'), null);
+  assert.ok(eng.core.questions.find((q) => !!q.ownerOnly && q.status === 'open'));
 });
