@@ -196,7 +196,7 @@ props are replaced by this):
     bench (not drawn when the walls are cut away: no ceiling then); the shelves' bins small stacking bins in two rows,
     an orange extension cord coiled where a black ring was; a red rolling tool chest with drawers (a drill and a tape
     on top) for the small toolbox; a step ladder standing open for the one leaning on the wall (it stood over the cut
-    walls); the pegboard not drawn when the walls are cut away (it hung in the air over them).
+    walls); the pegboard not drawn when the walls are cut away (it hung in the air over them); the computer cart's push handle on uprights from its corner posts (it hung in the air beside the cart — seen by the owner).
   - Checked: on the Windows computer against a development office on the server (`dev-office.ts --builder`), the room
     from five sides, three helpers injected — each jogged out, one with a clipboard in the server room, one drilling in
     the meeting room, one hammering in the CEO's office, and all came back and sat down when they were cleared. Not yet

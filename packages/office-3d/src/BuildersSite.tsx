@@ -581,10 +581,12 @@ function Thing({ t, m }: { t: SiteThing; m: Mats }) {
           ))}
           {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <B key={`${sx}${sz}`} s={[0.03, 0.62, 0.03]} p={[sx * (t.w / 2 - 0.02), 0.43, sz * (t.d / 2 - 0.02)]} mat={m.darkSteel} />))}
           {[-1, 1].flatMap((sx) => [-1, 1].map((sz) => <C key={`w${sx}${sz}`} rad={0.045} h={0.03} p={[sx * (t.w / 2 - 0.05), 0.05, sz * (t.d / 2 - 0.05)]} r={[0, 0, Math.PI / 2]} mat={m.blackPlastic} />))}
-          <C rad={0.015} h={t.d} p={[t.w / 2 + 0.06, 0.95, 0]} r={[Math.PI / 2, 0, 0]} mat={m.steel} />
+          {/* The push handle: two uprights rising from the frame's corner posts, the bar across their tops. (It used to
+              hang in the air beside the cart: its stubs did not reach the posts, which end at the top shelf.) */}
           {[-1, 1].map((sz) => (
-            <B key={sz} s={[0.08, 0.02, 0.02]} p={[t.w / 2 + 0.02, 0.95, sz * (t.d / 2 - 0.02)]} mat={m.steel} shadow={false} />
+            <B key={sz} s={[0.03, 0.26, 0.03]} p={[t.w / 2 - 0.02, 0.85, sz * (t.d / 2 - 0.02)]} mat={m.darkSteel} />
           ))}
+          <C rad={0.016} h={t.d + 0.02} p={[t.w / 2 - 0.02, 0.98, 0]} r={[Math.PI / 2, 0, 0]} mat={m.steel} />
           <Tower p={[-0.25, 0.735, 0]} m={m} r={Math.PI / 2} n={0} />
           <Tower p={[0.2, 0.195, 0]} m={m} r={Math.PI / 2} n={1} />
           {/* A laptop, open, on the top shelf. */}
