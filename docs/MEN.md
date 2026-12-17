@@ -72,6 +72,11 @@ restart anyone).
 
 ## Installing it on a machine
 
+**Search by meaning** needs MEN's vector model in the store (`MEN_HOME=<agent home>/men men vectors install`, a 488 MB
+download once, then `men vectors build`). On the office's server it was missing at first — every search said
+`semantic: unavailable` and found by words only; installed and built 2026-12-17 (7,194 vectors). A session's MEN tools
+(`men mcp`) load the model when they start: sessions already running keep searching by words until their next start.
+
 Build the Linux program from MEN's own source (it is a Rust program; on the server it was built in a `rust:1-bullseye`
 container so that it runs on that machine's older C library), put it at `~/.local/bin/men` of the user the office's
 agent runs as, and restart nothing: the agent reports it at its next start (`HostInfo.men`; shown under Machines), and
