@@ -1816,7 +1816,10 @@ export class SessionRegistry {
     const e = this.core.employees.get(s.employeeId);
     if (!e || s.status !== 'running' || s.origin !== 'managed' || s.mode !== 'interactive_cli' || !s.permissionMode) return false;
     // Started before what spends money or contacts people was held for the owner (2026-12-17): once, between turns.
-    if (s.ownerOnlyHeld !== true && !this.unheldBuilder(e, s.hostId)) {
+    // (Not on a machine whose agent is too old to say which hooks it has: it puts the instructions on tmux's command line,
+    // and an employee's grew past what that takes since — seen live: started again for this, one could not start at all.
+    // It is held by the high-risk list as it was until its machine's app is updated.)
+    if (s.ownerOnlyHeld !== true && !this.unheldBuilder(e, s.hostId) && typeof this.core.hosts.get(s.hostId)?.info?.hooksVersion === 'number') {
       this.restartWhy.set(s.employeeId, 'the boss decides first, from now on, anything that spends money or credits or contacts somebody');
       return true;
     }

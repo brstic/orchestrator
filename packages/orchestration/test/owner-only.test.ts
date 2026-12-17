@@ -102,3 +102,20 @@ test('every employee is told the rule in its instructions', async () => {
   assert.match(text, /without the boss's permission first: spend real money or credits/);
   assert.match(text, /contact anybody outside the office/);
 });
+
+test('a session started before the list is started again once — not on a machine whose agent is too old to start it again', () => {
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
+  eng.core.put('host', { ...host, info: { hooksVersion: 2 } as never });
+  eng.core.put('host', { ...host, id: 'old', name: 'old', info: {} as never });
+  const at = new Date().toISOString();
+  const seat = (e: Employee, hostId: string, extra = {}) => eng.core.put('session', { id: `s-${e.name}`, employeeId: e.id, hostId, origin: 'managed', mode: 'interactive_cli', status: 'running', activity: 'idle', activitySince: at, inTurn: false, permissionMode: 'default', startedAt: at, ...extra } as unknown as AgentSession);
+  const a = eng.employees.create({ name: 'Ann', roleKey: 'backend', hostId: host.id, workingDir: '/tmp/a' });
+  const b = eng.employees.create({ name: 'Ben', roleKey: 'backend', hostId: 'old', workingDir: '/tmp/b' });
+  const c = eng.employees.create({ name: 'Cy', roleKey: 'backend', hostId: host.id, workingDir: '/tmp/c' });
+  seat(a, host.id);
+  seat(b, 'old');
+  seat(c, host.id, { ownerOnlyHeld: true });
+  assert.equal(eng.sessions.restartDue('s-Ann'), true);
+  assert.equal(eng.sessions.restartDue('s-Ben'), false, 'its machine could not start it again');
+  assert.equal(eng.sessions.restartDue('s-Cy'), false, 'already has it');
+});
