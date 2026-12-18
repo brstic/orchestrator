@@ -72,3 +72,24 @@ test('a colleague who waits for her answer, or a request the office brings back 
   assert.match(seen, /waited-req-7171/, 'the request somebody waits on was shown in the turn');
   assert.doesNotMatch(seen, /passing-note-9393/, 'a passing note waits for the end of the turn');
 });
+
+test('said while she thinks for long (no tool call to show it after): after a minute she is stopped for it, and answers first', async () => {
+  // (The owner, 2026-12-18: "as soon as I say something it interrupts the agent and tells it, so it can answer me right
+  // away — not that I wait two hours". A minute in the office; two seconds here.)
+  const eng = h.server.engine;
+  const usual = eng.core.timings.personInterruptMs;
+  eng.core.timings.personInterruptMs = 2000;
+  try {
+    await h.api('POST', `/employees/${kira.id}/message`, { body: `Plan it. @@fake: ${Array(30).fill('sleep 1000').join('; ')}; say long-think-done-1717@@` });
+    await waitFor(async () => (await h.session(kira.id))?.inTurn === true, { label: 'Kira in her turn', timeout: 20_000 });
+    await sleep(500);
+    await h.api('POST', `/employees/${kira.id}/message`, { body: 'Stop and tell me the status. @@fake: saw You were stopped; say status-now-2828@@' });
+    const stopped = await waitFor(async () => (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).find((e) => e.type === 'terminal.interrupt' && /stopped to hear/.test(e.summary)), { label: 'she was stopped for it', timeout: 20_000 });
+    assert.match(stopped.summary, /^Kira was stopped to hear the boss$/);
+    await finished(kira, /status-now-2828/);
+    const turns = (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).filter((e) => e.type === 'agent.turn_finished');
+    assert.ok(!turns.some((e) => /long-think-done-1717/.test(String(e.data.lastMessage))), 'the long think was not let run to its end first');
+  } finally {
+    eng.core.timings.personInterruptMs = usual;
+  }
+});

@@ -64,6 +64,8 @@ export interface Timings {
   hookRejoinMs?: number;
   /** …and after the machine has reported in again (what it still holds arrives right behind its report). */
   hookRejoinGraceMs?: number;
+  /** How long a person's words wait to be shown in the middle of a turn before the employee is stopped for them (60 s). */
+  personInterruptMs?: number;
   /** Default verification command timeout. */
   verifyTimeoutMs: number;
   scheduleDebounceMs: number;

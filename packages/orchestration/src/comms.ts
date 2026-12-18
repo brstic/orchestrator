@@ -242,6 +242,10 @@ export function nextToType(list: Pick<Delivery, 'holdUntil'>[], now: number): { 
 
 /** What an employee brings to "the boss" — and so goes to the people who work with it (`peopleOf`). */
 const TO_ITS_PEOPLE = new Set<NotificationKind>(['mention', 'question', 'permission', 'review', 'blocked', 'test_failure', 'info', 'message']);
+/** Said with a person's words shown in the middle of a turn: the turn's own reply comes only when it is over. */
+const ANSWER_NOW = '\n\n(Your reply at the end of this turn may be a long while away: answer them now, in a line with message_person, then go on.)';
+/** Said before a person's words when the employee was stopped for them. */
+const STOPPED_FOR = (who: string) => `(You were stopped in the middle of your work because ${who} wrote to you and it had waited a minute. Nothing is lost. Answer them first, then go on with what you were doing.)`;
 /** How long "the person who last talked to it" counts. */
 const PEOPLE_OF_DAYS = 7;
 
@@ -1784,7 +1788,7 @@ export class Comms {
       d.sentAt = Date.now();
     }
     try {
-      await this.core.agents.rpc(session.hostId, { method: 'session.notes', params: { sessionId: session.id, notes: notes.list.map((d) => ({ id: d.id, text: d.text })) } }, 8000);
+      await this.core.agents.rpc(session.hostId, { method: 'session.notes', params: { sessionId: session.id, notes: notes.list.map((d) => ({ id: d.id, text: this.saidByPerson(d) ? `${d.text}${ANSWER_NOW}` : d.text })) } }, 8000);
     } catch (e) {
       // An agent that does not know notes, or a link that dropped: they wait for the end of the turn, as before.
       if (/unsupported rpc method/.test((e as Error).message)) this.noNotes.add(session.hostId);
@@ -1800,6 +1804,53 @@ export class Comms {
     }
     // (Shown already, while the answer to the handing over was on its way? Then it is confirmed, not "sent" again.)
     for (const d of picked) if (notes.list.includes(d)) this.markSent(d, session);
+    // Not shown soon — a long command, a long wait, a long think — then the employee is stopped for it.
+    if (picked.some((d) => this.saidByPerson(d))) this.interruptLater(employeeId);
+  }
+
+  /**
+   * A person said something and the employee, in the middle of a long step, has not seen it within
+   * `personInterruptMs`: it is stopped (Claude Code's own Escape — nothing of the conversation is lost), and the words
+   * are its next prompt, saying why it was stopped. The owner's word of 2026-12-18: "as soon as I say something it
+   * interrupts the agent and tells it, so it can answer me right away — not that I wait two hours".
+   */
+  private interruptLater(employeeId: string): void {
+    if (this.interrupts.has(employeeId)) return;
+    const t = setTimeout(() => {
+      this.interrupts.delete(employeeId);
+      void this.interruptFor(employeeId).catch((e) => this.core.log('warn', `interrupt for a person's words: ${(e as Error).message}`));
+    }, this.core.timings.personInterruptMs ?? 60_000);
+    t.unref?.();
+    this.interrupts.set(employeeId, t);
+  }
+
+  private interrupts = new Map<string, NodeJS.Timeout>();
+
+  /** No person's words wait to be shown any more: nothing to stop the employee for. */
+  private noInterrupt(employeeId: string): void {
+    const t = this.interrupts.get(employeeId);
+    if (t) clearTimeout(t);
+    this.interrupts.delete(employeeId);
+  }
+
+  private async interruptFor(employeeId: string): Promise<void> {
+    const notes = this.notes.get(employeeId);
+    const sessionId = notes?.sessionId ?? '';
+    const session = this.core.sessions.get(sessionId);
+    const waiting = notes ? notes.list.filter((d) => this.saidByPerson(d)) : [];
+    if (!waiting.length || !session || session.status !== 'running' || session.inTurn !== true || session.mode !== 'interactive_cli') return;
+    if (this.turnPartyOf(employeeId)?.startsWith('rent:')) return;
+    // (Waiting at a question or a permission prompt is not a long step: it is waiting for a person already.)
+    if (this.core.questions.find((q) => q.sessionId === sessionId && q.status === 'open')) return;
+    await this.core.agents.rpc(session.hostId, { method: 'session.interrupt', params: { sessionId } }, 8000);
+    session.inTurn = false;
+    this.core.put('session', session);
+    const who = waiting.map((d) => this.core.messages.get(d.ref.id)?.from.name.replace(/ \(.*\)$/, '') ?? 'a person');
+    const names = [...new Set(who)].join(' and ');
+    this.core.event({ type: 'terminal.interrupt', source: 'server', summary: `${this.core.employees.get(employeeId)?.name ?? 'Employee'} was stopped to hear ${names}`, sessionId, employeeId, data: { deliveries: waiting.map((d) => d.id) } });
+    for (const d of waiting) d.text = `${STOPPED_FOR(names)}\n\n${d.text}`;
+    this.takeBackNotes(employeeId);
+    this.schedulePump(employeeId, 1500);
   }
 
   /** The machine showed these notes to the model, with a PostToolUse (`orch_notes`). */
@@ -1813,11 +1864,13 @@ export class Comms {
       const [d] = notes.list.splice(at, 1);
       this.markConfirmed(d!, 'Shown to the agent after a tool call, in the turn it was working on');
     }
+    if (!notes.list.some((d) => this.saidByPerson(d))) this.noInterrupt(employeeId);
     if (!notes.list.length) this.notes.delete(employeeId);
   }
 
   /** Notes that were not shown in the turn they were handed over in: back to the front of the queue (and off the machine). */
   private takeBackNotes(employeeId: string): void {
+    this.noInterrupt(employeeId);
     const notes = this.notes.get(employeeId);
     if (!notes) return;
     this.notes.delete(employeeId);

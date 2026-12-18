@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- What a person says to an employee in the middle of its work reaches it at once: shown after its next tool call with "answer them now", and if that does not come within a minute the employee is stopped (Escape) and the words are its next prompt. `CLAUDE-CODE-INTEGRATION.md`.
 - `message_person` to "boss" goes to the people who work with the employee, as its tags and questions do; "owners" is still every owner. `docs/MESSAGE-PERSON.md`.
 - A person's request that takes an employee a while is acknowledged first in a line (`message_person`): that it was seen, what it will do and about when. A file an employee leaves on its task says it is also shown in the conversation in the office's window (it told an owner it was not sure they got it). `docs/CONTEXT.md`.
 - Employees learn the people they work with: what one learns about how a person works or what they want (`propose_context`, layer "person") is given to every colleague with what that person says. Context window → *A person*. `docs/CONTEXT.md`.
