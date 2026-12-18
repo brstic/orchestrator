@@ -292,3 +292,17 @@ test('free, with a colleague\'s request to it unanswered for half an hour: remin
   eng.mind.tick(T0 + 2 * FREE_EVERY_MS + 2);
   assert.equal(office('Ava').filter((m) => /render c-1"/.test(m.body)).length, 1, 'not again the same day');
 });
+
+test('a request to a colleague who stays busy: after two hours it is told between its turns — once a day per request', () => {
+  eng.comms.pending = () => 0 as never;
+  session('Ava', 'working', T0 - 60_000);
+  const sys = () => eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && /has no answer yet/.test(m.body));
+  eng.core.put('collab', { id: 'c-9', fromEmployeeId: id.Bo, toEmployeeId: id.Ava, projectId: null, taskId: null, summary: 'Send me the original shots', detail: '', status: 'open', response: null, responderTaskId: null, createdAt: new Date(T0 - 90 * 60_000).toISOString(), resolvedAt: null } as never);
+  eng.mind.tick(T0);
+  assert.equal(sys().length, 0, 'not yet: an hour and a half');
+  eng.mind.tick(T0 + 31 * 60_000);
+  assert.equal(sys().length, 1);
+  assert.match(sys()[0]!.body, /Bo asked you 2 h ago.*Send me the original shots.*respond_to_request/s);
+  eng.mind.tick(T0 + 3 * 3600_000);
+  assert.equal(sys().length, 1, 'once a day');
+});

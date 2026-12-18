@@ -108,6 +108,7 @@ export class Mind {
     const asked: string[] = [];
     // (What they went to do is over after a while: the picture places them as before.)
     for (const e of this.eng.core.employees.filter((x) => !!x.doing && now - Date.parse(x.doing.since) > DOING_MS)) this.eng.core.put('employee', { ...e, doing: null });
+    this.remindBusy(now);
     for (const e of this.eng.core.employees.filter((x) => !x.archived)) {
       if (this.startedAt.length >= FREE_PER_HOUR) break;
       // In the middle of a visit the office carries (Alive v2): not asked about anything else now.
@@ -202,6 +203,29 @@ export class Mind {
     if (this.eng.core.tasks.filter((t) => t.projectId === project.id && t.status !== 'DONE').length) return null;
     this.asked(`propose:${e.id}`, now);
     return `Nothing is open in ${project.name}, your project. Look at it as its owner would — a bug you noticed, a test that is missing, a rough edge, the next thing it needs — and if you find one worth doing, propose it with propose_tasks (one concrete task, with why); the boss releases it. Then tell a colleague about it if you like.`;
+  }
+
+  /**
+   * A request left unanswered by a colleague who stays busy (seen live, 2026-12-17: one asked a colleague for material at
+   * 20:48 and nothing came for hours — the colleague was never free, so the free-time reminder never reached it): after
+   * two hours the one it was addressed to is told, between its turns, once a day per request; none older than a week.
+   */
+  private remindBusy(now: number): void {
+    for (const c of this.eng.core.collabs.filter((x) => x.status === 'open' && now - Date.parse(x.createdAt) >= 2 * 3600_000 && now - Date.parse(x.createdAt) < 7 * 86_400_000)) {
+      const to = this.eng.core.employees.get(c.toEmployeeId);
+      if (!to || to.archived || !this.eng.core.runningSessionOf(to.id) || this.isFree(to)) continue;
+      if (now - this.lastAsked(`answer:${c.id}`) < 86_400_000) continue;
+      this.asked(`answer:${c.id}`, now);
+      const who = this.eng.core.employees.get(c.fromEmployeeId)?.name ?? 'A colleague';
+      const hours = Math.floor((now - Date.parse(c.createdAt)) / 3600_000);
+      this.eng.comms.sendMessage({
+        from: { kind: 'system', id: null, name: 'the office' },
+        toEmployeeId: to.id,
+        kind: 'system',
+        taskId: c.taskId,
+        body: `${who} asked you ${hours} h ago and has no answer yet: "${c.summary.slice(0, 160)}" (request ${c.id}). When you reach a pause in what you are doing, answer it with respond_to_request (request "${c.id}"): help, make it a task of its own, or decline and say why — even "not before tomorrow" is an answer.`,
+      });
+    }
   }
 
   /**
