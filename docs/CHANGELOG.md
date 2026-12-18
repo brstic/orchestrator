@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- The release gate's rules that did not reach a machine are sent again a minute later, as they are then. `RELEASE-GATE.md`.
 - A rented employee's fence that did not reach its machine is sent again a minute later (the newest), until it gets there; before, the machine kept the old one until the next change. `RENT.md`.
 - An employee's style (its own, or as an owner set it) is told to it in its free time and when a person walks up, not only used by Alive v2's visits. `ALIVE.md`.
 - The central context: a machine that does not answer is left alone a minute and then tried once more, instead of at every change (8 s and a warning each). `CONTEXT.md`.

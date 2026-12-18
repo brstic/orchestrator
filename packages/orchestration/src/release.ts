@@ -278,13 +278,30 @@ export class Release {
     }));
   }
 
+  /**
+   * A push that did not reach a machine (no answer, a dropped link) is made again a while later, with the rules as they
+   * are then (2026-12-18: before, nothing sent it again — an approval that opened the gate, or a release reported that
+   * closed it, did not reach that machine until the next change).
+   */
+  private again: ReturnType<typeof setTimeout> | null = null;
+
   /** The rules changed: every running session has them from its next command (machines that know the gate). */
   push(): void {
+    if (this.again) clearTimeout(this.again);
+    this.again = null;
     for (const s of this.core.sessions.filter((x) => x.status === 'running' || x.status === 'starting')) {
       const e = this.core.employees.get(s.employeeId);
       const host = this.core.hosts.get(s.hostId);
       if (!e || !host?.info?.releaseGate || !this.core.agents.isOnline(s.hostId)) continue;
-      void this.core.agents.rpc(s.hostId, { method: 'session.release', params: { sessionId: s.id, release: this.rulesFor(e) } }, 8000).catch((err) => this.core.log('warn', `the release gate did not reach ${e.name}'s session: ${(err as Error).message}`));
+      void this.core.agents.rpc(s.hostId, { method: 'session.release', params: { sessionId: s.id, release: this.rulesFor(e) } }, 8000).catch((err) => {
+        this.core.log('warn', `the release gate did not reach ${e.name}'s session: ${(err as Error).message} (sent again in a while)`);
+        if (this.again) return;
+        this.again = setTimeout(() => {
+          this.again = null;
+          this.push();
+        }, this.core.timings.contextRetryMs ?? 60_000);
+        this.again.unref?.();
+      });
     }
   }
 }

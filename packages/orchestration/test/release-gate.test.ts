@@ -211,3 +211,26 @@ test('approving on the board in the boss place, switched on for good: stays unti
   eng.tasks.endStandIn(ids.Rita!, 'An owner');
   assert.equal(eng.tasks.standInUntil(ids.Rita!), null);
 });
+
+test('rules that did not reach a machine (no answer, a dropped link) are sent again a while later, as they are then — until they get there', async () => {
+  // (Like the central context and a rented employee's fence, 2026-12-18: before, a failed push was never sent again — an
+  // approval that opened the gate, or a release reported that closed it, did not reach that machine until the next change.)
+  let answers = false;
+  const got: unknown[] = [];
+  const flaky: AgentLink = { ...link, rpc: async (_h, rpc) => ((rpc as { method: string }).method === 'session.release' && got.push((rpc as any).params.release), answers ? ({ ok: true } as never) : Promise.reject(new Error('host did not answer session.release within 8000ms'))) };
+  const e2 = new Engine({ store: new Store(':memory:'), agents: flaky, publicUrl: 'http://127.0.0.1:1', timings: { contextRetryMs: 100 } as any }, { send: () => undefined });
+  e2.core.put('host', { id: 'box', name: 'box', status: 'online', info: { releaseGate: true } as any, resources: null, enrolledAt: new Date().toISOString(), lastSeenAt: null, revokedAt: null, local: true });
+  const ava = e2.employees.create({ name: 'Ava', roleKey: 'backend', hostId: 'box', workingDir: '/tmp/ava2' });
+  e2.core.put('session', { id: 's-ava', employeeId: ava.id, hostId: 'box', status: 'running', activity: 'idle', activitySince: new Date().toISOString(), mode: 'interactive_cli' } as any);
+  e2.core.updateSettings({ releaseGate: { on: true, hosts: ['64.0.2.10'] } } as any);
+  e2.release.push();
+  await new Promise((r) => setTimeout(r, 10));
+  const before = got.length;
+  assert.ok(before >= 1);
+  answers = true;
+  await new Promise((r) => setTimeout(r, 350));
+  assert.ok(got.length > before, 'sent again by itself');
+  const now = got.length;
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(got.length, now, 'once there, not again');
+});
