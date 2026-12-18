@@ -49,6 +49,8 @@ const ACTIVITY_WORDS: Array<[BreakActivity, RegExp, string]> = [
   ['phone', /phone|telefon|mobil/, 'You stand about in the break room with your phone for a bit.'],
   ['sink', /sink|wash|dishes|sudoper|operi/, 'You wash a cup at the sink in the break room.'],
 ];
+/** Free time left unspent this many times in a row at most counts toward asking less often (the gap doubles each time: 16× at most). */
+export const QUIET_MAX = 5;
 /** How many of its own free-time choices an employee is reminded of (so it does not do the same thing every time). */
 const REMEMBER_CHOICES = 3;
 
@@ -114,7 +116,7 @@ export class Mind {
       // In the middle of a visit the office carries (Alive v2): not asked about anything else now.
       if (e.alive) continue;
       const since = this.idleSince(e);
-      if (since === null || now - since < FREE_AFTER_MS || now - (this.freeAt.get(e.id) ?? -Infinity) < FREE_EVERY_MS) continue;
+      if (since === null || now - since < FREE_AFTER_MS || now - this.lastFree(e.id) < this.freeGap(e)) continue;
       if (e.callingOn || this.eng.comms.pending(e.id) || this.eng.officeChat.chatting(now).includes(e.id) || this.eng.rent.isRented(e.id)) continue;
       if (!this.watched(e)) {
         // Nobody in to see it: no free time is spent on a show — but work of its own making goes on (once a day, with
@@ -362,6 +364,52 @@ export class Mind {
     if (!GESTURES.has(name)) throw new Error(`One of: ${[...GESTURES].join(', ')}.`);
     this.eng.core.put('employee', { ...e, gesture: { name, at: new Date(now).toISOString() } });
     return `You ${DID[name] ?? name}.`;
+  }
+
+  /**
+   * Free time left unspent — it ended with NO_REPLY and did nothing (no `go`, no `gesture`) — again and again: each time
+   * after the first, it is asked after twice the gap before (seen live, 2026-12-18: three employees asked every hour all
+   * day, quiet every time — a turn each, for nothing). Anything it does with it, or work it has had since, and the gap
+   * is the usual one again. Kept in the store: a new version restarts the office, and the count is to hold across it.
+   */
+  private quietCount: Record<string, { n: number; at: number }> | null = null;
+  private quiet(): Record<string, { n: number; at: number }> {
+    return (this.quietCount ??= this.eng.core.store.kvGet<Record<string, { n: number; at: number }>>('mind.quiet', {}));
+  }
+
+  /** When it was last asked about its free time (also before a restart of the office, if it had been quiet). */
+  private lastFree(employeeId: string): number {
+    return Math.max(this.freeAt.get(employeeId) ?? -Infinity, this.quiet()[employeeId]?.at ?? -Infinity);
+  }
+
+  /** How long after the last time it is asked again: the usual gap, or more if it left its free time unspent again and again. */
+  freeGap(e: Employee): number {
+    const q = this.quiet()[e.id];
+    if (!q) return FREE_EVERY_MS;
+    const worked = !!this.eng.core.tasks.find((t) => t.assigneeId === e.id && Date.parse(t.updatedAt) > q.at);
+    if (worked) {
+      this.forgetQuiet(e.id);
+      return FREE_EVERY_MS;
+    }
+    return FREE_EVERY_MS * 2 ** Math.max(0, Math.min(q.n, QUIET_MAX) - 1);
+  }
+
+  /** Its free-time turn is over (office-chat.ts): did it do anything with it? */
+  freeTimeOver(employeeId: string, said: boolean): void {
+    const at = this.freeAt.get(employeeId);
+    if (at === undefined) return;
+    const did = said || (this.choices.get(employeeId) ?? []).some((c) => c.at >= at);
+    if (did) return this.forgetQuiet(employeeId);
+    const q = this.quiet();
+    q[employeeId] = { n: (q[employeeId]?.n ?? 0) + 1, at };
+    this.eng.core.store.kvSet('mind.quiet', q);
+  }
+
+  private forgetQuiet(employeeId: string): void {
+    const q = this.quiet();
+    if (!(employeeId in q)) return;
+    delete q[employeeId];
+    this.eng.core.store.kvSet('mind.quiet', q);
   }
 
   /** Remember what it chose to do with its free time (told back to it next time, so it varies). */

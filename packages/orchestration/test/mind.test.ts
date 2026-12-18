@@ -306,3 +306,41 @@ test('a request to a colleague who stays busy: after two hours it is told betwee
   eng.mind.tick(T0 + 3 * 3600_000);
   assert.equal(sys().length, 1, 'once a day');
 });
+
+test('free time left unspent again and again (NO_REPLY, nothing done): asked less and less often — back to usual once it does something or has had work', async () => {
+  // (Seen live, 2026-12-18: three employees asked every hour, all day, answered NO_REPLY every time — a turn each, for nothing.)
+  session('Bo', 'working');
+  // (Each question is taken in at once here: what was told is not still on its way at the next one.)
+  eng.comms.pending = () => false;
+  // (What it says is stamped with the real clock, this test runs on its own: not a talk still going on.)
+  eng.officeChat.chatting = () => [];
+  const ask = async (at: number) => eng.mind.tick(at).includes(id.Ava!);
+  const quiet = () => ends('Ava', office('Ava').at(-1)!, 'NO_REPLY');
+  let t = T0;
+  assert.ok(await ask(t));
+  quiet();
+  t += FREE_EVERY_MS + 1;
+  assert.ok(await ask(t), 'once quiet: still the usual gap');
+  quiet();
+  t += FREE_EVERY_MS + 1;
+  assert.ok(!(await ask(t)), 'twice quiet: not after the usual gap');
+  t += FREE_EVERY_MS;
+  assert.ok(await ask(t), 'twice quiet: after twice the gap');
+  quiet();
+  t += 3 * FREE_EVERY_MS;
+  assert.ok(!(await ask(t)), 'three times quiet: four times the gap');
+  t += FREE_EVERY_MS + 1;
+  assert.ok(await ask(t));
+  // It does something with it this time (a word out loud): back to the usual gap.
+  ends('Ava', office('Ava').at(-1)!, 'Anyone up for darts?');
+  t += FREE_EVERY_MS + 1;
+  assert.ok(await ask(t), 'spoke: the usual gap again');
+  quiet();
+  t += FREE_EVERY_MS + 1;
+  assert.ok(await ask(t));
+  quiet();
+  // Real work in between: it has something new to talk about — the usual gap again.
+  eng.core.put('task', { id: 't-login', projectId: 'p-shop', title: 'Fix the login', status: 'DONE', assigneeId: id.Ava, updatedAt: new Date(t + 60_000).toISOString(), createdAt: new Date(t).toISOString() } as never);
+  t += FREE_EVERY_MS + 1;
+  assert.ok(await ask(t), 'had work since: the usual gap again');
+});
