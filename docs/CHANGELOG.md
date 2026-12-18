@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- Release gate: an employee is "named in the plan" only as a name — not inside a branch, path or host, not in another capitalised name (an employee called Builder was given the release of a ticket about a `city-builder` branch). `docs/RELEASE-GATE.md`.
 - A colleague's request somebody waits on — or the office's reminder of one unanswered for hours — reaches an employee in the middle of a long turn (after its next tool call), like a person's words. `CLAUDE-CODE-INTEGRATION.md`.
 
 ## 2026-12-17

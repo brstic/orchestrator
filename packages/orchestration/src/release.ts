@@ -141,7 +141,20 @@ export class Release {
     // left out unless they had written on the ticket, and a ticket only to release followed, for a second approval.
     const planned = task.release?.plan ?? '';
     if (planned) {
-      const named = (name: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu').test(planned);
+      // As a name only: written as one (case kept), not inside a branch, a path or a host (`city-builder`, /srv/ops), and
+      // not part of another capitalised name ("City Builder") — seen live: an employee called "Builder" was given the
+      // release of a ticket whose plan named the branch `city-builder`.
+      const named = (name: string) => {
+        const re = new RegExp(`(^|[^\\p{L}\\p{N}_./\\\\-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^\\p{L}\\p{N}_/\\\\-]|[.](?![\\p{L}\\p{N}]))`, 'gu');
+        for (const m of planned.matchAll(re)) {
+          const before = planned.slice(0, m.index + m[1]!.length);
+          const prev = /(\S+)\s+$/u.exec(before)?.[1] ?? '';
+          // Preceded by a capitalised word that does not end a sentence: part of a longer name.
+          if (/^\p{Lu}[\p{L}\p{N}]*$/u.test(prev) && !/[.!?:;]\s+\S+\s+$|^\s*\S+\s+$/u.test(before)) continue;
+          return true;
+        }
+        return false;
+      };
       for (const e of this.core.employees.filter((x) => !x.archived && x.id !== authorId && named(x.name))) helpers.add(e.id);
     }
     const until = new Date(Date.now() + RELEASE_OPEN_MS).toISOString();

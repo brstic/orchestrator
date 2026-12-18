@@ -179,6 +179,17 @@ test('who the approved release plan names may release it too — the plan says w
   assert.match(toldTo('Ops').at(-1)!, /Webhook fix/);
 });
 
+test('a name in the plan is a person only as a name: not inside a branch or a path, not in another capitalised name (seen live: an employee called "Builder" was given the release of a ticket about a "city-builder" branch)', () => {
+  eng.core.updateSettings({ releaseGate: { on: true, hosts: ['64.0.2.10'] } } as any);
+  for (const id of [ids.Ava, ids.Ops, ids.Zed]) eng.release.close({ employeeId: id }, 'test');
+  const t = eng.tasks.createTask({ projectId: shop, title: 'City Ops page', description: 'x', assigneeId: ids.Ava, released: false }, 'owner');
+  t.authorId = ids.Ava!;
+  t.release = { plan: 'Ava pushes the branch `city-ops` and /srv/ops/app; the City Ops page and ops.example.com go live. Zed checks it.' };
+  eng.release.approved(t, 'Branko');
+  assert.equal(eng.release.openUntil(ids.Ops!), null, 'Ops is not named: only a branch, a path, a host and another name');
+  assert.notEqual(eng.release.openUntil(ids.Zed!), null, 'Zed is named');
+});
+
 test('switched on for good (the owner, 2026-12-16: "once I switch it on it stays on, not an hour"): releasing stays open through releases, until an owner switches it off', () => {
   eng.core.updateSettings({ releaseGate: { on: true, hosts: [] } } as any);
   const { until } = eng.release.grant(ids.Zed!, 0, 'An owner', { always: true });
