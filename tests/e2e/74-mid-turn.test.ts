@@ -56,3 +56,19 @@ test('a turn with no tool call left: what was said goes with the end of the turn
   assert.equal(m.delivery.status, 'confirmed');
   assert.equal(m.delivery.via, 'stop_hook');
 });
+
+test('a colleague who waits for her answer, or a request the office brings back after hours: seen in the same turn too; a passing note is not', async () => {
+  // (Seen live, 2026-12-17: a reminder of a request unanswered for three hours waited over an hour more behind one long turn.)
+  const eng = h.server.engine;
+  const omar = eng.employees.create({ name: 'Omar', roleKey: 'frontend', hostId: h.hostId, workingDir: '/tmp/omar-mid' });
+  const kiraE = eng.core.employees.require(kira.id);
+  await h.api('POST', `/employees/${kira.id}/message`, { body: 'Build it. @@fake: bash sleep 3; bash true; ctx seen-colleague.txt; say colleague-turn-done-5151@@' });
+  await waitFor(async () => (await h.session(kira.id))?.inTurn === true, { label: 'Kira in her turn', timeout: 20_000 });
+  await sleep(500);
+  eng.comms.requestCollaboration(omar, kiraE, 'Need the logo file waited-req-7171', 'I cannot go on without it.', { waited: true });
+  eng.comms.sendMessage({ from: { kind: 'employee', id: omar.id, name: 'Omar' }, toEmployeeId: kira.id, body: 'By the way, passing-note-9393.' });
+  await finished(kira, /colleague-turn-done-5151/);
+  const seen = fs.readFileSync(path.join(kira.workingDir!, 'seen-colleague.txt'), 'utf8');
+  assert.match(seen, /waited-req-7171/, 'the request somebody waits on was shown in the turn');
+  assert.doesNotMatch(seen, /passing-note-9393/, 'a passing note waits for the end of the turn');
+});

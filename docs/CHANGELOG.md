@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-18
+- A colleague's request somebody waits on — or the office's reminder of one unanswered for hours — reaches an employee in the middle of a long turn (after its next tool call), like a person's words. `CLAUDE-CODE-INTEGRATION.md`.
+
 ## 2026-12-17
 - What spends money or credits, or contacts somebody outside (email, messages, posts, paid AI, paid servers), always waits for an owner: no switch, manager, client or "always allow" lets it through. `docs/HELD-REQUESTS.md`.
 - Alive: a free employee is reminded of a colleague's request to it left unanswered for half an hour (once a day per request, none older than a week); a busy one is told between its turns after two hours. `docs/ALIVE.md`.

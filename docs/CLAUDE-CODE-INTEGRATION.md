@@ -9,7 +9,7 @@ What Orchestrator uses from Claude Code, how, and what was observed with the rea
 | What it is | a real interactive `claude` process in a tmux pane | the real `claude` binary driven through the Claude Agent SDK by a small runner process in a tmux pane |
 | What the terminal shows | Claude Code's own TUI | a plain transcript of the turn (prompts, tool calls, results, replies) |
 | Terminal observation and takeover | yes — the point of this mode | observation yes; with control you can type a prompt, answer an approval (`y`/`n`) or interrupt (Esc) — not the Claude Code TUI |
-| Messages and tasks | typed into the terminal as a paste, or handed over as Stop-hook feedback; a person's message in the middle of a turn is shown after the next tool call (PostToolUse `additionalContext`) | handed to the SDK as structured streaming input; nothing is typed |
+| Messages and tasks | typed into the terminal as a paste, or handed over as Stop-hook feedback; a person's message in the middle of a turn is shown after the next tool call (PostToolUse `additionalContext`) — and so is a colleague's request somebody stands still for (one asked and waits, or the office's reminder of one left unanswered for hours; 2026-12-17, `holdsSomebody`); a colleague's passing note waits for the turn's end | handed to the SDK as structured streaming input; nothing is typed |
 | Approvals | `PermissionRequest` hook, with Claude Code's terminal prompt as fallback | the SDK's `canUseTool` callback, with a `y/N` prompt in the pane as fallback |
 | Interrupt | Escape sent to the pane | the SDK's `interrupt()` |
 | Activity | Claude Code hooks (shell commands in `--settings`) | the same hook events, as SDK hook callbacks |

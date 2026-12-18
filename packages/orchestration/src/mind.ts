@@ -223,6 +223,8 @@ export class Mind {
         toEmployeeId: to.id,
         kind: 'system',
         taskId: c.taskId,
+        // (Threaded to the request: shown in the middle of a long turn, not after it — comms `holdsSomebody`.)
+        threadId: c.id,
         body: `${who} asked you ${hours} h ago and has no answer yet: "${c.summary.slice(0, 160)}" (request ${c.id}). When you reach a pause in what you are doing, answer it with respond_to_request (request "${c.id}"): help, make it a task of its own, or decline and say why — even "not before tomorrow" is an answer.`,
       });
     }

@@ -1674,6 +1674,19 @@ export class Comms {
   }
 
   /**
+   * A colleague's request that somebody stands still for: one asked and is waiting for the answer (`waited`), or one
+   * the office brings back after hours unanswered (`Mind.remindBusy`, threaded to its request). Seen live, 2026-12-17:
+   * such a reminder waited over an hour behind one long turn. Shown in the middle of a turn like a person's words.
+   */
+  private holdsSomebody(d: Delivery): boolean {
+    if (d.ref.kind !== 'message') return false;
+    const m = this.core.messages.get(d.ref.id);
+    const c = m?.threadId ? this.core.collabs.get(m.threadId) : undefined;
+    if (!m || !c || c.status !== 'open' || c.toEmployeeId !== m.toEmployeeId) return false;
+    return (m.kind === 'collab_request' && !!c.waited) || (m.kind === 'system' && m.from.kind === 'system');
+  }
+
+  /**
    * An employee is in the middle of a turn — a long review, a build — and a person writes to them. Typed into the
    * terminal it would wait for the turn to end, and so would the Stop hook: they would go on for half an hour doing what
    * they were just told not to (2026-11-30). Handed to the session's machine instead, it is put in front of the model
@@ -1684,7 +1697,7 @@ export class Comms {
     if (session.mode !== 'interactive_cli' || !session.capabilities.hooks || this.noNotes.has(session.hostId)) return;
     // (A client's turn is theirs alone: somebody else's words wait for its end, or its answer would be theirs too.)
     if (this.turnPartyOf(employeeId)?.startsWith('rent:')) return;
-    const picked = list.filter((d) => this.saidByPerson(d));
+    const picked = list.filter((d) => this.saidByPerson(d) || this.holdsSomebody(d));
     if (!picked.length) return;
     const held = this.notes.get(employeeId);
     if (held && held.sessionId !== session.id) this.takeBackNotes(employeeId);
