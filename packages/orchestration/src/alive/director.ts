@@ -49,6 +49,8 @@ export const KEPT_KEY = 'alive.v2';
 export const ASK_REST_MS = 15 * 60_000;
 /** After "skip", the same two are not brought together for this long (any reason but a promise). */
 export const PAIR_SKIP_MS = 2 * 3600_000;
+/** …doubled for every "skip" of the same two since they last really met, up to this (seen live: a coffee offered to the same two four times a day). */
+export const PAIR_SKIP_MAX_MS = 24 * 3600_000;
 
 interface Kept {
   v: 1;
@@ -58,6 +60,7 @@ interface Kept {
   commitments?: Commitment[];
   pairVisits?: Array<[string, number[]]>;
   asks?: number[];
+  skips?: Array<[string, number]>;
   rest?: Array<[string, number]>;
 }
 /** What was said is remembered this long (a task's news is news for 30 minutes; a little more is kept). */
@@ -92,6 +95,8 @@ export class AliveDirector {
    * "later", and a pair for PAIR_SKIP_MS after "skip" — so several finished tasks are not asked about one by one.
    */
   private rest = new Map<string, number>();
+  /** How many times each two said "skip" to being brought together since they last really met (`PAIR_SKIP_MAX_MS`). */
+  private skips = new Map<string, number>();
   /** Two who agreed on a coffee: they go to the break room once the line has been said. */
   private afterPause: Array<{ ids: string[]; at: number }> = [];
   private restored = false;
@@ -122,6 +127,7 @@ export class AliveDirector {
       for (const [k, v] of kept.pairVisits ?? []) this.pairVisits.set(k, v);
       this.asks = kept.asks ?? [];
       for (const [k, until] of kept.rest ?? []) this.rest.set(k, until);
+      for (const [k, n] of kept.skips ?? []) this.skips.set(k, n);
       this.restored = this.intents.size > 0;
     }
     const t = setInterval(() => this.tick(), TICK_MS);
@@ -206,6 +212,21 @@ export class AliveDirector {
     this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: a.id, channel: 'office', chat: `alive:${i.id}`, body });
   }
 
+  /** One of two said "skip" to being brought together: they are left alone — longer each time since they last met. */
+  private skipped(a: string, b: string, now: number): void {
+    const k = pairKey(a, b);
+    const n = (this.skips.get(k) ?? 0) + 1;
+    this.skips.set(k, n);
+    this.rest.set(k, now + Math.min(PAIR_SKIP_MAX_MS, PAIR_SKIP_MS * 2 ** Math.min(n - 1, 10)));
+    this.dirty = true;
+  }
+
+  /** The two really met (a visit was made): a "skip" after this rests them the usual time again. */
+  private met(a: string, b: string, now: number): void {
+    this.pairAt.set(pairKey(a, b), now);
+    if (this.skips.delete(pairKey(a, b))) this.dirty = true;
+  }
+
   /** `choose_alive_action`: the actor's model decided. Returns what to tell it; throws when there is nothing to decide. */
   choose(employee: Employee, action: string, line: string, now = Date.now()): string {
     const i = this.active().find((x) => x.actorId === employee.id && x.phase === 'proposed' && x.asked);
@@ -214,7 +235,8 @@ export class AliveDirector {
     const name = b?.name ?? 'them';
     if (action === 'skip' || action === 'later') {
       this.rest.set(employee.id, now + ASK_REST_MS);
-      this.rest.set(pairKey(employee.id, i.targetId), now + (action === 'skip' ? PAIR_SKIP_MS : ASK_REST_MS));
+      if (action === 'skip') this.skipped(employee.id, i.targetId, now);
+      else this.rest.set(pairKey(employee.id, i.targetId), now + ASK_REST_MS);
       this.move(i, { kind: 'chosen', now, choice: action });
       const promise = this.commitmentOf(i);
       if (action === 'skip') {
@@ -448,7 +470,7 @@ export class AliveDirector {
     for (const [k, at] of this.delivered) if (now - at > REMEMBER_MS) this.delivered.delete(k);
     for (const [k, at] of this.pairAt) if (now - at > PAIR_REST_MS) this.pairAt.delete(k);
     for (const [id, c] of this.commitments) if (!isLive(c) && now - (c.readyAt ?? c.createdAt) > REMEMBER_MS) this.commitments.delete(id);
-    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()], pairVisits: [...this.pairVisits], asks: this.asks.filter((t) => now - t < 3600_000), rest: [...this.rest].filter(([, until]) => until > now) };
+    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()], pairVisits: [...this.pairVisits], asks: this.asks.filter((t) => now - t < 3600_000), rest: [...this.rest].filter(([, until]) => until > now), skips: [...this.skips] };
     this.eng.core.store.kvSet(KEPT_KEY, kept);
   }
 
@@ -568,7 +590,7 @@ export class AliveDirector {
       this.delivered.set(`${i.causeId}|${i.targetId}`, now);
       const promise = this.commitmentOf(i);
       if (promise) this.commitments.set(promise.id, deliveredC(promise));
-      this.pairAt.set(pairKey(i.actorId, i.targetId), now);
+      this.met(i.actorId, i.targetId, now);
       const k = pairKey(i.actorId, i.targetId);
       this.pairVisits.set(k, [...(this.pairVisits.get(k) ?? []), now].slice(-12));
       // A coffee asked for: when the line has been said, both go to the break room for it.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
-import { RETURN_MS, START_EVERY_MS, speakHold } from '../src/alive/director.ts';
+import { PAIR_SKIP_MS, RETURN_MS, START_EVERY_MS, speakHold } from '../src/alive/director.ts';
 import { DEFER_MS, RESERVE_MS } from '../src/alive/intent.ts';
 import type { SaidLine } from '../src/office-chat.ts';
 
@@ -370,4 +370,27 @@ test('natural: one who said no is not asked again at once — not about another 
   task('t2', 'Bo', 'REVIEW', T + 3 * 3600_000);
   eng.alive.tick(T + 3 * 3600_000);
   assert.equal(eng.core.messages.filter((m) => m.channel === 'office' && !!m.chat?.startsWith('alive:')).length, 2, 'the two may be brought together again');
+});
+
+test('the same two left alone longer each time one of them says "skip" again — and as usual once they really meet', () => {
+  // (Seen live, 2026-12-18: the same two were offered a coffee together four times in a day; "skip" rested the pair two hours.)
+  const d = eng.alive as any;
+  const pair = [id.Ava, id.Bo].sort().join('|');
+  const restFor = (now: number) => (d.rest.get(pair) ?? now) - now;
+  d.skipped(id.Ava, id.Bo, T);
+  assert.equal(restFor(T), PAIR_SKIP_MS);
+  d.skipped(id.Bo, id.Ava, T + PAIR_SKIP_MS + 1);
+  assert.equal(restFor(T + PAIR_SKIP_MS + 1), 2 * PAIR_SKIP_MS);
+  d.skipped(id.Ava, id.Bo, T + 9 * 3600_000);
+  assert.equal(restFor(T + 9 * 3600_000), 4 * PAIR_SKIP_MS);
+  for (let k = 0; k < 5; k++) d.skipped(id.Ava, id.Bo, T + 30 * 3600_000);
+  assert.equal(restFor(T + 30 * 3600_000), 24 * 3600_000, 'a day at most');
+  // Kept across a restart of the office.
+  d.dirty = true;
+  d.save(T + 30 * 3600_000);
+  assert.deepEqual(eng.core.store.kvGet<any>('alive.v2', null).skips, [[pair, 8]]);
+  // They met (a visit was made): the next "skip" rests them the usual time again.
+  d.met(id.Bo, id.Ava, T + 31 * 3600_000);
+  d.skipped(id.Ava, id.Bo, T + 32 * 3600_000);
+  assert.equal(restFor(T + 32 * 3600_000), PAIR_SKIP_MS);
 });

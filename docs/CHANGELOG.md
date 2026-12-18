@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- Alive v2: each "skip" of the same two colleagues doubles how long they are left alone (up to a day) until they really meet. `ALIVE-V2.md`.
 - Ready work that nobody of its project can ever take (no role there for its kind) no longer sits unseen: after an hour, whoever put it on the board is told to give it to a colleague who does that work. `ALIVE.md`.
 - What an employee said in its free time is told back to it the next time, with what it did: it does not say the same thing to the same person again. `ALIVE.md`.
 - Free time an employee leaves unspent again and again (NO_REPLY, nothing done) is offered less and less often (the gap doubles, up to 16×); back to usual once it does something or has had work. `ALIVE.md`.
