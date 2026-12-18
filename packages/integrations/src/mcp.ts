@@ -341,7 +341,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        to: str('"boss" (every owner of the office — on a member\'s own computer, that member), "owners" (every owner of the office, from anywhere), or the name of any person of the office, owner or colleague, e.g. "Ana"'),
+        to: str('"boss" (the people who work with you — who last talked to you, who looks after you; on a member\'s own computer, that member; nobody in particular: every owner), "owners" (every owner of the office, from anywhere), or the name of any person of the office, owner or colleague, e.g. "Ana" — name them when it is for one person'),
         message: str('What they should know or do — whole, so that it can be read without your terminal'),
         urgent: { type: 'boolean', description: 'Only when it cannot wait: it is marked as needing their attention' },
         how: { type: 'string', enum: ['inbox', 'in_person'], description: '"inbox" (the default), or "in_person": walk over and say it out loud in the office chat (they must be in the office now)' },

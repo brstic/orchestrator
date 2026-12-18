@@ -283,6 +283,11 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (member && ['boss', 'the boss', 'my boss'].includes(want)) {
         if (!them) return err('The member whose computer you work on is not one of the office\'s people now. Write to "owners", or to someone by name. Nothing was sent.');
         to = { for: [them.id], name: them.name };
+      } else if (['boss', 'the boss', 'my boss', 'owner'].includes(want) && eng.comms.peopleOf(employee.id).length) {
+        // "The boss" of a shared employee is the people who work with it (who talks to it, who looks after it), not
+        // every owner (2026-12-18: a word meant for one owner reached them all). "owners" is still every owner.
+        const ids = eng.comms.peopleOf(employee.id);
+        to = { for: ids, name: ids.map((id) => people.find((p) => p.id === id)?.name ?? 'the boss').join(' and ') };
       } else if (['boss', 'the boss', 'owner', 'owners', 'the owners', 'all owners'].includes(want)) {
         to = { for: [FOR_OWNERS], name: 'the boss' };
       } else {
@@ -321,7 +326,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       core.event({ type: 'agent.message_to_person', source: 'mcp', summary: `${employee.name} wrote to ${to.name}`, employeeId: employee.id, taskId: task?.id ?? null, projectId: employee.projectId, data: { to: to.name, notificationId: note.id, urgent } });
       // A question put as a message: its answer comes back as a loose message, and a project manager who answers questions
       // about its work in the boss's place never sees it. Sent all the same; said what to use next time.
-      const asks = to.for.includes(FOR_OWNERS) && /\?\s*$/m.test(text);
+      const asks = (to.for.includes(FOR_OWNERS) || ['boss', 'the boss', 'my boss', 'owner'].includes(want)) && /\?\s*$/m.test(text);
       const manager = asks && task ? eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' }) : null;
       const hint = asks ? ` It reads as a question: for one, use ask_boss (or comment_on_task with ask: true) next time — the answer then comes back to you as its answer${manager ? `, and ${manager.name}, who runs this work, answers it first` : ''}.` : '';
       return `Sent to ${to.name}: it is in their Inbox${urgent ? ', marked urgent' : ''}, and on Telegram if they talk to you there. If they answer, it comes to you as a message — carry on meanwhile.${notHere}${hint}`;

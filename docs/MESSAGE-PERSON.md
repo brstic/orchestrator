@@ -12,7 +12,8 @@ Read this before touching `message_person` in `packages/orchestration/src/mcp-to
 
 | `to` | goes to |
 | --- | --- |
-| `"boss"` (also "the boss", "owner", "owners") | every owner of the office — the root owner and every member who is an owner |
+| `"boss"` (also "the boss", "owner") | the people who work with the employee (`CommunicationHub.peopleOf`: who last wrote to it, who looks after it — since 2026-12-18, when a word for one owner reached them all); nobody in particular: every owner |
+| `"owners"` | every owner of the office — the root owner and every member who is an owner |
 | a person's name, whole or the first name alone if only one person has it | that owner or colleague only |
 | a visitor, somebody revoked or whose time is up, an employee, nobody | refused, with the list of people one can write to (`the boss, Ana, Vera`) — nothing is sent |
 

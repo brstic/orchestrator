@@ -99,3 +99,13 @@ test('a question to the boss put as a message is sent, and the employee is told 
   const said = await call('Ivo', { to: 'boss', message: 'The release notes are ready for you to read.' });
   assert.doesNotMatch(said.text, /ask_boss/);
 });
+
+test('"the boss" of a shared employee that an owner talks to is that owner; "owners" is still every owner', async () => {
+  id.Bo = eng.employees.create({ name: 'Bo', roleKey: 'backend', projectId: eng.core.employees.require(id.Ava!).projectId, hostId: 'box', workingDir: '/tmp/bo' }).id;
+  eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'Vera (an owner of this office)' }, fromOwner: true, personId: 'g-vera', toEmployeeId: id.Bo, body: 'Set up the analytics.' });
+  const said = await call('Bo', { to: 'boss', message: 'One click is needed in your Search Console.' });
+  assert.match(said.text, /^Sent to Vera:/);
+  assert.deepEqual(messages().at(-1)!.for, ['g-vera']);
+  await call('Bo', { to: 'owners', message: 'For everyone: the shop is down for ten minutes.' });
+  assert.deepEqual(messages().at(-1)!.for, [FOR_OWNERS]);
+});
