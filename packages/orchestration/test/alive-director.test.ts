@@ -398,3 +398,21 @@ test('the same two left alone longer each time one of them says "skip" again —
   d.skipped(id.Ava, id.Bo, T + 32 * 3600_000);
   assert.equal(restFor(T + 32 * 3600_000), PAIR_SKIP_MS);
 });
+
+test('an employee that keeps saying no to one kind of reason is asked about it less and less often', () => {
+  // (Seen live, 2026-12-18: about a hundred asks a day, two thirds of them not taken up — each a turn of the model.)
+  eng.core.updateSettings({ aliveV2: true });
+  const kept = eng.alive as unknown as { answers: Map<string, Array<{ at: number; kind: string; choice: string }>> };
+  const t0 = T;
+  kept.answers.set(id.Ava!, [
+    { at: t0 - 60 * 60_000, kind: 'news', choice: 'skip' },
+    { at: t0 - 20 * 60_000, kind: 'news', choice: 'none' },
+  ]);
+  assert.equal(eng.alive.saysNo(id.Ava!, 'news', t0), true, 'two noes in a row, the last 20 minutes ago: not asked about news for now');
+  assert.equal(eng.alive.saysNo(id.Ava!, 'pause', t0), false, 'another kind of reason is still asked');
+  assert.equal(eng.alive.saysNo(id.Ava!, 'news', t0 + 11 * 60_000), false, 'after a while (30 min for two noes) it is asked again');
+  kept.answers.get(id.Ava!)!.push({ at: t0, kind: 'news', choice: 'later' });
+  assert.equal(eng.alive.saysNo(id.Ava!, 'news', t0 + 31 * 60_000), true, 'a third no: the rest doubles');
+  kept.answers.get(id.Ava!)!.push({ at: t0 + 2 * 3600_000, kind: 'news', choice: 'go' });
+  assert.equal(eng.alive.saysNo(id.Ava!, 'news', t0 + 2 * 3600_000 + 1), false, 'once it goes, it is asked as usual again');
+});

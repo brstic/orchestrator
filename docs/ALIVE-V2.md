@@ -153,6 +153,9 @@ projection to `Employee.alive`.
   reason (news, topic, pause, question, promise), how often it said go, later or skip when asked, or did not decide in
   time (`none`) — the last seven days, kept through a restart (2026-12-18: about a hundred asks a day, a third of them
   ending in a visit; this shows who keeps saying no, and to what).
+  An employee that said no to one kind of reason the last two times or more is not asked about that kind for a while:
+  30 minutes after two, doubling with each more, up to a day, until it goes again (`AliveDirector.saysNo`; promises
+  are always kept).
 - `node scripts/dev-office.ts --alive-v2` turns it on in the dev office and gives Ava a short task in Noor's project:
   once both are done, one walks over to the other. A window counts as somebody in the office only when focused and
   used (`here.ts`), which a hidden capture window is not — the captures below faked `document.hasFocus`.

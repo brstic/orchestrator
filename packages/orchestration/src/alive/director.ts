@@ -230,6 +230,19 @@ export class AliveDirector {
     this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: a.id, channel: 'office', chat: `alive:${i.id}`, body });
   }
 
+  /**
+   * It said no to this kind of reason the last two times or more (skip, later, or no answer in time): not asked about it
+   * for a while — 30 minutes after two, doubling with each more, up to a day — until it goes again. Seen live,
+   * 2026-12-18: about a hundred asks a day, two thirds not taken up, each a turn of the employee's model.
+   */
+  saysNo(actorId: string, kind: string, now: number): boolean {
+    const mine = (this.answers.get(actorId) ?? []).filter((x) => x.kind === kind).sort((x, y) => x.at - y.at);
+    let n = 0;
+    for (let k = mine.length - 1; k >= 0 && mine[k]!.choice !== 'go'; k--) n++;
+    if (n < 2) return false;
+    return now - mine.at(-1)!.at < Math.min(PAIR_SKIP_MAX_MS, ASK_REST_MS * 2 ** Math.min(n - 1, 10));
+  }
+
   /** The actor answered whether to go (or did not, in time): kept, to see who keeps saying no, and to what. */
   private answered(i: Intent, choice: Answer['choice'], now: number): void {
     const list = (this.answers.get(i.actorId) ?? []).filter((x) => now - x.at < ANSWERS_MS);
@@ -561,6 +574,7 @@ export class AliveDirector {
       if (taken.has(c.actorId) || taken.has(c.targetId) || open.has(`${c.causeId}|${c.targetId}`)) return false;
       // (A promise is kept whatever they said lately: it is theirs.)
       if (c.kind !== 'promise' && ((this.rest.get(c.actorId) ?? 0) > now || (this.rest.get(pairKey(c.actorId, c.targetId)) ?? 0) > now)) return false;
+      if (c.kind !== 'promise' && this.saysNo(c.actorId, c.kind, now)) return false;
       const why = this.refusal(c, now);
       if (why) this.note({ what: 'refused', actorId: c.actorId, targetId: c.targetId, reason: why }, now);
       return !why;
