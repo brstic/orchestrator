@@ -249,7 +249,7 @@ export class Mind {
       const maker = by ? this.eng.core.employees.find((e) => e.name === by && !e.archived) : undefined;
       if (!maker || now - this.lastAsked(`nobody:${t.id}`) < 86_400_000) continue;
       this.asked(`nobody:${t.id}`, now);
-      const kind = t.roleHint ? `${t.roleHint}'s` : `${t.kind}`;
+      const kind = t.roleHint ?? t.kind;
       const people = this.eng.core.employees.filter((e) => !e.archived && (e.projectId === t.projectId || !!e.alsoProjectIds?.includes(t.projectId)));
       this.eng.comms.sendMessage({
         from: { kind: 'system', id: null, name: 'the office' },
