@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- e2e `37-held-through-restart` is reliable on the busy server: a session's pane is not remembered before it has one, and the test waits three times longer for a state (never a change of the office's timings). 5 full runs in a row passed (load 8–21); with the agent's re-sending of held requests broken, 4 of its tests fail.
 - Host agent: its state file is no longer rewritten with the instructions and context of every ended session (5.4 MB about once a second on the office's server — about 1 MB/s onto a worn disk); the same state is not written twice. `apps/host-agent/src/agent.ts` `onDisk`.
 - Release gate: an employee is "named in the plan" only as a name — not inside a branch, path or host, not in another capitalised name (an employee called Builder was given the release of a ticket about a `city-builder` branch). `docs/RELEASE-GATE.md`.
 - A colleague's request somebody waits on — or the office's reminder of one unanswered for hours — reaches an employee in the middle of a long turn (after its next tool call), like a person's words. `CLAUDE-CODE-INTEGRATION.md`.
