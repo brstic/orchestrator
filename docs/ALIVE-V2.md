@@ -149,7 +149,10 @@ projection to `Employee.alive`.
   `packages/office-3d/src/People.tsx` (look for `alive`), the message in `apps/server/src/hubs.ts` (`alive.arrived`),
   and the lease picker (`engine.alive.pickWindow`) beside it.
 - `GET /api/alive` (an owner): on or watching, the visits under way, every possible visit with its points and why it is
-  not free now, and the last 60 lines of the log (what was decided and why — never what anyone said).
+  not free now, and the last 60 lines of the log (what was decided and why — never what anyone said). `answers`: per employee and kind of
+  reason (news, topic, pause, question, promise), how often it said go, later or skip when asked, or did not decide in
+  time (`none`) — the last seven days, kept through a restart (2026-12-18: about a hundred asks a day, a third of them
+  ending in a visit; this shows who keeps saying no, and to what).
 - `node scripts/dev-office.ts --alive-v2` turns it on in the dev office and gives Ava a short task in Noor's project:
   once both are done, one walks over to the other. A window counts as somebody in the office only when focused and
   used (`here.ts`), which a hidden capture window is not — the captures below faked `document.hasFocus`.

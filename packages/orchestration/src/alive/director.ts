@@ -52,6 +52,14 @@ export const PAIR_SKIP_MS = 2 * 3600_000;
 /** …doubled for every "skip" of the same two since they last really met, up to this (seen live: a coffee offered to the same two four times a day). */
 export const PAIR_SKIP_MAX_MS = 24 * 3600_000;
 
+/** What an employee answered when asked whether to go (`none`: it did not decide in time), and to what kind of reason. */
+type Answer = { at: number; kind: string; choice: 'go' | 'later' | 'skip' | 'none' };
+/** Answers are kept this long (GET /api/alive shows them per employee and kind). */
+const ANSWERS_MS = 7 * 86_400_000;
+/** The kind of reason behind a visit, from its cause. */
+const kindOfCause = (causeId: string): string =>
+  causeId.startsWith('pause:') ? 'pause' : causeId.startsWith('topic:') ? 'topic' : causeId.startsWith('help:') ? 'question' : causeId.startsWith('c:') ? 'promise' : 'news';
+
 interface Kept {
   v: 1;
   intents: Intent[];
@@ -61,6 +69,7 @@ interface Kept {
   pairVisits?: Array<[string, number[]]>;
   asks?: number[];
   skips?: Array<[string, number]>;
+  answers?: Array<[string, Answer[]]>;
   rest?: Array<[string, number]>;
 }
 /** What was said is remembered this long (a task's news is news for 30 minutes; a little more is kept). */
@@ -97,6 +106,8 @@ export class AliveDirector {
   private rest = new Map<string, number>();
   /** How many times each two said "skip" to being brought together since they last really met (`PAIR_SKIP_MAX_MS`). */
   private skips = new Map<string, number>();
+  /** Per employee: what it answered when asked whether to go (`Answer`). */
+  private answers = new Map<string, Answer[]>();
   /** Two who agreed on a coffee: they go to the break room once the line has been said. */
   private afterPause: Array<{ ids: string[]; at: number }> = [];
   private restored = false;
@@ -128,6 +139,7 @@ export class AliveDirector {
       this.asks = kept.asks ?? [];
       for (const [k, until] of kept.rest ?? []) this.rest.set(k, until);
       for (const [k, n] of kept.skips ?? []) this.skips.set(k, n);
+      for (const [k, list] of kept.answers ?? []) this.answers.set(k, list);
       this.restored = this.intents.size > 0;
     }
     const t = setInterval(() => this.tick(), TICK_MS);
@@ -173,13 +185,19 @@ export class AliveDirector {
   }
 
   /** What it sees (GET /api/alive): on or watching, the visits under way, every possible visit with why it is not free, and the log. */
-  inspect(now = Date.now()): { on: boolean; active: Intent[]; candidates: Array<{ actorId: string; targetId: string; causeId: string; score: number; refused: string | null }>; commitments: Commitment[]; log: AliveLogLine[] } {
+  inspect(now = Date.now()): { on: boolean; active: Intent[]; candidates: Array<{ actorId: string; targetId: string; causeId: string; score: number; refused: string | null }>; commitments: Commitment[]; log: AliveLogLine[]; answers: Record<string, Record<string, Partial<Record<Answer['choice'], number>>>> } {
     const cands = this.candidates(now).map((c) => {
       const a = this.eng.core.employees.get(c.actorId);
       const b = this.eng.core.employees.get(c.targetId);
       return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: a && b ? visitRefused(this.facts(a, now), this.facts(b, now)) : 'gone' };
     });
-    return { on: this.on, active: this.active(), candidates: cands, commitments: [...this.commitments.values()], log: this.log.slice(-60) };
+    const answers: Record<string, Record<string, Partial<Record<Answer['choice'], number>>>> = {};
+    for (const [who, list] of this.answers)
+      for (const x of list.filter((y) => now - y.at < ANSWERS_MS)) {
+        const k = ((answers[who] ??= {})[x.kind] ??= {});
+        k[x.choice] = (k[x.choice] ?? 0) + 1;
+      }
+    return { on: this.on, active: this.active(), candidates: cands, commitments: [...this.commitments.values()], log: this.log.slice(-60), answers };
   }
 
   /**
@@ -210,6 +228,13 @@ export class AliveDirector {
       'If you do not have choose_alive_action, do not look for it: end this turn with one line instead — GO: <your own words> — or LATER — or SKIP.',
     ].join('\n');
     this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: a.id, channel: 'office', chat: `alive:${i.id}`, body });
+  }
+
+  /** The actor answered whether to go (or did not, in time): kept, to see who keeps saying no, and to what. */
+  private answered(i: Intent, choice: Answer['choice'], now: number): void {
+    const list = (this.answers.get(i.actorId) ?? []).filter((x) => now - x.at < ANSWERS_MS);
+    list.push({ at: now, kind: kindOfCause(i.causeId), choice });
+    this.answers.set(i.actorId, list);
   }
 
   /** One of two said "skip" to being brought together: they are left alone — longer each time since they last met. */
@@ -423,6 +448,7 @@ export class AliveDirector {
 
   private move(i: Intent, ev: IntentEvent): Intent {
     const next = step(i, ev);
+    if (next !== i && i.asked && !next.asked) this.answered(i, ev.kind === 'chosen' ? (ev.choice as Answer['choice']) : 'none', ev.now);
     if (next !== i) {
       this.intents.set(i.id, next);
       this.dirty = true;
@@ -470,7 +496,7 @@ export class AliveDirector {
     for (const [k, at] of this.delivered) if (now - at > REMEMBER_MS) this.delivered.delete(k);
     for (const [k, at] of this.pairAt) if (now - at > PAIR_REST_MS) this.pairAt.delete(k);
     for (const [id, c] of this.commitments) if (!isLive(c) && now - (c.readyAt ?? c.createdAt) > REMEMBER_MS) this.commitments.delete(id);
-    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()], pairVisits: [...this.pairVisits], asks: this.asks.filter((t) => now - t < 3600_000), rest: [...this.rest].filter(([, until]) => until > now), skips: [...this.skips] };
+    const kept: Kept = { v: 1, intents: this.active(), delivered: [...this.delivered], pairAt: [...this.pairAt], commitments: [...this.commitments.values()], pairVisits: [...this.pairVisits], asks: this.asks.filter((t) => now - t < 3600_000), rest: [...this.rest].filter(([, until]) => until > now), skips: [...this.skips], answers: [...this.answers].map(([k, l]) => [k, l.filter((x) => now - x.at < ANSWERS_MS)] as [string, Answer[]]).filter(([, l]) => l.length) };
     this.eng.core.store.kvSet(KEPT_KEY, kept);
   }
 

@@ -299,6 +299,10 @@ test('natural: "later" puts it off, "skip" lets it go for good; no answer in tim
   assert.equal(pending.asked, true);
   eng.alive.tick(T + 3 * 3600_000 + 121_000);
   assert.equal(eng.alive.active().find((i) => i.actorId === id.Bo)!.reason, 'did not decide in time');
+  // What each answered is kept, per kind of reason (to see who keeps saying no, and to what).
+  const answers = eng.alive.inspect(T + 3 * 3600_000 + 122_000).answers;
+  assert.deepEqual(answers[id.Ava!], { news: { later: 1 } });
+  assert.deepEqual(answers[id.Bo!], { news: { skip: 1, none: 1 } });
 });
 
 test('reasons besides news: a hand offered to a stuck teammate, small talk, and a coffee that takes both to the break room', () => {
