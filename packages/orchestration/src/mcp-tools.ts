@@ -655,7 +655,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
         const att = await eng.attachments.attachFrom(task, employee, file, caption);
         // (Shown in the conversation with the boss as well: whoever asked "show me" there sees it there.)
         core.event({ type: 'agent.file_given', source: 'mcp', summary: `${employee.name} left ${att.name} on ${task.key}`, employeeId: employee.id, taskId: task.id, projectId: task.projectId, data: { file: { id: att.id, name: att.name, mime: att.mime, size: att.size }, caption: att.caption, taskId: task.id, quiet: true } });
-        return `${att.name} (${att.size < 1024 ? `${att.size} bytes` : att.size < 1024 * 1024 ? `${Math.round(att.size / 1024)} KB` : `${(att.size / 1024 / 1024).toFixed(1)} MB`}) is on ${task.key} as evidence${att.caption ? `: ${att.caption}` : ''}. The boss and reviewers can open it in the office.`;
+        return `${att.name} (${att.size < 1024 ? `${att.size} bytes` : att.size < 1024 * 1024 ? `${Math.round(att.size / 1024)} KB` : `${(att.size / 1024 / 1024).toFixed(1)} MB`}) is on ${task.key} as evidence${att.caption ? `: ${att.caption}` : ''}, and shown in your conversation in the office's window — a person who talks to you there sees it (not on Telegram). The boss and reviewers can open it on the ticket.`;
       } catch (e) {
         return err((e as Error).message);
       }

@@ -403,7 +403,10 @@ export class Comms {
     if (!person) return '';
     const facts = this.eng.context.personFacts(person.id).filter((f) => f.always).slice(-12);
     const lines = facts.map((f) => `- **${f.title}** — ${f.text}`);
-    return `\n\n${lines.length ? `What the office knows about ${person.name} (the central context):\n${lines.join('\n')}\n` : ''}(Learn something lasting about how ${person.name} works or what they want — a preference, a correction, how they like answers? Keep it for everybody with propose_context, layer "person": the next colleague they talk to will know it.)`;
+    // A person who hears nothing for half an hour thinks they were not heard (2026-12-18: an owner's "show me" and
+    // "give me the login" were answered only when a long turn ended, and the owner complained the employee did not listen).
+    const name = person.id === 'owner' ? 'boss' : person.name;
+    return `\n\n${lines.length ? `What the office knows about ${person.name} (the central context):\n${lines.join('\n')}\n` : ''}(If doing what ${person.name} asks takes more than a few minutes, or you are in the middle of something else, first tell them in one line — message_person to "${name}" — that you saw it, what you will do and about when; then do it. Learn something lasting about how ${person.name} works or what they want — a preference, a correction, how they like answers? Keep it for everybody with propose_context, layer "person": the next colleague they talk to will know it.)`;
   }
 
   notify(n: {

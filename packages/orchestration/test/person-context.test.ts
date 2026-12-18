@@ -36,6 +36,8 @@ test('what one employee learns about a person, the next one they talk to knows',
   fromAna(vuk, 'Name the new page.');
   const text = eng.comms.queued(vuk.id).map((d) => d.text).join('\n');
   assert.match(text, /What the office knows about Ana[\s\S]*Wants options[\s\S]*ten short options/);
+  // A long job: a word to her first, so that she knows she was heard.
+  assert.match(text, /first tell them in one line — message_person to "Ana" — that you saw it/);
   // Not in anybody's pack: it goes with her words only.
   assert.equal(eng.context.packFor(vuk).items.some((i) => i.id === fact.id), false);
   // By name too; an unknown name is refused.

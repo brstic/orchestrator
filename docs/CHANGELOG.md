@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- A person's request that takes an employee a while is acknowledged first in a line (`message_person`): that it was seen, what it will do and about when. A file an employee leaves on its task says it is also shown in the conversation in the office's window (it told an owner it was not sure they got it). `docs/CONTEXT.md`.
 - Employees learn the people they work with: what one learns about how a person works or what they want (`propose_context`, layer "person") is given to every colleague with what that person says. Context window → *A person*. `docs/CONTEXT.md`.
 - What an employee brings to "the boss" (a tag, a question, a permission request, work to review) goes to the people who work with it — the owner who last talked to it, the member whose computer it is on or who looks after it — not to every owner. `docs/TASKS.md`.
 - A permission or a question answered in the moment the link to the employee's machine is closing is no longer lost (it was marked "the host is offline" and the request fell to the terminal): it is delivered when the machine is back. `docs/HELD-REQUESTS.md`.
