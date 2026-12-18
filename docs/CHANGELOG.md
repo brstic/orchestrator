@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- What an employee said in its free time is told back to it the next time, with what it did: it does not say the same thing to the same person again. `ALIVE.md`.
 - Free time an employee leaves unspent again and again (NO_REPLY, nothing done) is offered less and less often (the gap doubles, up to 16×); back to usual once it does something or has had work. `ALIVE.md`.
 - What a person says to an employee in the middle of its work reaches it at once: shown after its next tool call with "answer them now", and if that does not come within a minute the employee is stopped (Escape) and the words are its next prompt. `CLAUDE-CODE-INTEGRATION.md`.
 - `message_person` to "boss" goes to the people who work with the employee, as its tags and questions do; "owners" is still every owner. `docs/MESSAGE-PERSON.md`.

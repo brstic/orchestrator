@@ -344,3 +344,15 @@ test('free time left unspent again and again (NO_REPLY, nothing done): asked les
   t += FREE_EVERY_MS + 1;
   assert.ok(await ask(t), 'had work since: the usual gap again');
 });
+
+test('what it said in its free time is told back to it next time, with what it did: not the same words to the same person again', () => {
+  session('Bo', 'working');
+  eng.comms.pending = () => false;
+  eng.officeChat.chatting = () => [];
+  assert.ok(eng.mind.tick(T0).includes(id.Ava!));
+  ends('Ava', office('Ava').at(-1)!, 'Root, T-12 still waits for you: one sentence on the sign-in page.');
+  assert.ok(eng.mind.tick(T0 + FREE_EVERY_MS + 1).includes(id.Ava!));
+  const told = office('Ava').at(-1)!.body;
+  assert.match(told, /What you did with your last free time: said "Root, T-12 still waits for you/);
+  assert.match(told, /nobody says the same thing to the same person twice/);
+});

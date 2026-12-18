@@ -167,7 +167,7 @@ export class Mind {
       inBreak.length ? `In the break room now: ${inBreak.join(', ')}.` : 'The break room is empty.',
       go ? `Someone to go to: ${go}` : '',
       plan ?? '',
-      mine.length ? `What you did with your last free time: ${mine.join('; ')}. People vary what they do — unless you really want the same again.` : '',
+      mine.length ? `What you did with your last free time: ${mine.join('; ')}. People vary what they do — unless you really want the same again; and nobody says the same thing to the same person twice: if they have not answered, they have seen it.` : '',
       'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room" or something to do there ("coffee", "darts" — a game with whoever joins you, "tv", "water", "plant" — water the office plant, "fridge", "phone", "read" — a magazine on the sofa), a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture` (a wave, a nod, a laugh, a stretch…); write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
       'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near: something real, in your own words (an idea for your project, a question about theirs, what you learned, a plan for what comes next — or a joke). End with NO_REPLY only if you truly have nothing to say or do.',
     ]
@@ -395,10 +395,13 @@ export class Mind {
   }
 
   /** Its free-time turn is over (office-chat.ts): did it do anything with it? */
-  freeTimeOver(employeeId: string, said: boolean): void {
+  freeTimeOver(employeeId: string, said: string | null): void {
     const at = this.freeAt.get(employeeId);
     if (at === undefined) return;
-    const did = said || (this.choices.get(employeeId) ?? []).some((c) => c.at >= at);
+    // What it said is remembered with what it did: told back next time, so it does not say the same to the same person
+    // again (seen live, 2026-12-18: the same reminder to an owner, in nearly the same words, two hours apart).
+    if (said) this.chose(employeeId, `said "${said.length > 90 ? `${said.slice(0, 89)}…` : said}"`, Math.max(at, Date.now()));
+    const did = !!said || (this.choices.get(employeeId) ?? []).some((c) => c.at >= at);
     if (did) return this.forgetQuiet(employeeId);
     const q = this.quiet();
     q[employeeId] = { n: (q[employeeId]?.n ?? 0) + 1, at };

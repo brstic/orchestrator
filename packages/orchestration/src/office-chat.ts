@@ -283,7 +283,7 @@ export class OfficeChat {
     const line = chatLineOf(last);
     const c = this.conversations.get(conversationId);
     // Its own free time (not a person walking up to it): whether it did anything with it — asked less often if not.
-    if (e && c?.mind === e.id && !c.person && !c.pair) this.eng.mind.freeTimeOver(e.id, !!line);
+    if (e && c?.mind === e.id && !c.person && !c.pair) this.eng.mind.freeTimeOver(e.id, line);
     if (!e || !line) return;
     this.lastIn.set(e.id, now);
     // Among themselves, unless a person is a party: one spoke or walked up, or it went up to one (or came over to one).
