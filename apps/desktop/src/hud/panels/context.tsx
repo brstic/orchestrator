@@ -38,14 +38,17 @@ interface View {
   history: Change[];
   sessions: Holder[];
   straightIn: ContextLayer[];
+  /** The office's people whose facts this person may see (an owner: everyone; anybody else: themselves). */
+  people?: Array<{ id: string; name: string }>;
 }
 
-type Tab = 'office' | 'project' | 'role' | 'client' | 'self' | 'proposals' | 'holders';
+type Tab = 'office' | 'project' | 'role' | 'client' | 'person' | 'self' | 'proposals' | 'holders';
 const ABOUT: Record<ContextLayer, string> = {
   office: 'Everybody holds these — rented employees too, but for facts you keep from clients.',
   project: 'Everybody working on the project (or building on it) holds these.',
   role: 'Everybody with the role holds these.',
   client: "The employees this client rents get these with every message of the client's.",
+  person: 'How this person works and what they want. Any employee they talk to gets these with what they say; employees add what they learn (propose_context), straight in.',
   self: "One employee's own notes — what they are in the middle of. They write them themselves too (propose_context), straight in.",
 };
 /** Who wrote a fact, in words: a person, an employee, or what the office offered it from. */
@@ -350,15 +353,16 @@ function ContextPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
         .map((p) => ({ id: p.id, label: p.name })),
       role: ROLE_CATALOGUE.map((r) => ({ id: r.key, label: r.title })),
       client: clients.map((c) => ({ id: c.id, label: c.name })),
+      person: (view?.people ?? []).map((p) => ({ id: p.id, label: p.name })),
       self: Object.values(employees)
         .filter((e) => !e.archived)
         .map((e) => ({ id: e.id, label: e.name })),
     }),
-    [projects, employees, clients],
+    [projects, employees, clients, view?.people],
   );
   const names = (layer: ContextLayer, scope: string | null) => {
     const label = (lists[layer as keyof typeof lists] ?? []).find((x) => x.id === scope)?.label ?? '';
-    return layer === 'office' ? 'the office' : layer === 'self' ? `${label}'s own notes` : `${layer} ${label}`.trim();
+    return layer === 'office' ? 'the office' : layer === 'self' ? `${label}'s own notes` : layer === 'person' ? `about ${label}` : `${layer} ${label}`.trim();
   };
   const proposals = view?.facts.filter((f) => f.status === 'proposed').length ?? 0;
   // A list at the side, in two groups: whom a fact is for, and looking over what is known (docs/CONTEXT.md).
@@ -378,6 +382,7 @@ function ContextPanel({ arg, onClose }: { arg: string | null; onClose: () => voi
           {nav('project', 'A project', 'folder')}
           {nav('role', 'A role', 'flag')}
           {owner && nav('client', 'A client', 'globe')}
+          {nav('person', 'A person', 'user')}
           {nav('self', 'One employee', 'user')}
           <div className="k-label lib-label">Looking it over</div>
           {nav('proposals', 'Proposals', 'bell', proposals)}

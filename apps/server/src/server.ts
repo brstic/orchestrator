@@ -1107,6 +1107,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     /** May this person read / write a fact of this layer about this thing? A client's: owners. A project's or an employee's: by whose it is. */
     const contextMay = (who: Who, need: 'detail' | 'work', layer: string, scope: string | null): boolean => {
       if (layer === 'client') return who.kind === 'owner';
+      // About a person: the owners, and that person.
+      if (layer === 'person') return who.kind === 'owner' || who.id === scope;
       const member = layer === 'project' ? memberOf(engine, 'project', scope) : layer === 'self' ? memberOf(engine, 'employee', scope) : null;
       return !closedTo(engine, who, member) && allowed(who, need, member);
     };
@@ -1125,7 +1127,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
           const e = engine.core.employees.get(s.employeeId!)!;
           return { employeeId: e.id, name: e.name, holds: s.contextRev ?? null, current: engine.context.packFor(e).rev };
         });
-      return { facts, history: engine.context.history().filter((h) => shown.has(h.factId) || (h.what === 'archived' && contextMay(who, 'detail', h.layer, h.scope))).slice(-120), sessions, straightIn: CONTEXT_STRAIGHT_IN };
+      return { facts, history: engine.context.history().filter((h) => shown.has(h.factId) || (h.what === 'archived' && contextMay(who, 'detail', h.layer, h.scope))).slice(-120), sessions, straightIn: CONTEXT_STRAIGHT_IN, people: engine.comms.people().filter((p) => who.kind === 'owner' || p.id === who.id).map((p) => ({ id: p.id, name: p.name })) };
     });
     api.get('/context/pack/:id', async (req) => {
       const e = engine.core.employees.require(param(req, 'id'));

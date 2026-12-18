@@ -4,6 +4,8 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Employees learn the people they work with** (2026-12-18, the owner's word: "like real people"): the central context has a *person* layer — what an employee learns about how somebody works, every colleague that person talks to is given with their words (`docs/CONTEXT.md`, "What employees learn about people"). Unit and e2e 61 checked; not yet seen in the live office.
+
 **What an employee brings to "the boss" goes to the people who work with it** (2026-12-18, the owner's word): a tag, a question, a permission request, a review — to whoever last wrote to it (7 days), the member whose computer it is on, and the member who looks after it; to every owner only when nobody in particular. Money and contact questions stay every owner's. `docs/TASKS.md` ("The boss is the people who work with the employee"). Checked with unit tests and the e2e suites 45, 59, 78 (45 flaky on the busy server before and after, 12/12 on a rerun); not yet seen with several owners in the live office.
 
 **Money and contacting people wait for an owner, always** (2026-12-17, the owner's word): commands that send email, message or post to people, spend AI credits or money are held for an owner on every level, whatever the high-risk switches say; no Project Manager, client or "always allow" decides them; the rule is in every employee's instructions; running sessions are started again once to get it (`docs/HELD-REQUESTS.md`). Unit-tested, and end to end with the real machine agent and a bypass session (e2e `35-unrestricted`: a mail command held, marked, denied); not yet seen live with a real held command; the SDK-managed worker not checked.

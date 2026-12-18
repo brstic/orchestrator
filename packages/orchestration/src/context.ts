@@ -6,6 +6,8 @@
  *   project  everyone working on that project (or building on it)
  *   role     everyone with that role
  *   client   the employees that client rents — given with that client's messages (rent.ts), not in the pack
+ *   person   one of the office's people: how they work, what they want — given with what that person says to any
+ *            employee (`Message.personId`), not in the pack; what a colleague learns about them, the next one knows
  *   self     one employee: what they are in the middle of, their own notes
  *
  * For each employee the office compiles a **pack** (`packFor`) with a version, and sends it to the machine their session
@@ -23,7 +25,7 @@ const KV = 'context.facts';
 const HISTORY = 'context.history';
 export const CONTEXT_LIMITS = { title: 80, text: 2000, facts: 2000, history: 2000 };
 /** Layers an employee's proposal goes straight into (their own notes, their project's state); the rest wait for a person. */
-export const CONTEXT_STRAIGHT_IN: ContextLayer[] = ['self', 'project'];
+export const CONTEXT_STRAIGHT_IN: ContextLayer[] = ['self', 'project', 'person'];
 
 export interface ContextChange {
   id: string;
@@ -159,8 +161,11 @@ export class CentralContext {
       case 'self':
         if (!s || !this.core.employees.get(s)) throw new EngineError('name the employee the fact is about');
         return { layer: l, scope: s };
+      case 'person':
+        if (!s || !this.eng.comms.people().some((p) => p.id === s)) throw new EngineError('name the person the fact is about');
+        return { layer: l, scope: s };
       default:
-        throw new EngineError('a fact is about the office, a project, a role, a client or one employee');
+        throw new EngineError('a fact is about the office, a project, a role, a client, a person or one employee');
     }
   }
 
@@ -260,8 +265,16 @@ export class CentralContext {
    * An employee proposes a fact. Their own notes and their project's state go straight in; the office's, a role's and a
    * client's wait for a person (in the Inbox and the Context window).
    */
-  propose(employee: Employee, input: { layer?: unknown; title?: unknown; text?: unknown; project?: unknown }, clientId: string | null): ContextFact {
+  propose(employee: Employee, input: { layer?: unknown; title?: unknown; text?: unknown; project?: unknown; person?: unknown }, clientId: string | null): ContextFact {
     const layer = String(input.layer ?? 'office') as ContextLayer;
+    if (layer === 'person') {
+      // Who: named, or the person who last talked to this employee.
+      const named = String(input.person ?? '').trim().toLowerCase().replace(/^@/, '');
+      const people = this.eng.comms.people();
+      const who = named ? people.find((p) => p.name.toLowerCase() === named) ?? people.find((p) => p.name.toLowerCase().split(/\s+/)[0] === named) : people.find((p) => p.id === this.eng.comms.lastPersonOf(employee.id));
+      if (!who) throw new EngineError(named ? `Nobody of the office's people is called "${String(input.person)}".` : 'Name the person with "person": nobody has talked to you lately.');
+      return this.add({ layer, scope: who.id, title: input.title, text: input.text, always: true }, `employee:${employee.name}`, 'active');
+    }
     const scope =
       layer === 'self'
         ? employee.id
@@ -383,10 +396,16 @@ export class CentralContext {
         case 'self':
           return f.scope === e.id;
         case 'client':
-          // (Given with that client's message — rent.ts — not in the pack: one employee may answer several clients.)
+        case 'person':
+          // (Given with that client's, that person's message — not in the pack: one employee talks to several.)
           return false;
       }
     });
+  }
+
+  /** A person's facts, for what that person says to an employee (`CommunicationHub.enqueueMessage`). */
+  personFacts(personId: string): ContextFact[] {
+    return this.list().filter((f) => f.status === 'active' && f.layer === 'person' && f.scope === personId);
   }
 
   /** A client's facts, for that client's messages to an employee they rent. */
@@ -406,6 +425,8 @@ export class CentralContext {
         return 'Your own notes';
       case 'client':
         return `Client ${this.eng.rent.get(f.scope ?? '')?.name ?? ''}`.trim();
+      case 'person':
+        return `About ${this.eng.comms.people().find((p) => p.id === f.scope)?.name ?? 'a person'}`;
     }
   }
 

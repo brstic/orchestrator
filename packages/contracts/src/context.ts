@@ -7,13 +7,13 @@
 import type { ID, ISODate } from './entities.ts';
 
 /** Where a fact belongs, and so who holds it. */
-export type ContextLayer = 'office' | 'project' | 'client' | 'role' | 'self';
-export const CONTEXT_LAYERS: ContextLayer[] = ['office', 'project', 'role', 'client', 'self'];
+export type ContextLayer = 'office' | 'project' | 'client' | 'role' | 'self' | 'person';
+export const CONTEXT_LAYERS: ContextLayer[] = ['office', 'project', 'role', 'client', 'person', 'self'];
 
 export interface ContextFact {
   id: ID;
   layer: ContextLayer;
-  /** What it is about: a project's id, a client's id, a role's key, an employee's id; null for the office. */
+  /** What it is about: a project's id, a client's id, a role's key, an employee's id, a person's id; null for the office. */
   scope: string | null;
   /** A few words: what it is. */
   title: string;

@@ -12,11 +12,16 @@ Short facts in layers, kept by the office and put in front of every employee **w
 | **Project** | everyone on the project, or building on it (`alsoProjectIds`) | stack, where it runs, its state, its rules |
 | **Role** | everyone with the role | how a reviewer or a PM works here |
 | **Client** | the employees that client rents — **with each of that client's messages** (`rent.ts`), not in the pack, since one employee may answer several clients | what was agreed, what they want |
+| **Person** | every employee one of the office's people talks to — **with each thing that person says** (`Message.personId`: the office's window, Telegram, out loud in the office), not in the pack | how they work, what they want, how they like answers |
 | **Self** | one employee | what they are in the middle of — their own notes |
 
 Besides what is typed, the office writes two items itself into every pack: **the team you can reach** (the people this employee may work with — the Rent wall respected) and **the projects**.
 
 Each fact: a title, the text (Markdown, short), **Always** (in the pack) or **On demand** (found with `get_context`), *Keep from rented employees* (office facts), *Look again by* (a date; past it the window says *look again*), who wrote and changed it. Credentials never stay: the vault's capture runs on every fact, as on a message.
+
+## What employees learn about people (2026-12-18)
+
+The owner's word: *"keep making the agents like real people"*. A person who works with a colleague does not explain themselves again to the next one. **Person** facts are that: an employee who learns something lasting about how somebody works — a preference, a correction, how they like answers ("ten short options to choose from, not one at a time") — keeps it with `propose_context { layer: "person", person?: name }` (without a name: the person who last talked to it, `CommunicationHub.lastPersonOf`). It goes in at once (`CONTEXT_STRAIGHT_IN`), and from then on whatever that person says to **any** employee comes with "What the office knows about <name>" and the facts (`CommunicationHub.aboutWriter`, the last 12 *always* facts), and with one line inviting the employee to keep what it learns. Not for a client of the Rent portal (their own layer) and not for the office's own messages. Who sees and edits them in the Context window (*A person*): the owners, and that person their own. Tests: `packages/orchestration/test/person-context.test.ts`.
 
 ## Size
 

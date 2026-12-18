@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- Employees learn the people they work with: what one learns about how a person works or what they want (`propose_context`, layer "person") is given to every colleague with what that person says. Context window → *A person*. `docs/CONTEXT.md`.
 - What an employee brings to "the boss" (a tag, a question, a permission request, work to review) goes to the people who work with it — the owner who last talked to it, the member whose computer it is on or who looks after it — not to every owner. `docs/TASKS.md`.
 - A permission or a question answered in the moment the link to the employee's machine is closing is no longer lost (it was marked "the host is offline" and the request fell to the terminal): it is delivered when the machine is back. `docs/HELD-REQUESTS.md`.
 - e2e `37-held-through-restart` is reliable on the busy server: a session's pane is not remembered before it has one, and the test waits three times longer for a state (never a change of the office's timings). 5 full runs in a row passed (load 8–21); with the agent's re-sending of held requests broken, 4 of its tests fail.

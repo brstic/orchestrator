@@ -379,13 +379,31 @@ export class Comms {
     };
     add(this.eng.hosts.memberOfHost(e.hostId));
     add(e.keptBy?.id);
+    add(this.lastPersonOf(employeeId));
+    return [...out];
+  }
+
+  /** The person who last wrote to this employee (in the last `PEOPLE_OF_DAYS` days), by id; null: nobody. */
+  lastPersonOf(employeeId: string): string | null {
     const since = Date.now() - PEOPLE_OF_DAYS * 86_400_000;
     let last: Message | undefined;
     for (const m of this.core.messages.filter((x) => x.toEmployeeId === employeeId && !!x.personId && Date.parse(x.createdAt) >= since)) {
       if (!last || m.createdAt > last.createdAt) last = m;
     }
-    add(last?.personId);
-    return [...out];
+    return last?.personId ?? null;
+  }
+
+  /**
+   * What the office knows about the person who wrote this (the central context's "person" layer), to go with it: an
+   * employee who never talked to them before knows what the others learned (how they work, what they want).
+   */
+  private aboutWriter(msg: Message): string {
+    if (!msg.personId || msg.channel === 'rent' || msg.kind === 'system') return '';
+    const person = this.people().find((p) => p.id === msg.personId);
+    if (!person) return '';
+    const facts = this.eng.context.personFacts(person.id).filter((f) => f.always).slice(-12);
+    const lines = facts.map((f) => `- **${f.title}** — ${f.text}`);
+    return `\n\n${lines.length ? `What the office knows about ${person.name} (the central context):\n${lines.join('\n')}\n` : ''}(Learn something lasting about how ${person.name} works or what they want — a preference, a correction, how they like answers? Keep it for everybody with propose_context, layer "person": the next colleague they talk to will know it.)`;
   }
 
   notify(n: {
@@ -1276,7 +1294,7 @@ export class Comms {
         marker: 'MSG',
         markerId: msg.id,
         ref: { kind: 'message', id: msg.id },
-        text: messagePrompt(msg, collab),
+        text: messagePrompt(msg, collab) + this.aboutWriter(msg),
         createdAt: Date.now(),
         attempts: 0,
         sentAt: null,
