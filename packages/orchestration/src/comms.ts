@@ -688,14 +688,29 @@ export class Comms {
         pending.kind === 'pretool'
           ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: q.decision === 'allow' ? 'allow' : 'deny', permissionDecisionReason: q.decision === 'allow' ? 'Allowed by the boss in Orchestrator.' : q.answer || 'Denied by the boss in Orchestrator.' } }
           : { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } };
-      if (!this.core.agents.respondHook(pending.hostId, pending.requestId, output)) this.setStatus(q, 'failed', 'The host is offline; the decision could not be delivered.');
+      if (!this.core.agents.respondHook(pending.hostId, pending.requestId, output)) this.keepForRejoin(q, pending);
       return;
     }
     const answers = q.answers ?? (q.parts[0] ? { [q.parts[0].question]: q.answer ?? '' } : {});
     const ok = this.core.agents.respondHook(pending.hostId, pending.requestId, {
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: q.answeredBy?.kind === 'foreman' ? `Answered by ${q.answeredBy.name} (the foreman) on the boss's behalf` : 'Answered by the boss in Orchestrator', updatedInput: { ...(pending.toolInput ?? {}), answers } },
     });
-    if (!ok) this.setStatus(q, 'failed', 'The host is offline; the answer could not be delivered.');
+    if (!ok) this.keepForRejoin(q, pending);
+  }
+
+  /**
+   * The answer could not be sent: the link to the machine is down, or closing while the office still holds it (the
+   * office has not heard it close yet). The machine may still hold the request and send it again when it is back, as
+   * after any lost link: the answer is kept for that, and given up as any held request is if nothing comes.
+   */
+  private keepForRejoin(q: Question, pending: HookPending): void {
+    this.hookPending.delete(q.id);
+    this.requestToQuestion.delete(pending.requestId);
+    this.awaitingRejoin.add(q.id);
+    this.unsentAnswers.add(q.id);
+    q.deliveryDetail = 'Kept until the employee\'s machine is connected again';
+    this.core.put('question', q);
+    this.rejoinTimer(pending.hostId, this.core.timings.hookRejoinMs ?? 120_000);
   }
 
   private setStatus(q: Question, status: Question['status'], detail?: string): void {

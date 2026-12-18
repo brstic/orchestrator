@@ -225,7 +225,7 @@ export async function createHarness(opts: { timings?: Record<string, number>; ap
   fs.writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "${FAKE_CLAUDE}" "$@"\n`, { mode: 0o755 });
   const dataDir = path.join(tmp, 'server');
   const timings = { askBossWaitMs: 6000, hostOfflineGraceMs: 300, meetingRoundMs: 12000, deliverySettleMs: 120, deliveryConfirmMs: 6000, verifyTimeoutMs: 30000, scheduleDebounceMs: 40, ...(opts.timings ?? {}) };
-  let server = await startServer({ dataDir, host: '127.0.0.1', port: 0, quiet: true, timings, database: opts.database, memoryBin: opts.memoryBin ?? null, showcase: opts.showcase, telegramApi: opts.telegramApi, telegramPollSeconds: 1, telegramHeldSweepMs: 300 });
+  let server = await startServer({ dataDir, host: '127.0.0.1', port: 0, quiet: !process.env.E2E_LOG, timings, database: opts.database, memoryBin: opts.memoryBin ?? null, showcase: opts.showcase, telegramApi: opts.telegramApi, telegramPollSeconds: 1, telegramHeldSweepMs: 300 });
   const url = server.url;
   const port = Number(new URL(url).port);
   const token = server.ownerToken;
@@ -239,7 +239,9 @@ export async function createHarness(opts: { timings?: Record<string, number>; ap
   cfg.hostId = enrolled.hostId;
   cfg.credential = enrolled.credential;
   saveConfig(cfg, agentHome);
-  let agent = new HostAgent(cfg, agentHome, () => undefined);
+  // (E2E_LOG=1: the server's and the agent's logs on stderr, to read what happened in a failing run.)
+  const agentLog = process.env.E2E_LOG ? (level: string, msg: string) => process.stderr.write(`[agent ${new Date().toISOString().slice(11, 23)}] ${level} ${msg}\n`) : () => undefined;
+  let agent = new HostAgent(cfg, agentHome, agentLog);
   await agent.start();
   await waitFor(() => agent.isConnected, { label: 'agent connect' });
 
@@ -320,7 +322,7 @@ export async function createHarness(opts: { timings?: Record<string, number>; ap
       await agent.stop();
     },
     async startAgent() {
-      agent = new HostAgent(cfg, agentHome, () => undefined);
+      agent = new HostAgent(cfg, agentHome, agentLog);
       await agent.start();
       await waitFor(() => agent.isConnected, { label: 'agent reconnect' });
     },
@@ -331,7 +333,7 @@ export async function createHarness(opts: { timings?: Record<string, number>; ap
     async restartServer() {
       for (const c of clients.splice(0)) c.close();
       await server.close().catch(() => undefined);
-      server = await startServer({ dataDir, host: '127.0.0.1', port, quiet: true, timings, database: opts.database, memoryBin: opts.memoryBin ?? null, showcase: opts.showcase, telegramApi: opts.telegramApi, telegramPollSeconds: 1, telegramHeldSweepMs: 300 });
+      server = await startServer({ dataDir, host: '127.0.0.1', port, quiet: !process.env.E2E_LOG, timings, database: opts.database, memoryBin: opts.memoryBin ?? null, showcase: opts.showcase, telegramApi: opts.telegramApi, telegramPollSeconds: 1, telegramHeldSweepMs: 300 });
       await waitFor(() => agent.isConnected, { label: 'agent reconnect after server restart', timeout: 20000 });
     },
     tmux,

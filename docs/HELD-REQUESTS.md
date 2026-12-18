@@ -54,6 +54,10 @@ A running session keeps the commands it was started with. The agent reports whic
 
 Tried by hand under `dash` with curl 7.81 (the server) and macOS's `sh`; every e2e session runs it, because the scripted worker runs the commands from its settings as Claude Code does.
 
+## An answer given while the link is closing
+
+When the employee's machine closes the link, the office hears it only a moment later (the close handshake; much later on a busy machine). An answer given in that moment cannot be sent: the socket no longer takes a message. It is not marked *failed*: it is kept as for any lost link (`CommunicationHub.keepForRejoin`), and delivered when the machine, back, sends the request it kept holding. If nothing comes within `hookRejoinMs`, it is given up as any held request is ("Claude Code was no longer waiting when its machine came back; answer the prompt in the terminal instead"). Before 2026-12-18 such an answer was lost and the request fell to the terminal (`packages/orchestration/test/answer-while-link-closes.test.ts`).
+
 ## The same question twice
 
 `ask_boss` waits inside a tool call. A restart of the office cuts that call off and the employee asks again, in the same words. `CommunicationHub.sameQuestion`: the same employee, the same text (spaces aside), still open or answered-and-not-handed-over, is the same question — the call waits on it, or returns its answer. At start the office folds identical open questions of one employee into the later one.
@@ -71,6 +75,7 @@ On a command the high-risk gate holds (an employee on Unrestricted; `orch_held_f
 
 | Test | What it covers |
 | --- | --- |
+| `packages/orchestration/test/answer-while-link-closes.test.ts` | an answer given while the link is closing is kept and delivered when the machine is back, or given up if it never is |
 | `tests/e2e/37-held-through-restart.test.ts` | the office restarted once and twice under a permission request and a question; a denial; a lost link with an answer given meanwhile; a request made while the office is away; the agent away while a question waits; the office away longer than the agent's grace |
 | `tests/e2e/38-hook-outlives-agent.test.ts` | the agent restarted under a held high-risk command (the test that showed the command running before the fix), allowed and denied afterwards; the agent away for good: a command refused in bypass mode, other tools and other levels not; the one-time restart of a bypass session with older hooks |
 | `tests/e2e/39-stale-hooks.test.ts` | the old process's `SessionEnd` and `Stop` replayed into a restarted session that stands at the trust prompt; a hook that names no start |
