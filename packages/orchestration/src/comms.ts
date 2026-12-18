@@ -2129,9 +2129,17 @@ export class Comms {
     this.markConfirmed(ghost, 'The worker acknowledged the prompt');
   }
 
-  /** Drop everything queued for a session that no longer exists. */
+  /**
+   * The employee's session ended. What was handed to it and not taken yet goes back to the front of the queue, for the
+   * next session — before, it was forgotten and stayed "sent" for ever (seen live, 2026-12-18: an owner's message handed
+   * to a Codex session that ended 40 s later never reached the employee). Something already taken is done with.
+   */
   employeeSessionGone(employeeId: string): void {
+    const flying = this.inflight.get(employeeId);
     this.inflight.delete(employeeId);
+    if (!flying || this.taken.has(flying)) return;
+    this.queue.set(employeeId, [flying, ...(this.queue.get(employeeId) ?? []).filter((d) => d !== flying)]);
+    this.applyState(flying, 'queued', null, 'Its session ended before it was taken: it waits for the next one');
   }
 
   marker(kind: Delivery['marker'], id: string): string {

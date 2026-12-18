@@ -67,3 +67,19 @@ test('one handed over long ago (stuck before this was fixed) is not brought up a
   assert.equal(b.eng.core.messages.get(m.id)!.delivery.status, 'sent');
   assert.ok(!b.calls.some((c) => JSON.stringify(c.params ?? {}).includes('Old words')), 'not given again');
 });
+
+test('handed over, and the session ends before it was taken: it waits for the next session — not "sent" for ever', async () => {
+  // (Seen live, 2026-12-18: an owner's message handed to a Codex session at 07:18 — "waiting for turn acceptance" — and
+  // the session ended 40 s later. The office forgot it: never taken, never given again.)
+  const store = new Store(':memory:');
+  const a = office(store);
+  a.eng.core.put('host', host);
+  const ceda = a.eng.employees.create({ name: 'Ceda', roleKey: 'backend', hostId: host.id, workingDir: '/work/ceda' });
+  a.eng.core.put('session', { id: 's-c', employeeId: ceda.id, hostId: host.id, mode: 'interactive_cli', status: 'running', activity: 'waiting_input', activitySince: new Date().toISOString(), inTurn: false, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false } } as never);
+  const m = a.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'Lazar' }, fromOwner: true, personId: 'g-lazar', toEmployeeId: ceda.id, body: 'Do it again, properly.' } as never);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(a.eng.core.messages.get(m.id)!.delivery.status, 'sent', 'handed over, not taken yet');
+  a.eng.comms.employeeSessionGone(ceda.id);
+  assert.equal(a.eng.core.messages.get(m.id)!.delivery.status, 'queued', 'waits for the next session');
+  assert.ok(a.eng.comms.pending(ceda.id));
+});
