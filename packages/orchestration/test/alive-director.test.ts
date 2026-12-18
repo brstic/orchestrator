@@ -297,6 +297,9 @@ test('natural: "later" puts it off, "skip" lets it go for good; no answer in tim
   eng.alive.tick(T + 3 * 3600_000);
   const pending = eng.alive.active().find((i) => i.actorId === id.Bo)!;
   assert.equal(pending.asked, true);
+  // (It reached Bo: Claude Code took it.)
+  const ask2 = eng.core.messages.find((x) => x.toEmployeeId === id.Bo && x.chat === `alive:${pending.id}`)!;
+  eng.core.put('message', { ...ask2, delivery: { status: 'confirmed', via: 'terminal_paste', ts: new Date().toISOString(), detail: null } } as any);
   eng.alive.tick(T + 3 * 3600_000 + 121_000);
   assert.equal(eng.alive.active().find((i) => i.actorId === id.Bo)!.reason, 'did not decide in time');
   // What each answered is kept, per kind of reason (to see who keeps saying no, and to what).
@@ -415,4 +418,17 @@ test('an employee that keeps saying no to one kind of reason is asked about it l
   assert.equal(eng.alive.saysNo(id.Ava!, 'news', t0 + 31 * 60_000), true, 'a third no: the rest doubles');
   kept.answers.get(id.Ava!)!.push({ at: t0 + 2 * 3600_000, kind: 'news', choice: 'go' });
   assert.equal(eng.alive.saysNo(id.Ava!, 'news', t0 + 2 * 3600_000 + 1), false, 'once it goes, it is asked as usual again');
+});
+
+test('an ask that never reached the employee (still waiting to be delivered) is not counted as a no when its time runs out', () => {
+  eng.core.updateSettings({ aliveV2: true });
+  task('t1', 'Ava', 'DONE', T);
+  eng.alive.tick(T);
+  const asked = eng.alive.active().find((i) => i.actorId === id.Ava);
+  assert.equal(asked?.asked, true);
+  const m = eng.core.messages.find((x) => x.toEmployeeId === id.Ava && x.chat === `alive:${asked!.id}`)!;
+  eng.core.put('message', { ...m, delivery: { status: 'queued', via: null, ts: new Date(T).toISOString(), detail: null } } as any);
+  eng.alive.tick(T + 121_000);
+  assert.equal(eng.alive.active().find((i) => i.actorId === id.Ava)!.reason, 'did not decide in time');
+  assert.deepEqual(eng.alive.inspect(T + 122_000).answers[id.Ava!] ?? {}, {}, 'not a no: it never saw the question');
 });

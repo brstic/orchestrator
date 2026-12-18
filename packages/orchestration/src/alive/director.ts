@@ -245,6 +245,8 @@ export class AliveDirector {
 
   /** The actor answered whether to go (or did not, in time): kept, to see who keeps saying no, and to what. */
   private answered(i: Intent, choice: Answer['choice'], now: number): void {
+    // (Its time ran out before the question even reached it — it was busy, or its machine away: not a no.)
+    if (choice === 'none' && this.eng.core.messages.find((m) => m.toEmployeeId === i.actorId && m.chat === `alive:${i.id}` && m.delivery.status !== 'confirmed')) return;
     const list = (this.answers.get(i.actorId) ?? []).filter((x) => now - x.at < ANSWERS_MS);
     list.push({ at: now, kind: kindOfCause(i.causeId), choice });
     this.answers.set(i.actorId, list);

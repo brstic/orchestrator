@@ -155,7 +155,8 @@ projection to `Employee.alive`.
   ending in a visit; this shows who keeps saying no, and to what).
   An employee that said no to one kind of reason the last two times or more is not asked about that kind for a while:
   30 minutes after two, doubling with each more, up to a day, until it goes again (`AliveDirector.saysNo`; promises
-  are always kept).
+  are always kept). An ask whose time ran out before it even reached the employee (still waiting to be delivered) is
+  not counted as a no.
 - `node scripts/dev-office.ts --alive-v2` turns it on in the dev office and gives Ava a short task in Noor's project:
   once both are done, one walks over to the other. A window counts as somebody in the office only when focused and
   used (`here.ts`), which a hidden capture window is not — the captures below faked `document.hasFocus`.
