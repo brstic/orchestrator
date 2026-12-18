@@ -1177,6 +1177,12 @@ export interface Question {
   id: ID;
   kind: QuestionKind;
   channel: QuestionChannel;
+  /**
+   * Whose Inbox it waits in: the people who work with its employee (`CommunicationHub.peopleOf` — who talks to it, whose
+   * computer it is on, who looks after it). Absent: every owner's. Any owner may still answer it; the others find it
+   * under "Everyone" and in the employee's window. Never set on what only an owner may decide (`ownerOnly`).
+   */
+  for?: string[];
   employeeId: ID | null;
   sessionId: ID | null;
   taskId: ID | null;
@@ -1278,6 +1284,12 @@ export interface Message {
    * `from.kind` is 'owner' for any person's word — a colleague's, a client's on the Rent portal — so this says which.
    */
   fromOwner?: boolean;
+  /**
+   * The person who wrote it, by their id ("owner" for the root owner, a member's id), when the office knows who it was:
+   * in the office's window, on Telegram, out loud in the office. What the employee says to "the boss" goes to the people
+   * who talk to it (`CommunicationHub.peopleOf`).
+   */
+  personId?: string;
   toEmployeeId: ID;
   body: string;
   taskId: ID | null;

@@ -54,3 +54,16 @@ test('a piece of news has a picture of its kind, and an unknown kind a plain bel
   assert.equal(newsPicture('permission'), 'shield');
   assert.equal(newsPicture('something new'), 'bell');
 });
+
+test("what the office gave to the people who work with an employee waits in their Inbox, not in another owner's", async () => {
+  const { needsYou } = await import('../src/lib/attention.ts');
+  const { waitsForMe } = await import('../src/lib/mine.ts');
+  const q = (id: string, forWho?: string[]) => ({ id, status: 'open', createdAt: '2026-12-18T09:00:00Z', employeeId: 'e1', taskId: null, projectId: null, ...(forWho ? { for: forWho } : {}) }) as never;
+  const questions = { a: q('a', ['p-ana']), b: q('b'), c: q('c', ['p-ivo']) };
+  const ana = { id: 'p-ana', name: 'Ana', role: 'owner' } as never;
+  assert.deepEqual(needsYou(questions, {}, undefined, ana).questions.map((x) => x.id), ['a', 'b'], "Ivo's is not Ana's to see waiting");
+  assert.equal(needsYou(questions, {}, undefined, null).count, 3, 'nobody known at the window: all it was sent');
+  const things = { projects: {}, employees: {}, tasks: {} };
+  assert.equal(waitsForMe({}, ana, questions.a, things), true);
+  assert.equal(waitsForMe({}, ana, questions.c, things), false);
+});

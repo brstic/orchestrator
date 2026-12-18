@@ -147,7 +147,7 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
 
   const questions = useMemo(() => Object.values(questionsById).filter(keep), [questionsById, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const notifications = useMemo(() => Object.values(notificationsById).filter(keep).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)), [notificationsById, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { questions: open, stuck, count: needCount } = useMemo(() => needsYou(questionsById, notificationsById, mineOnly), [questionsById, notificationsById, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { questions: open, stuck, count: needCount } = useMemo(() => needsYou(questionsById, notificationsById, mineOnly, useOffice.getState().me), [questionsById, notificationsById, scopeKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // Whoever asks to be allowed something stands still until told: those first, then the questions.
   const approvals = open.filter((q) => q.kind === 'permission');
   const asked = open.filter((q) => q.kind !== 'permission');

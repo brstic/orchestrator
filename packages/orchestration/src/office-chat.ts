@@ -187,7 +187,7 @@ export class OfficeChat {
       const c = this.begin(null, now);
       c.person = true;
       const who = from.boss ? 'the boss' : from.owner ? `${from.name} (an owner of this office)` : `${from.name} (a colleague the boss invited; not the boss)`;
-      this.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: who }, fromOwner: from.owner, toEmployeeId: e.id, channel: 'office', chat: c.id, said, body: said });
+      this.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: who }, fromOwner: from.owner, ...(from.id ? { personId: from.id } : {}), toEmployeeId: e.id, channel: 'office', chat: c.id, said, body: said });
       this.lastIn.set(e.id, now);
       told.push(e.id);
       // It came over to tell this person something: they answered.

@@ -124,7 +124,8 @@ export class CallOn {
       const e = this.eng.core.employees.get(q.employeeId);
       if (!e || e.archived || e.callingOn || !this.eng.core.runningSessionOf(e.id)) continue;
       const member = this.eng.hosts.memberOfHost(e.hostId);
-      const person = member ? this.eng.comms.people().find((p) => p.id === member && this.here(p.id)) : this.ownersHere()[0];
+      // To whom it was given (the people who work with this employee), else the member whose computer it is, else an owner.
+      const person = q.for?.length ? this.eng.comms.people().find((p) => q.for!.includes(p.id) && this.here(p.id)) : member ? this.eng.comms.people().find((p) => p.id === member && this.here(p.id)) : this.ownersHere()[0];
       if (!person) continue;
       this.came.add(q.id);
       const what = q.kind === 'permission' ? 'I need your OK to go on — it is in your Inbox.' : `I have a question for you: ${q.text.replace(/\s+/g, ' ').slice(0, 200)}`;

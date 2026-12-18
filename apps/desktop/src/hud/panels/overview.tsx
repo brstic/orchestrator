@@ -34,7 +34,7 @@ function useAttention(): AttentionItem[] {
   const notifications = useOffice((s) => s.notifications);
   // The Inbox's own list, in the Inbox's scope: the same number the bar shows.
   const mineOnly = useMineOnly();
-  const { questions: open, stuck } = useMemo(() => needsYou(questions, notifications, mineOnly), [questions, notifications, mineOnly]);
+  const { questions: open, stuck } = useMemo(() => needsYou(questions, notifications, mineOnly, useOffice.getState().me), [questions, notifications, mineOnly]);
   return useMemo(() => {
     const st = useOffice.getState();
     const out: AttentionItem[] = [];

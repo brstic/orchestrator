@@ -240,6 +240,11 @@ export function nextToType(list: Pick<Delivery, 'holdUntil'>[], now: number): { 
   return { waitMs: Math.min(...list.map((d) => d.holdUntil!)) - now };
 }
 
+/** What an employee brings to "the boss" — and so goes to the people who work with it (`peopleOf`). */
+const TO_ITS_PEOPLE = new Set<NotificationKind>(['mention', 'question', 'permission', 'review', 'blocked', 'test_failure', 'info', 'message']);
+/** How long "the person who last talked to it" counts. */
+const PEOPLE_OF_DAYS = 7;
+
 interface HookPending {
   hostId: string;
   requestId: string;
@@ -359,6 +364,30 @@ export class Comms {
     return this.core.put('notification', { ...open, title: `${employee.name} gave you ${lines.length} files`, body: lines.slice(-12).join('\n'), createdAt: nowIso() });
   }
 
+  /**
+   * The people an employee works with, to whom what it brings to "the boss" goes: the member whose computer it is on,
+   * the member who looks after it (a shared employee), and the person who last talked to it (in the last
+   * `PEOPLE_OF_DAYS` days). Empty: nobody in particular — every owner, as before. Only people the office knows now.
+   */
+  peopleOf(employeeId: string): string[] {
+    const e = this.core.employees.get(employeeId);
+    if (!e) return [];
+    const known = new Set(this.people().map((p) => p.id));
+    const out = new Set<string>();
+    const add = (id: string | null | undefined) => {
+      if (id && known.has(id)) out.add(id);
+    };
+    add(this.eng.hosts.memberOfHost(e.hostId));
+    add(e.keptBy?.id);
+    const since = Date.now() - PEOPLE_OF_DAYS * 86_400_000;
+    let last: Message | undefined;
+    for (const m of this.core.messages.filter((x) => x.toEmployeeId === employeeId && !!x.personId && Date.parse(x.createdAt) >= since)) {
+      if (!last || m.createdAt > last.createdAt) last = m;
+    }
+    add(last?.personId);
+    return [...out];
+  }
+
   notify(n: {
     kind: NotificationKind;
     severity: Notification['severity'];
@@ -372,6 +401,10 @@ export class Comms {
     hostId?: string | null;
     for?: string[];
   }): Notification {
+    // What an employee brings to "the boss" goes to the people who work with it, not to every owner (the owner's word of
+    // 2026-12-18: "I get requests for Lazar's work, that should not be"). The office's own news stays everyone's.
+    const forThem = !n.for?.length && n.employeeId && TO_ITS_PEOPLE.has(n.kind) ? this.peopleOf(n.employeeId) : [];
+    if (forThem.length) n = { ...n, for: forThem };
     const note: Notification = {
       id: newId(),
       kind: n.kind,
@@ -461,10 +494,13 @@ export class Comms {
     ownerOnly?: boolean;
   }): Question {
     const task = q.employee ? this.eng.tasks.currentTask(q.employee.id) : undefined;
+    // Whose Inbox it waits in: the people who work with this employee (not what only an owner decides, which every owner sees).
+    const forThem = q.employee && !q.ownerOnly ? this.peopleOf(q.employee.id) : [];
     const question: Question = {
       id: newId(),
       kind: q.kind,
       channel: q.channel,
+      ...(forThem.length ? { for: forThem } : {}),
       employeeId: q.employee?.id ?? null,
       sessionId: q.session?.id ?? null,
       taskId: q.taskId ?? task?.id ?? null,
@@ -1171,7 +1207,7 @@ export class Comms {
   /** The language each person last wrote to each employee in (memory only: a restart starts from their next words). */
   private personLang = new Map<string, ChatLang>();
 
-  sendMessage(input: { from: Message['from']; fromOwner?: boolean; toEmployeeId: string; body: string; kind?: MessageKind; wake?: boolean; taskId?: string | null; threadId?: string | null; routineId?: string | null; returned?: boolean; files?: Message['files']; said?: string; channel?: Message['channel']; chat?: string; clientId?: string; visitorId?: string }): Message {
+  sendMessage(input: { from: Message['from']; fromOwner?: boolean; personId?: string; toEmployeeId: string; body: string; kind?: MessageKind; wake?: boolean; taskId?: string | null; threadId?: string | null; routineId?: string | null; returned?: boolean; files?: Message['files']; said?: string; channel?: Message['channel']; chat?: string; clientId?: string; visitorId?: string }): Message {
     const to = this.core.employees.require(input.toEmployeeId);
     // The language a person writes in, so the employee answers in it (`answerInLanguage`): from their words, else as they
     // wrote last to this employee ("ok" decides nothing). Not a client's on the Rent portal: rent.ts says it there.
@@ -1207,6 +1243,7 @@ export class Comms {
       ...(input.channel ? { channel: input.channel } : {}),
       ...(lang && lang !== 'en' ? { lang } : {}),
       ...(input.fromOwner ? { fromOwner: true } : {}),
+      ...(input.personId && !input.clientId ? { personId: input.personId } : {}),
       ...(input.chat ? { chat: input.chat } : {}),
       ...(input.clientId ? { clientId: input.clientId } : {}),
       ...(input.clientId && input.visitorId ? { visitorId: input.visitorId } : {}),

@@ -100,7 +100,7 @@ function Sidebar() {
   );
   const shown = team.filter((p) => matchesWords(`${p.name} ${p.title} ${p.project ? (s.projects[p.project]?.name ?? '') : ''}`, q));
   const foundWindows = q.trim() ? windows.flatMap((g) => g.items).filter((w) => matchesWords(w.label, q)) : [];
-  const need = visitor ? 0 : needsYou(s.questions, s.notifications).count;
+  const need = visitor ? 0 : needsYou(s.questions, s.notifications, undefined, s.me).count;
   const office = s.settings?.companyName ?? 'The office';
   const go = (panel: PanelId, arg: string | null = null) => {
     s.openPanel(panel, arg, 'root');

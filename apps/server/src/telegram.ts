@@ -606,7 +606,7 @@ export class Telegram {
     const from = group?.from ?? (as.id === 'owner' ? 'the boss' : as.owner ? `${as.name} (an owner of this office)` : `${as.name} (a colleague the boss invited; not the boss)`);
     // The employee gets the whole of it (a group's context and how to answer); a window shows what was said.
     if (!group) this.chatLang.set(chatId, chatLanguage(text, this.chatLang.get(chatId) ?? null));
-    const said = engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: from }, fromOwner: !group && (as.id === 'owner' || as.owner), toEmployeeId: employee.id, body: text + (sent.lines.length ? `\n\n${sent.lines.join('\n')}` : ''), files: sent.files, said: group?.said ?? text, channel: 'telegram', ...(group ? { chat: group.title } : {}) });
+    const said = engine.comms.sendMessage({ from: { kind: 'owner', id: null, name: from }, fromOwner: !group && (as.id === 'owner' || as.owner), personId: as.id, toEmployeeId: employee.id, body: text + (sent.lines.length ? `\n\n${sent.lines.join('\n')}` : ''), files: sent.files, said: group?.said ?? text, channel: 'telegram', ...(group ? { chat: group.title } : {}) });
     // "typing…" while they work on it, and their answer back here when the turn ends.
     const w = this.waiting.get(employee.id) ?? { chats: new Map<number, { replyTo: number | null; group: boolean }>(), pending: new Map<string, { chat: number; deliveredAt: number | null }>(), since: Date.now(), timer: setInterval(() => this.typing(employee.id), 1000) };
     w.chats.set(chatId, { replyTo, group: !!group });
@@ -960,6 +960,8 @@ export class Telegram {
     for (const p of b.people) {
       if (already?.some((s) => s.chatId === p.chatId)) continue;
       if (!this.deps.mayWork(p.as.id, q.employeeId)) continue;
+      // Given to the people who work with this employee: not to another owner who happens to talk to its bot too.
+      if (q.for?.length && !q.for.includes(p.as.id)) continue;
       // In the office now: they see it there. Sent here if they leave while it is still open.
       if (this.isHere(p.as.id)) {
         this.heldQuestions.add(q.id);

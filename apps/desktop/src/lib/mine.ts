@@ -7,7 +7,7 @@
  *
  * Pure: no store, no window. The switch between "Mine" and "Everyone" that the lists share is in `hud/mine.tsx`.
  */
-import type { Employee, Host, Me, Notification, Project, Question, Task } from '@orchestrator/contracts';
+import { FOR_OWNERS, type Employee, type Host, type Me, type Notification, type Project, type Question, type Task } from '@orchestrator/contracts';
 
 type Hosts = Record<string, Host>;
 
@@ -71,9 +71,19 @@ type Things = { projects: Record<string, Project>; employees: Record<string, Emp
  * about a task or a project of mine, or — for news — about a machine of mine? What is about nobody in particular
  * (a sign-in alert, the office's own news) is the office's, and is found under Everyone.
  */
+/**
+ * Addressed to other people, not to me: a question or news the office gave to the people who work with its employee
+ * (`Question.for`, `Notification.for`). It waits in their Inbox; I find it under "Everyone" and in the employee's window.
+ */
+export function forOthers(me: Me | null, x: { for?: string[] }): boolean {
+  // (Nobody known at this window: what the server sent it is what it may see.)
+  if (!x.for?.length || !me?.id) return false;
+  return !(x.for.includes(me.id) || (me.role === 'owner' && x.for.includes(FOR_OWNERS)));
+}
+
 export function waitsForMe(hosts: Hosts, me: Me | null, x: Pick<Question, 'employeeId' | 'taskId' | 'projectId'> & Partial<Pick<Notification, 'hostId' | 'for'>>, things: Things): boolean {
-  // Written to somebody (an employee's message to a person): the office sends it only to them, so it is theirs.
-  if (x.for?.length) return true;
+  // Addressed to somebody: theirs, and only theirs.
+  if (x.for?.length) return !forOthers(me, x);
   if (x.hostId && whoseHost(hosts, me, x.hostId).kind === 'mine') return true;
   if (x.employeeId && whoseEmployee(hosts, me, things.employees[x.employeeId]).kind === 'mine') return true;
   const task = x.taskId ? things.tasks[x.taskId] : undefined;

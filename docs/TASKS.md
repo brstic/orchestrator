@@ -255,6 +255,19 @@ answerTo? }`.
   answer; a tagged boss gets a notification (`NotificationKind: 'mention'`, in the Inbox). **Nobody is told about a
   comment that tags nobody** — except whoever is working on the ticket, who reads everything written on it (a
   person's comment, or a colleague's) when their turn ends.
+- **"The boss" is the people who work with the employee** (2026-12-18, the owner's word: "agents should tag the owner
+  they talk with, not everyone — I get requests for another owner's work"). What an employee brings to the boss — a
+  tag, a question, a permission request, work to review, a blocker, a failed check, news about it — is addressed
+  (`Notification.for`, `Question.for`) to the people who work with it (`CommunicationHub.peopleOf`): the member whose
+  computer it is on, the member who looks after it (`keptBy`), and the person who last wrote to it in the last 7 days
+  (`Message.personId`: in the office's window, on Telegram, out loud in the office; not a client of the Rent portal).
+  Nobody in particular (nobody wrote to it, a shared machine): every owner, as before. Not narrowed: what only an
+  owner decides (money, contacting people — every owner sees it), and the office's own news (a machine, a session,
+  security). Others no longer get it: a notification is not sent to them at all (as every `for` notification); a
+  question stays readable and answerable by any owner — under "Everyone" and in the employee's window — but is not
+  in their "Needs you" or the number on the Inbox (`forOthers`, `lib/mine.ts`), is not sent to their Telegram, and the
+  employee walks over only to one of its people. Tests: `packages/orchestration/test/boss-to-its-people.test.ts`,
+  `apps/desktop/test/inbox.test.ts`.
 - The rules a message between employees has hold for a tag: not into a closed room, and no more than 120 comments an
   hour per employee. (Across a member's own computer is allowed since 2026-12-15: the office is one place.)
 - **Asking instead of blocking.** `ask: true` means "I am not sure, or I cannot go on, without this" and is allowed

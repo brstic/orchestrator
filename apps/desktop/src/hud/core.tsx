@@ -117,7 +117,7 @@ export function TopBar() {
   const employees = Object.values(s.employees).filter((e) => !e.archived);
   // The number on the Inbox button is the Inbox's own: one definition, the same scope (lib/attention.ts).
   const mineOnly = useMineOnly();
-  const need = needsYou(s.questions, s.notifications, mineOnly).count;
+  const need = needsYou(s.questions, s.notifications, mineOnly, s.me).count;
   const kb = usePrefs((p) => p.prefs.keybindings);
   const key = (id: string) => (kb[id] ?? '').replace(/^Key/, '');
   const visitor = s.me?.role === 'visitor';
@@ -966,7 +966,7 @@ export function CommandCenter() {
     })
     .sort((a, b) => a.rank - b.rank || a.e.name.localeCompare(b.e.name));
   // The same list as the Inbox and the number on its button — in the same scope (Mine or Everyone).
-  const { questions: waiting, stuck, count: needs } = needsYou(s.questions, s.notifications, mineOnly);
+  const { questions: waiting, stuck, count: needs } = needsYou(s.questions, s.notifications, mineOnly, s.me);
   const hosts = Object.values(s.hosts)
     .filter((h) => h.status !== 'revoked')
     .sort((a, b) => a.name.localeCompare(b.name));
