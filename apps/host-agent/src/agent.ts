@@ -166,6 +166,18 @@ type Logger = (level: 'info' | 'warn' | 'error', msg: string) => void;
 
 const OUTBOX_LIMIT = 5000;
 
+/**
+ * A session as it is written to the agent's state file. One that is gone keeps what identifies it and what the office
+ * is told of it, without its instructions and the office's context — tens of kilobytes each, and the file is written
+ * again every second or so while sessions work: on the office's server 78 ended sessions made it 5.4 MB, about
+ * 1 MB/s onto a worn disk (2026-12-18). A session that is started again gets both anew from the office.
+ */
+export function onDisk(t: Tracked): Tracked {
+  if (!t.gone) return t;
+  const { context: _c, contextGiven: _g, ...rest } = t;
+  return { ...rest, ...(t.spec ? { spec: { ...t.spec, appendSystemPrompt: '', context: null } } : {}) } as Tracked;
+}
+
 /** How what a person said in the middle of a turn is put in front of the model (with a PostToolUse). */
 export function midTurnNotes(texts: string[]): string {
   return `While you were working, ${texts.length === 1 ? 'this message came in' : 'these messages came in'}. Read ${texts.length === 1 ? 'it' : 'them'} now: ${texts.length === 1 ? 'it' : 'they'} may change what you are doing. Take ${texts.length === 1 ? 'it' : 'them'} into account before your next step, and answer in your reply.\n\n${texts.join('\n\n---\n\n')}`;
@@ -385,9 +397,14 @@ export class HostAgent {
   }
 
   /** Asked for on every change; written at most once a second, compact (`coalesced`). */
+  /** What was last written (the same is not written again). */
+  private stateWritten = '';
   private stateWrites = coalesced(() => {
     try {
-      writePrivate(this.p.state, JSON.stringify({ sessions: [...this.tracked.values()] }));
+      const text = JSON.stringify({ sessions: [...this.tracked.values()].map(onDisk) });
+      if (text === this.stateWritten) return;
+      writePrivate(this.p.state, text);
+      this.stateWritten = text;
     } catch (e) {
       this.log('warn', `could not save state: ${(e as Error).message}`);
     }

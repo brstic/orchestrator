@@ -229,3 +229,6 @@ The version number is `version` in the root `package.json`; `app/BUILD` on the s
 ## The public demo office
 
 A second, separate office on the same server — `orchestrator-demo` (user service), `office-demo.sparkcan.com`, fresh at every start and every night at 04:00 UTC; `pnpm deploy:server` restarts it with the real one. Everything about it: [DEMO.md](DEMO.md).
+
+## The machine agent's state file (2026-12-18)
+Each machine's agent keeps the sessions it tracks in `<agent home>/state.json`, written again (atomically) about once a second while sessions work. Ended sessions stay in it (the office is told of them), but without their instructions and the office's context (`onDisk`), and a state that did not change is not written again. Before this, on the office's server the file was 5.4 MB with 78 ended sessions — about 1 MB/s of writes onto a worn QLC root disk, the largest steady writer on the machine.
