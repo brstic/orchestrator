@@ -622,7 +622,16 @@ async function handlePrompt(text, viaStopHook = false) {
   // Stop hook: a "block" decision means "keep going with this reason", possibly repeatedly.
   // (Bounded, so that a mistake cannot loop for ever — but well above what a turn really gets: a task, the office's
   // nudges, and every comment and message that arrived meanwhile each come back through here.)
-  for (let depth = 0; depth < 24 && !turnFailed; depth++) {
+  // Like the real CLI: a turn stopped with Escape ends without a Stop hook; once it sits at its empty prompt a while,
+  // Claude Code says so with an idle_prompt notification (60 s in the real one; FAKE_IDLE_MS here).
+  const stoppedByHand = interrupted;
+  if (stoppedByHand) {
+    const idle = setTimeout(() => {
+      if (!busy) void fireHook('Notification', { notification_type: 'idle_prompt', message: 'Claude is waiting for your input' });
+    }, Number(process.env.FAKE_IDLE_MS ?? 3000));
+    idle.unref?.();
+  }
+  for (let depth = 0; depth < 24 && !turnFailed && !stoppedByHand; depth++) {
     const stop = await fireHook('Stop', { stop_hook_active: depth > 0 || viaStopHook, last_assistant_message: last });
     if (stop?.decision !== 'block' || !stop.reason) break;
     say(`\x1b[35m⎿ Stop hook feedback:\x1b[0m ${String(stop.reason).split('\n')[0].slice(0, 140)}`);

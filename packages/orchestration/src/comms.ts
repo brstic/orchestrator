@@ -315,6 +315,28 @@ export class Comms {
   /** Rebuild the in-memory queue after a restart from persisted delivery states. */
   restore(): void {
     for (const m of this.core.messages.filter((x) => x.delivery.status === 'queued')) this.enqueueMessage(m, false);
+    // Handed to the machine to be shown after the next tool call (`noteMidTurn`): kept as such again, so that it is
+    // confirmed when the machine shows it, or given again the usual way when the turn ends without it — before, it was
+    // known only in memory, and after a restart (every Put live) it stayed "sent" for ever (seen live, 2026-12-18).
+    for (const m of this.core.messages.filter((x) => x.delivery.status === 'sent' && x.delivery.via === 'tool_hook' && !!x.toEmployeeId)) {
+      const d = { ...this.deliveryOf(m), attempts: 1, sentAt: Date.now(), via: 'tool_hook' as const };
+      const session = this.core.runningSessionOf(m.toEmployeeId!);
+      if (!session) {
+        this.enqueue({ ...d, attempts: 0, sentAt: null, via: null }, false);
+        continue;
+      }
+      const notes = this.notes.get(m.toEmployeeId!) ?? { sessionId: session.id, hostId: session.hostId, list: [] };
+      notes.list.push(d);
+      this.notes.set(m.toEmployeeId!, notes);
+    }
+    // A turn that ends with notes not shown — also one stopped with Escape, which Claude Code ends without a Stop hook —
+    // gives them back at once (`pump` takes them back), not only when something else comes for that employee.
+    this.core.bus.on('entity', (kind: string, op: string, data: unknown) => {
+      if (kind !== 'session' || op !== 'upsert') return;
+      const s = data as { employeeId?: string; id: string; inTurn?: boolean; status?: string };
+      const held = s.employeeId ? this.notes.get(s.employeeId) : undefined;
+      if (held && held.sessionId === s.id && (s.inTurn === false || s.status !== 'running')) this.schedulePump(s.employeeId!, 500);
+    });
     for (const q of this.core.questions.filter((x) => x.status === 'answered' && x.channel === 'mcp_tool' && !!x.employeeId)) this.enqueueAnswer(q, false);
     // A question held on a hook: the machine keeps holding it through a restart of the office (for a minute and a
     // half) and sends it again when it is back — see `rejoinHook`. Until then it stays as it is. One that does not
@@ -1293,10 +1315,18 @@ export class Comms {
 
   /** `wake`: it starts the session of an employee who has none (beside a routine's run and a request waited on). */
   private enqueueMessage(msg: Message, pump: boolean, wake = false): void {
+    this.enqueue(this.deliveryOf(msg, wake), pump);
+  }
+
+  /**
+   * A message as something to deliver. Its id is the message's own (`m:<id>`): the same after a restart of the office,
+   * so that a machine that shows a note it was handed before the restart is understood (`notesShown`).
+   */
+  private deliveryOf(msg: Message, wake = false): Delivery {
     const collab = msg.threadId ? this.core.collabs.get(msg.threadId) : undefined;
-    this.enqueue(
+    return (
       {
-        id: newId(),
+        id: `m:${msg.id}`,
         employeeId: msg.toEmployeeId,
         marker: 'MSG',
         markerId: msg.id,
@@ -1313,8 +1343,7 @@ export class Comms {
         // colleague's word still starts only someone the office put to sleep, as before.
         wake: wake || !!msg.routineId || (msg.kind === 'collab_request' && !!collab?.waited) || msg.from.kind === 'owner',
         ...(this.gathered(msg) ? { holdUntil: Date.now() + this.gathered(msg) * 1000 } : {}),
-      },
-      pump,
+      }
     );
   }
 

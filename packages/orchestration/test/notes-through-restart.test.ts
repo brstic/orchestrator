@@ -1,0 +1,52 @@
+/**
+ * What a person said to an employee in the middle of a turn, handed to its machine to be shown after the next tool call
+ * (`session.notes`), is not lost when the office restarts meanwhile — every Put live restarts it. Before, the office
+ * kept only in memory what it had handed over: after a restart the message stayed "sent" for ever, never confirmed,
+ * and never given again if the machine did not show it (seen live, 2026-12-18: owners' messages "sent" for days).
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Host } from '@orchestrator/contracts';
+import { Store } from '@orchestrator/database';
+import { Engine, type AgentLink } from '../src/index.ts';
+
+const host: Host = { id: 'host-1', name: 'box', status: 'online', info: null, resources: null, enrolledAt: new Date().toISOString(), lastSeenAt: null, revokedAt: null, local: true };
+
+function office(store: Store) {
+  const calls: Array<{ method: string; params: any }> = [];
+  const link: AgentLink = { rpc: async (_h, rpc) => (calls.push(rpc as never), { ok: true } as never), isOnline: () => true, respondHook: () => true, disconnect: () => undefined };
+  const eng = new Engine({ store, agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0 } }, { send: () => undefined });
+  return { eng, calls };
+}
+
+async function midTurn() {
+  const store = new Store(':memory:');
+  const a = office(store);
+  a.eng.core.put('host', host);
+  const kira = a.eng.employees.create({ name: 'Kira', roleKey: 'backend', hostId: host.id, workingDir: '/work/kira' });
+  a.eng.core.put('session', { id: 's-1', employeeId: kira.id, hostId: host.id, mode: 'interactive_cli', status: 'running', activity: 'working', activitySince: new Date().toISOString(), inTurn: true, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false } } as never);
+  const m = a.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'Ana' }, fromOwner: true, personId: 'g-ana', toEmployeeId: kira.id, body: 'Use the blue logo.' } as never);
+  await new Promise((r) => setTimeout(r, 50));
+  const handed = a.calls.find((c) => c.method === 'session.notes' && c.params.notes.length)!;
+  assert.ok(handed, 'handed to the machine for after the next tool call');
+  assert.equal(a.eng.core.messages.get(m.id)!.delivery.via, 'tool_hook');
+  // The office restarts (a new version): the same store, a new engine.
+  const b = office(store);
+  b.eng.comms.restore();
+  return { b, m, kira, noteId: handed.params.notes[0].id as string };
+}
+
+test('shown after the restart: the machine says so with the id it was given — confirmed', async () => {
+  const { b, m, noteId } = await midTurn();
+  b.eng.comms.notesShown('s-1', [noteId]);
+  assert.equal(b.eng.core.messages.get(m.id)!.delivery.status, 'confirmed');
+});
+
+test('the turn ends without it being shown: it goes again, the usual way — not left "sent" for ever', async () => {
+  const { b, m } = await midTurn();
+  b.eng.core.put('session', { ...b.eng.core.sessions.get('s-1')!, inTurn: false, activity: 'waiting_input' } as never);
+  await new Promise((r) => setTimeout(r, 1200));
+  const d = b.eng.core.messages.get(m.id)!.delivery;
+  assert.notEqual(d.via, 'tool_hook', `given again (it is ${d.status} via ${d.via})`);
+  assert.ok(b.calls.some((c) => c.method === 'session.notes' && c.params.notes.length === 0), 'and taken off the machine');
+});

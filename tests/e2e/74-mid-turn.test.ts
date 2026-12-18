@@ -93,3 +93,17 @@ test('said while she thinks for long (no tool call to show it after): after a mi
     eng.core.timings.personInterruptMs = usual;
   }
 });
+
+test('said while she works, and then the turn is stopped by hand (Escape): what was said is not lost — it is her next prompt', async () => {
+  // (Seen live, 2026-12-18: a person's words handed over for after the next tool call stayed "sent" for ever when the
+  // turn was stopped with Escape — Claude Code ends such a turn without a Stop hook, and nothing took them back.)
+  await h.api('POST', `/employees/${kira.id}/message`, { body: `Long job. @@fake: ${Array(30).fill('sleep 1000').join('; ')}; say long-job-done-3434@@` });
+  await waitFor(async () => (await h.session(kira.id))?.inTurn === true, { label: 'Kira in her turn', timeout: 20_000 });
+  await sleep(500);
+  await h.api('POST', `/employees/${kira.id}/message`, { body: 'Where are we? @@fake: say answered-after-stop-5656@@' });
+  await sleep(800);
+  await h.api('POST', `/employees/${kira.id}/interrupt`, {});
+  await finished(kira, /answered-after-stop-5656/);
+  const m = (await h.state()).messages.find((x) => /answered-after-stop-5656/.test(x.body))!;
+  assert.equal(m.delivery.status, 'confirmed');
+});
