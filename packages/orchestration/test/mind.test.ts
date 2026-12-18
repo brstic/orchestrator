@@ -417,3 +417,14 @@ test('free time: it is told that a line said at its own desk reaches nobody — 
   assert.match(prompt, /at your own desk.*nobody hears it/i);
   assert.match(prompt, /go to them first.*or write to them/i);
 });
+
+test('free time is remembered through a restart: a new version does not make everyone due at once', () => {
+  // (Seen live, 2026-12-18: after each restart every free employee was asked in the same second — seven at 17:32:59,
+  // five at 18:31:29 — because when each last had free time was kept only in memory.)
+  assert.deepEqual(eng.mind.tick(T0).sort(), [id.Ava, id.Bo].sort());
+  const store = eng.core.store;
+  const again = new Engine({ store, agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
+  again.callOn.here = (p) => here.has(p);
+  again.comms.people = eng.comms.people;
+  assert.deepEqual(again.mind.tick(T0 + 60_000), [], 'not again after the restart: their free time a minute ago is remembered');
+});

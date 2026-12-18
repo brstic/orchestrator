@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- Alive: when each employee last had free time is kept through a restart (`mind.free`): a new version no longer makes every free employee due in the same second.
 - Alive: free time tells the employee that words said at its own desk reach nobody — to tell a colleague, go to them or write.
 - A message handed to a session that ends before taking it (Codex turn not yet accepted, prompt not yet acknowledged) now waits for the next session instead of staying "sent" for ever.
 - A person's words handed to a machine for after the next tool call are no longer lost when the office restarts (every Put live) or the turn is stopped with Escape: they are confirmed when shown, or given again. The test fixture now ends an Escaped turn without a Stop hook, as Claude Code does. `CLAUDE-CODE-INTEGRATION.md`.

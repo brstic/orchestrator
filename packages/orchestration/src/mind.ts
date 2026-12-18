@@ -126,13 +126,13 @@ export class Mind {
         // nothing open in its project): the owner, 2026-12-17, "agents must work by themselves".
         const plan = this.somethingUnanswered(e, now) ?? this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
         if (!plan) continue;
-        this.freeAt.set(e.id, now);
+        this.gaveFree(e.id, now);
         this.startedAt.push(now);
         this.eng.officeChat.tell(e, [`You have no work right now, and nobody is in the office (it is ${new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}).`, plan, 'If you find nothing worth doing, end with NO_REPLY.'].join('\n'), now);
         asked.push(e.id);
         continue;
       }
-      this.freeAt.set(e.id, now);
+      this.gaveFree(e.id, now);
       this.startedAt.push(now);
       this.eng.officeChat.tell(e, this.freeTimePrompt(e, now), now);
       asked.push(e.id);
@@ -431,8 +431,23 @@ export class Mind {
   }
 
   /** When it was last asked about its free time (also before a restart of the office, if it had been quiet). */
+  /**
+   * When each employee was last given free time — also kept in the store: every new version restarts the office, and
+   * kept only in memory it made every free employee due in the same second after it (seen live, 2026-12-18: seven at
+   * once, then five at once an hour later).
+   */
+  private freeKept: Record<string, number> | null = null;
+  private gaveFree(employeeId: string, now: number): void {
+    this.freeAt.set(employeeId, now);
+    this.freeKept ??= this.eng.core.store.kvGet<Record<string, number>>('mind.free', {});
+    this.freeKept[employeeId] = now;
+    for (const [k, at] of Object.entries(this.freeKept)) if (now - at > 86_400_000) delete this.freeKept[k];
+    this.eng.core.store.kvSet('mind.free', this.freeKept);
+  }
+
   private lastFree(employeeId: string): number {
-    return Math.max(this.freeAt.get(employeeId) ?? -Infinity, this.quiet()[employeeId]?.at ?? -Infinity);
+    this.freeKept ??= this.eng.core.store.kvGet<Record<string, number>>('mind.free', {});
+    return Math.max(this.freeAt.get(employeeId) ?? -Infinity, this.freeKept[employeeId] ?? -Infinity, this.quiet()[employeeId]?.at ?? -Infinity);
   }
 
   /** How long after the last time it is asked again: the usual gap, or more if it left its free time unspent again and again. */
