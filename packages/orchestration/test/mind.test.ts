@@ -379,3 +379,14 @@ test('ready work nobody of its project can ever take (no role for its kind): who
   eng.mind.tick(T0 + 2 * 86_400_000);
   assert.equal(eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && /T-77/.test(m.body)).length, 1);
 });
+
+test('a person walks up again: it is told what it said to them before (and in its free time) — not the same reminder a third time', () => {
+  const ana = { id: 'g-ana', name: 'Ana', owner: true, boss: false };
+  assert.ok(eng.mind.approached(ana, id.Ava!, T0));
+  ends('Ava', office('Ava').at(-1)!, 'Ana, T-12 still waits for your approval: one sentence on the sign-in page.');
+  assert.ok(eng.mind.approached(ana, id.Ava!, T0 + 11 * 60_000));
+  const told = office('Ava').at(-1)!.body;
+  assert.match(told, /Ana, an owner of this office just walked up to you/);
+  assert.match(told, /What you did and said lately: said to Ana "Ana, T-12 still waits for your approval/);
+  assert.match(told, /Nobody says the same thing to the same person twice/);
+});

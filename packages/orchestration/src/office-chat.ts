@@ -56,6 +56,8 @@ interface Conversation {
   mind?: string;
   /** A person is a party: they spoke, or walked up to the employee. */
   person?: boolean;
+  /** The person who walked up to the employee (mind.ts `approached`): what it says to them is remembered for next time. */
+  personName?: string;
   lines: number;
   at: number;
 }
@@ -261,10 +263,11 @@ export class OfficeChat {
    * The employee's own free time, or something it is told that it reacts to as it likes (mind.ts): `body` is what the
    * office tells it; the words its turn ends with are said out loud where it is.
    */
-  tell(e: Employee, body: string, now = Date.now(), opts: { person?: boolean } = {}): void {
+  tell(e: Employee, body: string, now = Date.now(), opts: { person?: boolean; personName?: string } = {}): void {
     const c = this.begin(null, now);
     c.mind = e.id;
     if (opts.person) c.person = true;
+    if (opts.personName) c.personName = opts.personName;
     this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, kind: 'system', toEmployeeId: e.id, channel: 'office', chat: c.id, body });
     this.lastIn.set(e.id, now);
   }
@@ -284,6 +287,8 @@ export class OfficeChat {
     const c = this.conversations.get(conversationId);
     // Its own free time (not a person walking up to it): whether it did anything with it — asked less often if not.
     if (e && c?.mind === e.id && !c.person && !c.pair) this.eng.mind.freeTimeOver(e.id, line);
+    // What it said to a person who walked up to it: told back to it next time, as what it said in its free time is.
+    if (e && line && c?.mind === e.id && c.personName) this.eng.mind.saidTo(e.id, c.personName, line);
     if (!e || !line) return;
     this.lastIn.set(e.id, now);
     // Among themselves, unless a person is a party: one spoke or walked up, or it went up to one (or came over to one).

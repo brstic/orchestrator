@@ -33,6 +33,8 @@ export const DOING_MS = 6 * 60_000;
 export const APPROACH_REST_MS = 10 * 60_000;
 
 export type Doing = NonNullable<Employee['doing']>;
+/** Words it said, short enough to be told back to it. */
+const short = (s: string): string => (s.length > 90 ? `${s.slice(0, 89)}…` : s);
 const GESTURES = new Set<string>(ALL_GESTURES);
 /** What it is told it does, for each gesture (`gesture` tool). */
 const DID: Record<string, string> = { thumbsUp: 'give a thumbs up', headShake: 'shake your head', facepalm: 'put your face in your hand', think: 'put your hand to your chin, thinking', checkWatch: 'look at your watch', nod: 'nod', laugh: 'laugh', stretch: 'stretch' };
@@ -157,7 +159,7 @@ export class Mind {
     const inBreak = this.eng.core.employees
       .filter((x) => !x.archived && x.id !== e.id && x.doing?.kind === 'break' && now - Date.parse(x.doing.since) < DOING_MS && this.memberOf(x) === member)
       .map((x) => (x.doing?.act ? `${x.name} (${x.doing.act})` : x.name));
-    const mine = (this.choices.get(e.id) ?? []).map((c) => `${c.what} (${Math.max(1, Math.round((now - c.at) / 60_000))} min ago)`);
+    const mine = this.lately(e.id, now);
     const go = this.someoneToGoTo(e, member, now);
     const plan = this.somethingUnanswered(e, now) ?? this.somethingToPropose(e, now) ?? this.somethingToTakeOn(e, now);
     return [
@@ -359,7 +361,13 @@ export class Mind {
     this.approachedAt.set(key, now);
     this.startedAt.push(now);
     const who = person.boss ? 'the boss' : person.owner ? `${person.name}, an owner of this office` : `${person.name}, a colleague the boss invited`;
-    this.eng.officeChat.tell(e, `${who[0]!.toUpperCase()}${who.slice(1)} just walked up to you where you are standing (you are away from your desk). React as you would: a word, a question, a gesture (gesture tool) — or nothing (NO_REPLY). What you end with is said to them out loud.`, now, { person: true });
+    const mine = this.lately(e.id, now);
+    const body = [
+      `${who[0]!.toUpperCase()}${who.slice(1)} just walked up to you where you are standing (you are away from your desk). React as you would: a word, a question, a gesture (gesture tool) — or nothing (NO_REPLY). What you end with is said to them out loud.`,
+      // (Seen live, 2026-12-18: the same reminder to an owner three times in an afternoon — twice in free time, then once more when they walked up.)
+      mine.length ? `What you did and said lately: ${mine.join('; ')}. Nobody says the same thing to the same person twice: if you have told them already, they know — say something else, or just greet them.` : '',
+    ].filter(Boolean).join('\n');
+    this.eng.officeChat.tell(e, body, now, { person: true, personName: person.name });
     return true;
   }
 
@@ -443,7 +451,7 @@ export class Mind {
     if (at === undefined) return;
     // What it said is remembered with what it did: told back next time, so it does not say the same to the same person
     // again (seen live, 2026-12-18: the same reminder to an owner, in nearly the same words, two hours apart).
-    if (said) this.chose(employeeId, `said "${said.length > 90 ? `${said.slice(0, 89)}…` : said}"`, Math.max(at, Date.now()));
+    if (said) this.chose(employeeId, `said "${short(said)}"`, Math.max(at, Date.now()));
     const did = !!said || (this.choices.get(employeeId) ?? []).some((c) => c.at >= at);
     if (did) return this.forgetQuiet(employeeId);
     const q = this.quiet();
@@ -456,6 +464,16 @@ export class Mind {
     if (!(employeeId in q)) return;
     delete q[employeeId];
     this.eng.core.store.kvSet('mind.quiet', q);
+  }
+
+  /** It said this to a person who walked up to it (office-chat.ts): remembered with what it did, and told back to it. */
+  saidTo(employeeId: string, person: string, line: string): void {
+    this.chose(employeeId, `said to ${person} "${short(line)}"`, Date.now());
+  }
+
+  /** What it did and said lately, with how long ago — told back to it, so it varies and does not repeat itself. */
+  private lately(employeeId: string, now: number): string[] {
+    return (this.choices.get(employeeId) ?? []).map((c) => `${c.what} (${Math.max(1, Math.round((now - c.at) / 60_000))} min ago)`);
   }
 
   /** Remember what it chose to do with its free time (told back to it next time, so it varies). */
