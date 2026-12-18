@@ -281,6 +281,9 @@ export function choiceOf<T extends { label: string }>(options: T[], answer: stri
   return options.filter((o) => chose(o.label, answer)).sort((a, b) => b.label.length - a.label.length)[0];
 }
 
+/** Handed to a machine for after the next tool call this lately, it is looked after again after a restart (`restore`). */
+export const NOTES_RESTORE_MS = 2 * 3600_000;
+
 export class Comms {
   private eng: Engine;
   private queue = new Map<string, Delivery[]>();
@@ -318,7 +321,10 @@ export class Comms {
     // Handed to the machine to be shown after the next tool call (`noteMidTurn`): kept as such again, so that it is
     // confirmed when the machine shows it, or given again the usual way when the turn ends without it — before, it was
     // known only in memory, and after a restart (every Put live) it stayed "sent" for ever (seen live, 2026-12-18).
-    for (const m of this.core.messages.filter((x) => x.delivery.status === 'sent' && x.delivery.via === 'tool_hook' && !!x.toEmployeeId)) {
+    // (Only lately handed over: an old one stuck before this was fixed is not brought up again — seen live at its first
+    // release, 2026-12-18: four messages of the day before, long answered, given again.)
+    const lately = (m: Message) => Date.now() - Date.parse(m.delivery.ts ?? m.createdAt) < NOTES_RESTORE_MS;
+    for (const m of this.core.messages.filter((x) => x.delivery.status === 'sent' && x.delivery.via === 'tool_hook' && !!x.toEmployeeId && lately(x))) {
       const d = { ...this.deliveryOf(m), attempts: 1, sentAt: Date.now(), via: 'tool_hook' as const };
       const session = this.core.runningSessionOf(m.toEmployeeId!);
       if (!session) {

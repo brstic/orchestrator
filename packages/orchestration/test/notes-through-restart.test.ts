@@ -50,3 +50,20 @@ test('the turn ends without it being shown: it goes again, the usual way — not
   assert.notEqual(d.via, 'tool_hook', `given again (it is ${d.status} via ${d.via})`);
   assert.ok(b.calls.some((c) => c.method === 'session.notes' && c.params.notes.length === 0), 'and taken off the machine');
 });
+
+test('one handed over long ago (stuck before this was fixed) is not brought up again after a restart', async () => {
+  const store = new Store(':memory:');
+  const a = office(store);
+  a.eng.core.put('host', host);
+  const kira = a.eng.employees.create({ name: 'Kira', roleKey: 'backend', hostId: host.id, workingDir: '/work/kira' });
+  a.eng.core.put('session', { id: 's-1', employeeId: kira.id, hostId: host.id, mode: 'interactive_cli', status: 'running', activity: 'idle', activitySince: new Date().toISOString(), inTurn: false, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false } } as never);
+  const m = a.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'Ana' }, fromOwner: true, personId: 'g-ana', toEmployeeId: kira.id, body: 'Old words.' } as never);
+  await new Promise((r) => setTimeout(r, 50));
+  const yesterday = new Date(Date.now() - 26 * 3600_000).toISOString();
+  a.eng.core.put('message', { ...a.eng.core.messages.get(m.id)!, createdAt: yesterday, delivery: { status: 'sent', via: 'tool_hook', ts: yesterday, detail: 'Handed to Claude Code' } } as never);
+  const b = office(store);
+  b.eng.comms.restore();
+  await new Promise((r) => setTimeout(r, 1200));
+  assert.equal(b.eng.core.messages.get(m.id)!.delivery.status, 'sent');
+  assert.ok(!b.calls.some((c) => JSON.stringify(c.params ?? {}).includes('Old words')), 'not given again');
+});
