@@ -83,3 +83,15 @@ test('handed over, and the session ends before it was taken: it waits for the ne
   assert.equal(a.eng.core.messages.get(m.id)!.delivery.status, 'queued', 'waits for the next session');
   assert.ok(a.eng.comms.pending(ceda.id));
 });
+
+test('a task\'s prompt handed to a session that ends is not kept for the next one: that one is told its task anyway', async () => {
+  const store = new Store(':memory:');
+  const a = office(store);
+  a.eng.core.put('host', host);
+  const ceda = a.eng.employees.create({ name: 'Ceda', roleKey: 'backend', hostId: host.id, workingDir: '/work/ceda' });
+  a.eng.core.put('session', { id: 's-c', employeeId: ceda.id, hostId: host.id, mode: 'interactive_cli', status: 'running', activity: 'waiting_input', activitySince: new Date().toISOString(), inTurn: false, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false } } as never);
+  a.eng.comms.deliver(ceda.id, 'TASK', 't-1', { kind: 'task', id: 't-1' }, 'New task from the boss — T-1: build it');
+  await new Promise((r) => setTimeout(r, 300));
+  a.eng.comms.employeeSessionGone(ceda.id);
+  assert.equal(a.eng.comms.pending(ceda.id), false);
+});

@@ -2138,6 +2138,9 @@ export class Comms {
     const flying = this.inflight.get(employeeId);
     this.inflight.delete(employeeId);
     if (!flying || this.taken.has(flying)) return;
+    // (Only words — a message, an answer. A task's prompt is not: the next session is told its task anyway, when it is
+    // started again for it, and it would have it twice.)
+    if (flying.marker !== 'MSG' && flying.marker !== 'ANSWER') return;
     this.queue.set(employeeId, [flying, ...(this.queue.get(employeeId) ?? []).filter((d) => d !== flying)]);
     this.applyState(flying, 'queued', null, 'Its session ended before it was taken: it waits for the next one');
   }
