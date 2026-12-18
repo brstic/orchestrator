@@ -456,3 +456,28 @@ test('search: a client finds what was said in their own conversations — every 
   assert.equal(few.hits.length, 1);
   assert.equal(few.more, true);
 });
+
+test('a fence that did not reach the machine (no answer, a dropped link) is sent again a while later — the newest one — until it gets there', async () => {
+  // (The live office, 2026-12-18: ~40 fences in a day did not reach members' computers whose links kept dropping, and
+  // nothing sent them again: the machine kept the old fence until the next change.)
+  let answers = false;
+  const fences: unknown[] = [];
+  const flaky: AgentLink = { ...link, rpc: async (_h, rpc) => ((rpc as { method: string }).method === 'session.fence' && fences.push((rpc as any).params.fence), answers ? ({ ok: true } as never) : Promise.reject(new Error('host did not answer session.fence within 8000ms'))) };
+  const eng = new Engine({ store: new Store(':memory:'), agents: flaky, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 1, contextRetryMs: 100 } }, { send: () => undefined });
+  eng.core.put('host', shared);
+  const kira = eng.employees.create({ name: 'Kira', roleKey: 'backend', hostId: shared.id, workingDir: '/work/kira' });
+  eng.core.put('session', { id: 's-k2', employeeId: kira.id, hostId: shared.id, origin: 'managed', mode: 'interactive_cli', tmuxSession: 'k', tmuxPane: null, cwd: '/work/kira', repoRoot: null, branch: null, claudeSessionId: 'c', status: 'running', activity: 'idle', activityDetail: null, activitySince: now(), inTurn: false, control: 'AGENT_CONTROLLED', controllerId: null, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false }, permissionMode: null, model: null, cols: 1, rows: 1, pid: null, usage: null, startedAt: now(), endedAt: null, lastEventAt: null, exitReason: null } as never);
+  const ana = eng.rent.create({ name: 'Ana', employeeIds: [kira.id] }, 'owner', never);
+  await new Promise((r) => setTimeout(r, 10));
+  eng.rent.setPerms(ana.id, kira.id, { commands: false }, 'owner');
+  await new Promise((r) => setTimeout(r, 10));
+  const before = fences.length;
+  assert.ok(before >= 1);
+  answers = true;
+  await new Promise((r) => setTimeout(r, 350));
+  assert.ok(fences.length > before, 'sent again by itself');
+  assert.equal((fences.at(-1) as { commands: boolean }).commands, false, 'the newest fence');
+  const delivered = fences.length;
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(fences.length, delivered, 'once there, not sent again');
+});

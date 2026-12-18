@@ -560,14 +560,34 @@ export class Rent {
     return f ? f.roots.filter((d) => d !== employee.workingDir) : [];
   }
 
+  /**
+   * Employees whose fence did not reach their machine, waiting to be sent again: before, nothing sent it again, and the
+   * machine kept the old fence until the next change (the live office, 2026-12-18: ~40 in a day, on members' computers
+   * whose links kept dropping). A while later the fence as it is then is sent, until it gets there.
+   */
+  private fenceAgain = new Map<string, ReturnType<typeof setTimeout>>();
+
   /** Send the fence of each of these employees to the machine their session runs on, as it is now. */
   pushFences(employeeIds: string[]): void {
     for (const id of new Set(employeeIds)) {
       const e = this.core.employees.get(id);
       const s = this.core.runningSessionOf(id);
-      if (!e || !s || !this.core.agents.isOnline(s.hostId)) continue;
+      if (!e || !s) continue;
+      const waiting = this.fenceAgain.get(id);
+      if (waiting) clearTimeout(waiting);
+      this.fenceAgain.delete(id);
+      if (!this.core.agents.isOnline(s.hostId)) continue;
       const fence = this.fenceFor(e, s.cwd);
-      void this.core.agents.rpc(s.hostId, { method: 'session.fence', params: { sessionId: s.id, fence } }, 8000).catch((err) => this.core.log('warn', `the fence of ${e.name} did not reach their machine: ${(err as Error).message}`));
+      void this.core.agents.rpc(s.hostId, { method: 'session.fence', params: { sessionId: s.id, fence } }, 8000).catch((err) => {
+        const rest = this.core.timings.contextRetryMs ?? 60_000;
+        const again = setTimeout(() => {
+          this.fenceAgain.delete(id);
+          if (this.core.runningSessionOf(id)) this.pushFences([id]);
+        }, rest);
+        again.unref?.();
+        this.fenceAgain.set(id, again);
+        this.core.log('warn', `the fence of ${e.name} did not reach their machine: ${(err as Error).message} (sent again in ${Math.round(rest / 1000)} s)`);
+      });
     }
   }
 
