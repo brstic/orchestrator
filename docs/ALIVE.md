@@ -52,7 +52,7 @@ Then it decides, as a person would. It can:
 - **`gesture`** (a new tool): wave, dance, clap, thumbsUp, shrug, point, cheer, bow — every window plays it on its character;
 - write to someone (`message_person`, `send_message`), keep a lesson (`record_lesson`), look something up, or simply rest.
 
-**What its turn ends with is said out loud where it is then** (the office chat bubble over its head; `NO_REPLY` to stay quiet).
+**What its turn ends with is said out loud where it is then** (the office chat bubble over its head; `NO_REPLY` to stay quiet). The prompt also tells it that a line said at its own desk, with nobody near, reaches nobody: to tell a colleague something it goes to them first or writes to them (2026-12-18: two employees ended free time at their desks with words for a colleague, who never heard them).
 
 **Gone to a free colleague, it is a real conversation.** What it says is handed to the colleague, who answers with its own model, and so on by turns, as on a break: up to 8 lines, the learning prompt (`OFFICE-CHAT.md`, "What a break chat is for"). A busy colleague is not interrupted: the visitor is told to keep it short, and the colleague does not answer.
 

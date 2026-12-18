@@ -409,3 +409,11 @@ test('its style (its own, or as an owner set it) is in what it is told of its fr
   assert.ok(eng.mind.approached({ id: 'owner', name: 'Root', owner: true, boss: true }, id.Ava!, T0 + 1));
   assert.match(office('Ava').at(-1)!.body, /Your manner in the office: keeps to themselves · likes to talk\./);
 });
+
+test('free time: it is told that a line said at its own desk reaches nobody — to tell a colleague, go to them or write', () => {
+  // (Seen live, 2026-12-18: two employees ended their free time at their desks with words for a colleague — "Hey Marko,
+  // nice release…" — which only showed as a bubble at an empty desk; the colleague never heard them.)
+  const prompt = eng.mind.freeTimePrompt(emp('Ava'), Date.now());
+  assert.match(prompt, /at your own desk.*nobody hears it/i);
+  assert.match(prompt, /go to them first.*or write to them/i);
+});
