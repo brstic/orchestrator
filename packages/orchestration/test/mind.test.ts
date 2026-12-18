@@ -356,3 +356,26 @@ test('what it said in its free time is told back to it next time, with what it d
   assert.match(told, /What you did with your last free time: said "Root, T-12 still waits for you/);
   assert.match(told, /nobody says the same thing to the same person twice/);
 });
+
+test('ready work nobody of its project can ever take (no role for its kind): whoever put it there is told, once a day — not while somebody fits', () => {
+  // (Seen live, 2026-12-18: a security task, made by the only employee of its project — a reverse engineer — stood ready
+  // and nobody's for a day; the scheduler gives work only to a role that takes its kind, and nobody said so.)
+  eng.core.put('project', { id: 'p-lab', name: 'Lab', status: 'active', hostId: 'box' } as never);
+  eng.core.put('employee', { ...emp('Ava'), projectId: 'p-lab', roleKey: 'reverse' } as never);
+  eng.core.put('employee', { ...emp('Bo'), projectId: 'p-other' } as never);
+  const made = new Date(T0 - 2 * 3600_000).toISOString();
+  eng.core.put('task', { id: 't-key', key: 'T-77', projectId: 'p-lab', title: 'Fix the corrupted key', kind: 'security', status: 'READY', released: true, assigneeId: null, updatedAt: made, createdAt: made, history: [{ ts: made, status: 'READY', note: 'Created', by: 'employee:Ava' }] } as never);
+  session('Ava', 'working');
+  session('Bo', 'working');
+  eng.mind.tick(T0);
+  const told = eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && /T-77/.test(m.body));
+  assert.equal(told.length, 1);
+  assert.match(told[0]!.body, /nobody on Lab takes security work/);
+  assert.match(told[0]!.body, /give_task/);
+  eng.mind.tick(T0 + 3600_000);
+  assert.equal(eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && /T-77/.test(m.body)).length, 1, 'once a day');
+  // Somebody of the project who takes that kind of work: the scheduler gives it to them when free — nothing to say.
+  eng.core.put('employee', { ...emp('Bo'), projectId: 'p-lab', roleKey: 'security' } as never);
+  eng.mind.tick(T0 + 2 * 86_400_000);
+  assert.equal(eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && /T-77/.test(m.body)).length, 1);
+});

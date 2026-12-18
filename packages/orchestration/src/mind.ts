@@ -1,4 +1,4 @@
-import { GESTURES as ALL_GESTURES, roleByKey, type BreakActivity, type Employee } from '@orchestrator/contracts';
+import { GESTURES as ALL_GESTURES, directsOthers, matchRole, roleByKey, type BreakActivity, type Employee, type Task } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 
 /**
@@ -111,6 +111,7 @@ export class Mind {
     // (What they went to do is over after a while: the picture places them as before.)
     for (const e of this.eng.core.employees.filter((x) => !!x.doing && now - Date.parse(x.doing.since) > DOING_MS)) this.eng.core.put('employee', { ...e, doing: null });
     this.remindBusy(now);
+    this.nobodyFor(now);
     for (const e of this.eng.core.employees.filter((x) => !x.archived)) {
       if (this.startedAt.length >= FREE_PER_HOUR) break;
       // In the middle of a visit the office carries (Alive v2): not asked about anything else now.
@@ -230,6 +231,48 @@ export class Mind {
         body: `${who} asked you ${hours} h ago and has no answer yet: "${c.summary.slice(0, 160)}" (request ${c.id}). When you reach a pause in what you are doing, answer it with respond_to_request (request "${c.id}"): help, make it a task of its own, or decline and say why — even "not before tomorrow" is an answer.`,
       });
     }
+  }
+
+  /**
+   * Ready work nobody of its project can ever take (seen live, 2026-12-18: a security task, made by the only employee of
+   * its project — a reverse engineer — stood ready and nobody's for a day): the scheduler gives work only to a role that
+   * takes its kind, and nothing said so. After an hour, whoever put it on the board is told — once a day per task, for a
+   * week — to give it to a colleague who does that work (anywhere in the office) or say it to the boss.
+   */
+  private nobodyFor(now: number): void {
+    for (const t of this.eng.core.tasks.filter((x) => x.status === 'READY' && x.released && !x.assigneeId && !x.personId)) {
+      const waited = now - Date.parse(t.updatedAt);
+      if (waited < 3600_000 || waited > 7 * 86_400_000) continue;
+      const project = this.eng.core.projects.get(t.projectId);
+      if (!project || project.status !== 'active' || this.canEverTake(t)) continue;
+      const by = /^employee:(.+)$/.exec(t.history?.[0]?.by ?? '')?.[1];
+      const maker = by ? this.eng.core.employees.find((e) => e.name === by && !e.archived) : undefined;
+      if (!maker || now - this.lastAsked(`nobody:${t.id}`) < 86_400_000) continue;
+      this.asked(`nobody:${t.id}`, now);
+      const kind = t.roleHint ? `${t.roleHint}'s` : `${t.kind}`;
+      const people = this.eng.core.employees.filter((e) => !e.archived && (e.projectId === t.projectId || !!e.alsoProjectIds?.includes(t.projectId)));
+      this.eng.comms.sendMessage({
+        from: { kind: 'system', id: null, name: 'the office' },
+        toEmployeeId: maker.id,
+        kind: 'system',
+        taskId: t.id,
+        body: `${t.key} "${t.title.slice(0, 100)}", which you put on the board, has been ready for ${Math.floor(waited / 3600_000)} h and nobody has it: nobody on ${project.name} takes ${kind} work (${people.length ? people.map((e) => `${e.name} — ${roleByKey(e.roleKey)?.title ?? e.roleKey}`).join(', ') : 'nobody works on it'}), so the office gives it to no one. Give it to a colleague who does that work — give_task with ${t.key} and their name (get_team shows everyone, on every project) — take it yourself if you can, or if it is for nobody here, tell the boss (ask_boss).`,
+      });
+    }
+  }
+
+  /** Whether anybody who could ever be given this task by the scheduler works on its project (free or not). */
+  private canEverTake(t: Task): boolean {
+    const wanted = t.roleHint ? (roleByKey(t.roleHint) ?? matchRole(t.roleHint)) : undefined;
+    const side = this.eng.hosts.memberOfHost(this.eng.core.projects.get(t.projectId)?.hostId ?? null);
+    return !!this.eng.core.employees.find((e) => {
+      if (e.archived || e.selfDriven || directsOthers(e.roleKey)) return false;
+      // (As the scheduler picks: of the project, lent to it, or of no project on the project's side of the office.)
+      const of = e.projectId === t.projectId || !!e.alsoProjectIds?.includes(t.projectId) || (e.projectId === null && this.eng.hosts.memberOfHost(e.hostId) === side);
+      if (!of) return false;
+      if (wanted) return e.roleKey === wanted.key || (e.roleKey === 'fullstack' && (wanted.key === 'backend' || wanted.key === 'frontend'));
+      return roleByKey(e.roleKey)?.handles.includes(t.kind) ?? false;
+    });
   }
 
   /**
