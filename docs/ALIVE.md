@@ -67,7 +67,7 @@ Nobody burns usage on a show nobody watches.
 
 ## Somebody walks up to it
 
-A person who walks up to an employee standing away from its desk — the break room, a colleague's desk, the lobby — and stops within ~1.9 m: their window tells the office (`approach`), and the employee is told who walked up. It reacts as it likes: a word, a question, a gesture, or nothing. It is also told what it did and said lately — in its free time and to people who walked up before (`said to Ana "…"`) — with *"nobody says the same thing to the same person twice"* (2026-12-18; seen live: the same reminder to an owner three times in an afternoon, the third when they walked up; `Mind.saidTo`).
+A person who walks up to an employee standing away from its desk — the break room, a colleague's desk, the lobby — and stops within ~1.9 m: their window tells the office (`approach`), and the employee is told who walked up. It reacts as it likes: a word, a question, a gesture, or nothing. It is also told its manner — its style in words, its own or as an owner set it ("sociable · a person of few words"; the free-time question says it too; `ALIVE-V2.md` "Personality") — and what it did and said lately — in its free time and to people who walked up before (`said to Ana "…"`) — with *"nobody says the same thing to the same person twice"* (2026-12-18; seen live: the same reminder to an owner three times in an afternoon, the third when they walked up; `Mind.saidTo`).
 
 It reacts:
 

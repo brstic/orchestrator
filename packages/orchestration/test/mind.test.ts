@@ -397,3 +397,15 @@ test('an owner sets an employee\'s style (Alive v2 personality): kept on the emp
   assert.deepEqual(eng.employees.update(id.Ava!, { personality: { conciseness: 2, mood: 1, focus: 'x' } } as any).personality, { conciseness: 1 }, 'only the four values, in range');
   assert.equal(eng.employees.update(id.Ava!, { personality: null } as any).personality, undefined);
 });
+
+test('its style (its own, or as an owner set it) is in what it is told of its free time and when a person walks up', () => {
+  eng.employees.update(id.Ava!, { personality: { sociability: 0.9, conciseness: 0.9, expressiveness: 0.5, focus: 0.5 } } as any);
+  session('Bo', 'working');
+  assert.ok(eng.mind.tick(T0).includes(id.Ava!));
+  assert.match(office('Ava').at(-1)!.body, /Your manner in the office: sociable · a person of few words\./);
+  assert.ok(eng.mind.approached({ id: 'g-ana', name: 'Ana', owner: true, boss: false }, id.Ava!, T0));
+  assert.match(office('Ava').at(-1)!.body, /Your manner in the office: sociable · a person of few words\./);
+  eng.employees.update(id.Ava!, { personality: { sociability: 0.1, conciseness: 0.1, expressiveness: 0.5, focus: 0.5 } } as any);
+  assert.ok(eng.mind.approached({ id: 'owner', name: 'Root', owner: true, boss: true }, id.Ava!, T0 + 1));
+  assert.match(office('Ava').at(-1)!.body, /Your manner in the office: keeps to themselves · likes to talk\./);
+});

@@ -1,4 +1,4 @@
-import { GESTURES as ALL_GESTURES, directsOthers, matchRole, roleByKey, type BreakActivity, type Employee, type Task } from '@orchestrator/contracts';
+import { GESTURES as ALL_GESTURES, directsOthers, matchRole, personalityOf, roleByKey, styleWords, type BreakActivity, type Employee, type Task } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 
 /**
@@ -170,6 +170,7 @@ export class Mind {
       inBreak.length ? `In the break room now: ${inBreak.join(', ')}.` : 'The break room is empty.',
       go ? `Someone to go to: ${go}` : '',
       plan ?? '',
+      this.manner(e),
       mine.length ? `What you did with your last free time: ${mine.join('; ')}. People vary what they do — unless you really want the same again; and nobody says the same thing to the same person twice: if they have not answered, they have seen it.` : '',
       'What you can do (one or two things, keep it small): go somewhere with the `go` tool — "break room" or something to do there ("coffee", "darts" — a game with whoever joins you, "tv", "water", "plant" — water the office plant, "fridge", "phone", "read" — a magazine on the sofa), a colleague\'s name (to their desk: if they are free you will talk), a person\'s name (to walk up to them), or "desk"; make a gesture with `gesture` (a wave, a nod, a laugh, a stretch…); write to someone (message_person); keep something you learned (record_lesson); look something up for yourself; or simply rest.',
       'Whatever you end this turn with is said out loud where you are then — to the colleague you went to, the person you walked up to, whoever is near: something real, in your own words (an idea for your project, a question about theirs, what you learned, a plan for what comes next — or a joke). End with NO_REPLY only if you truly have nothing to say or do.',
@@ -364,6 +365,7 @@ export class Mind {
     const mine = this.lately(e.id, now);
     const body = [
       `${who[0]!.toUpperCase()}${who.slice(1)} just walked up to you where you are standing (you are away from your desk). React as you would: a word, a question, a gesture (gesture tool) — or nothing (NO_REPLY). What you end with is said to them out loud.`,
+      this.manner(e),
       // (Seen live, 2026-12-18: the same reminder to an owner three times in an afternoon — twice in free time, then once more when they walked up.)
       mine.length ? `What you did and said lately: ${mine.join('; ')}. Nobody says the same thing to the same person twice: if you have told them already, they know — say something else, or just greet them.` : '',
     ].filter(Boolean).join('\n');
@@ -469,6 +471,15 @@ export class Mind {
   /** It said this to a person who walked up to it (office-chat.ts): remembered with what it did, and told back to it. */
   saidTo(employeeId: string, person: string, line: string): void {
     this.chose(employeeId, `said to ${person} "${short(line)}"`, Date.now());
+  }
+
+  /**
+   * Its style in the office (Alive v2's four values — its own, or as an owner set them), in words, for it to act on:
+   * before, only the visits Alive v2 carries used it, so an owner's choice changed little of what it did (2026-12-18).
+   */
+  private manner(e: Employee): string {
+    const words = styleWords(personalityOf(e.id, e.roleKey, e.personality));
+    return words === 'even-keeled' ? '' : `Your manner in the office: ${words}. Be that way (it is not a mood: you always work at full).`;
   }
 
   /** What it did and said lately, with how long ago — told back to it, so it varies and does not repeat itself. */

@@ -42,8 +42,5 @@ export function levelLine(level: number, xp: number, next: number | null): strin
 }
 
 /** Their style in words (Alive's four values, `personalityOf`; docs/ALIVE-V2.md "Personality"): only what stands out either way. */
-export function styleWords(p: { sociability: number; expressiveness: number; focus: number; conciseness: number }): string {
-  const say = (v: number, hi: string, lo: string) => (v >= 0.62 ? hi : v <= 0.38 ? lo : null);
-  const words = [say(p.sociability, 'sociable', 'keeps to themselves'), say(p.expressiveness, 'expressive', 'reserved'), say(p.focus, 'deep in their work', 'easily looks up'), say(p.conciseness, 'a person of few words', 'likes to talk')].filter(Boolean);
-  return words.length ? words.join(' · ') : 'even-keeled';
-}
+/** (Now in contracts, the office says it to the employee in the same words.) */
+export { styleWords } from '@orchestrator/contracts';

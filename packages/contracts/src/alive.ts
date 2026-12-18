@@ -78,3 +78,10 @@ export function familiarity(visits: number[], now: number): number {
   for (const at of visits) f += Math.pow(0.5, Math.max(0, now - at) / PAIR_HALF_LIFE_MS);
   return f;
 }
+
+/** A style in words — only what stands out ("even-keeled" otherwise); never a feeling. */
+export function styleWords(p: Personality): string {
+  const say = (v: number, hi: string, lo: string) => (v >= 0.62 ? hi : v <= 0.38 ? lo : null);
+  const words = [say(p.sociability, 'sociable', 'keeps to themselves'), say(p.expressiveness, 'expressive', 'reserved'), say(p.focus, 'deep in their work', 'easily looks up'), say(p.conciseness, 'a person of few words', 'likes to talk')].filter(Boolean);
+  return words.length ? words.join(' · ') : 'even-keeled';
+}

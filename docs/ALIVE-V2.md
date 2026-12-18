@@ -121,7 +121,7 @@ is told they are angry, sad or tired. **How well two know each other** counts th
 *Few words* — each "their own" (what comes of who they are) or low / middle / high (0.2 / 0.5 / 0.85). What is set is
 kept on the employee (`Employee.personality`, only those four numbers, held to 0…1 — `cleanPersonality`; `null`
 clears it) and wins over its own value everywhere the style is used: the director's reasons and words, and the body in
-every window (`personalityOf(id, role, set)`). The Overview's *Style* line says the result. Saved like any other
+every window (`personalityOf(id, role, set)`) — and, the same day, the free-time question and the one when a person walks up (`ALIVE.md`): "Your manner in the office: sociable · a person of few words. Be that way…" (`Mind.manner`; nothing said when it is even-keeled). The Overview's *Style* line says the result. Saved like any other
 setting of the profile (whoever may change the employee may change this). Checked: unit tests (contracts, registry),
 and the form in a browser against a dev office (set, shown, saved, read back); the 3D side not looked at (no GPU here).
 
