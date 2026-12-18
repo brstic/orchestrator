@@ -202,3 +202,29 @@ test('what the office took in before from one-off answers is put away when it st
   eng.context.start();
   assert.equal(st(c), 'active');
 });
+
+test("a machine that does not answer (a member's computer asleep, a dropping link): left alone a while, then tried once more — not at every change", async () => {
+  // (The live office, 2026-12-18: 170 warnings in a day for one member's computer that kept dropping its link — every
+  // change to anyone tried it again, each try waited 8 s.)
+  const calls: string[] = [];
+  let answers = false;
+  const flaky: AgentLink = { rpc: async (_h, rpc) => (calls.push((rpc as { method: string }).method), answers ? ({ ok: true } as never) : Promise.reject(new Error('host did not answer session.context within 8000ms'))), isOnline: () => true, respondHook: () => true, disconnect: () => undefined };
+  const eng = new Engine({ store: new Store(':memory:'), agents: flaky, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 1, contextRetryMs: 120 } }, { send: () => undefined });
+  eng.core.put('host', host);
+  const kira = eng.employees.create({ name: 'Kira', roleKey: 'backend', hostId: host.id, workingDir: '/work/kira' });
+  eng.core.put('session', { id: 's-far', employeeId: kira.id, hostId: host.id, origin: 'managed', mode: 'interactive_cli', tmuxSession: 'k', tmuxPane: null, cwd: '/work/kira', repoRoot: null, branch: null, claudeSessionId: 'c', status: 'running', activity: 'idle', activityDetail: null, activitySince: now(), inTurn: false, control: 'AGENT_CONTROLLED', controllerId: null, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false }, permissionMode: null, model: null, cols: 1, rows: 1, pid: null, usage: null, startedAt: now(), endedAt: null, lastEventAt: null, exitReason: null } as never);
+  const tries = () => calls.filter((m) => m === 'session.context').length;
+  for (let i = 0; i < 5; i++) {
+    eng.context.add({ layer: 'office', title: `Fact ${i}`, text: 'Something new.' }, 'owner');
+    eng.context.pushAll();
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.equal(tries(), 1, 'not tried again at every change while it does not answer');
+  // A while later it answers again: tried once more by itself, and the newest pack gets there.
+  answers = true;
+  await new Promise((r) => setTimeout(r, 450));
+  assert.equal(tries(), 2);
+  eng.context.pushAll();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(tries(), 2, 'sent, so not sent again');
+});

@@ -501,6 +501,12 @@ export class CentralContext {
    * 60 000 times a day for one member's computer with an older app, each a warning in the log.
    */
   private unable = new Set<string>();
+  /**
+   * Machines that did not answer (a member's computer asleep, a link that drops), and until when they are left alone:
+   * before, every change to anyone tried again, each try waiting 8 s (the live office, 2026-12-18: 170 warnings in a day
+   * for one computer). Then one more try, by itself, with whatever is newest.
+   */
+  private resting = new Map<string, number>();
 
   /** Send each running session's pack to its machine when it differs from what was sent. */
   pushAll(): void {
@@ -509,6 +515,7 @@ export class CentralContext {
     for (const s of running) {
       const e = s.employeeId ? this.core.employees.get(s.employeeId) : undefined;
       if (!e || this.unable.has(s.id) || !this.core.agents.isOnline(s.hostId)) continue;
+      if ((this.resting.get(s.hostId) ?? 0) > Date.now()) continue;
       const pack = this.packFor(e);
       if (this.sent.get(s.id) === pack.rev) continue;
       this.sent.set(s.id, pack.rev);
@@ -520,7 +527,15 @@ export class CentralContext {
           return;
         }
         this.sent.delete(s.id);
-        this.core.log('warn', `the central context did not reach ${e.name}'s machine: ${message}`);
+        const rest = this.core.timings.contextRetryMs ?? 60_000;
+        if ((this.resting.get(s.hostId) ?? 0) > Date.now()) return;
+        this.resting.set(s.hostId, Date.now() + rest);
+        const again = setTimeout(() => {
+          this.resting.delete(s.hostId);
+          this.later();
+        }, rest);
+        again.unref?.();
+        this.core.log('warn', `the central context did not reach ${e.name}'s machine: ${message} (tried again in ${Math.round(rest / 1000)} s)`);
       });
     }
   }

@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-18
+- The central context: a machine that does not answer is left alone a minute and then tried once more, instead of at every change (8 s and a warning each). `CONTEXT.md`.
 - An owner can set an employee's office style (Alive v2 personality: sociable, expressive, deep in work, few words) in the profile's Settings; unset values stay its own. `ALIVE-V2.md`.
 - A person who walks up to an employee: it is told what it said to them (and in its free time) lately, so it does not repeat the same reminder. `ALIVE.md`.
 - Alive v2: each "skip" of the same two colleagues doubles how long they are left alone (up to a day) until they really meet. `ALIVE-V2.md`.

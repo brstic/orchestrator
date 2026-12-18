@@ -66,6 +66,8 @@ export interface Timings {
   hookRejoinGraceMs?: number;
   /** How long a person's words wait to be shown in the middle of a turn before the employee is stopped for them (60 s). */
   personInterruptMs?: number;
+  /** A machine that did not answer the central context is left alone this long, then tried once more (default 60 s). */
+  contextRetryMs?: number;
   /** Default verification command timeout. */
   verifyTimeoutMs: number;
   scheduleDebounceMs: number;
