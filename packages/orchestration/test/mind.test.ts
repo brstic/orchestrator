@@ -32,6 +32,8 @@ const ends = (who: string, m: Message, words: string) => eng.core.bus.emit('even
 beforeEach(() => {
   eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
   const host: Host = { id: 'box', name: 'box', status: 'online', info: null, resources: null, enrolledAt: new Date().toISOString(), lastSeenAt: null, revokedAt: null, local: true };
+  // (Free time one at a time, apart, is its own test: here several may begin together.)
+  eng.core.timings.freeSpacingMs = 0;
   eng.core.put('host', host);
   eng.core.put('host', { ...host, id: 'pc', name: "Ana's computer", local: false, memberId: 'g-ana', memberName: 'Ana' } as Host);
   id.Ava = eng.employees.create({ name: 'Ava', roleKey: 'backend', hostId: 'box', workingDir: '/tmp/ava' }).id;
@@ -427,4 +429,13 @@ test('free time is remembered through a restart: a new version does not make eve
   again.callOn.here = (p) => here.has(p);
   again.comms.people = eng.comms.people;
   assert.deepEqual(again.mind.tick(T0 + 60_000), [], 'not again after the restart: their free time a minute ago is remembered');
+});
+
+test('several due at once are not asked in the same moment: one at a time, a little apart', () => {
+  // (Seen live, 2026-12-18 22:09:03: three employees asked in the same second — they had last had free time together,
+  // so they stayed in step all evening.)
+  eng.core.timings.freeSpacingMs = 90_000;
+  assert.equal(eng.mind.tick(T0).length, 1, 'one now');
+  assert.equal(eng.mind.tick(T0 + 30_000).length, 0, 'not the next half minute');
+  assert.equal(eng.mind.tick(T0 + 90_000).length, 1, 'the other a minute and a half later');
 });

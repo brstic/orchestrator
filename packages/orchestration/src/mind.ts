@@ -116,6 +116,9 @@ export class Mind {
     this.nobodyFor(now);
     for (const e of this.eng.core.employees.filter((x) => !x.archived)) {
       if (this.startedAt.length >= FREE_PER_HOUR) break;
+      // One at a time, a little apart: several due together are not asked in the same moment — people do not all get
+      // up at once, and it is a burst of turns (seen live, 2026-12-18: three in one second, in step all evening).
+      if (now - Math.max(-Infinity, ...this.startedAt) < (this.eng.core.timings.freeSpacingMs ?? 90_000)) break;
       // In the middle of a visit the office carries (Alive v2): not asked about anything else now.
       if (e.alive) continue;
       const since = this.idleSince(e);

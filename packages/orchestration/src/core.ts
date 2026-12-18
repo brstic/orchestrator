@@ -68,6 +68,8 @@ export interface Timings {
   personInterruptMs?: number;
   /** A machine that did not answer the central context is left alone this long, then tried once more (default 60 s). */
   contextRetryMs?: number;
+  /** Free time begins for one employee at a time, at least this far apart (`Mind.tick`; default 90 s). */
+  freeSpacingMs?: number;
   /** Default verification command timeout. */
   verifyTimeoutMs: number;
   scheduleDebounceMs: number;
