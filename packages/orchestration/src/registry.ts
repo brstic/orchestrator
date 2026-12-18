@@ -20,7 +20,7 @@ import type {
   ActivityState,
 } from '@orchestrator/contracts';
 import type { ServiceProvider } from '@orchestrator/contracts';
-import { AUTONOMY_LEVELS, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
+import { AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
 import { generateToken } from '@orchestrator/database';
 import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, dialogOnScreen, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
@@ -544,6 +544,8 @@ export interface EmployeeInput {
   skills?: string[];
   appearance?: Partial<Appearance>;
   style?: Employee['style'];
+  /** Alive v2's style, as an owner set it; null: the employee's own again. */
+  personality?: Employee['personality'] | null;
   hostId?: string | null;
   model?: string | null;
   effort?: string | null;
@@ -858,6 +860,11 @@ export class EmployeeRegistry {
     if (patch.allowedTools !== undefined) e.allowedTools = rules(patch.allowedTools);
     if (patch.disallowedTools !== undefined) e.disallowedTools = rules(patch.disallowedTools);
     if (patch.appearance) e.appearance = { ...e.appearance, ...patch.appearance };
+    if (patch.personality !== undefined) {
+      const p = cleanPersonality(patch.personality);
+      if (Object.keys(p).length) e.personality = p;
+      else delete e.personality;
+    }
     if (patch.archived !== undefined) {
       if (patch.archived && this.core.runningSessionOf(id)) throw new EngineError('stop the running session before archiving this employee');
       e.archived = patch.archived;

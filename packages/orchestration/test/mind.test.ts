@@ -390,3 +390,10 @@ test('a person walks up again: it is told what it said to them before (and in it
   assert.match(told, /What you did and said lately: said to Ana "Ana, T-12 still waits for your approval/);
   assert.match(told, /Nobody says the same thing to the same person twice/);
 });
+
+test('an owner sets an employee\'s style (Alive v2 personality): kept on the employee, checked, cleared with null', () => {
+  const e = eng.employees.update(id.Ava!, { personality: { sociability: 0.8, focus: 0.2 } } as any);
+  assert.deepEqual(e.personality, { sociability: 0.8, focus: 0.2 });
+  assert.deepEqual(eng.employees.update(id.Ava!, { personality: { conciseness: 2, mood: 1, focus: 'x' } } as any).personality, { conciseness: 1 }, 'only the four values, in range');
+  assert.equal(eng.employees.update(id.Ava!, { personality: null } as any).personality, undefined);
+});

@@ -127,6 +127,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       projectId: e.projectId ?? null,
       roleColor: roleByKey(e.roleKey)?.color ?? null,
       roleKey: e.roleKey,
+      personality: e.personality ?? null,
       helpers: live ? (session?.helpers ?? []).map((h) => ({ id: h.id, type: h.type, description: h.description })) : [],
       work: live ? workOutcomeOf(Object.values(s.tasks).filter((t) => t.assigneeId === e.id), Date.now()) : null,
       // (A Builder's desk is a workstation from the start: three screens — docs/plans/BUILDERS.md.)

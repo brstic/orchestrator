@@ -26,3 +26,15 @@ test('how well two know each other: each visit counts, halving every 14 days; th
   assert.equal(ALIVE_PACE.calm.turnsPerHour, 0);
   assert.ok(ALIVE_PACE.social.turnsPerHour > ALIVE_PACE.natural.turnsPerHour);
 });
+
+test('a style an owner set: the values they chose win, the rest stays the employee\'s own; out of range is held in range', () => {
+  const own = personalityOf('emp-1', 'backend');
+  const set = personalityOf('emp-1', 'backend', { sociability: 0.9, conciseness: 0 });
+  assert.equal(set.sociability, 0.9);
+  assert.equal(set.conciseness, 0);
+  assert.equal(set.focus, own.focus);
+  assert.equal(set.expressiveness, own.expressiveness);
+  assert.equal(personalityOf('emp-1', 'backend', { focus: 7 } as any).focus, 1);
+  assert.equal(personalityOf('emp-1', 'backend', { focus: 'x' } as any).focus, own.focus);
+  assert.deepEqual(personalityOf('emp-1', 'backend', null), own);
+});

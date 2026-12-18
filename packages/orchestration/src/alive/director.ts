@@ -154,7 +154,7 @@ export class AliveDirector {
 
   /** How much a reason of `actor`'s toward `target` is worth to them beyond the reason: their style and their history. */
   private styleOf(actor: Employee, targetId: string, now: number): number {
-    const p = personalityOf(actor.id, actor.roleKey);
+    const p = personalityOf(actor.id, actor.roleKey, actor.personality);
     return (p.sociability - 0.5) * 6 + Math.min(2, familiarity(this.pairVisits.get(pairKey(actor.id, targetId)) ?? [], now));
   }
 
@@ -189,7 +189,7 @@ export class AliveDirector {
   private ask(i: Intent, a: Employee, b: Employee, kind: string, now: number): void {
     this.asks.push(now);
     this.move(i, { kind: 'ask', now });
-    const p = personalityOf(a.id, a.roleKey);
+    const p = personalityOf(a.id, a.roleKey, a.personality);
     const task = this.eng.core.tasks.get(i.causeId.startsWith('c:') ? (this.commitmentOf(i)?.taskId ?? '') : /^(help|topic):/.test(i.causeId) ? i.causeId.split(':')[1] : i.causeId.split(':')[0]);
     const why =
       kind === 'question'

@@ -117,6 +117,14 @@ a little more"). A role leans a little (a PM sociable, a reviewer terse and focu
 is told they are angry, sad or tired. **How well two know each other** counts their visits, each halving every 14 days
 (`familiarity`), up to +2 points: colleagues who talk come over to each other a little more readily.
 
+**An owner can set it** (2026-12-18): the profile's Settings has a row — *Sociable*, *Expressive*, *Deep in work*,
+*Few words* — each "their own" (what comes of who they are) or low / middle / high (0.2 / 0.5 / 0.85). What is set is
+kept on the employee (`Employee.personality`, only those four numbers, held to 0…1 — `cleanPersonality`; `null`
+clears it) and wins over its own value everywhere the style is used: the director's reasons and words, and the body in
+every window (`personalityOf(id, role, set)`). The Overview's *Style* line says the result. Saved like any other
+setting of the profile (whoever may change the employee may change this). Checked: unit tests (contracts, registry),
+and the form in a browser against a dev office (set, shown, saved, read back); the 3D side not looked at (no GPU here).
+
 ## Reactions
 
 Whatever the switch, the body answers what comes of the work (`packages/office-3d/src/character/reactions.ts`; the
@@ -129,8 +137,7 @@ once per outcome, only while it is fresh (20 s).
 
 ## What is not built yet
 
-- A personality an owner can set: it comes from who they are; an employee's profile shows it in words (Overview →
-  *Style*: e.g. "sociable · a person of few words"; only what stands out, "even-keeled" otherwise).
+- (Nothing of the plan's list: a personality an owner can set was the last, built 2026-12-18 — "Personality" above.)
 
 Where this differs from the plan's files: the cue type is in `contracts/src/entities.ts`; style and pace in
 `contracts/src/alive.ts`; there is no `events.ts` — the director reads tasks directly; `director.ts` also holds the

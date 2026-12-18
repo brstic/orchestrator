@@ -47,10 +47,27 @@ const ROLE_LEAN: Record<string, Partial<Personality>> = {
   frontend: { expressiveness: 0.05 },
 };
 
-/** An employee's style: the same in the office and in every window, for the same employee always (from its id and role). */
-export function personalityOf(id: string, roleKey = ''): Personality {
+export const PERSONALITY_KEYS = ['sociability', 'expressiveness', 'focus', 'conciseness'] as const satisfies ReadonlyArray<keyof Personality>;
+
+/** What of a style an owner set is kept: only the four values, each a number held to 0…1 (anything else is left out). */
+export function cleanPersonality(v: unknown): Partial<Personality> {
+  const out: Partial<Personality> = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const k of PERSONALITY_KEYS) {
+    const n = (v as Record<string, unknown>)[k];
+    if (typeof n === 'number' && Number.isFinite(n)) out[k] = Math.max(0, Math.min(1, n));
+  }
+  return out;
+}
+
+/**
+ * An employee's style: the same in the office and in every window, for the same employee always (from its id and role)
+ * — and, for each value an owner set (`Employee.personality`), that value instead.
+ */
+export function personalityOf(id: string, roleKey = '', set?: Partial<Personality> | null): Personality {
   const lean = ROLE_LEAN[roleKey] ?? {};
-  const v = (k: keyof Personality) => Math.max(0, Math.min(1, 0.2 + 0.6 * unit(`${id}:${k}`) + (lean[k] ?? 0)));
+  const chosen = cleanPersonality(set);
+  const v = (k: keyof Personality) => chosen[k] ?? Math.max(0, Math.min(1, 0.2 + 0.6 * unit(`${id}:${k}`) + (lean[k] ?? 0)));
   return { sociability: v('sociability'), expressiveness: v('expressiveness'), focus: v('focus'), conciseness: v('conciseness') };
 }
 

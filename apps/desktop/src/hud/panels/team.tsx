@@ -3,7 +3,7 @@ import { PermissionSwitches } from './permissions.tsx';
 import { BulkHire } from './bulk-hire.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, Appearance, AutonomyLevel, CommunicationStyle, DeliveryStatus, Employee, ExecutionMode, Host, OrchestratorEvent, Project, XpEntry } from '@orchestrator/contracts';
-import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, ROLE_CATALOGUE, memberSeatOf, personalityOf, roleByKey } from '@orchestrator/contracts';
+import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, ROLE_CATALOGUE, memberSeatOf, personalityOf, PERSONALITY_KEYS, roleByKey } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Field, Progress, Provenance, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
 import { api, connection } from '../../lib/api.ts';
 import { autonomySentence } from '../../lib/autonomy.ts';
@@ -774,6 +774,29 @@ registerPanel('team', TeamPanel);
 type TabId = 'overview' | 'conversation' | 'profile' | 'appearance' | 'session' | 'routines' | 'telegram' | 'message' | 'history' | 'desk';
 const TAB_ARG: Record<string, TabId> = { overview: 'overview', conversation: 'conversation', settings: 'profile', profile: 'profile', appearance: 'appearance', session: 'session', routines: 'routines', telegram: 'telegram', message: 'message', history: 'history', desk: 'desk' };
 
+/** The levels an owner picks for each value of an employee's style (Alive v2, docs/ALIVE-V2.md "Personality"). */
+const PERSONALITY_LEVELS: Array<[string, number]> = [
+  ['low', 0.2],
+  ['middle', 0.5],
+  ['high', 0.85],
+];
+const PERSONALITY_LABELS: Record<(typeof PERSONALITY_KEYS)[number], string> = { sociability: 'Sociable', expressiveness: 'Expressive', focus: 'Deep in work', conciseness: 'Few words' };
+
+function personalityDraft(p: Employee['personality']): Draft['personality'] {
+  const level = (v: number | undefined) => (v === undefined ? '' : PERSONALITY_LEVELS.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0]);
+  return Object.fromEntries(PERSONALITY_KEYS.map((k) => [k, level(p?.[k])])) as Draft['personality'];
+}
+
+/** What is sent for the style: the chosen levels as numbers; null when every value is the employee's own. */
+function personalityPatch(d: Draft['personality']): Partial<Record<(typeof PERSONALITY_KEYS)[number], number>> | null {
+  const out: Partial<Record<(typeof PERSONALITY_KEYS)[number], number>> = {};
+  for (const k of PERSONALITY_KEYS) {
+    const v = PERSONALITY_LEVELS.find(([l]) => l === d[k])?.[1];
+    if (v !== undefined) out[k] = v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 interface Draft {
   name: string;
   title: string;
@@ -782,6 +805,8 @@ interface Draft {
   specialization: string;
   skills: string;
   style: CommunicationStyle;
+  /** Alive v2's style as an owner sets it, per value: '' their own, or a level (`PERSONALITY_LEVELS`). */
+  personality: Record<(typeof PERSONALITY_KEYS)[number], string>;
   model: string;
   effort: string;
   instructions: string;
@@ -808,6 +833,7 @@ function draftOf(e: Employee, projects: Record<string, Project>): Draft {
     specialization: e.specialization,
     skills: e.skills.join(', '),
     style: e.style,
+    personality: personalityDraft(e.personality),
     model: e.model ?? '',
     effort: e.effort ?? '',
     instructions: e.instructions,
@@ -841,6 +867,8 @@ function patchOf(e: Employee, d: Draft, projects: Record<string, Project>): Reco
   if (role || d.specialization.trim() !== e.specialization) p.specialization = d.specialization.trim();
   if (role || skills.join('\n') !== e.skills.join('\n')) p.skills = skills;
   if (d.style !== e.style) p.style = d.style;
+  const manner = personalityPatch(d.personality);
+  if (JSON.stringify(manner ?? {}) !== JSON.stringify(personalityPatch(personalityDraft(e.personality)) ?? {})) p.personality = manner;
   const codex = d.executionMode === 'codex_managed';
   // (Switched between Claude and ChatGPT, the office starts them on the other's defaults unless chosen here.)
   if ((d.model.trim() || null) !== e.model) p.model = d.model.trim() || null;
@@ -1270,6 +1298,21 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
             </Field>
             {!codex && <RuntimeField value={d.executionMode} onChange={(v) => set('executionMode', v)} host={host} allowCodex={false} claudeOnly />}
           </div>
+          <div className="grid4" data-personality>
+            {PERSONALITY_KEYS.map((k) => (
+              <Field key={k} label={PERSONALITY_LABELS[k]}>
+                <Select value={d.personality[k]} onChange={(ev) => set('personality', { ...d.personality, [k]: ev.target.value })}>
+                  <option value="">their own</option>
+                  {PERSONALITY_LEVELS.map(([l]) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ))}
+          </div>
+          <div className="small faint">Their style in the office: how readily they go over to people, how much they gesture, how deep in work they stay, how few words they use. Not a feeling — they always work at full. "Their own" is what comes of who they are.</div>
       {role && (
         <div className="small faint">
           <span className="muted">Role brief (appended to the system prompt):</span> {role.instructions}
@@ -2199,7 +2242,7 @@ function OverviewTab({ e, onTab }: { e: Employee; onTab: (tab: TabId) => void })
             )}
             <div style={{ gridColumn: '1 / -1' }} data-employee-style>
               <dt>Style</dt>
-              <dd title="How they come across in the office — the same in every window (docs/ALIVE-V2.md, Personality). Not a feeling: they always work at full.">{styleWords(personalityOf(e.id, e.roleKey))}</dd>
+              <dd title="How they come across in the office — the same in every window (docs/ALIVE-V2.md, Personality). Not a feeling: they always work at full.">{styleWords(personalityOf(e.id, e.roleKey, e.personality))}</dd>
             </div>
           </dl>
         </section>

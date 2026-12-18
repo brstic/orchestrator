@@ -1,4 +1,5 @@
 import type { ChatLang } from './live-words.ts';
+import type { Personality } from './alive.ts';
 /**
  * Core domain entities.
  *
@@ -398,6 +399,8 @@ export interface Employee {
   roleKey: string;
   specialization: string;
   skills: string[];
+  /** An owner's choice of this employee's style (Alive v2, docs/ALIVE-V2.md "Personality"); a value left out is its own. */
+  personality?: Partial<Personality>;
   appearance: Appearance;
   style: CommunicationStyle;
   hostId: ID | null;

@@ -287,7 +287,7 @@ const Person = memo(function Person({
   /** What came of colleagues' work that they have already answered (`character/reactions.ts`). */
   const witnessed = useRef(new Set<string>());
   /** Their style (the same as the office's: `personalityOf`). */
-  const style = useMemo(() => personalityOf(v.id, v.roleKey ?? ''), [v.id, v.roleKey]);
+  const style = useMemo(() => personalityOf(v.id, v.roleKey ?? '', v.personality), [v.id, v.roleKey, v.personality?.sociability, v.personality?.expressiveness, v.personality?.focus, v.personality?.conciseness]);
   // Their work just came out (a check passed or failed, done, stuck): the body answers it, once (character/reactions.ts).
   useEffect(() => {
     const w = v.work;
