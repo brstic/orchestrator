@@ -22,8 +22,18 @@ const portal = /^\/(rent\/?$|r\/[A-Za-z0-9.-]+$)/.test(window.location.pathname)
 /** The office as a chat (docs/CHAT-VIEW.md): the same office and its windows, without the 3D room. */
 const chat = /^\/chat\/?$/.test(window.location.pathname);
 const embed = /^\/embed\/[A-Za-z0-9_-]{8,80}\/?$/.test(window.location.pathname);
+/** A one-time link to a vault value an owner asked an employee for (docs/VAULT.md): a page of its own, fine on a phone. */
+const reveal = /^\/reveal\/?$/.test(window.location.pathname);
 
-if (embed) {
+if (reveal) {
+  void import('./reveal/RevealPage.tsx').then(({ RevealPage }) =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <RevealPage />
+      </StrictMode>,
+    ),
+  );
+} else if (embed) {
   void import('./embed/EmbedChat.tsx').then(({ EmbedChat }) =>
     createRoot(document.getElementById('root')!).render(
       <StrictMode>

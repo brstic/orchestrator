@@ -346,6 +346,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     };
     app.get('/chat', chat);
     app.get('/chat/', chat);
+    // A one-time link to a vault value an owner asked an employee for (docs/VAULT.md): the ticket is in the address's
+    // hash, which the browser never sends; the page signs the owner in if needed and opens it. Fine on a phone.
+    app.get('/reveal', chat);
   }
 
   app.setErrorHandler((err: any, _req, reply) => {
@@ -719,6 +722,8 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const invitation = connectionOf;
     /** The address people come to, as the owner set it; with it an invitation is a short link. */
     const officeAddress = () => store.kvGet<{ address: string | null }>('sharing', { address: null }).address;
+    // The one-time links to a vault value point at the address people open the office at.
+    engine.vaultReveals.linkBase = () => officeAddress();
     /**
      * What the owner sends someone: a link that works once (`link: true`) — or, in an office that has no address
      * set, the whole connection as text to paste.
@@ -881,6 +886,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     api.delete('/vault/:id', async (req) => engine.vault.remove(param(req, 'id'), vaultActor(req)));
     // A new value under the same name (an owner's: not in access.ts's list of what others may do).
     api.put('/vault/:id/value', async (req) => ({ entry: engine.vault.replaceValue(param(req, 'id'), String((body(req) as { value?: unknown }).value ?? ''), vaultActor(req)) }));
+    // An owner opens the one-time link an employee had sent them (`vault_reveal_to_owner`, docs/VAULT.md): owners only
+    // (no rule in access.ts), and only the owner it was sent to; once.
+    api.post('/vault/reveal-ticket', async (req, reply) => {
+      void reply.header('cache-control', 'no-store');
+      const who = whoOf(req);
+      return engine.vaultReveals.redeem(String(body(req).ticket ?? ''), { id: who.id, name: who.name, owner: who.kind === 'owner' });
+    });
     api.post('/vault/:id/reveal', async (req, reply) => {
       void reply.header('cache-control', 'no-store');
       const { entry, value } = engine.vault.use(param(req, 'id'), vaultActor(req), 'revealed');

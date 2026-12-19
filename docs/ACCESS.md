@@ -81,6 +81,7 @@ The office's credentials (`packages/orchestration/src/vault.ts`; `docs/SECURITY.
 
 - **People:** owners see the list, add, look at a value (recorded), change and remove. Colleagues see the list and add. Visitors get nothing.
 - **Employees' sessions:** every employee — on the office's machines or on a member's own computer — may list what is there (`vault_list`), put a credential in (`vault_store`, or the helper's `put`) and take a value out for a command (the helper's `get`). A session is known by its own token at the worker endpoint; each use is recorded under the employee's name. There is no per-credential permission: what is in the vault is the office's, for everyone who works in it.
+- **Shown to an owner through an employee** (`vault_reveal_to_owner`): only when the newest word a person wrote to the employee is an owner's own, from the last 30 minutes (not a colleague's, a client's or a group's); the link goes to that owner and opens for them alone, once (`docs/VAULT.md`).
 - **By itself:** the office moves a credential out of a message, a task or an answer somebody wrote (it goes on with `{{vault:name}}`), and keeps a key in a well-known format that went through a session.
 
 ### The door bell (knocking)

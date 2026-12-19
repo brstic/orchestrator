@@ -30,6 +30,7 @@ import { CallOn } from './call-on.ts';
 import { OfficeChat } from './office-chat.ts';
 import { Moves } from './move.ts';
 import { AccessRequests } from './access-requests.ts';
+import { VaultReveals } from './vault-reveal.ts';
 import { FollowUp } from './follow-up.ts';
 import { Release } from './release.ts';
 import { CentralContext } from './context.ts';
@@ -72,6 +73,8 @@ export class Engine {
   readonly moves: Moves;
   /** Accounts' usage for employees, and the door for a Project Manager in the boss's place (`access-requests.ts`). */
   readonly access: AccessRequests;
+  /** An owner shown a vault value through an employee that never sees it (`vault-reveal.ts`). */
+  readonly vaultReveals: VaultReveals;
   readonly rent: Rent;
   /** Employees in the office chat: answering out loud, and talking on their breaks (office-chat.ts, `docs/OFFICE-CHAT.md`). */
   readonly officeChat: OfficeChat;
@@ -112,6 +115,7 @@ export class Engine {
     this.goals = new Goals(this);
     this.moves = new Moves(this);
     this.access = new AccessRequests(this);
+    this.vaultReveals = new VaultReveals(this);
     this.rent = new Rent(this);
     this.officeChat = new OfficeChat(this);
     this.callOn = new CallOn(this);

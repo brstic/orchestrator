@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-19
+- Vault: an owner asks an employee "send me X from the vault" (office or private Telegram) — `vault_reveal_to_owner` sends that owner a one-time link (`/reveal#…`, 10 min, once, signed in as them); the employee never sees the value. Colleagues', clients' and groups' requests refused by the engine; audited; owners told. e2e `82-vault-reveal`. `VAULT.md`, `SECURITY.md`, `ACCESS.md`, `DECISIONS.md`.
 - Alive v2: no news a colleague has already — a finished review, or work ready for review told to its own reviewer.
 - Agents: `get_usage` — every employee reads each Claude account's 5-hour/7-day use, resets and who is on it (read-only, no secrets). A Project Manager the boss lets act as them answers the door: `list_access_requests` / `decide_access_request` (visitor or colleague, never owner; audited, owners told). e2e `81-agents-usage-and-door`. `ACCESS.md`, `ACCOUNTS.md`, `SECURITY.md`.
 

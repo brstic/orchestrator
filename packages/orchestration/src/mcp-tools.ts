@@ -826,6 +826,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       ].join('\n');
     },
 
+    vault_reveal_to_owner: async (a, { employee }) => eng.vaultReveals.request(employee, String(a.name ?? '')),
     vault_store: async (a, { employee }) => {
       const value = String(a.value ?? '');
       if (/^\{\{vault:[^}]+\}\}$/.test(value.trim())) return err('That is the name of something already in the vault, not a value. Nothing to store.');

@@ -192,6 +192,11 @@ export class Vault {
     return [...this.entries.values()].find((e) => e.name === n);
   }
 
+  /** One entry by its id or name, without its value (throws when there is none). */
+  entry(ref: string): VaultEntry {
+    return this.view(this.require(ref));
+  }
+
   private require(ref: string): Stored {
     const e = this.entries.get(ref) ?? this.byName(ref);
     if (!e) throw new EngineError(`there is nothing called "${ref}" in the vault`, 404);
