@@ -2233,9 +2233,10 @@ export class SessionRegistry {
         const ready = others.filter((a) => fresh.find((f) => (f.dir ?? null) === a.configDir)?.loggedIn);
         if (!ready.length) continue;
         const load = new Map(ready.map((a) => [a.key, a.employeeIds.length]));
-        // (An account no session has reported figures of yet counts as fairly used — 70 % — so that one known to have
-        // room is chosen before it, and nobody is sent to it blind while there is.)
-        const used = (a: AccountUsage) => (!a.fiveHour && !a.sevenDay ? 70 : Math.max(a.fiveHour?.usedPercent ?? 0, a.sevenDay?.usedPercent ?? 0));
+        // (An account no session has reported figures of yet — or not for six hours: an account nobody is on reports
+        // nothing, and its last figures can be days old, seen live on 2026-12-19: 56 % shown, 98 % true — counts as fairly
+        // used, 70 %, so that one known to have room is chosen before it, and nobody is sent to it blind while there is.)
+        const used = (a: AccountUsage) => (staleFigures(a) ? Math.max(70, a.sevenDay?.usedPercent ?? 0) : Math.max(a.fiveHour?.usedPercent ?? 0, a.sevenDay?.usedPercent ?? 0));
         const lines: string[] = [];
         const until = [from.fiveHour, from.sevenDay].filter((w) => w && w.usedPercent >= 99 && w.resetsAt).map((w) => w!.resetsAt!).sort().pop() ?? (from.spentUntil && Date.parse(from.spentUntil) > Date.now() ? from.spentUntil : undefined);
         for (const id of from.employeeIds) {
@@ -3383,4 +3384,9 @@ export function exhausted(a: Pick<AccountUsage, 'fiveHour' | 'sevenDay'> & { spe
 /** An account as people know it: who is signed in, else its folder, else the machine's default login. */
 function accountLabel(a: Pick<AccountUsage, 'email' | 'configDir'>): string {
   return a.email ?? a.configDir ?? 'the default account';
+}
+
+/** Are an account's figures unknown, or too old to go by (six hours: nobody on it has reported since)? */
+function staleFigures(a: Pick<AccountUsage, 'fiveHour' | 'sevenDay' | 'reportedAt'>, now = Date.now()): boolean {
+  return (!a.fiveHour && !a.sevenDay) || !a.reportedAt || now - Date.parse(a.reportedAt) > 6 * 3600_000;
 }

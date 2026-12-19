@@ -50,4 +50,8 @@ test('an account to choose says how much of it is used and how many are on it (T
   assert.equal(usageNote({ fiveHour: null, sevenDay: null, employeeIds: [] }), '0 on it');
   assert.equal(usageNote({ exhausted: true, fiveHour: { usedPercent: 100 }, sevenDay: null }), 'used up · 5 h 100%');
   assert.equal(usageNote(undefined), '');
+  // Figures nobody reported for a long time say so (2026-12-19: an account shown at 56 % was at 98 %).
+  const now = Date.parse('2026-12-19T23:00:00Z');
+  assert.equal(usageNote({ sevenDay: { usedPercent: 56 }, reportedAt: '2026-12-17T20:00:00Z', employeeIds: [] }, now), 'week 56% · as of 2 d ago · 0 on it');
+  assert.equal(usageNote({ sevenDay: { usedPercent: 56 }, reportedAt: '2026-12-19T22:00:00Z', employeeIds: [] }, now), 'week 56% · 0 on it');
 });

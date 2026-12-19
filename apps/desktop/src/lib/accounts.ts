@@ -80,8 +80,11 @@ export function signInLink(lines: string[]): string | null {
  * How much of an account is used, for a line beside its name where accounts are chosen: "5 h 40% · week 56% · 2 on it"
  * (T-1572: choosing an account blind was "moving them at random"). Empty when nothing is known.
  */
-export function usageNote(a: { fiveHour?: { usedPercent: number } | null; sevenDay?: { usedPercent: number } | null; employeeIds?: string[]; exhausted?: boolean } | undefined): string {
+export function usageNote(a: { fiveHour?: { usedPercent: number } | null; sevenDay?: { usedPercent: number } | null; employeeIds?: string[]; exhausted?: boolean; reportedAt?: string | null } | undefined, now = Date.now()): string {
   if (!a) return '';
-  const parts = [a.exhausted ? 'used up' : '', a.fiveHour ? `5 h ${Math.round(a.fiveHour.usedPercent)}%` : '', a.sevenDay ? `week ${Math.round(a.sevenDay.usedPercent)}%` : '', a.employeeIds ? `${a.employeeIds.length} on it` : ''].filter(Boolean);
+  // Figures nobody has reported for six hours may be far off (nobody on the account, nothing reports): said so.
+  const age = a.reportedAt && (a.fiveHour || a.sevenDay) ? now - Date.parse(a.reportedAt) : 0;
+  const old = age > 6 * 3600_000 ? `as of ${age >= 86_400_000 ? `${Math.floor(age / 86_400_000)} d` : `${Math.floor(age / 3600_000)} h`} ago` : '';
+  const parts = [a.exhausted ? 'used up' : '', a.fiveHour ? `5 h ${Math.round(a.fiveHour.usedPercent)}%` : '', a.sevenDay ? `week ${Math.round(a.sevenDay.usedPercent)}%` : '', old, a.employeeIds ? `${a.employeeIds.length} on it` : ''].filter(Boolean);
   return parts.join(' · ');
 }
