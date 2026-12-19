@@ -54,4 +54,5 @@ test('an account to choose says how much of it is used and how many are on it (T
   const now = Date.parse('2026-12-19T23:00:00Z');
   assert.equal(usageNote({ sevenDay: { usedPercent: 56 }, reportedAt: '2026-12-17T20:00:00Z', employeeIds: [] }, now), 'week 56% · as of 2 d ago · 0 on it');
   assert.equal(usageNote({ sevenDay: { usedPercent: 56 }, reportedAt: '2026-12-19T22:00:00Z', employeeIds: [] }, now), 'week 56% · 0 on it');
+  assert.equal(usageNote({ sevenDay: { usedPercent: 56 }, reportedAt: '2026-12-19T20:00:00Z', employeeIds: [] }, now), 'week 56% · as of 3 h ago · 0 on it');
 });

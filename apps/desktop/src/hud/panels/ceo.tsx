@@ -422,7 +422,7 @@ function MoveTo({ from, targets, who, host, onDone }: { from: Account; targets: 
                   week <b className="mono">{pct(t.sevenDay)}</b> <span className="faint">{resets(t.sevenDay)}</span>
                 </span>
               </span>
-              {t.reportedAt && Date.now() - Date.parse(t.reportedAt) > 6 * 3600_000 && (
+              {t.reportedAt && Date.now() - Date.parse(t.reportedAt) > 2 * 3600_000 && (
                 <span className="small warn" title="Figures come from sessions running on the account; nobody has run on it since. They may be much higher now.">
                   As of {timeAgo(t.reportedAt)} — may be out of date
                 </span>

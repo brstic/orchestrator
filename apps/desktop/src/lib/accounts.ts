@@ -82,9 +82,9 @@ export function signInLink(lines: string[]): string | null {
  */
 export function usageNote(a: { fiveHour?: { usedPercent: number } | null; sevenDay?: { usedPercent: number } | null; employeeIds?: string[]; exhausted?: boolean; reportedAt?: string | null } | undefined, now = Date.now()): string {
   if (!a) return '';
-  // Figures nobody has reported for six hours may be far off (nobody on the account, nothing reports): said so.
+  // Figures nobody has reported for two hours may be far off (nobody on the account, nothing reports): said so.
   const age = a.reportedAt && (a.fiveHour || a.sevenDay) ? now - Date.parse(a.reportedAt) : 0;
-  const old = age > 6 * 3600_000 ? `as of ${age >= 86_400_000 ? `${Math.floor(age / 86_400_000)} d` : `${Math.floor(age / 3600_000)} h`} ago` : '';
+  const old = age > 2 * 3600_000 ? `as of ${age >= 86_400_000 ? `${Math.floor(age / 86_400_000)} d` : `${Math.floor(age / 3600_000)} h`} ago` : '';
   const parts = [a.exhausted ? 'used up' : '', a.fiveHour ? `5 h ${Math.round(a.fiveHour.usedPercent)}%` : '', a.sevenDay ? `week ${Math.round(a.sevenDay.usedPercent)}%` : '', old, a.employeeIds ? `${a.employeeIds.length} on it` : ''].filter(Boolean);
   return parts.join(' · ');
 }
