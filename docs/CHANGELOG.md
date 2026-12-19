@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-19
+- Agents: `get_usage` — every employee reads each Claude account's 5-hour/7-day use, resets and who is on it (read-only, no secrets). A Project Manager the boss lets act as them answers the door: `list_access_requests` / `decide_access_request` (visitor or colleague, never owner; audited, owners told). e2e `81-agents-usage-and-door`. `ACCESS.md`, `ACCOUNTS.md`, `SECURITY.md`.
+
 ## 2026-12-18
 - Alive: free time begins for one employee at a time, at least 90 s apart — several due together are no longer asked in the same second.
 - Alive v2: an employee that keeps saying no to one kind of reason (a coffee, small talk, news) is asked about it less and less often, until it goes again.

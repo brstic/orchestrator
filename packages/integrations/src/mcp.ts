@@ -465,6 +465,31 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     },
   },
   {
+    name: 'get_usage',
+    description:
+      'Read how much of each Claude account of the office is used: per account (machine, config folder, who is logged in), the 5-hour and 7-day percentages with when they reset, a model\'s own week where known, whether it is used up, and which employees run on it. Read-only; no tokens or keys. Use it before set_model, to put work where the allowance is.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'list_access_requests',
+    description: "A Project Manager the boss lets act as them: the people at the office's door now, asking to be let in (name, how they came — a browser or the app — and the four-digit code they see too). Decide each with decide_access_request.",
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'decide_access_request',
+    description:
+      "A Project Manager the boss lets act as them: let somebody at the door in, or not, in the boss's place. allow as a visitor (to look around) or a colleague (to work) — never an owner, that is the boss's; who came with a browser can only be a visitor. On the record as decided by you; the owners are told. Let in only somebody you know the boss expects; not sure: leave it to the boss.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        request_id: str('The id list_access_requests gave'),
+        decision: { type: 'string', enum: ['allow', 'deny'], description: 'Let them in, or not' },
+        role: { type: 'string', enum: ['visitor', 'colleague'], description: 'For allow: visitor (default) or colleague' },
+      },
+      required: ['request_id', 'decision'],
+    },
+  },
+  {
     name: 'set_model',
     description:
       'Choose what you, or a teammate, think with: the model (fable — the strongest and dearest, opus, sonnet, haiku — the lightest; or "default") and the effort (low, medium, high, xhigh, max; or "default"). Use it to spend the Claude allowance where it pays: a lighter model or less effort for routine work, the strongest only where the work needs it. Say why in "reason" — it is on the record and the teammate reads it. A change starts that person\'s session again with the same conversation, at the end of their turn (yours: when this turn ends). get_team shows what everybody thinks with. For someone who works with ChatGPT the models and efforts are the ones their machine\'s Codex offers (an unknown one is refused with the list).',

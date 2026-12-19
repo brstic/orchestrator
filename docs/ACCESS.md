@@ -89,6 +89,7 @@ A person with no invitation can knock at the office's door — the office's page
 - `GET /knock`, `POST /knock`, `GET /knock/:id`, `DELETE /knock/:id` — no credential; only through the door (404 on the office's own port). The knocker's poll is authorised by a secret only they hold (`x-knock-secret`); the credential they are given is handed over once.
 - `GET /api/knocks`, `POST /api/knocks/:id/admit`, `POST /api/knocks/:id/refuse` — **work**, so owners and colleagues; visitors are neither told about knocks nor able to answer.
 - Who may let whom in: an **owner** as visitor, colleague or owner; a **colleague** only as a visitor; **a knock from a browser only ever becomes a visitor**, whoever answers, and that member expires after 12 hours. A knock from the app becomes an ordinary member (shown in Access as "let in at the door"), revocable like any other.
+- **A Project Manager the boss lets act as them answers the door too** (2026-12-19): `list_access_requests` shows who is waiting (name, browser or app, the code); `decide_access_request` lets them in as a visitor or a colleague, or refuses — never as an owner, which stays the boss's. Only a `pm`, not rented out; others are neither offered nor allowed it. On the record as `employee:<name>` and told to the owners in their Inbox (`docs/SECURITY.md`).
 - Limits: 2 waiting and 6 knocks per ten minutes per address, 10 waiting in all; a knocker who stops asking is gone after 25 s; nobody waits longer than 10 minutes; an admission nobody collects within a minute is revoked.
 
 ### The hi-fi

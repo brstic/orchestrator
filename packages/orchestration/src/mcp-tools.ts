@@ -478,6 +478,27 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
 
     goal_met: async (a, { employee, session }) => eng.goals.met(employee, session, a.evidence),
 
+    get_usage: async (_a, { employee }) => {
+      const lines = eng.access.usage(employee);
+      if (!lines.length) return 'No Claude account is known to the office yet.';
+      const w = (x: { usedPercent: number; resetsAt: string | null } | null) => (x ? `${x.usedPercent}%${x.resetsAt ? ` (resets ${x.resetsAt.slice(0, 16).replace('T', ' ')} UTC)` : ''}` : 'not reported yet');
+      return lines
+        .map((l) =>
+          [
+            `${l.machine} · ${l.configDir ?? 'default login'}${l.email ? ` · ${l.email}` : ''}${l.organization ? ` (${l.organization})` : ''}${l.provider && l.provider !== 'anthropic' ? ` · ${l.provider}` : ''}`,
+            `  5 hours: ${w(l.fiveHour)} · 7 days: ${w(l.sevenDay)}${Object.entries(l.modelWeeks).map(([m, x]) => ` · ${m} week: ${w(x)}`).join('')}${l.usedUp ? ` · USED UP${l.usedUpUntil ? ` until ${l.usedUpUntil.slice(0, 16).replace('T', ' ')} UTC` : ''}` : ''}`,
+            `  on it: ${l.employees.length ? l.employees.join(', ') : 'nobody'}${l.reportedAt ? ` · reported ${l.reportedAt.slice(0, 16).replace('T', ' ')} UTC` : ''}`,
+          ].join('\n'),
+        )
+        .join('\n');
+    },
+    list_access_requests: async (_a, { employee }) => {
+      const at = eng.access.list(employee);
+      if (!at.length) return 'Nobody is at the door.';
+      return at.map((k) => `${k.id} · ${k.name} · ${k.via === 'browser' ? 'a browser (visitor only)' : 'the app'} · code ${k.code} · since ${k.at.slice(11, 16)} UTC`).join('\n');
+    },
+    decide_access_request: async (a, { employee }) => eng.access.decide(employee, String(a.request_id ?? ''), String(a.decision ?? '').trim().toLowerCase(), a.role === undefined ? undefined : String(a.role)),
+
     set_model: async (a, { employee }) => {
       if (core.settings.employeesSetModels === false) return err('The owner keeps models and effort to themselves in this office (Settings → Employees). Ask the boss (ask_boss) if a change is needed.');
       const often = tooMany(employee, 'model change', 30);
@@ -884,7 +905,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const leadTools = new Set(LEAD_TOOLS.map((t) => t.name));
   // What a lead is shown besides its own tools: how it asks its boss and hears back, and how colleagues reach it. Nothing
   // about tasks of its own — it has none — so that its every turn carries as little as possible.
-  const LEAD_ALSO = new Set(['office_help', 'ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'go', 'gesture', 'promise_to_tell', 'choose_alive_action', 'check_messages', 'respond_to_request', 'get_task_files']);
+  const LEAD_ALSO = new Set(['office_help', 'ask_boss', 'wait_for_answer', 'report_status', 'send_message', 'message_person', 'who_is_here', 'go', 'gesture', 'promise_to_tell', 'choose_alive_action', 'check_messages', 'respond_to_request', 'get_task_files', 'get_usage']);
   const boardTools = new Set(BOARD_TOOLS.map((t) => t.name));
   const memoryTools = new Set(MEMORY_TOOLS.map((t) => t.name));
   return {
@@ -896,6 +917,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     handlers,
     onListed: (names, { session }) => eng.sessions.noteTools(session.id, names),
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

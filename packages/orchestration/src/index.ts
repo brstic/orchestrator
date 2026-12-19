@@ -1,5 +1,6 @@
 export * from './core.ts';
 export * from './engine.ts';
+export * from './access-requests.ts';
 export * from './registry.ts';
 export * from './tasks.ts';
 export * from './task-talk.ts';

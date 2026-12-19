@@ -4,6 +4,8 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Agents read the accounts' usage, and a Project Manager answers the door** (2026-12-19, T-1496): `get_usage` for every employee (each account's 5h/7d %, resets, who is on it; no secrets); `list_access_requests` / `decide_access_request` for a `pm` the boss lets act as them — visitor or colleague, never owner, audited as `employee:<name>`, owners told (`ACCESS.md`, `ACCOUNTS.md`, `SECURITY.md`). e2e `81-agents-usage-and-door` (3/3) and `15-knock` (4/4); not yet used in the live office.
+
 **A person's words stop an employee at work** (2026-12-18, the owner's word): shown after its next tool call with a line to answer at once; not shown within a minute, the employee is stopped (Escape) and answers first (`CLAUDE-CODE-INTEGRATION.md`). e2e 74 (4/4); not yet seen in the live office.
 
 **Employees learn the people they work with** (2026-12-18, the owner's word: "like real people"): the central context has a *person* layer — what an employee learns about how somebody works, every colleague that person talks to is given with their words (`docs/CONTEXT.md`, "What employees learn about people"). Unit and e2e 61 checked; not yet seen in the live office.

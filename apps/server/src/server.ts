@@ -753,6 +753,29 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     // ── the door bell: who is waiting, and letting them in or not ──
     // An owner lets someone in as anything; a colleague only to look around. Someone who came with a browser can only look.
+    /** Let somebody at the door in: who came with a browser only to look around, for a browser visit's time. */
+    const letIn = (id: string, asked: Admission['role'], actor: string) =>
+      knocks.admit(id, (knock): Admission => {
+        const role = knock.via === 'browser' ? 'visitor' : asked;
+        const expiresAt = knock.via === 'browser' ? new Date(Date.now() + BROWSER_VISIT_MS).toISOString() : null;
+        const { guest, token } = guests.invite({ name: guests.freeName(knock.name), role, via: knock.via === 'browser' ? 'knock-browser' : 'knock-app', expiresAt }, actor);
+        return { role, name: guest.name, token, invite: invitation(guest, token), expiresAt, memberId: guest.id };
+      });
+    // A Project Manager the boss lets act as them answers the door too (list_access_requests / decide_access_request):
+    // never as an owner — the engine refuses that before it comes here; the record and the owners' line are the engine's.
+    engine.access.door = {
+      list: () => knocks.list(),
+      admit: (id, role, actor) => {
+        needDoor();
+        // (Only what the people inside see of a knock: not where it came from, nor its secret.)
+        const { name, via, code, at } = letIn(id, role, actor);
+        return { id, name, via, code, at, as: via === 'browser' ? 'visitor' : role };
+      },
+      refuse: (id) => {
+        const { name, via, code, at } = knocks.refuse(id);
+        return { id, name, via, code, at };
+      },
+    };
     api.get('/knocks', async () => knocks.list());
     api.post('/knocks/:id/admit', async (req) => {
       needDoor();
@@ -761,12 +784,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (!['visitor', 'colleague', 'owner'].includes(asked)) throw new EngineError('let them in as a visitor, a colleague or an owner');
       if (asked !== 'visitor' && who.kind !== 'owner') throw new EngineError('Only an owner of this office can let someone in to work; you can let them in to look around.', 403);
       const actor = who.id === 'owner' ? 'owner' : `member:${who.name}`;
-      const k = knocks.admit(param(req, 'id'), (knock): Admission => {
-        const role = knock.via === 'browser' ? 'visitor' : (asked as Admission['role']);
-        const expiresAt = knock.via === 'browser' ? new Date(Date.now() + BROWSER_VISIT_MS).toISOString() : null;
-        const { guest, token } = guests.invite({ name: guests.freeName(knock.name), role, via: knock.via === 'browser' ? 'knock-browser' : 'knock-app', expiresAt }, actor);
-        return { role, name: guest.name, token, invite: invitation(guest, token), expiresAt, memberId: guest.id };
-      });
+      const k = letIn(param(req, 'id'), asked as Admission['role'], actor);
       engine.core.audit(actor, 'knock.admitted', k.id, { name: k.name, via: k.via, as: k.via === 'browser' ? 'visitor' : asked });
       return { ok: true };
     });
