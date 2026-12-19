@@ -21,6 +21,7 @@
  * The token is kept under the vault's key (`Vault.seal`); it is never sent to a window, an event or a log.
  */
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { EngineError, type Engine } from '@orchestrator/orchestration';
 import type { Message, Notification, Question } from '@orchestrator/contracts';
 import { ACTIVITY_LABEL, notificationFor } from '@orchestrator/contracts';
@@ -101,6 +102,10 @@ export const TELEGRAM_LIMITS = {
   textChars: 4096,
   /** What a file from Telegram may be (Telegram's own limit for a bot to fetch is 20 MB). */
   fileBytes: 20 * 1024 * 1024,
+  /** What a bot may send: a picture as a photo (larger ones go as a file), any file, and a caption. */
+  photoBytes: 10 * 1024 * 1024,
+  uploadBytes: 50 * 1024 * 1024,
+  captionChars: 1024,
   /** "typing…" is shown at most this long for one message. */
   typingMs: 15 * 60_000,
   /** A turn that takes longer than this gets a message that says how it goes (docs/LIVE.md); an answer that is there at once does not. */
@@ -282,6 +287,8 @@ export class Telegram {
     const core = deps.engine.core;
     core.bus.on('event', (e: { type: string; ts?: string; employeeId: string | null; data: Record<string, unknown> }) => {
       if (e.type === 'agent.message_delivered' && e.employeeId) this.delivered(e.employeeId, e.data ?? {}, e.ts);
+      // A file an employee gave a person (attach_file): to their Telegram too (T-1535: nothing but words ever went there).
+      if (e.type === 'agent.file_given' && e.employeeId && !e.data?.rentClientId) void this.fileGiven(e.employeeId, e.data ?? {});
       if (e.type === 'agent.turn_finished' && e.employeeId) void this.turnEnded(e.employeeId, String(e.data?.lastMessage ?? ''), e.ts, e.data && 'turnParty' in e.data ? ((e.data.turnParty as string | null) ?? null) : undefined);
     });
     core.bus.on('entity', (kind: string, op: string, data: unknown) => {
@@ -1017,11 +1024,77 @@ export class Telegram {
   }
 
   /**
+   * A file an employee gave (`attach_file`), as a picture (`sendPhoto`) or a file (`sendDocument`) from its own bot:
+   * - in a turn that answers a Telegram chat, to that chat — a file left on a task as well (the person asked there);
+   * - otherwise a file for "the boss" (no task) goes to the people the employee works with (`peopleOf`, else the
+   *   owners) who paired with its bot and are not in the office now — as `personMessage` does with words.
+   * What could not be sent is said in the feed (`telegram.file_failed`) and the office's log, and the person is told.
+   */
+  private async fileGiven(employeeId: string, data: Record<string, unknown>): Promise<void> {
+    const b = this.bots.get(employeeId);
+    const f = data.file as { id: string; name: string; mime: string; size: number } | undefined;
+    if (!b || !f?.id) return;
+    const eng = this.deps.engine;
+    const taskId = typeof data.taskId === 'string' ? data.taskId : null;
+    const chats = new Map<number, string>();
+    const party = eng.comms.turnPartyOf(employeeId);
+    const w = this.waiting.get(employeeId);
+    if (party?.startsWith('telegram:') && w) {
+      for (const [id, p] of w.pending) if (eng.comms.partyOfMessage(eng.core.messages.get(id)) === party) chats.set(p.chat, b.people.find((x) => x.chatId === p.chat)?.as.id ?? `chat:${p.chat}`);
+    }
+    if (!chats.size && !taskId) {
+      const mine = eng.comms.peopleOf(employeeId);
+      for (const p of b.people) {
+        const who = this.deps.mayWork(p.as.id, employeeId);
+        if (!who || (mine.length ? !mine.includes(who.id) : !who.owner) || this.isHere(who.id)) continue;
+        chats.set(p.chatId, who.id);
+      }
+    }
+    if (!chats.size) return;
+    const caption = typeof data.caption === 'string' && data.caption ? data.caption.slice(0, TELEGRAM_LIMITS.captionChars) : '';
+    const failed = (personId: string, reason: string) => {
+      this.deps.log('warn', `telegram: ${f.name} from ${this.nameOf(employeeId)} did not reach a person's Telegram: ${reason}`);
+      eng.core.event({ type: 'telegram.file_failed', source: 'server', summary: `Telegram: ${f.name} from ${this.nameOf(employeeId)} could not be sent to a phone — ${reason}`, employeeId, data: { file: f.name, size: f.size, person: personId, reason } });
+    };
+    let where: string;
+    try {
+      where = taskId ? eng.attachments.open(taskId, f.id).file : eng.saidFiles.open(employeeId, f.id).path;
+    } catch (e) {
+      for (const personId of chats.values()) failed(personId, (e as Error).message);
+      return;
+    }
+    const size = fs.statSync(where).size;
+    const photo = /^image\/(png|jpeg|webp)$/.test(f.mime) && size <= TELEGRAM_LIMITS.photoBytes;
+    for (const [chat, personId] of chats) {
+      if (size > TELEGRAM_LIMITS.uploadBytes) {
+        failed(personId, `${(size / 1024 / 1024).toFixed(1)} MB is more than a bot may send (50 MB)`);
+        await this.send(b, chat, `${f.name} (${(size / 1024 / 1024).toFixed(1)} MB) is too big for Telegram: it is in the office.`).catch(() => 0);
+        continue;
+      }
+      const upload = (method: 'sendPhoto' | 'sendDocument') => {
+        const form = new FormData();
+        form.set('chat_id', String(chat));
+        if (caption) form.set('caption', caption);
+        form.set(method === 'sendPhoto' ? 'photo' : 'document', new Blob([fs.readFileSync(where)], { type: f.mime || 'application/octet-stream' }), f.name);
+        return this.callForm(this.token(b), method, form);
+      };
+      try {
+        // (Telegram refuses some pictures as photos — too long, too wide — and takes them as files.)
+        await (photo ? upload('sendPhoto').catch((e: Error) => (/: 400 /.test(e.message) ? upload('sendDocument') : Promise.reject(e))) : upload('sendDocument'));
+        this.noteSent(employeeId, personId, 'file');
+      } catch (e) {
+        failed(personId, (e as Error).message);
+        await this.send(b, chat, `${f.name} could not be sent here (${(e as Error).message}): it is in the office.`).catch(() => 0);
+      }
+    }
+  }
+
+  /**
    * What the office put on a person's phone by itself (a question, a message, work waiting for them) — recorded, quietly,
    * so that how often it interrupts somebody away from the office can be counted (it could not: nothing was kept).
    * Who and what kind; never the text.
    */
-  private noteSent(employeeId: string | null, personId: string, what: 'question' | 'message' | 'review'): void {
+  private noteSent(employeeId: string | null, personId: string, what: 'question' | 'message' | 'review' | 'file'): void {
     this.deps.engine.core.event({ type: 'telegram.sent', source: 'server', summary: `Telegram: a ${what} went to a person's phone`, employeeId, data: { what, person: personId, quiet: true } });
   }
   /**
@@ -1160,6 +1233,19 @@ export class Telegram {
     let r: Response;
     try {
       r = await fetch(`${this.deps.api}/bot${token}/${method}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    } catch (e) {
+      throw new Error(`${method}: ${(e as Error).name === 'TimeoutError' ? 'no answer in time' : 'Telegram could not be reached'}`);
+    }
+    const j = (await r.json().catch(() => null)) as { ok?: boolean; result?: T; description?: string; error_code?: number } | null;
+    if (!r.ok || !j?.ok) throw new Error(`${method}: ${j?.error_code ?? r.status} ${String(j?.description ?? r.statusText).replace(token, '…')}`);
+    return j.result as T;
+  }
+
+  /** A call that uploads a file (multipart). Errors never carry the token. */
+  private async callForm<T = unknown>(token: string, method: string, form: FormData, timeoutMs = 120_000): Promise<T> {
+    let r: Response;
+    try {
+      r = await fetch(`${this.deps.api}/bot${token}/${method}`, { method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs) });
     } catch (e) {
       throw new Error(`${method}: ${(e as Error).name === 'TimeoutError' ? 'no answer in time' : 'Telegram could not be reached'}`);
     }

@@ -163,6 +163,33 @@ test('a picture sent to the bot goes to the employee with the message', async ()
   assert.match(msg.files![0]!.name, /^photo-\d+\.jpg$/);
 });
 
+test('a picture and a file she gives while answering on Telegram arrive there, as a photo and a document from her bot (T-1535: only words ever went)', async () => {
+  tg.message(TOKEN, ME, 'Show me the design @@fake: write shot.png not-really-a-png; mcp attach_file {"path":"shot.png","caption":"The new header"}; write report.pdf %PDF-1.4 a report; mcp attach_file {"path":"report.pdf"}; say here-they-are-6262@@');
+  const photo = await tg.waitSent((s) => s.method === 'sendPhoto' && s.body.chat_id === ME.id, 30_000);
+  assert.equal(photo.token, TOKEN, 'from her own bot');
+  assert.deepEqual([photo.body.photo.name, photo.body.photo.type, photo.body.caption], ['shot.png', 'image/png', 'The new header']);
+  const doc = await tg.waitSent((s) => s.method === 'sendDocument' && s.body.chat_id === ME.id, 30_000);
+  assert.deepEqual([doc.body.document.name, doc.body.document.type], ['report.pdf', 'application/pdf']);
+  assert.equal(Buffer.from(doc.body.document.head, 'hex').toString('latin1').slice(0, 8), '%PDF-1.4');
+  await tg.waitSent(textTo(ME.id, /here-they-are-6262/), 30_000);
+  const sent = (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).filter((e) => e.type === 'telegram.sent' && e.data?.what === 'file');
+  assert.equal(sent.length, 2);
+});
+
+test('a file Telegram refuses is said in the feed and in the chat — not lost in silence', async () => {
+  await waitFor(async () => (await h.session(kira.id))?.inTurn === false, { label: 'Kira between turns', timeout: 30_000 });
+  tg.refuse('sendDocument', 'Bad Request: file is too big');
+  try {
+    tg.message(TOKEN, ME, 'And the log? @@fake: write build.log a log; mcp attach_file {"path":"build.log"}; say sent-the-log-6363@@');
+    await tg.waitSent(textTo(ME.id, /^build\.log could not be sent here \(sendDocument: 400 Bad Request: file is too big\): it is in the office\.$/), 30_000);
+    const failed = await waitFor(async () => (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=300`)).find((e) => e.type === 'telegram.file_failed'), { label: 'the failure in the feed' });
+    assert.match(failed.summary, /build\.log from Kira could not be sent to a phone — sendDocument: 400 Bad Request: file is too big/);
+    assert.notEqual(failed.data?.quiet, true, 'shown in the feed');
+  } finally {
+    tg.refuse('sendDocument', null);
+  }
+});
+
 test('a voice message is written down on the office\'s machine — Serbian in Latin script — and given to her as words; the person sees what was understood', async () => {
   tg.message(TOKEN, ME, '', { voice: true });
   await tg.waitSent(textTo(ME.id, /voice-heard-8282/), 40_000);
@@ -188,7 +215,8 @@ test('what she writes to the boss (message_person) comes to Telegram as well, fr
   tg.message(TOKEN, ME, 'Tell me when the notes are ready @@fake: mcp message_person {"to":"boss","message":"The release notes are ready for you to read.","urgent":true}; say wrote-to-the-boss@@');
   await tg.waitSent(textTo(ME.id, /^❗ The release notes are ready for you to read\.$/), 30_000);
   const n = (await h.state()).notifications.find((x) => x.kind === 'message' && x.employeeId === kira.id)!;
-  assert.deepEqual([n.for, n.severity, n.title], [['#owners'], 'warning', 'Kira · urgent: The release notes are ready for you to read.']);
+  // (To the person she works with — the one who wrote to her — not to every owner: 2026-12-18, `peopleOf`.)
+  assert.deepEqual([n.for, n.severity, n.title], [['owner'], 'warning', 'Kira · urgent: The release notes are ready for you to read.']);
   // Her turn ends ("I told the boss…" — about the message, not to them): it is not sent as a second answer.
   await waitFor(async () => ((await h.session(kira.id))?.inTurn === false ? true : null), { label: 'her turn ended', timeout: 20000 });
   await sleep(1500);

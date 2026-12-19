@@ -92,6 +92,7 @@ export type EventType =
   | 'project.updated'
   | 'project.check_adopted'
   | 'telegram.sent'
+  | 'telegram.file_failed'
   | 'project.deleted'
   | 'account.switched'
   | 'task.attachment_added'

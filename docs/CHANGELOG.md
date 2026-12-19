@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-19
+- Telegram: pictures and files an employee gives (`attach_file`) reach the person's Telegram from the employee's bot — a photo or a document, to the chat a Telegram turn answers, else to the employee's people away from the office; failures in the feed (`telegram.file_failed`), the log and the chat (T-1535). e2e 59 (+2; and its message_person case brought up to the 12-18 `peopleOf` change).
 - Vault: an owner asks an employee "send me X from the vault" (office or private Telegram) — `vault_reveal_to_owner` sends that owner a one-time link (`/reveal#…`, 10 min, once, signed in as them); the employee never sees the value. Colleagues', clients' and groups' requests refused by the engine; audited; owners told. e2e `82-vault-reveal`. `VAULT.md`, `SECURITY.md`, `ACCESS.md`, `DECISIONS.md`.
 - Alive v2: no news a colleague has already — a finished review, or work ready for review told to its own reviewer.
 - Agents: `get_usage` — every employee reads each Claude account's 5-hour/7-day use, resets and who is on it (read-only, no secrets). A Project Manager the boss lets act as them answers the door: `list_access_requests` / `decide_access_request` (visitor or colleague, never owner; audited, owners told). e2e `81-agents-usage-and-door`. `ACCESS.md`, `ACCOUNTS.md`, `SECURITY.md`.
