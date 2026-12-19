@@ -193,6 +193,7 @@ export function ClaudeAccounts() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [signing, setSigning] = useState<{ hostId: string; dir: string | null } | null>(null);
+  const [moving, setMoving] = useState<string | null>(null);
   useEffect(() => {
     void loadAccounts();
   }, []);
@@ -316,6 +317,15 @@ export function ClaudeAccounts() {
                             ? 'Nobody is logged in to Claude Code in this folder yet. Nobody is moved here before somebody is.'
                             : 'Not reported yet. The figures appear the next time an employee on this account starts a session.'}
                       </div>
+                      {can.admin && moving === a.key && who.length > 0 && (
+                        <MoveTo
+                          from={a}
+                          targets={list.filter((x) => x.key !== a.key)}
+                          who={who}
+                          host={host}
+                          onDone={() => (setMoving(null), void loadAccounts())}
+                        />
+                      )}
                       {a.spentUntil && Date.parse(a.spentUntil) > Date.now() && <div className="small warn">Claude refused a turn on this account for its limit; it counts as used up until {new Date(a.spentUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</div>}
                       {can.admin && (canSignIn || (who.length > 0 && others.length > 0) || (added && who.length === 0)) && (
                         <div className="row" style={{ gap: 6 }}>
@@ -324,9 +334,14 @@ export function ClaudeAccounts() {
                               {a.loggedIn === false ? 'Sign in…' : 'Sign in again…'}
                             </Button>
                           )}
+                          {who.length > 0 && list.length > 1 && (
+                            <Button small variant={moving === a.key ? 'primary' : undefined} disabled={busy} aria-expanded={moving === a.key} title="Choose the account to put them on" onClick={() => setMoving(moving === a.key ? null : a.key)} data-move-open>
+                              Move {who.length === 1 ? who[0]!.name : `these ${who.length}`} to…
+                            </Button>
+                          )}
                           {who.length > 0 && others.length > 0 && (
-                            <Button small disabled={busy} title="Puts everybody on this account on another account of the same machine and starts their sessions again there" onClick={() => void then(() => api<{ moved: number }>('POST', `/hosts/${a.hostId}/accounts/move`, { from: a.configDir }), 'Moved to another account')}>
-                              Move {who.length === 1 ? who[0]!.name : `these ${who.length}`} to another account
+                            <Button small variant="ghost" disabled={busy} title="The office puts each of them on the account of this machine with the most room, spread over them, and starts their sessions again there" onClick={() => void then(() => api<{ moved: number }>('POST', `/hosts/${a.hostId}/accounts/move`, { from: a.configDir }), 'Moved to the accounts with the most room')}>
+                              Let the office choose
                             </Button>
                           )}
                           {added && who.length === 0 && (
@@ -348,6 +363,71 @@ export function ClaudeAccounts() {
         The percentages are Claude Code's own for a subscription account; an account billed by API key reports none.{' '}
         {settings?.accountFailover === false ? 'An employee whose account runs out waits for it to reset (Settings → Employees).' : 'When an account runs out, its employees go on working on another account of the same kind on the same machine.'}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Choosing where the people of an account go (T-1572, docs/ACCOUNTS.md "Moving people by hand"): who of them (all
+ * ticked at first), and the account — each of the machine's other accounts with who is signed in, its 5 hours and its
+ * week with when they reset, and who is on it already. One click on an account moves them there; their sessions start
+ * again on it between turns, with the same conversation.
+ */
+function MoveTo({ from, targets, who, host, onDone }: { from: Account; targets: Account[]; who: Array<{ id: string; name: string }>; host: Host | undefined; onDone: () => void }) {
+  const [pick, setPick] = useState<Set<string>>(() => new Set(who.map((e) => e.id)));
+  const [busy, run] = useAction();
+  const employees = useOffice((s) => s.employees);
+  const pct = (w: Account['fiveHour']) => (w ? `${Math.round(w.usedPercent)}%` : '–');
+  const resets = (w: Account['fiveHour']) => (w ? ((limitText(w) ?? '').split('·')[1]?.trim() ?? '') : '');
+  const sorted = [...targets].sort((x, y) => Number(!!x.exhausted) - Number(!!y.exhausted) || Math.max(x.fiveHour?.usedPercent ?? 70, x.sevenDay?.usedPercent ?? 70) - Math.max(y.fiveHour?.usedPercent ?? 70, y.sevenDay?.usedPercent ?? 70));
+  const names = who.filter((e) => pick.has(e.id)).map((e) => e.name);
+  return (
+    <div className="cl-move col" data-move-to>
+      <div className="small strong">Move {names.length === who.length && who.length > 1 ? `all ${who.length}` : names.join(', ') || 'nobody'} from {accountName(from, host)} to:</div>
+      {who.length > 1 && (
+        <div className="cl-move-who" role="group" aria-label="Who to move">
+          {who.map((e) => (
+            <label key={e.id} className="cl-move-person">
+              <input type="checkbox" checked={pick.has(e.id)} onChange={(ev) => setPick((p) => { const n = new Set(p); if (ev.target.checked) n.add(e.id); else n.delete(e.id); return n; })} />
+              <span>{e.name}</span>
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="cl-targets">
+        {sorted.map((t) => {
+          const on = t.employeeIds.map((id) => employees[id]?.name).filter(Boolean) as string[];
+          const service = providerName(t);
+          return (
+            <button
+              key={t.key}
+              type="button"
+              className={`cl-target${t.exhausted ? ' cl-target-out' : ''}`}
+              disabled={busy || !pick.size}
+              data-move-target={t.configDir ?? 'default'}
+              onClick={() => void run(() => api<{ moved: number }>('POST', `/hosts/${from.hostId}/accounts/move`, { to: t.configDir, employeeIds: [...pick] }), `${names.join(', ')} → ${accountName(t, host)}`).then(onDone)}
+            >
+              <span className="cl-target-name">
+                <span className="strong truncate">{accountName(t, host)}</span>
+                {t.exhausted && <Badge tone="bad">used up</Badge>}
+                {t.loggedIn === false && <Badge tone="warn">{service ? 'no key' : 'nobody signed in'}</Badge>}
+                {service && <Badge>{service}</Badge>}
+              </span>
+              <span className="small faint truncate">{t.configDir ?? "the machine's default login"}</span>
+              <span className="cl-target-figures small">
+                <span>
+                  5 h <b className="mono">{pct(t.fiveHour)}</b> <span className="faint">{resets(t.fiveHour)}</span>
+                </span>
+                <span>
+                  week <b className="mono">{pct(t.sevenDay)}</b> <span className="faint">{resets(t.sevenDay)}</span>
+                </span>
+              </span>
+              <span className="small muted truncate">{on.length ? `On it: ${on.join(', ')}` : 'Nobody on it'}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="small faint">Their sessions start again on the account you choose, between turns, with the same conversation.</div>
     </div>
   );
 }

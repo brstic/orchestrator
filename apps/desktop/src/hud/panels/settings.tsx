@@ -727,6 +727,45 @@ function RecentlyHeld() {
   );
 }
 
+/**
+ * Where the office may move people when an account runs out, and what happens when it has room again (T-1572,
+ * docs/ACCOUNTS.md): an account below both figures takes them; back, offered or done or not at all.
+ */
+function FailoverSetting({ settings }: { settings: OwnerSettings }) {
+  const room = settings.accountFailoverRoom ?? { fiveHour: 80, sevenDay: 90 };
+  const [five, setFive] = useState(String(room.fiveHour));
+  const [week, setWeek] = useState(String(room.sevenDay));
+  useEffect(() => (setFive(String(room.fiveHour)), setWeek(String(room.sevenDay))), [room.fiveHour, room.sevenDay]);
+  const commit = () => {
+    const f = Math.round(Number(five));
+    const w = Math.round(Number(week));
+    if (!Number.isFinite(f) || !Number.isFinite(w) || (f === room.fiveHour && w === room.sevenDay)) return (setFive(String(room.fiveHour)), setWeek(String(room.sevenDay)));
+    void save({ accountFailoverRoom: { fiveHour: f, sevenDay: w } }, 'Saved');
+  };
+  const num = (label: string, v: string, set: (s: string) => void) => (
+    <input type="number" min={10} max={99} step={5} value={v} style={{ maxWidth: 80 }} aria-label={label} onChange={(ev) => set(ev.target.value)} onBlur={commit} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} />
+  );
+  return (
+    <>
+      <Field label="Move them only to an account below (% used)" hint="An account takes employees moved off one that ran out only while it has used less than this of its 5 hours and of its week — so that nobody is moved onto one about to run out too. They are spread over the accounts with room; an employee pinned to their account (Company → AI Providers → Who is on what) is never moved.">
+        <div className="row" style={{ gap: 8 }} data-failover-room>
+          <span className="small muted">5 hours</span>
+          {num('5 hours below', five, setFive)}
+          <span className="small muted">week</span>
+          {num('Week below', week, setWeek)}
+        </div>
+      </Field>
+      <Field label="When their first account has room again" hint="Those the office moved off an account that ran out: offered to you once in the Inbox, moved back between turns by the office, or left where they are.">
+        <Select value={settings.accountMoveBack ?? 'offer'} onChange={(ev) => void save({ accountMoveBack: ev.target.value as OwnerSettings['accountMoveBack'] }, 'Saved')} aria-label="When their first account has room again" style={{ maxWidth: 260 }} data-failover-back>
+          <option value="offer">Tell me, I move them back</option>
+          <option value="auto">Move them back by itself</option>
+          <option value="off">Leave them where they are</option>
+        </Select>
+      </Field>
+    </>
+  );
+}
+
 function SleepSetting({ settings }: { settings: OwnerSettings }) {
   // An office running an older server does not have the setting yet: shown as off.
   const current = settings.sleepAfterMinutes ?? 0;
@@ -1036,6 +1075,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     On: when the Claude account an employee runs on has used up its allowance and the same machine has another account with room, the employee is put on that one and their session starts again there, so nobody waits for a reset.
                     Off: they wait. Accounts are added in Company → AI Providers.
                   </Toggle>
+                  {settings.accountFailover !== false && <FailoverSetting settings={settings} />}
                   <SleepSetting settings={settings} />
                   <div className="set-group-head">
                     <Glyph name="users" size={15} />

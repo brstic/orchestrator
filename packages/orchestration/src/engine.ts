@@ -260,7 +260,7 @@ export class Engine {
     }, 3600_000);
     this.housekeeping.unref?.();
     // An account's figures arrive only while a session on it reports; a look every minute catches the rest.
-    this.accountsTimer = setInterval(() => void this.sessions.failover(), this.core.timings.accountFailoverMs ?? 60_000);
+    this.accountsTimer = setInterval(() => void this.sessions.failover().then(() => this.sessions.moveBack()), this.core.timings.accountFailoverMs ?? 60_000);
     this.accountsTimer.unref?.();
     // A question of Claude Code's start that stands still sends no screens: looked at (`Sessions.lookAtStarts`).
     this.startLooks = setInterval(() => {

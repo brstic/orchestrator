@@ -1288,7 +1288,19 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return engine.sessions.addProviderAccount(param(req, 'id'), { dir: b.dir ? String(b.dir) : null, provider: String(b.provider ?? 'zai') as 'zai' | 'deepseek' | 'openai' | 'custom', token: String(b.token ?? ''), baseUrl: b.baseUrl ? String(b.baseUrl) : undefined, models }, actorOf(req));
     });
     api.post('/hosts/:id/accounts/check', async (req) => ({ accounts: await engine.sessions.checkAccounts(param(req, 'id'), [null, ...(engine.core.hosts.require(param(req, 'id')).claudeAccounts ?? [])]) }));
-    api.post('/hosts/:id/accounts/move', async (req) => ({ moved: await engine.sessions.failover({ key: `${param(req, 'id')}|${String(body(req).from ?? '') || 'default'}`, actor: actorOf(req) }) }));
+    // With `to`: onto the account the owner chose — everybody on `from`, or the employees named (docs/ACCOUNTS.md). Without:
+    // the office picks the account with the most room for each, as when one runs out.
+    api.post('/hosts/:id/accounts/move', async (req) => {
+      const b = body(req);
+      if (b.to !== undefined) {
+        const host = param(req, 'id');
+        const ids = Array.isArray(b.employeeIds) ? b.employeeIds.map(String) : engine.sessions.accountUsage().find((a) => a.hostId === host && (a.configDir ?? null) === (b.from ? String(b.from) : null))?.employeeIds ?? [];
+        if (!ids.length) throw new EngineError('nobody to move', 400);
+        const r = engine.sessions.moveTo(host, b.to ? String(b.to) : null, ids, actorOf(req));
+        return { moved: r.moved.length, names: r.moved };
+      }
+      return { moved: await engine.sessions.failover({ key: `${param(req, 'id')}|${String(b.from ?? '') || 'default'}`, actor: actorOf(req) }) };
+    });
     api.delete('/hosts/:id/accounts', async (req) => {
       engine.sessions.removeAccount(param(req, 'id'), String(query(req).dir ?? ''), actorOf(req));
       return { ok: true };

@@ -535,6 +535,8 @@ const EMPLOYEE_SIZES: Record<string, number> = { name: 80, title: 160, departmen
 export interface EmployeeInput {
   name: string;
   claudeConfigDir?: string | null;
+  /** Never moved to another Claude account by the office itself (`Employee.accountPinned`). */
+  accountPinned?: boolean;
   codexHome?: string | null;
   alsoProjectIds?: string[];
   roleKey?: string | null;
@@ -843,8 +845,14 @@ export class EmployeeRegistry {
       const dir = accountDirOf(patch.claudeConfigDir) ?? '';
       const other = (dir || null) !== (e.claudeConfigDir ?? null);
       e.claudeConfigDir = dir || null;
+      // Put on an account by hand: where the office had moved them from no longer matters.
+      if (other) delete e.accountHome;
       // A folder the office may not have asked about yet: asked now, so that the account has its name at once.
       if (other && dir && e.hostId) void this.eng.sessions.learnAccounts(e.hostId, [dir]).catch(() => undefined);
+    }
+    if (patch.accountPinned !== undefined) {
+      if (patch.accountPinned === true) e.accountPinned = true;
+      else delete e.accountPinned;
     }
     if (patch.codexHome !== undefined) e.codexHome = codexDirOf(patch.codexHome);
     // A ChatGPT account is a folder of one machine: on another machine without it, they are on that machine's own login.
@@ -2217,17 +2225,24 @@ export class SessionRegistry {
       for (const from of spent) {
         if (!this.core.agents.isOnline(from.hostId)) continue;
         // The same service only: nobody is taken from Claude to another service's models (or back) by the office itself.
-        const others = accounts.filter((a) => a.hostId === from.hostId && a.key !== from.key && !a.exhausted && (a.provider ?? 'anthropic') === (from.provider ?? 'anthropic'));
+        // And only onto an account with room enough not to run out next (`OwnerSettings.accountFailoverRoom`).
+        const others = accounts.filter((a) => a.hostId === from.hostId && a.key !== from.key && !a.exhausted && (a.provider ?? 'anthropic') === (from.provider ?? 'anthropic') && (!!force || this.hasRoom(a)));
         if (!others.length) continue;
         // Who is really logged in, asked now (a folder that was added and never logged in to cannot take anybody).
         const fresh = await this.checkAccounts(from.hostId, others.map((a) => a.configDir)).catch(() => []);
         const ready = others.filter((a) => fresh.find((f) => (f.dir ?? null) === a.configDir)?.loggedIn);
         if (!ready.length) continue;
         const load = new Map(ready.map((a) => [a.key, a.employeeIds.length]));
-        const used = (a: AccountUsage) => Math.max(a.fiveHour?.usedPercent ?? 0, a.sevenDay?.usedPercent ?? 0);
+        // (An account no session has reported figures of yet counts as fairly used — 70 % — so that one known to have
+        // room is chosen before it, and nobody is sent to it blind while there is.)
+        const used = (a: AccountUsage) => (!a.fiveHour && !a.sevenDay ? 70 : Math.max(a.fiveHour?.usedPercent ?? 0, a.sevenDay?.usedPercent ?? 0));
+        const lines: string[] = [];
+        const until = [from.fiveHour, from.sevenDay].filter((w) => w && w.usedPercent >= 99 && w.resetsAt).map((w) => w!.resetsAt!).sort().pop() ?? (from.spentUntil && Date.parse(from.spentUntil) > Date.now() ? from.spentUntil : undefined);
         for (const id of from.employeeIds) {
           const e = this.core.employees.get(id);
           if (!e || e.archived || (!force && Date.now() - (this.movedAt.get(id) ?? 0) < 10 * 60_000)) continue;
+          // Pinned to this account by an owner: they wait for its reset (an owner's own move still takes them).
+          if (!force && e.accountPinned) continue;
           // A session somebody started themselves and the office only looks at is theirs: it is not stopped, and no
           // second Claude is started beside it. (The same for an employee the office gives no work of its own accord.)
           const theirs = this.core.runningSessionOf(id);
@@ -2241,30 +2256,17 @@ export class SessionRegistry {
           // Onto an account where their model has room, or another one does.
           const fit = ready.filter((a) => !fullFor(a, family) || !!this.modelFor(e, a.hostId, a.configDir).instead);
           if (!fit.length) continue;
-          // The account with the most room, counting whom this round already put there.
-          const to = [...fit].sort((a, b) => used(a) + (load.get(a.key) ?? 0) * 3 - (used(b) + (load.get(b.key) ?? 0) * 3))[0]!;
+          // The account with the most room, counting whom it already has and this round put there — ten points a person —
+          // so that they are spread rather than all put on one (T-1572).
+          const to = [...fit].sort((a, b) => used(a) + (load.get(a.key) ?? 0) * 10 - (used(b) + (load.get(b.key) ?? 0) * 10))[0]!;
           load.set(to.key, (load.get(to.key) ?? 0) + 1);
-          this.movedAt.set(id, Date.now());
-          e.claudeConfigDir = to.configDir;
-          this.core.put('employee', e);
-          const name = (a: AccountUsage) => a.email ?? a.configDir ?? 'the default account';
-          const until = [from.fiveHour, from.sevenDay, fullFor(from, family) ? from.modelWeeks![family]! : null].filter((w) => w && w.usedPercent >= 99 && w.resetsAt).map((w) => w!.resetsAt!).sort().pop() ?? (from.spentUntil && Date.parse(from.spentUntil) > Date.now() ? from.spentUntil : undefined);
-          this.core.audit(force?.actor ?? 'office', 'account.switched', id, { from: from.configDir, to: to.configDir });
-          this.core.event({ type: 'account.switched', source: force ? 'owner' : 'server', summary: force ? `${e.name} was put on another Claude account (${name(to)}) by ${force.actor === 'owner' ? 'the boss' : force.actor}` : `${e.name} was put on another Claude account (${name(to)}): ${name(from)} has used up its allowance${until ? ` until ${until.slice(11, 16)} UTC` : ''}`, employeeId: id, hostId: from.hostId, data: { from: from.configDir, to: to.configDir, resetsAt: until ?? null } });
+          const whenOut = [until, fullFor(from, family) ? from.modelWeeks![family]!.resetsAt : null].filter((x): x is string => !!x).sort().pop();
+          this.switchAccount(e, from, to, force ? { actor: force.actor, why: 'an owner moved them' } : { actor: 'office', why: 'ran out', resetsAt: whenOut ?? null });
+          lines.push(`${e.name} → ${accountLabel(to)}`);
           moved++;
-          const running = this.core.runningSessionOf(id);
-          if (running) {
-            // The same conversation, on the other account.
-            await this.stop(id, { actor: 'office', reason: 'moved to another Claude account' }).catch(() => undefined);
-            const started = await this.wake(id, 'another Claude account, because theirs ran out').catch((err) => {
-              this.core.log('warn', `account failover: ${e.name} could not be started on the other account: ${(err as Error).message}`);
-              return null;
-            });
-            // What they were in the middle of was cut off; they are told to go on with it.
-            const task = started ? this.eng.tasks.currentTask(id) : null;
-            if (task) this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: id, body: `Your session was started again on another Claude account, because the one you were on ran out. Go on with ${task.key} "${task.title}" from where you were.`, kind: 'system', taskId: task.id });
-          }
         }
+        // One line to the owners for the account, not one per employee.
+        if (lines.length && !force) this.eng.comms.notify({ kind: 'info', severity: 'info', title: `${accountLabel(from)} ran out: ${lines.length} employee${lines.length === 1 ? '' : 's'} moved`, body: `${accountLabel(from)} has used up its allowance${until ? ` until ${until.slice(0, 16).replace('T', ' ')} UTC` : ''}. Moved, each between turns: ${lines.join(', ')}.` });
       }
     } catch (e) {
       this.core.log('warn', `account failover: ${(e as Error).message}`);
@@ -2274,6 +2276,102 @@ export class SessionRegistry {
     if (moved) this.eng.tasks.schedule();
     return moved;
   }
+
+  /** Has this account room to take employees moved off another (`OwnerSettings.accountFailoverRoom`)? */
+  hasRoom(a: AccountUsage): boolean {
+    const room = this.core.settings.accountFailoverRoom ?? { fiveHour: 80, sevenDay: 90 };
+    return !a.exhausted && (a.fiveHour?.usedPercent ?? 0) < room.fiveHour && (a.sevenDay?.usedPercent ?? 0) < room.sevenDay;
+  }
+
+  /**
+   * Put one employee on another Claude account of their machine: on the record (audit, the feed), and their running
+   * session started again there with the same conversation — at once if they are between turns, at the end of the turn
+   * if not (`restartForChange`), never in the middle of a tool call.
+   */
+  private switchAccount(e: Employee, from: AccountUsage, to: AccountUsage, how: { actor: string; why: 'ran out' | 'an owner moved them' | 'back'; resetsAt?: string | null }): void {
+    // (The ten minutes are for the office's own moves: an owner's choice does not keep the office from moving them later.)
+    if (how.why !== 'an owner moved them') this.movedAt.set(e.id, Date.now());
+    if (how.why === 'ran out') {
+      if (!e.accountHome) e.accountHome = { dir: from.configDir, at: nowIso() };
+    } else delete e.accountHome;
+    e.claudeConfigDir = to.configDir;
+    this.core.put('employee', e);
+    this.core.audit(how.actor, 'account.switched', e.id, { from: from.configDir, to: to.configDir, why: how.why });
+    const by = how.actor === 'owner' ? 'the boss' : how.actor;
+    const summary =
+      how.why === 'ran out'
+        ? `${e.name} was put on another Claude account (${accountLabel(to)}): ${accountLabel(from)} has used up its allowance${how.resetsAt ? ` until ${how.resetsAt.slice(11, 16)} UTC` : ''}`
+        : how.why === 'back'
+          ? `${e.name} went back to ${accountLabel(to)} from ${accountLabel(from)}: it has room again`
+          : `${e.name} was put on another Claude account (${accountLabel(from)} → ${accountLabel(to)}) by ${by}`;
+    this.core.event({ type: 'account.switched', source: how.why === 'an owner moved them' ? 'owner' : 'server', summary, employeeId: e.id, hostId: from.hostId, data: { from: from.configDir, to: to.configDir, why: how.why, resetsAt: how.resetsAt ?? null } });
+    this.restartForChange(e.id, how.why === 'ran out' ? 'you were put on another Claude account (the one you were on ran out)' : 'you were put on another Claude account');
+  }
+
+  /**
+   * An owner puts employees on the account they chose (AI Providers → an account → *Move to…*; docs/ACCOUNTS.md): all
+   * of one machine's employees named, onto an account of that machine. Pinned or not, whatever the figures say.
+   */
+  moveTo(hostId: string, toDir: string | null, employeeIds: string[], actor: string): { moved: string[] } {
+    const accounts = this.accountUsage();
+    const host = this.core.hosts.require(hostId);
+    const dir = toDir || null;
+    // An account of the machine: one somebody is on or the office knows figures of, the default login, or one on its list.
+    const listed = dir === null || (host.claudeAccounts ?? []).includes(dir);
+    const to = accounts.find((a) => a.hostId === hostId && (a.configDir ?? null) === dir) ?? (listed ? ({ key: `${hostId}|${dir ?? 'default'}`, hostId, configDir: dir, email: null, organization: null, fiveHour: null, sevenDay: null, reportedAt: null, reportedBy: null, employeeIds: [] } as AccountUsage) : undefined);
+    if (!to) throw new EngineError(`${host.name} has no such Claude account`, 404);
+    const moved: string[] = [];
+    for (const id of [...new Set(employeeIds)]) {
+      const e = this.core.employees.require(id);
+      if (e.archived) continue;
+      if (e.hostId !== hostId) throw new EngineError(`${e.name} works on another machine: an account belongs to one machine`);
+      if (e.executionMode === 'codex_managed') throw new EngineError(`${e.name} works with Codex: a Claude account is not theirs to change`);
+      if ((e.claudeConfigDir ?? null) === (to.configDir ?? null)) continue;
+      const from = accounts.find((a) => a.hostId === hostId && (a.configDir ?? null) === (e.claudeConfigDir ?? null)) ?? ({ ...to, key: `${hostId}|${e.claudeConfigDir ?? 'default'}`, configDir: e.claudeConfigDir ?? null, email: null } as AccountUsage);
+      this.switchAccount(e, from, to, { actor, why: 'an owner moved them' });
+      moved.push(e.name);
+    }
+    if (moved.length) this.eng.tasks.schedule();
+    return { moved };
+  }
+
+  /**
+   * Employees the office moved off an account that ran out, once that account has room again: the owners are told once
+   * (`accountMoveBack` 'offer', the default), or they go back between turns ('auto'). Not pinned ones (never moved), not
+   * an employee put elsewhere by hand since (`accountHome` cleared).
+   */
+  moveBack(now = Date.now()): number {
+    const mode = this.core.settings.accountMoveBack ?? 'offer';
+    if (mode === 'off') return 0;
+    const accounts = this.accountUsage();
+    let n = 0;
+    const offers = new Map<string, string[]>();
+    for (const e of this.core.employees.filter((x) => !x.archived && !!x.accountHome && !!x.hostId)) {
+      const home = accounts.find((a) => a.hostId === e.hostId && (a.configDir ?? null) === (e.accountHome!.dir ?? null));
+      const here = accounts.find((a) => a.hostId === e.hostId && (a.configDir ?? null) === (e.claudeConfigDir ?? null));
+      if (!home || !here || home.key === here.key) {
+        if (home && here && home.key === here.key) (delete e.accountHome, this.core.put('employee', e));
+        continue;
+      }
+      // Room again: not used up, below the room an account must have, and a report since they were moved (the old
+      // figures of a used-up account would say otherwise only after a reset).
+      if (!this.hasRoom(home) || !this.core.agents.isOnline(e.hostId!) || now - (this.movedAt.get(e.id) ?? 0) < 10 * 60_000) continue;
+      if (mode === 'auto') {
+        this.switchAccount(e, here, home, { actor: 'office', why: 'back' });
+        n++;
+      } else if (!this.offeredBack.has(`${e.id}|${e.accountHome!.at}`)) {
+        this.offeredBack.add(`${e.id}|${e.accountHome!.at}`);
+        offers.set(home.key, [...(offers.get(home.key) ?? []), e.name]);
+      }
+    }
+    for (const [key, names] of offers) {
+      const home = accounts.find((a) => a.key === key)!;
+      this.eng.comms.notify({ kind: 'info', severity: 'info', title: `${accountLabel(home)} has room again`, body: `${names.join(', ')} ${names.length === 1 ? 'was' : 'were'} moved off it when it ran out. To put them back: Company → AI Providers → ${accountLabel(home)} → Move to… — or let the office do it (Settings → Employees).` });
+    }
+    if (n) this.eng.tasks.schedule();
+    return n;
+  }
+  private offeredBack = new Set<string>();
 
   onUsage(hostId: string, sessionId: string, usage: SessionUsage): void {
     const s = this.core.sessions.get(sessionId);
@@ -3281,3 +3379,8 @@ export function exhausted(a: Pick<AccountUsage, 'fiveHour' | 'sevenDay'> & { spe
   return full(a.fiveHour, 5 * 3600_000) || full(a.sevenDay, 7 * 86_400_000) || (!!a.spentUntil && Date.parse(a.spentUntil) > Date.now());
 }
 
+
+/** An account as people know it: who is signed in, else its folder, else the machine's default login. */
+function accountLabel(a: Pick<AccountUsage, 'email' | 'configDir'>): string {
+  return a.email ?? a.configDir ?? 'the default account';
+}

@@ -75,3 +75,13 @@ export function signInLink(lines: string[]): string | null {
   }
   return url;
 }
+
+/**
+ * How much of an account is used, for a line beside its name where accounts are chosen: "5 h 40% · week 56% · 2 on it"
+ * (T-1572: choosing an account blind was "moving them at random"). Empty when nothing is known.
+ */
+export function usageNote(a: { fiveHour?: { usedPercent: number } | null; sevenDay?: { usedPercent: number } | null; employeeIds?: string[]; exhausted?: boolean } | undefined): string {
+  if (!a) return '';
+  const parts = [a.exhausted ? 'used up' : '', a.fiveHour ? `5 h ${Math.round(a.fiveHour.usedPercent)}%` : '', a.sevenDay ? `week ${Math.round(a.sevenDay.usedPercent)}%` : '', a.employeeIds ? `${a.employeeIds.length} on it` : ''].filter(Boolean);
+  return parts.join(' · ');
+}

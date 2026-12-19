@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { EFFORT_CHOICES, MODEL_CHOICES, type Employee, type Host } from '@orchestrator/contracts';
 import { Avatar, Button } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
-import { accountChoices } from '../../lib/accounts.ts';
+import { accountChoices, usageNote } from '../../lib/accounts.ts';
 import { useAccess } from '../../lib/access.ts';
 import { loadAccounts, useOffice } from '../../lib/store.ts';
 import { pending, pendingWords, setForMany, useOf, type Use } from '../../lib/who-uses.ts';
@@ -32,6 +32,11 @@ export function WhoUsesWhat() {
   const employeesById = useOffice((s) => s.employees);
   const hosts = useOffice((s) => s.hosts);
   const accounts = useOffice((s) => s.accounts);
+  // An account's name with how much of it is used and how many are on it, so that it is not chosen blind (T-1572).
+  const withUse = (c: { value: string; label: string }, hostId: string) => {
+    const note = usageNote(accounts.find((a) => a.hostId === hostId && (a.configDir ?? '') === c.value));
+    return note ? `${c.label} — ${note}` : c.label;
+  };
   const [drafts, setDrafts] = useState<Record<string, Use>>({});
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [find, setFind] = useState('');
@@ -118,7 +123,7 @@ export function WhoUsesWhat() {
             onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { account: ev.target.value })}
           >
             <option value={KEEP}>{oneHost ? 'Account…' : 'Account (one machine at a time)'}</option>
-            {oneHost && accountChoices(accounts, oneHost.id, oneHost).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
+            {oneHost && accountChoices(accounts, oneHost.id, oneHost).map((c) => <option key={c.value || 'default'} value={c.value}>{withUse(c, oneHost.id)}</option>)}
           </Select>
           <Select aria-label="Model for the chosen" value={KEEP} onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { model: ev.target.value })}>
             <option value={KEEP}>Model…</option>
@@ -164,9 +169,19 @@ export function WhoUsesWhat() {
                     <span className="truncate">
                       <span className="strong">{e.name}</span> <span className="small faint">{e.title}</span>
                     </span>
+                    <button
+                      type="button"
+                      className={`use-pin${e.accountPinned ? ' on' : ''}`}
+                      aria-pressed={!!e.accountPinned}
+                      title={e.accountPinned ? 'Pinned to this account: the office never moves them to another one when it runs out (they wait for the reset). Press to let it.' : 'Pin to this account: the office will not move them to another one when it runs out'}
+                      onClick={() => void api('PATCH', `/employees/${e.id}`, { accountPinned: !e.accountPinned }).catch(() => undefined)}
+                      data-use-pin
+                    >
+                      {e.accountPinned ? 'Pinned' : 'Pin'}
+                    </button>
                   </span>
                   <Select className={`use-select${changed('account')}`} aria-label={`${e.name}'s account`} value={d.account} onChange={(ev) => set([e.id], { account: ev.target.value })}>
-                    {mine.map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
+                    {mine.map((c) => <option key={c.value || 'default'} value={c.value}>{withUse(c, host.id)}</option>)}
                   </Select>
                   <Select className={`use-select${changed('model')}`} aria-label={`${e.name}'s model`} value={d.model} onChange={(ev) => set([e.id], { model: ev.target.value })}>
                     {modelOptions(d.model).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}

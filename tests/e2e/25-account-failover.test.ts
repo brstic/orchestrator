@@ -24,8 +24,8 @@ const logIn = (dir: string, email: string, five: number) => {
   fs.writeFileSync(path.join(dir, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: email, organizationName: 'Org' } }));
   limits(dir, five);
 };
-// A turn that lasts until it is cut off (a scripted pause cannot be interrupted in the middle, so many short ones).
-const LONG = Array.from({ length: 150 }, () => 'sleep 200').join('; ');
+// A long turn (many short pauses). Since T-1572 a move waits for the turn to end: it is never cut off.
+const LONG = Array.from({ length: 50 }, () => 'sleep 200').join('; ');
 
 let h: Harness;
 const ids: Record<string, string> = {};
@@ -81,7 +81,7 @@ test('an account that has run out keeps its people while no other account has so
   limits(home, 100);
   await h.task({ projectId: ids.project, title: 'Alex reports', assigneeId: ids.Alex, description: '@@fake: write a.txt a; commit a; complete done@@' });
   await waitFor(async () => (await account(null))?.exhausted === true, { label: 'the default account is known to be used up', timeout: 30000 });
-  ids.long = (await h.task({ projectId: ids.project, title: 'Alex long work', assigneeId: ids.Alex, description: `@@fake: ${LONG}; complete late@@` })).id;
+  ids.long = (await h.task({ projectId: ids.project, title: 'Alex long work', assigneeId: ids.Alex, description: `@@fake: ${LONG}; say long-turn-done@@` })).id;
   await waitFor(async () => (await h.getTask(ids.long!)).status === 'IN_PROGRESS' && (await h.session(ids.Alex!))?.inTurn === true, { label: 'Alex is in the middle of the long task', timeout: 30000 });
   await sleep(1500); // several looks of the office
   assert.equal((await employee('Alex')).claudeConfigDir ?? null, null);
@@ -96,18 +96,21 @@ test('once somebody is logged in to the other account, the people of the spent o
   const checked = await h.api('POST', `/hosts/${h.hostId}/accounts/check`, {});
   assert.deepEqual(checked.accounts.map((a: any) => [a.dir, a.loggedIn, a.email]), [[null, true, 'first@example.test'], ['~/.claude-2', true, 'second@example.test']]);
   await waitFor(async () => (await employee('Alex')).claudeConfigDir === '~/.claude-2', { label: 'Alex is on the second account', timeout: 15000 });
+  // Put on it while his turn goes on: the session is not stopped in the middle of it (T-1572: at the turn's end).
+  if ((await h.session(ids.Alex!))?.inTurn === true) assert.equal((await h.session(ids.Alex!))!.startedAt, before!.startedAt, 'not cut off mid-turn');
   // Noor had no session: only her account changed, nothing was started for her.
   await waitFor(async () => (await employee('Noor')).claudeConfigDir === '~/.claude-2', { label: 'Noor is on the second account', timeout: 5000 });
   assert.equal((await h.session(ids.Noor!))?.status === 'running', false);
   const s = await waitFor(async () => {
     const x = await h.session(ids.Alex!);
     return x?.status === 'running' && x.startedAt !== before!.startedAt ? x : null;
-  }, { label: 'Alex runs again', timeout: 20000 });
+  }, { label: 'Alex runs again', timeout: 40000 });
+  assert.ok((await h.api<any[]>('GET', `/events?employeeId=${ids.Alex}&limit=400`)).some((e) => e.type === 'agent.turn_finished' && /long-turn-done/.test(e.data?.lastMessage ?? '')), 'his turn ended first, on the old account');
   assert.equal(s.resumed, true, 'the same conversation, continued');
   assert.match(await envOf('Alex'), new RegExp(`CLAUDE_CONFIG_DIR=${home}/\\.claude-2`));
   // The task was not taken from him, and he is told to go on with it.
   assert.equal((await h.getTask(ids.long!)).assigneeId, ids.Alex);
-  const told = await waitFor(async () => (await h.state()).messages.find((m) => m.toEmployeeId === ids.Alex && /started again on another Claude account/.test(m.body) && m.delivery.status !== 'queued'), { label: 'Alex is told to go on', timeout: 15000 });
+  const told = await waitFor(async () => (await h.state()).messages.find((m) => m.toEmployeeId === ids.Alex && /started again because you were put on another Claude account \(the one you were on ran out\)/.test(m.body) && m.delivery.status !== 'queued'), { label: 'Alex is told to go on', timeout: 15000 });
   assert.match(told.body, /Go on with T-2 "Alex long work" from where you were/);
   const events = await switched();
   assert.equal(events.length, 2);

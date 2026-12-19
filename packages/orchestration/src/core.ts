@@ -463,6 +463,8 @@ export class Core {
       ...(patch.unrestrictedAsksHighRisk === undefined ? {} : { unrestrictedAsksHighRisk: patch.unrestrictedAsksHighRisk !== false }),
       ...(patch.acceptStartPrompts === undefined ? {} : { acceptStartPrompts: patch.acceptStartPrompts !== false }),
       ...(patch.employeesMen === undefined ? {} : { employeesMen: patch.employeesMen !== false }),
+      ...(patch.accountFailoverRoom === undefined ? {} : { accountFailoverRoom: roomOf(patch.accountFailoverRoom) }),
+      ...(patch.accountMoveBack === undefined ? {} : { accountMoveBack: patch.accountMoveBack === 'auto' || patch.accountMoveBack === 'off' ? patch.accountMoveBack : 'offer' }),
       ...(patch.breakChat === undefined ? {} : { breakChat: patch.breakChat !== false }),
       ...(patch.comeToYou === undefined ? {} : { comeToYou: patch.comeToYou !== false }),
       ...(patch.freeTime === undefined ? {} : { freeTime: patch.freeTime !== false }),
@@ -532,4 +534,11 @@ export class Core {
     const s = this.sessionOf(employeeId);
     return s && (s.status === 'running' || s.status === 'starting') ? s : undefined;
   }
+}
+
+/** The room an account must have to take employees moved off another (`OwnerSettings.accountFailoverRoom`): whole percents, 10–99. */
+export function roomOf(r: unknown): { fiveHour: number; sevenDay: number } {
+  const o = (r && typeof r === 'object' ? r : {}) as Record<string, unknown>;
+  const pct = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(99, Math.max(10, Math.round(v))) : d);
+  return { fiveHour: pct(o.fiveHour, 80), sevenDay: pct(o.sevenDay, 90) };
 }

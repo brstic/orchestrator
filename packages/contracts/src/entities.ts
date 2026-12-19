@@ -415,6 +415,17 @@ export interface Employee {
    * different Claude login. Null = the machine's default account.
    */
   claudeConfigDir?: string | null;
+  /**
+   * Pinned to their Claude account: the office never moves them to another one by itself (when it runs out, they wait
+   * for the reset). An owner still can. docs/ACCOUNTS.md.
+   */
+  accountPinned?: boolean;
+  /**
+   * The account the office moved them off when it ran out (`SessionRegistry.failover`), and when: once it has reset, an
+   * owner is offered to move them back, or the office does (`OwnerSettings.accountMoveBack`). Cleared when they go back
+   * or are put on an account by hand.
+   */
+  accountHome?: { dir: string | null; at: ISODate } | null;
   /** Their ChatGPT account, for a ChatGPT (Codex) employee: a Codex home `~/.codex-…` of the office on their machine; null/absent: the machine's own login. */
   codexHome?: string | null;
   /** Other projects this employee may also be given tasks from (their main project stays `projectId`). */
@@ -2370,6 +2381,16 @@ export interface OwnerSettings {
    * wait for the account to reset.
    */
   accountFailover?: boolean;
+  /**
+   * An account the office moves employees to must be below both of these (percent used of its 5 hours and of its week;
+   * default 80 and 90), so that nobody is moved onto one about to run out too.
+   */
+  accountFailoverRoom?: { fiveHour: number; sevenDay: number };
+  /**
+   * When the account employees were moved off has reset (below the room above): 'offer' (default) tells the owners once,
+   * 'auto' moves them back between turns, 'off' leaves them where they are.
+   */
+  accountMoveBack?: 'offer' | 'auto' | 'off';
   /**
    * true (default): an employee on `auto` still needs the owner's approval for commands that match
    * the high-risk list (pushes, sudo, deploys, broad deletions, …). false: those go to Claude Code's

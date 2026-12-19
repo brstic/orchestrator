@@ -628,6 +628,67 @@ fieldset.pc-plain {
   padding: 4px 12px 12px;
   background: rgba(var(--ink-rgb), 0.03);
 }
+.cl-move {
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.cl-move-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.cl-move-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cl-targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.cl-target {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 11px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.cl-target:hover:not(:disabled),
+.cl-target:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+.cl-target:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.cl-target-out {
+  opacity: 0.7;
+}
+.cl-target-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.cl-target-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
 .cl-command {
   user-select: all;
   overflow-wrap: anywhere;
@@ -786,6 +847,25 @@ fieldset.pc-plain {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+.use-pin {
+  margin-left: auto;
+  flex: none;
+  padding: 1px 8px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--faint);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.use-pin:hover {
+  color: var(--text);
+}
+.use-pin.on {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .use-row .use-select {
   width: 100%;

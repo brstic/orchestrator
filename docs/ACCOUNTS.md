@@ -76,18 +76,25 @@ The second exists because the status line does not show every limit (a model's o
 Runs when a report says an account is used up, when a turn is refused, and once a minute (`timings.accountFailoverMs`) — the last because an employee in the middle of a long turn reports nothing.
 
 For every used-up account that has employees on it:
-1. The other accounts of **the same machine** that are not used up are asked, right then, whether somebody is logged in (`claude.accounts` RPC). None → everybody stays and waits, as before.
-2. Each employee goes to the account with the most room (the higher of its two percentages, plus a little for everyone this round already put there).
-3. `employee.claudeConfigDir` changes. If they had a running session it is stopped and started again (`stop` → `wake`): the same tmux session name, the same folder, `--resume` of the same conversation, now with `CLAUDE_CONFIG_DIR` of the new account. If they had a task in hand they get a message: *"Your session was started again on another Claude account… Go on with T-12 … from where you were."* An employee with no session only changes account; nothing is started for them.
-4. An `account.switched` event is written (it shows in the feed: who, to which account, until when the old one is out) and an audit entry.
+1. The other accounts of **the same machine and the same service** that are not used up **and have room** — below 80 % of their 5 hours and 90 % of their week (**Settings → Employees → "Move them only to an account below"**, `OwnerSettings.accountFailoverRoom`; T-1572) — are asked, right then, whether somebody is logged in (`claude.accounts` RPC). None → everybody stays and waits, as before.
+2. Each employee goes to the account with the most room: the higher of its two percentages, **plus ten points for everybody already on it or put there this round**, so that they are spread rather than all put on one. An account no session has reported figures of yet counts as 70 %, so one known to have room is chosen first.
+3. `employee.claudeConfigDir` changes, and where they came from is kept (`employee.accountHome`). A running session is started again there (`restartForChange`): **at once if they are between turns, otherwise when the turn ends — never in the middle of a tool call** (until T-1572 it was stopped at once); the same tmux session name, the same folder, `--resume` of the same conversation, now with `CLAUDE_CONFIG_DIR` of the new account. If they had a task in hand they get a message: *"Your session was started again because you were put on another Claude account (the one you were on ran out). Go on with T-12 … from where you were."* An employee with no session only changes account; nothing is started for them.
+4. An `account.switched` event is written (it shows in the feed: who, from and to which account, until when the old one is out) and an audit entry; and **the owners get one line in the Inbox for the account** — "first@… ran out: 3 employees moved — Alex → second@…, …".
 
 Rules that keep it calm:
 - **Nobody is moved twice within ten minutes** (the figures of the new account need a session to report them).
-- **Nobody is moved back** when the first account resets. They stay where they are until *that* account runs out. Spreading people by hand is the profile's *Claude account folder*.
+- **Pinned employees are never moved** by the office (`employee.accountPinned`: **Pin** on their line in *Who is on what*); they wait for the reset. An owner's own move still takes them.
+- **Back when the first account has room again** (below the same figures, ten minutes after the move at the earliest; `SessionRegistry.moveBack`, each minute): **Settings → Employees → "When their first account has room again"** — *Tell me* (default: one Inbox line per account, once, "first@… has room again — Alex, Noor were moved off it…"), *Move them back by itself* (between turns, `account.switched` with `why: back`), or *Leave them where they are* (as before T-1572). Somebody put on an account by hand meanwhile is not offered back.
 - Only accounts on the machine's list or already in use on it are candidates, and only with somebody logged in.
 - **Settings → Employees → "Move employees to another Claude account when theirs runs out"** switches it off (`OwnerSettings.accountFailover`, on by default). Off: they wait for the reset.
 
-**Move … to another account** (open the account's row) does the same at once for that account, whatever its figures, the ten minutes and the setting (`POST /api/hosts/:id/accounts/move`).
+## Moving people by hand: choosing the account (T-1572)
+
+The owner, 2026-12-19: "right now I can only move them at random; I need to choose which account I move them to". Open an account's row in **Company → AI Providers** → **Move … to…**: who of its people (all ticked at first), and the machine's other accounts as cards — who is signed in, the folder, **the 5 hours and the week, each with when it resets**, and who is on it already; used-up ones last, marked. A click on a card moves the ticked people there (`POST /api/hosts/:id/accounts/move { to, employeeIds }`, owners only → `SessionRegistry.moveTo`): `account.switched` in the feed ("Alex was put on another Claude account (first@… → third@…) by the boss"), and their sessions start again there between turns with the same conversation. Pinned or not, whatever the figures. It does not start the ten minutes of the office's own moves, and clears `accountHome`.
+
+**Let the office choose** (beside it) is the old button: each of them to the account with the most room, as when one runs out, whatever the ten minutes and the setting (`POST …/accounts/move { from }`).
+
+In **Who is on what** the account of a line, or of several ticked, is chosen in a list whose every account says how much of it is used and how many are on it ("third@… — 5 h 20% · week 40% · 2 on it"), and **Pin** on a line pins that employee to their account.
 
 ## Continuing the conversation
 
@@ -108,7 +115,8 @@ Claude Code keeps conversations in `<config folder>/projects/<folder name>/<sess
 ## Testing it
 
 - `tests/e2e/25-account-failover.test.ts` — real sessions with the scripted worker in a home folder of its own: adding (folder, mode, link, refusals, owners only); nobody moved while no other account has a login; the move with a running session (same conversation, new `CLAUDE_CONFIG_DIR`, told to go on) and without one; a refused turn with figures that say 5 %; the switch off and on; the ten minutes; the owner's move; removing; a restart.
-- `tests/e2e/13-claude-accounts.test.ts` — the reporting underneath.
+- `tests/e2e/83-account-choose.test.ts` (T-1572) — an owner moves a chosen employee onto a chosen account and it runs there (and back to the default login; an unknown account 404; owners only); a used-up account's people spread over the two accounts with room, not onto the one at 85 % of its 5 hours, a pinned one stays, one Inbox line; once the first account has room again, the offer, then *by itself* moves them back. Its turn-boundary twin is in `25-account-failover` (Alex, in a long turn, is moved when it ends, not cut off).
+- `tests/e2e/13-claude-accounts.test.ts` — the reporting underneath. (2026-12-19: its cases 3 and 4 — the second account's figures — time out on the server, also without T-1572's change; not looked into yet.)
 - `tests/e2e/51-account-sign-in.test.ts` — the name known as soon as the machine is in the office; a new account signed in to from the office (the folder, the whole address in one line, a refused code, the right one, nothing left running, nothing typed or shown on the record); the default login signed in to again; owners only; a Z.AI account (the file, its mode, the key nowhere in the office, models added later with the rest of the settings kept, refusals); nobody moved to Z.AI by the office, and an employee put there by hand started with that folder. The scripted worker has `auth --help` and `auth login` (the "code" is the name the account gets).
 - The scripted worker (`tests/fixtures/fake-claude.mjs`): an account's figures are `fake-limits.json` in its config folder; the step `limit` ends a turn the way a refused turn ends (`StopFailure`, error `rate_limit`, no `Stop`).
 

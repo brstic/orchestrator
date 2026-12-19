@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accountChoices, accountName, providerName, signInLink } from '../src/lib/accounts.ts';
+import { accountChoices, accountName, providerName, signInLink, usageNote } from '../src/lib/accounts.ts';
 
 test('an account is called by who is signed in to it, not by its folder', () => {
   assert.equal(accountName({ configDir: '~/.claude-2', email: 'ana@example.com' }), 'ana@example.com');
@@ -43,4 +43,11 @@ test('the link of a sign-in is read from its terminal, also when the terminal cu
   assert.equal(signInLink(['Use the url below to sign in:', ...cut, '', 'Paste code here if prompted >']), whole);
   // What follows the address is not part of it.
   assert.equal(signInLink([`Open ${whole}`, 'and come back.']), whole);
+});
+
+test('an account to choose says how much of it is used and how many are on it (T-1572)', () => {
+  assert.equal(usageNote({ fiveHour: { usedPercent: 12.4 }, sevenDay: { usedPercent: 93 }, employeeIds: ['a', 'b'] }), '5 h 12% · week 93% · 2 on it');
+  assert.equal(usageNote({ fiveHour: null, sevenDay: null, employeeIds: [] }), '0 on it');
+  assert.equal(usageNote({ exhausted: true, fiveHour: { usedPercent: 100 }, sevenDay: null }), 'used up · 5 h 100%');
+  assert.equal(usageNote(undefined), '');
 });
