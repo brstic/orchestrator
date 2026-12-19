@@ -395,7 +395,11 @@ export class AliveDirector {
         style: this.styleOf(actor, target.id, now),
       });
     }
-    const recent = tasks.filter((t) => (t.status === 'DONE' || t.status === 'REVIEW') && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
+    // (Not a finished review — its verdict reaches the author through the office anyway — and not "ready for review" to
+    // the colleague who reviews it, who was asked already: seen live, 2026-12-19, such news was skipped three times to
+    // every once it was taken.)
+    const recent = tasks.filter((t) => (t.status === 'DONE' || t.status === 'REVIEW') && t.kind !== 'review' && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
+    const reviews = (t: Task, id: string) => t.reviewerId === id || !!tasks.find((x: Task) => x.kind === 'review' && x.reviewOf === t.id && x.assigneeId === id);
     for (const t of recent) {
       const actor = this.eng.core.employees.get(t.assigneeId!);
       if (!actor || actor.archived) continue;
@@ -405,6 +409,7 @@ export class AliveDirector {
         if (!target || target.archived) continue;
         const causeId = `${t.id}:${t.status}`;
         if (this.delivered.has(`${causeId}|${id}`) || promised.has(`${t.id}|${id}`)) continue;
+        if (t.status === 'REVIEW' && reviews(t, id)) continue;
         const first = target.name.split(' ')[0] ?? target.name;
         out.push({
           actorId: actor.id,

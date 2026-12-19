@@ -432,3 +432,16 @@ test('an ask that never reached the employee (still waiting to be delivered) is 
   assert.equal(eng.alive.active().find((i) => i.actorId === id.Ava)!.reason, 'did not decide in time');
   assert.deepEqual(eng.alive.inspect(T + 122_000).answers[id.Ava!] ?? {}, {}, 'not a no: it never saw the question');
 });
+
+test('no news the colleague has already: a finished review, or work ready for the very colleague who reviews it', () => {
+  // (Seen live, 2026-12-19: "Review T-1440 … is done" offered to tell its author, and "ready for review" to its own
+  // reviewer — the office tells both of them itself; the employees said skip, three noes to every go.)
+  const news = () => eng.alive.candidates(T).filter((c) => c.kind === 'news' && c.actorId === id.Ava);
+  assert.equal(news().length, 1, 'plain news of Ava\'s finished work: Bo may hear it');
+  eng.core.put('task', { ...eng.core.tasks.get('t1')!, kind: 'review' } as never);
+  assert.equal(news().length, 0, 'a review Ava finished: its verdict reaches the author anyway');
+  eng.core.put('task', { ...eng.core.tasks.get('t1')!, kind: 'feature', status: 'REVIEW', reviewerId: id.Bo } as never);
+  assert.equal(news().length, 0, 'ready for review, and Bo is its reviewer: the office asked Bo already');
+  eng.core.put('task', { ...eng.core.tasks.get('t1')!, reviewerId: null } as never);
+  assert.equal(news().length, 1);
+});

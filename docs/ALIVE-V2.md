@@ -14,7 +14,9 @@ any text (`GET /api/alive`), and changes nothing in the office.
 
 1. **A reason, from what really happened.** An employee's task was finished (DONE) or handed to review in the last 30
    minutes, in a project a colleague has also worked on this week: that is news for the colleague
-   (`AliveDirector.candidates`). The office has its own sentence for it — *"Bo, "Checkout" is done."*; whether the
+   (`AliveDirector.candidates`) — not a finished review (its verdict reaches the author through the office), and not
+   "ready for review" to the colleague who reviews it (asked already); seen live 2026-12-19, such news was skipped three
+   times to every once it was taken. The office has its own sentence for it — *"Bo, "Checkout" is done."*; whether the
    employee goes, and in what words, is its own model's choice on *Natural* and *Social* ("Who decides" below).
 2. **Who is free** is one check for everything (`alive/policy.ts`, `unavailable` / `visitRefused`): free time on,
    talking on breaks on, not let go, not rented, session up, not in a meeting, not working, no task going, not waiting
