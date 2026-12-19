@@ -630,6 +630,7 @@ fieldset.pc-plain {
 }
 .cl-move {
   gap: 8px;
+  min-width: 0;
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -649,7 +650,7 @@ fieldset.pc-plain {
 }
 .cl-targets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
   gap: 8px;
 }
 .cl-target {
