@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-20
+- Telegram: an employee posts to a group its bot is in on its own (`post_to_group`), e.g. when something goes live; only its groups, 10 an hour, in the feed and the audit log.
+
 ## 2026-12-19
 - Accounts: figures count as stale after two hours instead of six (the PM's word on T-1572).
 - Accounts: figures nobody reported for six hours count as unknown (70 %) when the office chooses where to move people, and are marked "as of 2 d ago — may be out of date" where an owner chooses (seen live: 56 % shown, 98 % true) (T-1572).

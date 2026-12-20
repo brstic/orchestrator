@@ -826,6 +826,16 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       ].join('\n');
     },
 
+    post_to_group: async (a, { employee }) => {
+      if (!eng.groupPost) return err('There is no Telegram in this office.');
+      const many = tooMany(employee, 'group post', 10);
+      if (many) return err(many);
+      try {
+        return await eng.groupPost.post(employee.id, String(a.group ?? ''), String(a.message ?? ''));
+      } catch (e) {
+        return err((e as Error).message);
+      }
+    },
     vault_reveal_to_owner: async (a, { employee }) => eng.vaultReveals.request(employee, String(a.name ?? '')),
     vault_store: async (a, { employee }) => {
       const value = String(a.value ?? '');
@@ -918,6 +928,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     handlers,
     onListed: (names, { session }) => eng.sessions.noteTools(session.id, names),
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'post_to_group' || !!eng.groupPost?.groups(employee.id).length) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

@@ -6,6 +6,8 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 **Choosing the Claude account; failover with room, spread, pins and the way back** (2026-12-19, T-1572; `ACCOUNTS.md`). e2e 83 (3/3), 25 (7/7), 51 (7/7). Known: e2e 13's cases 3–4 time out on the server with or without it.
 
+**An employee posts to its Telegram group on its own** (2026-12-20): `post_to_group` — news to a group its bot is in, by title; only its groups, 10 an hour, feed and audit (`TELEGRAM.md`). e2e 59 (24/24) against the stand-in; the first real post is the owner's group.
+
 **Telegram carries pictures and files an employee gives** (2026-12-19, T-1535): `attach_file` → `sendPhoto`/`sendDocument` from the employee's bot, failures in the feed (`TELEGRAM.md`). Tested against the stand-in (e2e 59, 23/23); the first real picture to an owner's phone is the real test.
 
 **An owner is shown a vault value through an employee that never sees it** (2026-12-19, T-1524): `vault_reveal_to_owner` → a one-time link to `/reveal` for the owner who asked (Inbox and Telegram), 10 minutes, once; refused unless the newest word to the employee is that owner's own (`VAULT.md`). e2e `82-vault-reveal` (3/3), `21-vault` (6/6); the `/reveal` page checked only by typecheck and in the live office after release (see the ticket).

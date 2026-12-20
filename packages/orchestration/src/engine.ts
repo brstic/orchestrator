@@ -75,6 +75,11 @@ export class Engine {
   readonly access: AccessRequests;
   /** An owner shown a vault value through an employee that never sees it (`vault-reveal.ts`). */
   readonly vaultReveals: VaultReveals;
+  /**
+   * An employee posting on its own to a Telegram group its bot is in (`post_to_group`; set by the server's Telegram,
+   * `docs/TELEGRAM.md`). Null where there is no Telegram.
+   */
+  groupPost: { groups(employeeId: string): string[]; post(employeeId: string, group: string, text: string): Promise<string> } | null = null;
   readonly rent: Rent;
   /** Employees in the office chat: answering out loud, and talking on their breaks (office-chat.ts, `docs/OFFICE-CHAT.md`). */
   readonly officeChat: OfficeChat;

@@ -407,6 +407,16 @@ test('a group that sends everything: what is said is handed over once it pauses,
   await h.api('PATCH', `/employees/${kira.id}/telegram/groups/${GROUP.id}`, { mode: 'addressed' });
 });
 
+test('she posts to her group on her own (post_to_group, 2026-12-20: an owner wanted progress posted there without asking) — only to a group her bot is in', async () => {
+  tg.message(TOKEN, ME, 'Tell the launch team it is live @@fake: mcp post_to_group {"group":"launch TEAM","message":"Checkout v2 is live."}; mcp post_to_group {"group":"Elsewhere","message":"x"}; say posted-ok@@');
+  const post = await tg.waitSent(textTo(GROUP.id, /^Checkout v2 is live\.$/), 30_000);
+  assert.equal(post.body.reply_parameters, undefined);
+  await tg.waitSent(textTo(ME.id, /posted-ok/), 30_000);
+  assert.equal(tg.sent.filter((s) => s.method === 'sendMessage' && s.body.text === 'x').length, 0, 'posted to a group she is not in');
+  const ev = (await h.api<any[]>('GET', `/events?employeeId=${kira.id}&limit=50`)).find((e) => e.type === 'telegram.group_post');
+  assert.match(ev.summary, /posted in the Telegram group "Launch team"/);
+});
+
 test('a group nobody connected is told the bot is private, and the bot leaves', async () => {
   const other = { id: -100777, type: 'group' as const, title: 'Random chat' };
   tg.message(TOKEN, STRANGER, 'hi bot', { chat: other });

@@ -350,6 +350,19 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     },
   },
   {
+    name: 'post_to_group',
+    description:
+      'Post on your own in a Telegram group your bot is in — news the group should have without asking: something went live, a milestone landed, a plan changed. Not for answering: what you end a turn from that group with is your answer there already. Only groups a person connected you to; a few posts a day at most, each worth reading on its own.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        group: str('The group\'s title as it is on Telegram, e.g. "Project X"'),
+        message: str('The post, whole: readable by people who have not followed your work'),
+      },
+      required: ['group', 'message'],
+    },
+  },
+  {
     name: 'who_is_here',
     description: 'Which people of the office (the owners, and colleagues the boss invited) are in the office right now — with a window of the office open and in use — and which are not. Before going over to somebody (message_person with how: "in_person"), or to know whether the boss is around.',
     inputSchema: { type: 'object', properties: {} },

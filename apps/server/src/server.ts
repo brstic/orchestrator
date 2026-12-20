@@ -279,6 +279,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     },
   });
   telegram.start();
+  engine.groupPost = { groups: (id) => telegram.groupTitles(id), post: (id, group, text) => telegram.postToGroup(id, group, text) };
   // Whom an employee may write to (`message_person`): the owners and colleagues who are in now.
   engine.comms.people = () => [
     { id: 'owner', name: engine.core.settings.ownerName || 'the boss', owner: true },

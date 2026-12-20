@@ -771,6 +771,37 @@ export class Telegram {
 
   // ───────────── groups ─────────────
 
+  /** The groups an employee's bot is connected to, by title. */
+  groupTitles(employeeId: string): string[] {
+    return (this.bots.get(employeeId)?.groups ?? []).map((g) => g.title);
+  }
+
+  /**
+   * The employee posts to one of its bot's groups on its own — news, a milestone — not as an answer (`post_to_group`,
+   * 2026-12-20: an owner wanted a project's progress in its group without asking for it). Only a group its bot is in,
+   * only while the person who connected it may still work with the employee; the post joins the chat's history.
+   */
+  async postToGroup(employeeId: string, group: string, text: string): Promise<string> {
+    const b = this.bots.get(employeeId);
+    const groups = b?.groups ?? [];
+    if (!b || !groups.length) throw this.error('Your Telegram bot is in no group. A person connects it from your profile in the office: Telegram → "Add to a group".');
+    const plainTitle = (x: string) => x.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+    const g = groups.find((x) => plainTitle(x.title) === plainTitle(group));
+    if (!g) throw this.error(`There is no group "${group}" for you. Your groups: ${groups.map((x) => `"${x.title}"`).join(', ')}.`, 404);
+    if (!this.deps.mayWork(g.as.id, employeeId)) throw this.error(`${g.as.name}, who connected "${g.title}", can no longer work with you: nothing was posted.`, 403);
+    const said = text.trim();
+    if (!said) throw this.error('Write the post in "message".');
+    let first = 0;
+    for (const [i, part] of pieces(said).entries()) {
+      const id = await this.send(b, g.chatId, part, null, true);
+      if (i === 0) first = id;
+    }
+    this.remember(g.chatId, this.nameOf(employeeId), said, first);
+    this.deps.engine.core.audit(`employee:${this.nameOf(employeeId)}`, 'telegram.group_post', employeeId, { group: g.title, chars: said.length });
+    this.deps.engine.core.event({ type: 'telegram.group_post', source: 'server', summary: `${this.nameOf(employeeId)} posted in the Telegram group "${g.title}"`, employeeId, data: { group: g.title, text: said.slice(0, 500) } });
+    return `Posted in "${g.title}".`;
+  }
+
   /** Who wrote the message an answer goes to, by group and message: a follow-up from them is meant for the employee too. */
   private repliedUser = new Map<string, number>();
 
