@@ -138,3 +138,53 @@ test('commit: its own files, here, without hooks; nothing else', () => {
   // Not a git folder: said so.
   refused(() => workspaceTools({ cwd: work, writtenFile: path.join(here, 'w2.json') }).call('commit', { message: 'x', paths: ['README.md'] }), /only files you wrote|not a git/);
 });
+
+/**
+ * A terminal (`run_command`, docs/CODEX.md "A terminal"): only for an employee an owner gave one (`shell`), and every
+ * command goes through the same steps a Claude employee's Bash does — the project's deny rules, the office's own files
+ * and credential files refused at once, then the machine's gate (high-risk list, release gate; here a stub) — before
+ * it runs in the folder.
+ */
+test('a terminal is offered only when the owner gave one, and runs a harmless command in the folder', async () => {
+  assert.ok(!tools().tools.some((x) => x.name === 'run_command'), 'no terminal by default');
+  const asked: string[] = [];
+  const t = workspaceTools({ cwd: work, officeRoots: [office], shell: true }, async (command) => (asked.push(command), null));
+  assert.ok(t.tools.some((x) => x.name === 'run_command'));
+  const out = await t.run({ command: 'pwd && node --version' });
+  assert.match(out, /^Exit code 0/);
+  assert.ok(out.includes(work), out);
+  assert.match(out, /v\d+\.\d+/);
+  assert.deepEqual(asked, ['pwd && node --version'], 'the gate was asked first');
+  assert.match(await t.run({ command: 'exit 3' }), /^Exit code 3/);
+});
+
+test("a terminal's command naming the office's own files or a credential file is refused before anything runs", async () => {
+  const asked: string[] = [];
+  const t = workspaceTools({ cwd: work, officeRoots: [office], shell: true }, async (command) => (asked.push(command), null));
+  await assert.rejects(t.run({ command: `cat ${path.join(office, 'office.db')}` }), /office's own files/);
+  await assert.rejects(t.run({ command: 'cat office-home/office.db' }), /office's own files/);
+  await assert.rejects(t.run({ command: 'cat .env' }), /credential/);
+  await assert.rejects(t.run({ command: 'cp deploy.key /tmp/x' }), /credential/);
+  await assert.rejects(t.run({ command: 'cat ~/.ssh/id_rsa' }), /credential/);
+  assert.deepEqual(asked, [], 'refused before the gate, and nothing ran');
+  // (A word that only sounds like one is not a file: a commit message about tokens runs.)
+  assert.match(await t.run({ command: 'echo "token support"' }), /^Exit code 0/);
+  assert.match(await t.run({ command: 'echo https://example.com/api/token' }), /^Exit code 0/);
+});
+
+test("a terminal follows the project's Bash deny rules and the machine's gate", async () => {
+  const t = workspaceTools({ cwd: work, officeRoots: [office], shell: true, fileDeny: ['Bash(git push:*)', 'Bash(rm -rf *)'] }, async (command) => (/curl/.test(command) ? 'Orchestrator policy: this command matches a high-risk pattern and the owner said no.' : null));
+  await assert.rejects(t.run({ command: 'git status && git push origin main' }), /deny rule.*git push/);
+  await assert.rejects(t.run({ command: 'rm -rf build' }), /deny rule/);
+  await assert.rejects(t.run({ command: 'curl https://example.com' }), /owner said no/);
+  assert.match(await t.run({ command: 'git --version' }), /^Exit code 0/);
+  // A rule against all of Bash takes the terminal away.
+  assert.ok(!workspaceTools({ cwd: work, officeRoots: [office], shell: true, fileDeny: ['Bash'] }).tools.some((x) => x.name === 'run_command'));
+});
+
+test("a terminal's command that runs too long is stopped", async () => {
+  const t = workspaceTools({ cwd: work, officeRoots: [office], shell: true }, async () => null);
+  const out = await t.run({ command: 'echo started; sleep 30', timeout_seconds: 1 });
+  assert.match(out, /stopped after 1 s/);
+  assert.match(out, /started/);
+});

@@ -538,6 +538,8 @@ export interface EmployeeInput {
   /** Never moved to another Claude account by the office itself (`Employee.accountPinned`). */
   accountPinned?: boolean;
   codexHome?: string | null;
+  /** `Employee.codexShell` (an owner's switch). */
+  codexShell?: boolean;
   alsoProjectIds?: string[];
   roleKey?: string | null;
   title?: string;
@@ -855,6 +857,10 @@ export class EmployeeRegistry {
       else delete e.accountPinned;
     }
     if (patch.codexHome !== undefined) e.codexHome = codexDirOf(patch.codexHome);
+    if (patch.codexShell !== undefined) {
+      if (patch.codexShell === true) e.codexShell = true;
+      else delete e.codexShell;
+    }
     // A ChatGPT account is a folder of one machine: on another machine without it, they are on that machine's own login.
     if (e.codexHome && !(this.core.hosts.get(e.hostId ?? '')?.codexAccounts ?? []).includes(e.codexHome)) e.codexHome = null;
     if (patch.alsoProjectIds !== undefined) {
@@ -899,6 +905,7 @@ export class EmployeeRegistry {
       e.executionMode !== 'codex_managed' && was.autonomy !== e.autonomy ? `your level is now ${LEVEL[e.autonomy] ?? e.autonomy}` : '',
       e.executionMode !== 'codex_managed' && (was.claudeConfigDir ?? null) !== (e.claudeConfigDir ?? null) ? 'you were put on another Claude account' : '',
       e.executionMode === 'codex_managed' && (was.codexHome ?? null) !== (e.codexHome ?? null) ? 'you were put on another ChatGPT account' : '',
+      e.executionMode === 'codex_managed' && !!was.codexShell !== !!e.codexShell ? (e.codexShell ? 'you were given a terminal (run_command)' : 'your terminal was taken away') : '',
       was.executionMode === e.executionMode && ((was.model ?? null) !== (e.model ?? null) || (was.effort ?? null) !== (e.effort ?? null)) ? 'your model or effort was changed' : '',
     ].filter(Boolean);
     this.core.put('employee', e);
@@ -2901,6 +2908,8 @@ export class SessionRegistry {
       release: this.eng.release.rulesFor(employee),
       // A Builder on the office's own machine may reach the office's own files too (`unheldBuilder`).
       ...(unheld ? { officeOpen: true } : {}),
+      // A ChatGPT employee an owner gave a terminal: `run_command`, gated on their machine as Bash is (docs/CODEX.md).
+      ...(codex && employee.codexShell ? { codexShell: true } : {}),
       // What every employee always knows: handed to the model by their machine at the start, after a compaction, and as a change (context.ts).
       context: this.eng.context.forLaunch(employee, session.id),
       env: {

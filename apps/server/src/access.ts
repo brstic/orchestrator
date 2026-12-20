@@ -338,6 +338,10 @@ export function mayCall(engine: Engine, who: Who, method: string, route: string,
     if (/^\/employees(\/[^/]+)?$/.test(route) && (method === 'POST' || method === 'PATCH') && body?.autonomy === 'unrestricted') {
       return { ok: false, reason: 'Only an owner of this office can put an employee on Unrestricted.' };
     }
+    // A terminal for a ChatGPT (Codex) employee (docs/CODEX.md, "A terminal"): an owner's to give, as Unrestricted is.
+    if (/^\/employees(\/[^/]+)?$/.test(route) && (method === 'POST' || method === 'PATCH') && body?.codexShell !== undefined) {
+      return { ok: false, reason: 'Only an owner of this office can give a ChatGPT employee a terminal.' };
+    }
     // What a project pre-approves, refuses and holds for approval decides what employees run unasked on the office's
     // machines (and the patterns are run as written, on every command): an owner's to set — or, for a project on a
     // member's own computer, that member's.

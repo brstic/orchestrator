@@ -11,7 +11,7 @@ By hand, as before:
 1. On the machine that will run the employee, install the Codex CLI and sign in as the host agent’s OS user. For a file-backed login, run `codex -c 'cli_auth_credentials_store="file"' login`.
 2. Restart the Orchestrator host agent. In **Machines**, confirm the selected host shows **Codex-managed workers**. If the agent can’t find Codex, set `codexBin` to its absolute path in the host agent’s `config.json` and restart again.
 3. Open **Team → Hire**, choose the machine and working folder, then select **More options → Runtime → Codex-managed**.
-4. Message the employee from the office. It can list, read, and edit text files in the selected workspace, subject to deny rules, and commit the files it wrote (its `commit` tool). Shell and other Git commands are unavailable.
+4. Message the employee from the office. It can list, read, and edit text files in the selected workspace, subject to deny rules, and commit the files it wrote (its `commit` tool). Shell and other Git commands are unavailable — unless an owner gave it **a terminal** (see [A terminal](#a-terminal)).
 
 **If the first turn fails with `model_not_found`**, check [CLI and model compatibility](#cli-and-model-compatibility).
 
@@ -91,6 +91,28 @@ makes a picture → `agent.file_given` with an `image/png` and the caption; a pi
 a real picture made by the real Codex 0.178 on the owner's ChatGPT, read by `imageOf` (654 KB PNG). Not checked: the
 whole way with the real Codex inside the office (it is the same item, read the same way).
 
+## A terminal
+
+An owner's request (2026-12-20): two ChatGPT employees "should be able to use the Codex terminal" — one needed a colleague to run its install scripts, test suite, browser check and git for it, the other a colleague to cut video with ffmpeg.
+
+**Where:** the employee's **Settings** → ChatGPT → **A terminal** (an owner's switch; a colleague sees only whether they have one, and the office refuses `codexShell` from anybody but an owner — `access.ts`). Per employee (`Employee.codexShell`), off by default. Switching it starts their session again ("you were given a terminal").
+
+**What they get:** one more workspace tool, `run_command { command, timeout_seconds? }` — bash, in the folder they work in (their task's worktree when they have one), below the office in priority (`nice -n 10`, as a Claude session), stopped after ten minutes unless they ask for more (at most an hour), the last 48 KB of output and the exit code back. Their other workspace tools stay as they were (`write_file` for what they will `commit`; their own `git` commands work too now).
+
+**Codex's own shell stays off** (`features.shell_tool=false`, approvals `never`, the native sandbox in its scratch folder) and **the runner's stop stays**: a Codex that starts a native command is stopped there (`forbidden`). The terminal is not Codex's shell but the office's tool, so every command passes the office's rules before it runs — the same steps a Claude employee's Bash meets:
+
+1. **The project's and the employee's deny rules** for Bash (`Bash`, `Bash(git push:*)`, `Bash(rm -rf *)`), on every part of a compound command (`bashDenied` in `codex-files.ts`). A rule against all of Bash takes the tool away.
+2. **The office's own files** on the machine (the agent's home — every session's folder, its own included — and the office's data where it runs there) and **credential files** (`.env`, keys, `.ssh`, `auth.json`, a Claude or Codex home, names with *secret/token/password/credential*) named in the command: refused at once, nothing asked. As for a Claude employee this reads the paths a command names; a path the command builds itself is not seen — a fence at the obvious way in, not a wall.
+3. **The machine's gate**, asked through its agent exactly as a Claude session's hook asks (`hostGate` → `/hook`, a PreToolUse for `Bash`; `HostAgent.localPolicy`): the high-risk list and the owner-only list (money, contacting people), the release gate. A Codex session has no prompt of its own, so what the gate would put to a person is **held on the machine** until an owner (or whoever may decide for that employee — `HELD-REQUESTS.md`) answers **Allow/Deny** in the office, as for an Unrestricted Claude employee (`holdsHere`); an Unrestricted employee the owner does not want held is not held. No answer, or no office: refused.
+
+**The vault:** by name only, as for a Claude session — `$("$ORCH_VAULT" get NAME)` in a command; the session's `vault` helper and its `mcp.json` are written into the session's own folder, and the office answers that helper's `vault_read` for a Codex session only when the employee has a terminal. The model itself still has no `vault_read` (disabled in its configuration).
+
+**The shared machine:** the tool's description and the employee's instructions say it — never search the whole disk, `nice -n 19` for heavy jobs; a refused command is not tried another way.
+
+**Not changed:** web search, Codex's browser and computer use, permission elevation (all off); `attach_file`/`get_task_files` from a path (still only the pictures Codex makes) — a file a command made is given by committing it or by a colleague.
+
+**Checked:** `apps/host-agent/test/codex-files.test.ts` (no terminal without the switch; a harmless command in the folder; the office's own files, `.env`, a key, `~/.ssh` refused before anything runs; deny rules and the gate's refusal; a command that runs too long stopped); `tests/e2e/64-codex-runtime.test.ts` through the real agent and office with a fake Codex: `pwd && node --version` runs in the folder; `cat <the agent's config.json>` refused; `git push` held for the owner twice — denied (nothing of it ran) and allowed (it ran); `$ORCH_VAULT` set; without the switch no `run_command`. **Not checked here:** a real Codex calling it (it spends the owner's ChatGPT plan; tried once on the live office after release — see STATUS).
+
 ## Several ChatGPT accounts on a machine
 
 The owner's word (2026-12-16): "the same system as Claude, so it can have multiple accounts" — and AI Providers has two tabs, **ChatGPT** and **Claude** (the choice is remembered on that computer).
@@ -127,7 +149,7 @@ After changing the host agent’s `config.json`, restart the host agent, then st
 
 Codex can list, read and write text files in the selected folder or assigned task worktree through its workspace tools, and **commit** them: `commit` (message, paths) makes a local commit of files it wrote itself through `write_file` — never the owner's or a colleague's — with git's hooks and file-system monitor off; nothing is pushed. That is how it finishes a task from the board: the office takes only committed work (`complete_task`). Without it a Codex worker did the work and could only ask the boss to commit (found in the first real run, 2026-12-14). Files are limited to 256 KiB and their parent directories must already exist. The tools reject paths outside the folder, hidden paths, likely credential names, linked paths and the office's own files on the machine. A project or employee deny rule for reading or editing disables the whole corresponding Codex tool, also where the rule names only some paths. A lead’s edit restrictions apply.
 
-The native Codex sandbox can write only to private scratch space. Shell, web search, browser and permission elevation are disabled. The office's own tools are set to approve (`mcp_servers.orchestrator.default_tools_approval_mode="approve"`): with approvals off Codex otherwise reviews each call by itself, and its review turned them away ("Automatic approval review rejected get_team…") — found in the first real run. If Codex starts a command, a web search, an image from the disk or a file change outside its scratch space anyway (a Codex version that ignored one of these switches), the runner stops the worker at once and the office shows why ("session ended (it tried to run a command…)"). Git commits and commands need a separate workflow. The office’s existing task verification rules still apply. Set `codexModel` and optionally `codexEffort` in the host agent’s `config.json` to choose a model and effort available to that host’s account.
+The native Codex sandbox can write only to private scratch space. Shell, web search, browser and permission elevation are disabled (a terminal an owner gives is the office's own `run_command`, not Codex's shell — [A terminal](#a-terminal)). The office's own tools are set to approve (`mcp_servers.orchestrator.default_tools_approval_mode="approve"`): with approvals off Codex otherwise reviews each call by itself, and its review turned them away ("Automatic approval review rejected get_team…") — found in the first real run. If Codex starts a command, a web search, an image from the disk or a file change outside its scratch space anyway (a Codex version that ignored one of these switches), the runner stops the worker at once and the office shows why ("session ended (it tried to run a command…)"). Git commits and commands need a separate workflow. The office’s existing task verification rules still apply. Set `codexModel` and optionally `codexEffort` in the host agent’s `config.json` to choose a model and effort available to that host’s account.
 
 ## Tried for real (2026-12-14)
 

@@ -151,6 +151,8 @@ export interface LaunchSpec {
    * fence around the office's own files on that machine does not hold it.
    */
   officeOpen?: boolean;
+  /** A Codex worker may run commands through its `run_command` tool, gated as a Claude worker's Bash (`Employee.codexShell`). */
+  codexShell?: boolean;
   /** The release gate's rules (docs/RELEASE-GATE.md): a command that releases is held for the office to decide. Changed live with `session.release`. */
   release?: ReleaseRules | null;
   /** The central context this employee holds (`docs/CONTEXT.md`); changed live with `session.context`. */

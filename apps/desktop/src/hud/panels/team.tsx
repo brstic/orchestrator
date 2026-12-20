@@ -820,6 +820,8 @@ interface Draft {
   workingDir: string;
   claudeConfigDir: string;
   codexHome: string;
+  /** A ChatGPT employee's terminal (`Employee.codexShell`): an owner's switch. */
+  codexShell: boolean;
 }
 
 function draftOf(e: Employee, projects: Record<string, Project>): Draft {
@@ -847,6 +849,7 @@ function draftOf(e: Employee, projects: Record<string, Project>): Draft {
     workingDir: home.folder,
     claudeConfigDir: e.claudeConfigDir ?? '',
     codexHome: e.codexHome ?? '',
+    codexShell: !!e.codexShell,
   };
 }
 
@@ -884,6 +887,7 @@ function patchOf(e: Employee, d: Draft, projects: Record<string, Project>): Reco
   Object.assign(p, homePatch(e, projects, { shared: d.projectId, folder: d.workingDir }));
   if (!codex && (d.claudeConfigDir.trim() || null) !== (e.claudeConfigDir ?? null)) p.claudeConfigDir = d.claudeConfigDir.trim() || null;
   if (codex && (d.codexHome || null) !== (e.codexHome ?? null)) p.codexHome = d.codexHome || null;
+  if (codex && d.codexShell !== !!e.codexShell) p.codexShell = d.codexShell;
   return p;
 }
 
@@ -927,7 +931,7 @@ function AccountField({ hostId, host, value, onChange }: { hostId: string; host:
 }
 
 /** What was changed, in the words of the form and not of the record. */
-const FIELD_WORD: Record<string, string> = { folder: 'folder', roleKey: 'role', specialization: 'specialisation', allowedTools: 'allowed tools', disallowedTools: 'denied tools', autonomy: 'level', executionMode: 'Claude or ChatGPT', projectId: 'project', alsoProjectIds: 'other projects', hostId: 'machine', workingDir: 'folder', claudeConfigDir: 'Claude account', codexHome: 'ChatGPT account' };
+const FIELD_WORD: Record<string, string> = { folder: 'folder', roleKey: 'role', specialization: 'specialisation', allowedTools: 'allowed tools', disallowedTools: 'denied tools', autonomy: 'level', executionMode: 'Claude or ChatGPT', projectId: 'project', alsoProjectIds: 'other projects', hostId: 'machine', workingDir: 'folder', claudeConfigDir: 'Claude account', codexHome: 'ChatGPT account', codexShell: 'terminal' };
 const changedWords = (patch: object): string =>
   Object.keys(patch)
     .map((k) => FIELD_WORD[k] ?? k)
@@ -1071,6 +1075,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
   const hostsById = useOffice((s) => s.hosts);
   const projectsById = useOffice((s) => s.projects);
   const sessions = useOffice((s) => s.sessions);
+  const owner = useOffice((s) => s.me?.kind === 'owner');
   const [d, setD] = useState<Draft>(() => draftOf(e, projectsById));
   const [busy, setBusy] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -1131,7 +1136,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
   // What the office starts their session again for by itself, and what waits for the next start.
   // Between Claude and ChatGPT the office starts the session again by itself (as for a level or an account).
   const providerSwitch = 'executionMode' in patch && (patch.executionMode === 'codex_managed' || e.executionMode === 'codex_managed');
-  const restartsNow = live && ('autonomy' in patch || 'model' in patch || 'effort' in patch || 'claudeConfigDir' in patch || 'codexHome' in patch || providerSwitch);
+  const restartsNow = live && ('autonomy' in patch || 'model' in patch || 'effort' in patch || 'claudeConfigDir' in patch || 'codexHome' in patch || 'codexShell' in patch || providerSwitch);
   const restartSensitive = live && ('instructions' in patch || 'allowedTools' in patch || 'disallowedTools' in patch || 'roleKey' in patch || ('executionMode' in patch && !providerSwitch));
 
   return (
@@ -1243,7 +1248,8 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
             ) : d.executionMode !== e.executionMode ? (
               `${live ? 'Their session starts again' : 'They start'} with ${codex ? 'ChatGPT' : 'Claude'} once you save. Their tasks and history in the office stay with them.`
             ) : codex ? (
-              'Through OpenAI Codex, with a ChatGPT account of this machine; they work only in their folder, through the office’s file tools.'
+              'Through OpenAI Codex, with a ChatGPT account of this machine; they work only in their folder, through the office’s file tools'
+              + (e.codexShell ? ' and a terminal of their own.' : '.')
             ) : (
               'Claude Code, with a Claude account of this machine.'
             )}
@@ -1257,6 +1263,15 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
             <ChatGPTAccountField hostId={d.hostId} value={d.codexHome} onChange={(v) => set('codexHome', v)} />
             <ChatGPTModelFields model={d.model} effort={d.effort} onModel={(v) => set('model', v)} onEffort={(v) => set('effort', v)} host={host} />
           </div>
+          {/* A terminal (docs/CODEX.md, "A terminal"): an owner's to give; the others see whether they have one. */}
+          {owner ? (
+            <label className="check" data-settings-terminal>
+              <input type="checkbox" checked={d.codexShell} onChange={(ev) => set('codexShell', ev.target.checked)} />
+              <span>A terminal — they may run commands in their folder (tests, git, node, ffmpeg…), each under the office’s rules: the project’s deny rules, never the office’s own files or credential files, high-risk commands wait for an approval</span>
+            </label>
+          ) : e.codexShell ? (
+            <span className="muted" data-settings-terminal>They have a terminal: commands in their folder, under the office’s rules.</span>
+          ) : null}
         </div>
       )}
       {!codex && <div data-settings-claude>

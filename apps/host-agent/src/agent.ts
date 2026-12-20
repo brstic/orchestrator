@@ -60,6 +60,7 @@ import {
   detectChecks,
   startBranch,
   commitWip,
+  vaultHelper,
 } from '@orchestrator/execution';
 import { AGENT_VERSION, type AgentConfig, coalesced, paths, readJson, saveConfig, toWsUrl, writePrivate } from './config.ts';
 import type { CodexSpec } from './codex-runner.ts';
@@ -981,6 +982,19 @@ export class HostAgent {
       hookLaunch,
       env: { ORCH_SESSION_ID: sessionId },
     };
+    const files: ClaudeLaunchPlan['files'] = [{ path: specPath, content: JSON.stringify(managed, null, 2) }];
+    // A terminal (docs/CODEX.md, "A terminal"): `run_command` in the workspace tools, every command gated here as a
+    // Claude employee's Bash is (`localPolicy`), and the vault's helper as a Claude session has it — by name, from a
+    // command, the value never in the conversation.
+    if (spec.codexShell) {
+      managed.shell = true;
+      if (spec.mcp) {
+        const vault = vaultHelper(sessionDir);
+        files.push(...vault.files, { path: path.join(sessionDir, 'mcp.json'), content: JSON.stringify({ mcpServers: { orchestrator: { type: 'http', url: spec.mcp.url, headers: { Authorization: `Bearer ${spec.mcp.token}` } } } }, null, 2), mode: 0o600 });
+        managed.env.ORCH_VAULT = vault.command;
+      }
+      files[0] = { path: specPath, content: JSON.stringify(managed, null, 2) };
+    }
     // A preexisting tmux server can have an older PATH or a different Codex home.
     const hostEnv = ['PATH', 'CODEX_HOME', 'ELECTRON_RUN_AS_NODE'];
     const unset = [...NESTED_SESSION_ENV, ...hostEnv].flatMap((k) => ['-u', k]);
@@ -989,7 +1003,7 @@ export class HostAgent {
     );
     return {
       argv: ['/usr/bin/env', ...unset, ...passthrough, ...runnerCommand('codex-run'), '--spec', specPath],
-      files: [{ path: specPath, content: JSON.stringify(managed, null, 2) }],
+      files,
       hookEvents: CODEX_HOOK_EVENTS,
     };
   }
@@ -1724,7 +1738,7 @@ export class HostAgent {
     if (payload.tool_name !== 'Bash') return null;
     const command = String(payload.tool_input?.command ?? '');
     if (!open && reach.mentioned(command)) {
-      if (t.spec?.permissionMode === 'bypassPermissions') return { orchHold: true, fence: true, pattern: "the office's own files on this machine" };
+      if (holdsHere(t)) return { orchHold: true, fence: true, pattern: "the office's own files on this machine" };
       return { orchFor: 'office_files', hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: "Orchestrator policy: this command names the office's own files on this machine (another session's folder, the agent's records, or the office's data) and needs the owner's approval." } };
     }
     // The release gate: what would reach a protected branch or a production server is held for the office, which lets
@@ -1742,7 +1756,7 @@ export class HostAgent {
         if (new RegExp(pattern, 'i').test(command)) {
           // In bypass mode Claude Code asks nobody, so "ask" would mean nothing there: the call is held here until
           // the owner has answered in the office (see the hook handler), and refused if no answer comes.
-          if (t.spec?.permissionMode === 'bypassPermissions') return { orchHold: true, pattern };
+          if (holdsHere(t)) return { orchHold: true, pattern };
           return {
             hookSpecificOutput: {
               hookEventName: 'PreToolUse',
@@ -2641,6 +2655,14 @@ const RENT_WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 /** Where a rented employee may always look: the system's programs, devices and scratch space — nobody's work is there. */
 const RENT_SYSTEM_ROOTS = ['/usr', '/bin', '/sbin', '/opt/homebrew', '/dev', '/tmp', '/private/tmp', '/var/folders', '/private/var/folders', '/proc/self'];
 /** How many folders deep, over all the paths a command names, the fence follows them on the disk. */
+/**
+ * A call the gate would put to the owner is held on this machine until they answer: in bypass mode Claude Code asks
+ * nobody, and a Codex worker's terminal (`run_command`) has no prompt of its own either.
+ */
+function holdsHere(t: { mode?: string; spec?: { permissionMode?: string } | null }): boolean {
+  return t.spec?.permissionMode === 'bypassPermissions' || t.mode === 'codex_managed';
+}
+
 const FENCE_LOOKUPS = 20_000;
 
 function realpathOfDeepestExisting(abs: string): string {

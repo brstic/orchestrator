@@ -25,6 +25,8 @@ export interface CodexSpec {
   hookToken: string;
   hookLaunch: string;
   env: Record<string, string>;
+  /** A terminal: the workspace tools' `run_command`, gated by the machine's agent (docs/CODEX.md, "A terminal"). Codex's own shell stays off. */
+  shell?: boolean;
 }
 
 type JsonObject = Record<string, unknown>;
@@ -231,7 +233,7 @@ export function forbidden(item: JsonObject, scratch: string | string[]): string 
  * too, and a scratch folder is always under a dotted one (`~/.orchestrator…`) — `projects."<folder>".trust_level` stopped
  * every Codex worker with "unknown configuration field", exit 1. A folder goes in a value, which Codex reads as TOML.
  */
-export function codexConfig(o: { scratch: string; specPath: string; effort: string | null; mcp: { url: string; token: string } | null; execPath: string; entry: string; electron: boolean }): string[] {
+export function codexConfig(o: { scratch: string; specPath: string; effort: string | null; mcp: { url: string; token: string } | null; execPath: string; entry: string; electron: boolean; shell?: boolean }): string[] {
   const config = [
     'approval_policy="never"', 'sandbox_mode="workspace-write"',
     'sandbox_workspace_write.exclude_tmpdir_env_var=true', 'sandbox_workspace_write.exclude_slash_tmp=true', 'web_search="disabled"',
@@ -252,6 +254,9 @@ export function codexConfig(o: { scratch: string; specPath: string; effort: stri
     'mcp_servers.workspace.required=true',
     'mcp_servers.workspace.default_tools_approval_mode="approve"',
     ...(o.electron ? ['mcp_servers.workspace.env.ELECTRON_RUN_AS_NODE="1"'] : []),
+    // A terminal's command may run for a while (a test suite, a build) or wait for the owner's answer at the gate:
+    // Codex's own minute for a tool would cut it off. (Codex's own shell stays off whatever this says.)
+    ...(o.shell ? ['mcp_servers.workspace.tool_timeout_sec=4000', 'mcp_servers.workspace.startup_timeout_sec=30'] : []),
   ];
   if (o.effort) config.push(`model_reasoning_effort=${JSON.stringify(o.effort)}`);
   if (o.mcp) {
@@ -354,7 +359,7 @@ export async function runCodex(specPath: string): Promise<void> {
   delete env[TOKEN_ENV];
   if (spec.mcp) env[TOKEN_ENV] = spec.mcp.token;
 
-  const config = codexConfig({ scratch, specPath, effort: spec.effort ?? null, mcp: spec.mcp, execPath: process.execPath, entry: process.argv[1]!, electron: !!process.env.ELECTRON_RUN_AS_NODE });
+  const config = codexConfig({ scratch, specPath, effort: spec.effort ?? null, mcp: spec.mcp, execPath: process.execPath, entry: process.argv[1]!, electron: !!process.env.ELECTRON_RUN_AS_NODE, shell: spec.shell === true });
   const app = new AppServer(spec.codexBin, scratch, env, config.flatMap((entry) => ['-c', entry]), (method, params) => {
     if (stopIfForbidden(method, params)) return;
     events = events.then(() => onEvent(method, params)).catch(fail);
@@ -583,7 +588,7 @@ export async function runCodex(specPath: string): Promise<void> {
       sandbox: 'workspace-write',
       developerInstructions: `${spec.appendSystemPrompt}
 When you are asked for a picture, make it with your image generation tool: each picture you make is given to the person by the office at once (on your task as evidence, otherwise in your conversation with them), so do not try to save or attach it yourself — say in your reply what you made.
-The native Codex working directory is private scratch space. The employee’s selected workspace is ${spec.cwd}. Use the workspace MCP tools for the selected directory, including write_file when provided. Its file policy is enforced independently of the native sandbox.`,
+The native Codex working directory is private scratch space. The employee’s selected workspace is ${spec.cwd}. Use the workspace MCP tools for the selected directory, including write_file when provided. Its file policy is enforced independently of the native sandbox.${spec.shell ? `\nYou have a terminal: the workspace tool run_command runs a shell command in ${spec.cwd} (tests, node, git, ffmpeg, a headless browser…) and gives back its exit code and output. Every command passes the office's rules first, as a Claude employee's does: the project's deny rules, nothing of the office's own files or of credential files, and a high-risk command waits for the owner's answer — when one is refused, do not try it another way; ask the boss. Credentials only by name: $("$ORCH_VAULT" get NAME). The machine is shared: never search the whole disk, and run anything heavy with nice -n 19. Use read_file/write_file for files you edit, so that commit can take them; git commands of your own are fine too.` : ''}`,
     };
     let resumed = Boolean(spec.codexThreadId);
     let result: JsonObject;
@@ -609,7 +614,7 @@ The native Codex working directory is private scratch space. The employee’s se
     if (!resumed) fs.writeFileSync(emptyThread, threadId, { mode: 0o600 });
     const started = await hook('SessionStart', { source: resumed ? 'resume' : 'startup' });
     startContext = contextFrom(started);
-    say(`◆ ${spec.displayName} — Codex worker · ${string(result.model) || spec.model || 'default'} · scoped workspace tools`);
+    say(`◆ ${spec.displayName} — Codex worker · ${string(result.model) || spec.model || 'default'} · scoped workspace tools${spec.shell ? ' · terminal (run_command)' : ''}`);
 
     void (async () => {
       while (!stopping) {

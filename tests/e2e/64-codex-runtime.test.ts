@@ -181,3 +181,52 @@ test('a ChatGPT employee makes a picture: it reaches the boss in their conversat
   // Nothing else goes that way: a picture somewhere else on the machine was refused (the fake Codex says so).
   await waitFor(async () => (await h.api('GET', `/events?employeeId=${employee.id}&limit=100`)).find((e: any) => e.type === 'agent.turn_finished' && e.data.lastMessage === 'Here is the red circle.'), { label: 'another file was refused', timeout: 30000 });
 });
+
+test("a ChatGPT employee an owner gave a terminal runs commands in its folder, under the office's rules", async () => {
+  const box = await h.addHost('terminal-codex', { codexBin: fakeCodex });
+  const folder = path.join(box.root, 'work');
+  fs.mkdirSync(folder);
+  const employee = await h.employee('Terminal Worker', 'backend', { executionMode: 'codex_managed', hostId: box.hostId, workingDir: folder });
+  // Only an owner gives one (the office's API refuses anyone else: access.ts); without it there is no run_command.
+  await h.api('PATCH', `/employees/${employee.id}`, { codexShell: true });
+  assert.equal((await h.state()).employees.find((e) => e.id === employee.id)?.codexShell, true);
+  await h.api('POST', `/employees/${employee.id}/start`, {});
+  await started(employee);
+  await h.api('POST', `/employees/${employee.id}/message`, { body: 'Please use the terminal.' });
+  // `git push` is on the high-risk list: held for the owner, as a Claude employee's would be. The first is refused…
+  const q1 = await waitFor(() => h.openQuestion(employee.id, 'permission'), { label: 'the first push is held for the owner' });
+  assert.equal(q1.tool!.name, 'Bash');
+  assert.match(JSON.stringify(q1.tool), /git push origin main/);
+  assert.ok(!fs.existsSync(path.join(folder, 'denied.txt')), 'nothing of a held command runs before the answer');
+  await h.api('POST', `/questions/${q1.id}/answer`, { decision: 'deny', answer: 'Not now.' });
+  // …the second allowed.
+  const q2 = await waitFor(async () => { const q = await h.openQuestion(employee.id, 'permission'); return q && q.id !== q1.id ? q : null; }, { label: 'the second push is held' });
+  await h.api('POST', `/questions/${q2.id}/answer`, { decision: 'allow' });
+  const done = await waitFor(async () => (await h.api('GET', `/events?employeeId=${employee.id}&limit=200`)).find((e: any) => e.type === 'agent.turn_finished' && /^terminal /.test(e.data?.lastMessage ?? '')), { label: 'terminal turn', timeout: 30000 });
+  const { listed, results } = JSON.parse(done.data.lastMessage.slice('terminal '.length)) as { listed: string[]; results: Array<{ error: boolean; text: string }> };
+  assert.ok(listed.includes('run_command'), listed.join());
+  const [harmless, office, denied, allowed, vault] = results;
+  assert.equal(harmless!.error, false, harmless!.text);
+  assert.match(harmless!.text, /^Exit code 0/);
+  assert.ok(harmless!.text.includes(fs.realpathSync(folder)), harmless!.text);
+  assert.equal(office!.error, true);
+  assert.match(office!.text, /office's own files/);
+  assert.equal(denied!.error, true);
+  assert.ok(!fs.existsSync(path.join(folder, 'denied.txt')), 'the refused command did not run');
+  assert.equal(allowed!.error, false, allowed!.text);
+  assert.ok(fs.existsSync(path.join(folder, 'allowed.txt')), 'the allowed command ran in the folder');
+  // The vault's helper, as a Claude session has it: credentials by name from a command.
+  assert.match(vault!.text, /vault=\/.+\/vault$/m);
+});
+
+test('without the switch a ChatGPT employee has no terminal', async () => {
+  const box = await h.addHost('no-terminal-codex', { codexBin: fakeCodex });
+  const employee = await h.employee('No Terminal', 'backend', { executionMode: 'codex_managed', hostId: box.hostId, workingDir: box.root });
+  await h.api('POST', `/employees/${employee.id}/start`, {});
+  await started(employee);
+  await h.api('POST', `/employees/${employee.id}/message`, { body: 'Please use the terminal.' });
+  const done = await waitFor(async () => (await h.api('GET', `/events?employeeId=${employee.id}&limit=200`)).find((e: any) => e.type === 'agent.turn_finished' && /^terminal /.test(e.data?.lastMessage ?? '')), { label: 'terminal turn' });
+  const { listed, results } = JSON.parse(done.data.lastMessage.slice('terminal '.length)) as { listed: string[]; results: Array<{ error: boolean; text: string }> };
+  assert.ok(!listed.includes('run_command'));
+  assert.ok(results.every((r) => r.error && /unavailable/.test(r.text)));
+});

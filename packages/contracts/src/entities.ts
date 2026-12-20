@@ -428,6 +428,11 @@ export interface Employee {
   accountHome?: { dir: string | null; at: ISODate } | null;
   /** Their ChatGPT account, for a ChatGPT (Codex) employee: a Codex home `~/.codex-…` of the office on their machine; null/absent: the machine's own login. */
   codexHome?: string | null;
+  /**
+   * A ChatGPT (Codex) employee may run commands in the folder it works in (`run_command`, docs/CODEX.md, "A terminal"):
+   * every command passes the office's gate as a Claude employee's Bash does. Off/absent: workspace file tools only. An owner's switch.
+   */
+  codexShell?: boolean;
   /** Other projects this employee may also be given tasks from (their main project stays `projectId`). */
   alsoProjectIds?: ID[];
   workingDir: string | null;

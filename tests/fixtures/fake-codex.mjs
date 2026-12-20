@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import readline from 'node:readline';
+import path from 'node:path';
 
 if (process.argv.includes('--version')) {
   console.log('codex-cli 0.136.0');
@@ -131,6 +132,22 @@ for await (const line of input) {
         const [wrote, read, outside] = results;
         const ok = listed.join() === 'list_files,read_file,write_file,commit' && !wrote.isError && read.content[0].text === 'hello from codex\n' && outside.isError;
         event('item/completed', { threadId, turnId, item: { type: 'agentMessage', text: ok ? 'workspace ok' : `workspace failed: ${JSON.stringify({ listed, results })}` } });
+        event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
+        break;
+      }
+      // A terminal an owner gave (run_command): a harmless command, one naming the office's own files on this machine
+      // (the agent's home, three folders above this session's spec), and two the high-risk list holds for the owner.
+      if (prompt.includes('use the terminal')) {
+        const args = JSON.parse(config['mcp_servers.workspace.args']);
+        const agentHome = path.dirname(path.dirname(path.dirname(args[args.indexOf('--spec') + 1])));
+        const { listed, results } = await workspace([
+          ['run_command', { command: 'pwd && node --version' }],
+          ['run_command', { command: `cat ${path.join(agentHome, 'config.json')}` }],
+          ['run_command', { command: 'touch denied.txt; git push origin main' }],
+          ['run_command', { command: 'touch allowed.txt; git push nowhere 2>/dev/null; echo pushed-or-not' }],
+          ['run_command', { command: 'echo "vault=$ORCH_VAULT"' }],
+        ]);
+        event('item/completed', { threadId, turnId, item: { type: 'agentMessage', text: `terminal ${JSON.stringify({ listed, results: results.map((r) => ({ error: !!r.isError, text: r.content[0].text.slice(0, 400) })) })}` } });
         event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
         break;
       }

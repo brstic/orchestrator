@@ -911,7 +911,10 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       // (One way through: the picture a ChatGPT employee made, which its runner gives from the session's own `images`
       // folder — the machine's agent takes nothing else from a Codex session, codex-runner.ts `giveImage`.)
       const picture = name === 'attach_file' && /(^|[\\/])images[\\/][A-Za-z0-9_-]{1,60}\.(png|jpg|webp)$/.test(String(a.path ?? ''));
-      if (ctx.session?.mode === 'codex_managed' && ((codexUnavailable.has(name) && !picture) || (name === 'comment_on_task' && a.files?.length))) {
+      // (A ChatGPT employee with a terminal reaches the vault as a Claude employee does: by name, from a command, through
+      // its session's `vault` helper — `$("$ORCH_VAULT" get NAME)` — never by the model asking for a value; docs/CODEX.md.)
+      const vaultByCommand = name === 'vault_read' && ctx.employee.codexShell === true;
+      if (ctx.session?.mode === 'codex_managed' && ((codexUnavailable.has(name) && !picture && !vaultByCommand) || (name === 'comment_on_task' && a.files?.length))) {
         return err('This Codex session cannot access host files or vault secrets.');
       }
       if (eng.rent.toolAllowed(ctx.employee, name) === false) return err(`While you are rented to ${eng.rent.rentalOf(ctx.employee.id)?.client.name ?? 'a client'}, ${name} is not yours to use. Work with what you have, or ask the boss (ask_boss).`);
