@@ -1412,8 +1412,28 @@ export class TaskManager {
    * An agent called complete_task. Returns the text the agent receives; a
    * failed check comes back as a tool error so the agent keeps working.
    */
+  /**
+   * Work of theirs that was sent back (READY, still theirs, started before) and waits for their turn to end — while they
+   * do the change in that very turn, having read the reviewer's words. Taken up again where it was: same folder and
+   * branch (2026-12-20: three tasks in one night could not be handed in — "no task in progress").
+   */
+  takeUpSentBack(employee: Employee, taskId?: string): Task | undefined {
+    if (this.currentTask(employee.id)) return undefined;
+    const task = this.core.tasks
+      .filter((t) => (!taskId || t.id === taskId) && t.assigneeId === employee.id && t.status === 'READY' && !!t.startedAt && !t.personId && this.depsDone(t))
+      .sort((a, b) => ((b.updatedAt ?? '') > (a.updatedAt ?? '') ? 1 : -1))[0];
+    if (!task) return undefined;
+    task.status = 'IN_PROGRESS';
+    task.blockedReason = null;
+    task.progress = { percent: null, note: 'Taken up again in the turn they were in', ts: nowIso() };
+    this.history(task, `Taken up again by ${employee.name}: sent back, and changed in the turn they were already in`, `employee:${employee.name}`);
+    this.core.put('task', task);
+    this.core.event({ type: 'task.updated', source: 'mcp', summary: `${employee.name} took ${task.key} up again`, taskId: task.id, projectId: task.projectId, employeeId: employee.id, data: { key: task.key, status: 'IN_PROGRESS' } });
+    return task;
+  }
+
   async completeFromAgent(employee: Employee, args: { summary: string; tests_run?: string; no_code_changes?: boolean; release_plan?: string }): Promise<{ text: string; isError?: boolean }> {
-    const task = this.currentTask(employee.id);
+    const task = this.currentTask(employee.id) ?? this.takeUpSentBack(employee);
     if (!task) {
       // A reviewer's ticket is finished by its verdict: a complete_task after it is no mistake to refuse.
       const since = new Date(Date.now() - 6 * 3600_000).toISOString();

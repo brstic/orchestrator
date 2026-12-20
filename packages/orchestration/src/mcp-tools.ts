@@ -583,6 +583,11 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       // from the answer that it exists.)
       const task = seen(employee, a.task);
       if (!task) return { text: `No task ${a.task}.`, isError: true };
+      // Their own, sent back to them and waiting for their turn to end: taken up again now.
+      if (task.status === 'READY' && task.assigneeId === employee.id && task.startedAt) {
+        const taken = eng.tasks.takeUpSentBack(employee, task.id);
+        if (taken?.id === task.id) return `${task.key} is yours again, in progress where it was. Make the change and call complete_task.`;
+      }
       const project = core.projects.get(task.projectId);
       if (!project?.policy.autoAssign) return { text: 'This project does not allow self-assignment; ask the boss.', isError: true };
       if (task.status !== 'READY' || task.assigneeId) return { text: `${task.key} is not an unassigned ready task.`, isError: true };

@@ -37,6 +37,10 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
 - **Once**, at the first start with this code (`tasks.reviewByDefault` in the office's key-value store,
   `TaskManager.adoptReviewDefault`): every task that is not done, not already in review, and neither a review nor a
   part gets the default. Finished tasks are left as they are.
+- **Sent back, and changed in the same turn** (2026-12-20): work sent back goes to READY, still its author's, and is
+  handed to them when their turn ends — but they read the reviewer's words in that turn and do the change there. Then
+  `complete_task` (or `claim_task` on that ticket) takes it up again where it was — same folder, branch and start —
+  instead of "no task in progress" (`TaskManager.takeUpSentBack`; three tickets were stuck so in one night).
 - **A review is open only while the task still waits for a colleague's verdict** (`closeStaleReviews`, after every
   verdict and at every scheduler pass). Approved by somebody else, by the boss, sent back, stopped: a review somebody
   was reading is finished as "Not needed any more: …" and they are told in their session; one not yet started is
