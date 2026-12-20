@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-20
+- Telegram groups: a message plainly said to somebody else (a reply to them, an @mention, their name) is no longer a "follow-up" for the bot, is marked `A → B` in what the employee is given, and the group prompt makes NO_REPLY the default.
 - Telegram: an employee posts to a group its bot is in on its own (`post_to_group`), e.g. when something goes live; only its groups, 10 an hour, in the feed and the audit log.
 
 ## 2026-12-19

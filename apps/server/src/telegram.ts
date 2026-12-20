@@ -170,7 +170,36 @@ export const FOLLOW_UP_MS = 3 * 60_000;
  * Is a message in a group said to the employee? A mention of the bot, their name as a word, a reply to one of the
  * bot's messages, or a follow-up from the person they just answered.
  */
-export function addressedTo(m: { text: string; botUsername: string; botId: number; name: string; replyToFrom: number | null; entities: Array<{ type: string; offset: number; length: number; user?: { id: number } }>; from: number; lastAnswer: { to: number; at: number } | null; now?: number }): boolean {
+type GroupMessage = { text: string; botUsername: string; botId: number; name: string; replyToFrom: number | null; replyToName?: string | null; entities: Array<{ type: string; offset: number; length: number; user?: { id: number; first_name?: string } }>; from: number; lastAnswer: { to: number; at: number } | null; now?: number; others?: string[] };
+
+const wordIn = (word: string, text: string) => {
+  const escaped = word.toLowerCase().replace(/[.*+?^$()|[\]\\{}]/g, '\\$&');
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'u').test(text.toLowerCase());
+};
+
+/**
+ * To whom else a group message is plainly said, if anybody: a reply to somebody's message, an @mention of somebody,
+ * or the first name of somebody in the chat (`others`) as a word — and not to the employee as well. Null otherwise.
+ * (2026-12-20: an owner talking to a colleague in the group was answered by the bot every time.)
+ */
+export function aimedAt(m: GroupMessage): string | null {
+  if (m.replyToFrom !== null && m.replyToFrom !== m.botId) return m.replyToName || 'somebody else';
+  for (const e of m.entities) {
+    if (e.type === 'text_mention' && e.user && e.user.id !== m.botId) return e.user.first_name || 'somebody else';
+    if (e.type === 'mention') {
+      const handle = m.text.slice(e.offset, e.offset + e.length);
+      if (handle.toLowerCase() !== `@${m.botUsername.toLowerCase()}`) return handle;
+    }
+  }
+  const mine = m.name.trim().split(/\s+/)[0]?.toLowerCase();
+  for (const other of m.others ?? []) {
+    const first = other.trim().split(/\s+/)[0];
+    if (first && first.length >= 2 && first.toLowerCase() !== mine && wordIn(first, m.text)) return first;
+  }
+  return null;
+}
+
+export function addressedTo(m: GroupMessage): boolean {
   const text = m.text.toLowerCase();
   if (text.includes(`@${m.botUsername.toLowerCase()}`)) return true;
   if (m.entities.some((e) => e.type === 'text_mention' && e.user?.id === m.botId)) return true;
@@ -181,7 +210,8 @@ export function addressedTo(m: { text: string; botUsername: string; botId: numbe
     if (new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, 'u').test(text)) return true;
   }
   const now = m.now ?? Date.now();
-  return !!m.lastAnswer && m.lastAnswer.to === m.from && now - m.lastAnswer.at < FOLLOW_UP_MS;
+  // A follow-up — unless it is plainly said to somebody else.
+  return !!m.lastAnswer && m.lastAnswer.to === m.from && now - m.lastAnswer.at < FOLLOW_UP_MS && !aimedAt(m);
 }
 
 /** What the employee is given from a group: the conversation so far, and what is for them (or all of it, to judge). */
@@ -190,8 +220,10 @@ export interface Heard {
   text: string;
   /** Telegram's message id in that chat (0 when not known): what `[reply #id]` points at. */
   id: number;
+  /** Somebody else it was plainly said to (`aimedAt`), shown as "Branko → John". */
+  to?: string | null;
 }
-const line = (h: Heard) => `${h.id ? `#${h.id} ` : ''}${h.who}: ${h.text}`;
+const line = (h: Heard) => `${h.id ? `#${h.id} ` : ''}${h.who}${h.to ? ` → ${h.to}` : ''}: ${h.text}`;
 /** As a window shows it: who said what, without the numbers. */
 const plain = (hs: Heard[]) => hs.map((h) => `${h.who}: ${h.text}`).join('\n');
 
@@ -207,7 +239,9 @@ export function groupPrompt(g: { group: string; me: string; earlier: Heard[]; fi
   else lines.push('', `${g.who} to you:`, ...g.new.map(line));
   lines.push(
     '',
-    (g.everything ? '(You follow this chat; nobody may be talking to you. Say something only if it is for you or you have something useful to add — otherwise reply exactly NO_REPLY. ' : '(') +
+    (g.everything
+      ? '(You follow this chat. These messages were not said to you — what is said to you comes to you on its own; "A → B" means A said it to B. People here mostly talk to each other: reply exactly NO_REPLY, unless a question in it is one only you can answer (your own work, something you know they lack) or something said about your work is wrong. When in doubt, NO_REPLY. '
+      : '(') +
       'Your reply is posted in the group as a chat message: short and plain, as people write there. When it answers one message in particular — a question asked earlier, one of several people — start it with [reply #n] and it goes as a reply to that one; otherwise just write.)',
   );
   return lines.join('\n');
@@ -823,12 +857,12 @@ export class Telegram {
     const all = (this.heard.get(chatId) ?? []).filter((h) => !ids.has(h.id));
     const earlier = first ? all : all.filter((h) => h.id > was!.last && h.who !== me);
     this.given.set(key, { conversation, last: Math.max(was?.last ?? 0, ...all.map((h) => h.id), ...now.map((h) => h.id)) });
-    return { earlier: earlier.slice(-30).map(({ who, text, id }) => ({ who, text, id })), first };
+    return { earlier: earlier.slice(-30).map(({ who, text, id, to }) => ({ who, text, id, ...(to ? { to } : {}) })), first };
   }
 
-  private remember(chatId: number, who: string, text: string, id: number): void {
+  private remember(chatId: number, who: string, text: string, id: number, to: string | null = null): void {
     const list = this.heard.get(chatId) ?? [];
-    list.push({ who, text: text.slice(0, 600), id, at: Date.now() });
+    list.push({ who, text: text.slice(0, 600), id, at: Date.now(), ...(to ? { to } : {}) });
     while (list.length > 30) list.shift();
     this.heard.set(chatId, list);
   }
@@ -901,8 +935,13 @@ export class Telegram {
     if (/^\/help(@\w+)?$/.test(text)) return void (await this.send(b, chatId, `I'm ${this.nameOf(b.employeeId)}'s line to the office. Talk to me — mention @${b.username}, say my name, or reply to me — and I answer here.${g.mode === 'all' ? ' I also follow the whole conversation and speak up when something is for me.' : ''}\n/status — what I am doing`, m.message_id));
     const who = [m.from.first_name, m.from.last_name].filter(Boolean).join(' ') || String(m.from.username ?? 'someone');
     if (!text && !m.photo && !m.document) return;
-    this.remember(chatId, who, text || '(a picture or a file)', Number(m.message_id));
-    if (addressedTo({ text, botUsername: b.username, botId: b.botId, name: this.nameOf(b.employeeId), replyToFrom: m.reply_to_message?.from?.id ?? null, entities: m.entities ?? m.caption_entities ?? [], from: Number(m.from.id), lastAnswer: this.lastAnswer.get(chatId) ?? null })) {
+    const me = this.nameOf(b.employeeId);
+    const others = [...new Set((this.heard.get(chatId) ?? []).map((h) => h.who).filter((x) => x !== me && x !== who))];
+    const heard = { text, botUsername: b.username, botId: b.botId, name: me, replyToFrom: m.reply_to_message?.from?.id ?? null, replyToName: m.reply_to_message?.from?.first_name ?? null, entities: m.entities ?? m.caption_entities ?? [], from: Number(m.from.id), lastAnswer: this.lastAnswer.get(chatId) ?? null, others };
+    const toMe = addressedTo(heard);
+    const to = toMe ? null : aimedAt(heard);
+    this.remember(chatId, who, text || '(a picture or a file)', Number(m.message_id), to);
+    if (toMe) {
       this.repliedUser.set(`${chatId}:${m.message_id}`, Number(m.from.id));
       const fileIds: string[] = [];
       const photo = Array.isArray(m.photo) && m.photo.length ? m.photo[m.photo.length - 1] : null;
@@ -922,7 +961,7 @@ export class Telegram {
     if (g.mode !== 'all') return;
     const pending = this.gathering.get(chatId) ?? { lines: [] as Heard[], replyTo: Number(m.message_id), timer: setTimeout(() => undefined, 0), first: Date.now() };
     clearTimeout(pending.timer);
-    pending.lines.push({ who, text: text || '(a picture or a file)', id: Number(m.message_id) });
+    pending.lines.push({ who, text: text || '(a picture or a file)', id: Number(m.message_id), to });
     pending.replyTo = m.message_id;
     this.repliedUser.set(`${chatId}:${m.message_id}`, Number(m.from.id));
     const wait = Date.now() - pending.first > 25_000 ? 0 : GATHER_MS;

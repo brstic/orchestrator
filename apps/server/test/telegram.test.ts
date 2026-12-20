@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOLLOW_UP_MS, addressedTo, answerOf, groupPrompt, pieces, startPayload, telegramHtml } from '../src/telegram.ts';
+import { FOLLOW_UP_MS, addressedTo, aimedAt, answerOf, groupPrompt, pieces, startPayload, telegramHtml } from '../src/telegram.ts';
 
 const base = { botUsername: 'kira_office_bot', botId: 9001, name: 'Kira', replyToFrom: null, entities: [], from: 1, lastAnswer: null, now: 1_000_000 };
 
@@ -30,6 +30,26 @@ test('said to them in a group: a mention, their name as a word, a reply to them,
   assert.equal(said('and the totals?', { from: 7, lastAnswer: { to: 7, at: base.now - 60_000 } }), true);
   assert.equal(said('and the totals?', { from: 7, lastAnswer: { to: 7, at: base.now - FOLLOW_UP_MS - 1 } }), false);
   assert.equal(said('and the totals?', { from: 8, lastAnswer: { to: 7, at: base.now - 1000 } }), false);
+  // …but not when it is plainly said to somebody else (2026-12-20: an owner talking to a colleague in the group got an
+  // answer from the bot every time): a reply to them, an @mention of them, their name at the start.
+  const fresh = { from: 7, lastAnswer: { to: 7, at: base.now - 1000 }, others: ['John', 'Dana'] };
+  assert.equal(said('John, what do you think?', fresh), false);
+  assert.equal(said('what do you think, john?', fresh), false);
+  assert.equal(said('agreed', { ...fresh, replyToFrom: 42, replyToName: 'John' }), false);
+  assert.equal(said('@john_t look at this', { ...fresh, entities: [{ type: 'mention', offset: 0, length: 7 }] } as any), false);
+  assert.equal(said('and the totals?', fresh), true);
+  // Said to them and to somebody else: to them.
+  assert.equal(said('John and Kira, look', fresh), true);
+});
+
+test('to whom a group message is said, when it is not the employee', () => {
+  const m = { ...base, others: ['John'], from: 7 };
+  assert.equal(aimedAt({ ...m, text: 'John, ok?' }), 'John');
+  assert.equal(aimedAt({ ...m, text: 'ok', replyToFrom: 42, replyToName: 'Dana' }), 'Dana');
+  assert.equal(aimedAt({ ...m, text: '@dana_x ok', entities: [{ type: 'mention', offset: 0, length: 7 }] }), '@dana_x');
+  assert.equal(aimedAt({ ...m, text: '@kira_office_bot ok', entities: [{ type: 'mention', offset: 0, length: 16 }] }), null);
+  assert.equal(aimedAt({ ...m, text: 'lunch?' }), null);
+  assert.equal(aimedAt({ ...m, text: 'ok', replyToFrom: 9001, replyToName: 'Kira' }), null);
 });
 
 test('what they are given from a group: where it is, what they have not seen, what is for them — or all of it, to judge', () => {
@@ -47,7 +67,12 @@ test('what they are given from a group: where it is, what they have not seen, wh
   assert.doesNotMatch(quiet, /Earlier|Meanwhile/);
   const all = groupPrompt({ group: 'Launch team', me: 'Kira', earlier: [], first: true, who: null, new: [{ who: 'Ivo', text: 'lunch?', id: 50 }, { who: 'Mia', text: 'sure', id: 51 }], everything: true });
   assert.match(all, /New:\n#50 Ivo: lunch\?\n#51 Mia: sure/);
-  assert.match(all, /otherwise reply exactly NO_REPLY/);
+  assert.match(all, /reply exactly NO_REPLY/);
+  // Whom each line was said to, when it was somebody else; and quiet is the default.
+  const aimed = groupPrompt({ group: 'Launch team', me: 'Kira', earlier: [], first: true, who: null, new: [{ who: 'Branko', text: 'ok?', id: 52, to: 'John' }], everything: true });
+  assert.match(aimed, /#52 Branko → John: ok\?/);
+  assert.match(aimed, /not said to you/);
+  assert.match(aimed, /When in doubt, NO_REPLY/);
 });
 
 test('an answer is an ordinary message; a reply only to a message they chose, and only one the chat has', () => {

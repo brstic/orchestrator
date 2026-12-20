@@ -389,6 +389,18 @@ test('in a group: connected with the link, it answers when it is talked to — b
   assert.doesNotMatch(chosen.body.text, /\[reply/);
 });
 
+test('in a group: what the owner says to a colleague right after she answered them is not for her; the colleague talking to her is (2026-12-20)', async () => {
+  const n = (await h.state()).messages.filter((m) => m.toEmployeeId === kira.id).length;
+  // The owner was just answered (a follow-up from them would be hers) — but this one is said to Dana.
+  tg.message(TOKEN, ME, 'Dana, can you check the totals tonight? @@fake: say aimed-elsewhere-1111@@', { chat: GROUP });
+  await sleep(2500);
+  assert.equal((await h.state()).messages.filter((m) => m.toEmployeeId === kira.id).length, n, 'the owner talking to Dana was handed to her');
+  assert.equal(tg.sent.filter(textTo(GROUP.id, /aimed-elsewhere-1111/)).length, 0);
+  // Dana talking to her: answered.
+  tg.message(TOKEN, FRIEND, '@kira_office_bot are the totals right? @@fake: say dana-to-bot-2222@@', { chat: GROUP });
+  await tg.waitSent(textTo(GROUP.id, /dana-to-bot-2222/), 40_000);
+});
+
 test('a group that sends everything: what is said is handed over once it pauses, and NO_REPLY posts nothing', async () => {
   await h.api('PATCH', `/employees/${kira.id}/telegram/groups/${GROUP.id}`, { mode: 'all' });
   const count = () => tg.sent.filter((s) => s.token === TOKEN && s.method === 'sendMessage' && s.body.chat_id === GROUP.id).length;
@@ -397,10 +409,14 @@ test('a group that sends everything: what is said is handed over once it pauses,
   // (Two who have not talked to her: nothing here is a follow-up.)
   tg.message(TOKEN, { id: 601, first_name: 'Ivo' }, 'lunch at noon?', { chat: GROUP });
   tg.message(TOKEN, { id: 602, first_name: 'Mia' }, 'sure, the usual place @@fake: say NO_REPLY@@', { chat: GROUP });
+  tg.message(TOKEN, { id: 603, first_name: 'Lea' }, 'Ivo, I will be late', { chat: GROUP });
   await waitFor(async () => (await h.state()).messages.filter((m) => m.toEmployeeId === kira.id).length > n, { label: 'the gathered messages handed over', timeout: 20_000 });
   const gathered = (await h.state()).messages.find((m) => m.toEmployeeId === kira.id && /lunch at noon/.test(m.body))!;
   assert.match(gathered.body, /lunch at noon\?[\s\S]*the usual place/);
   assert.match(gathered.body, /reply exactly NO_REPLY/);
+  // Whom a line was said to is marked; and quiet is the default.
+  assert.match(gathered.body, /Lea → Ivo: Ivo, I will be late/);
+  assert.match(gathered.body, /When in doubt, NO_REPLY/);
   await waitFor(async () => !(await h.session(kira.id))?.inTurn, { label: 'her turn over', timeout: 30_000 });
   await sleep(1500);
   assert.equal(count(), posted, 'NO_REPLY was posted in the group');
