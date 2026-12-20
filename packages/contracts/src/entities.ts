@@ -109,6 +109,19 @@ export interface ChatGPTAccountRow extends CodexAccountLogin {
 }
 
 /** Connecting ChatGPT on a machine from the office: installing Codex, or its device-code sign-in, as its terminal shows them. */
+/** An account lent to a machine (`Host.lent`): whose it is, and who lent it when. Never a credential. */
+export interface LentAccount {
+  service: 'claude' | 'chatgpt';
+  fromHostId: string;
+  fromHost: string;
+  /** The account's folder on the machine it is lent from (null: that machine's own login). */
+  fromDir: string | null;
+  /** Who is signed in to it there, as the office knew it when it was lent. */
+  email: string | null;
+  by: string;
+  at: ISODate;
+}
+
 export interface CodexLogin {
   /** What is (or was last) running: the install, the sign-in, or nothing. */
   what: 'install' | 'sign-in' | null;
@@ -167,6 +180,14 @@ export interface Host {
   claudeAccounts?: string[];
   /** The ChatGPT accounts the office made on this machine: Codex homes `~/.codex-…` (the machine's own login is always there besides). */
   codexAccounts?: string[];
+  /**
+   * Accounts lent to this machine (docs/ACCOUNTS.md, "Lending an account to another machine"), by folder: an owner had
+   * the machine sign in, in a folder of its own, to an account another machine of the office uses — its own login, its
+   * own tokens, the same allowance. "Return" moves its people back to the machine's own login and deletes the folder.
+   */
+  lent?: Record<string, LentAccount>;
+  /** Folders of returned accounts still to be deleted on this machine, when it is next in the office. */
+  forget?: string[];
   /**
    * A personal host: the computer of a member of the office, connected while they are in it. Everything on it
    * (employees, sessions, folders) is that member's, not shared. Null or absent: a shared machine.

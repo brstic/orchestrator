@@ -194,6 +194,7 @@ export function ClaudeAccounts() {
   const [adding, setAdding] = useState<string | null>(null);
   const [signing, setSigning] = useState<{ hostId: string; dir: string | null } | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
+  const [lending, setLending] = useState<string | null>(null);
   useEffect(() => {
     void loadAccounts();
   }, []);
@@ -260,6 +261,9 @@ export function ClaudeAccounts() {
             {list.map((a) => {
               const who = a.employeeIds.map((id) => employees[id]).filter((e): e is NonNullable<typeof e> => !!e);
               const added = !!a.configDir && !!host?.claudeAccounts?.includes(a.configDir);
+              // Lent to this machine by an owner (docs/ACCOUNTS.md, "Lending an account to another machine").
+              const lentHere = a.configDir ? host?.lent?.[a.configDir] : undefined;
+              const borrowers = Object.values(hosts).filter((x) => x.id !== a.hostId && x.status === 'online').sort((x, y) => x.name.localeCompare(y.name));
               const others = list.filter((x) => x.key !== a.key && ready(x));
               const isOpen = open === a.key;
               // Signing in from here: a Claude login on one of the office's own machines that is in the office now.
@@ -327,8 +331,45 @@ export function ClaudeAccounts() {
                         />
                       )}
                       {a.spentUntil && Date.parse(a.spentUntil) > Date.now() && <div className="small warn">Claude refused a turn on this account for its limit; it counts as used up until {new Date(a.spentUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</div>}
-                      {can.admin && (canSignIn || (who.length > 0 && others.length > 0) || (added && who.length === 0)) && (
+                      {lentHere && (
+                        <div className="small" data-lent-from>
+                          <span className="muted">Lent from</span> {lentHere.fromHost}{lentHere.email ? ` (${lentHere.email})` : ''}, {timeAgo(lentHere.at)}. A login of this machine&apos;s own, with that account&apos;s allowance; <em>Return</em> deletes it here.
+                        </div>
+                      )}
+                      {can.admin && lending === a.key && (
+                        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} data-lend-to>
+                          <span className="small muted">Lend to</span>
+                          {borrowers.length === 0 && <span className="small faint">no other machine is online</span>}
+                          {borrowers.map((b) => (
+                            <Button
+                              key={b.id}
+                              small
+                              disabled={busy}
+                              title={`${b.name} signs in to this account in a folder of its own (you sign in once, on the page it gives); its people can then work on it`}
+                              onClick={() =>
+                                void then(() => api<{ dir: string }>('POST', `/hosts/${b.id}/accounts/lend`, { service: 'claude', fromHostId: a.hostId, fromDir: a.configDir }), `Lent to ${b.name}: sign in there`).then((r) => {
+                                  setLending(null);
+                                  if (r) setSigning({ hostId: b.id, dir: r.dir });
+                                })
+                              }
+                            >
+                              {b.name}
+                            </Button>
+                          ))}
+                        </div>
+                      )}
+                      {can.admin && (
                         <div className="row" style={{ gap: 6 }}>
+                          {!lentHere && a.loggedIn !== false && (
+                            <Button small variant="ghost" disabled={busy} aria-expanded={lending === a.key} title="Let another machine of the office use this account too: it signs in to it with a login of its own" onClick={() => setLending(lending === a.key ? null : a.key)} data-lend-open>
+                              Lend to…
+                            </Button>
+                          )}
+                          {lentHere && (
+                            <Button small variant="ghost" disabled={busy} title="Its people go back to this machine's own login, and this machine's login to the account is deleted" onClick={() => void then(() => api<{ moved: number; deleted: boolean }>('POST', `/hosts/${a.hostId}/accounts/return`, { dir: a.configDir }), 'Returned')} data-lend-return>
+                              Return
+                            </Button>
+                          )}
                           {canSignIn && (
                             <Button small variant={a.loggedIn === false ? 'primary' : undefined} disabled={busy} title="Claude Code's own sign-in, on that machine, shown here: a link to open and a code to paste" onClick={() => (setAdding(null), setSigning({ hostId: a.hostId, dir: a.configDir }))} data-sign-in-open>
                               {a.loggedIn === false ? 'Sign in…' : 'Sign in again…'}
@@ -344,7 +385,7 @@ export function ClaudeAccounts() {
                               Let the office choose
                             </Button>
                           )}
-                          {added && who.length === 0 && (
+                          {added && !lentHere && who.length === 0 && (
                             <Button small variant="ghost" disabled={busy} title="Takes the account off the office's list. Nothing on the machine is deleted." onClick={() => void then(() => api('DELETE', `/hosts/${a.hostId}/accounts?dir=${encodeURIComponent(a.configDir!)}`), 'Account removed from the list')}>
                               Remove from the list
                             </Button>

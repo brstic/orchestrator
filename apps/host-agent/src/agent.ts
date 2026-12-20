@@ -1411,6 +1411,8 @@ export class HostAgent {
         return this.accountLogin(rpc.params);
       case 'claude.provider':
         return { account: this.setAccountProvider(rpc.params) };
+      case 'account.forget':
+        return this.forgetAccount(String(rpc.params?.dir ?? ''));
       case 'codex.login':
         return this.codexLogin(rpc.params);
       case 'codex.accounts':
@@ -2059,6 +2061,26 @@ export class HostAgent {
   }
 
   /** A Claude config folder as the owner wrote it (`~/.claude-2`) → where it is on this machine. Only inside this user's home. */
+  /**
+   * A returned account's folder (docs/ACCOUNTS.md, "Lending an account to another machine"): this machine's login to it
+   * is deleted with the folder. Only an account folder the office makes — `~/.claude-…` or `~/.codex-…`, never the
+   * default `~/.claude` or `~/.codex` — and only a real folder: a link is taken away, not followed. What is linked
+   * inside it (a Claude account's `projects`, shared with the default account's conversations) is not followed either.
+   */
+  private forgetAccount(raw: string): { dir: string; deleted: boolean } {
+    if (!/^~\/\.(?:claude|codex)-[A-Za-z0-9._@+-]+$/.test(raw)) throw new Error(`${raw} is not an account folder the office made`);
+    const dir = path.join(os.homedir(), raw.slice(2));
+    const info = fs.lstatSync(dir, { throwIfNoEntry: false });
+    if (!info) return { dir: raw, deleted: false };
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      fs.rmSync(dir, { force: true });
+      return { dir: raw, deleted: true };
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+    this.log('info', `deleted the returned account folder ${raw}`);
+    return { dir: raw, deleted: true };
+  }
+
   private accountDir(raw: string): string {
     const dir = path.resolve(raw.startsWith('~/') ? path.join(os.homedir(), raw.slice(2)) : raw);
     if (dir === os.homedir() || !dir.startsWith(os.homedir() + path.sep)) throw new Error(`the Claude account folder must be inside your home folder on this machine (${dir})`);

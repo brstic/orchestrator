@@ -199,6 +199,8 @@ export type AgentRpc =
   | { method: 'codex.accounts'; params: { dirs: Array<string | null> } }
   /** Make a config folder an account of another service (Z.AI): its address and key go into that folder's own settings, on the machine. Answers with `{ account: AccountInfo }`. */
   | { method: 'claude.provider'; params: { dir: string; provider: ServiceProvider; token: string; baseUrl?: string; models?: { opus?: string; sonnet?: string; haiku?: string } } }
+  /** A returned account's folder on this machine (`~/.claude-…` / `~/.codex-…`): deleted with the login in it (docs/ACCOUNTS.md, "Lending an account"). */
+  | { method: 'account.forget'; params: { dir: string } }
   /** A piece of a file for an employee on this machine (a task's attachment). Kept in the agent's own folder; answers with its path there. */
   | { method: 'files.put'; params: { folder: string; name: string; offset: number; dataBase64: string; last: boolean } }
   /** A piece of a file an employee on this machine leaves as evidence. Read only from the allowed roots, the agent's own folders and the temp folder. */

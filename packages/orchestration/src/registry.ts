@@ -19,7 +19,7 @@ import type {
   TerminalScreen,
   ActivityState,
 } from '@orchestrator/contracts';
-import type { ServiceProvider } from '@orchestrator/contracts';
+import type { LentAccount, ServiceProvider } from '@orchestrator/contracts';
 import { AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
 import { generateToken } from '@orchestrator/database';
 import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, dialogOnScreen, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
@@ -294,6 +294,8 @@ export class HostRegistry {
     host.lastSeenAt = nowIso();
     this.core.put('host', host);
     this.takeOver(host);
+    // Returned accounts whose folders were still there: deleted now (`returnAccount`).
+    if (host.forget?.length) setTimeout(() => void this.eng.sessions.forgetReturned(hostId).catch(() => undefined), 2000);
     this.core.event({ type: 'worker.connected', source: 'host', summary: `Host "${host.name}" connected`, hostId, data: { claude: info.claudeVersion, tmux: info.tmuxVersion } });
     clearTimeout(this.offlineAlarms.get(hostId));
     this.offlineAlarms.delete(hostId);
@@ -2155,10 +2157,105 @@ export class SessionRegistry {
     const dir = codexDirOf(rawDir);
     if (!dir || !(host.codexAccounts ?? []).includes(dir)) throw new EngineError('that account is not on the list of this machine');
     const on = this.core.employees.filter((e) => !e.archived && e.hostId === hostId && e.executionMode === 'codex_managed' && e.codexHome === dir);
+    if (host.lent?.[dir]) throw new EngineError('that account was lent to this machine: Return it instead (its folder is then deleted there)');
     if (on.length) throw new EngineError(`${on.map((e) => e.name).join(', ')} ${on.length === 1 ? 'works' : 'work'} on it: put them on another account first`);
     host.codexAccounts = (host.codexAccounts ?? []).filter((d) => d !== dir);
     this.core.put('host', host);
     this.core.audit(actor, 'codex.account_removed', hostId, { dir });
+  }
+
+  /**
+   * Lend an account one machine of the office uses to another (docs/ACCOUNTS.md, "Lending an account to another
+   * machine"; T-1730): the other machine signs in to it, from the office, in a folder of its own — Claude Code's own
+   * sign-in for a Claude account, Codex's device code for a ChatGPT one. It gets a login of its own (its own tokens,
+   * refreshed by it alone), so neither side's refresh can sign the other out and nothing secret leaves either machine
+   * or passes through the office; the allowance is the account's, shared. From then on the account is one more of that
+   * machine's (failover, Move, Settings). An owner's alone (routes without a rule in `access.ts`); on the record and in
+   * the owners' Inbox.
+   */
+  async lendAccount(toHostId: string, p: { service: 'claude' | 'chatgpt'; fromHostId: string; fromDir?: string | null }, actor = 'owner'): Promise<{ dir: string; login: AccountLogin | CodexLogin }> {
+    const to = this.core.hosts.require(toHostId);
+    const from = this.core.hosts.require(p.fromHostId);
+    if (to.id === from.id) throw new EngineError('that account is on this machine already');
+    if (to.status === 'revoked') throw new EngineError(`${to.name} is no longer in the office`);
+    if (!this.core.agents.isOnline(to.id)) throw new EngineError(`${to.name} is offline: it signs in itself, so it has to be in the office`);
+    const chatgpt = p.service === 'chatgpt';
+    const fromDir = chatgpt ? codexDirOf(p.fromDir) : p.fromDir ? stripEnd(String(p.fromDir).trim(), '/') : null;
+    if (fromDir && !(chatgpt ? from.codexAccounts ?? [] : from.claudeAccounts ?? []).includes(fromDir)) throw new EngineError(`that is not an account of ${from.name}`);
+    // Who is signed in to it there, as the office knows it: the borrower is told to sign in as the same person.
+    let email: string | null = null;
+    if (chatgpt) email = (await this.chatgptAccounts([from.id]).catch(() => [])).find((r) => r.hostId === from.id && (r.dir ?? null) === fromDir)?.email ?? null;
+    else {
+      this.loadAccounts();
+      email = this.accounts.get(`${from.id}|${fromDir ?? 'default'}`)?.email ?? null;
+    }
+    let dir: string;
+    let login: AccountLogin | CodexLogin;
+    if (chatgpt) {
+      const res = await this.codexLogin(to.id, { op: 'start', fresh: true }, actor);
+      dir = res.account?.dir ?? '';
+      if (!dir) throw new EngineError(`${to.name} runs an older agent that cannot take another ChatGPT account: update the app there`);
+      login = res;
+    } else {
+      dir = this.accountFolder(to, null);
+      login = await this.accountLogin(to.id, { op: 'start', dir, ...(email ? { email } : {}) }, actor);
+    }
+    const lent: LentAccount = { service: p.service, fromHostId: from.id, fromHost: from.name, fromDir, email, by: actor, at: nowIso() };
+    const host = this.core.hosts.require(to.id);
+    host.lent = { ...(host.lent ?? {}), [dir]: lent };
+    this.core.put('host', host);
+    const what = `${chatgpt ? 'ChatGPT' : 'Claude'} account ${email ?? fromDir ?? 'default'} of ${from.name}`;
+    this.core.audit(actor, 'account.lent', to.id, { service: p.service, dir, from: from.name, fromDir: fromDir ?? 'default', email });
+    this.eng.comms.notify({ kind: 'security', severity: 'info', title: `The ${what} was lent to ${to.name}`, body: `${to.name} signs in to it in ${dir}, a login of its own with the same allowance. Return it from Company → AI Providers.`, hostId: to.id });
+    return { dir, login };
+  }
+
+  /**
+   * Give a lent account back: its people go to the machine's own login (their sessions start again there), it leaves
+   * the machine's list, and its folder — the borrower's login — is deleted there, at once or when the machine is next
+   * in the office. (The account's own login, on the machine it was lent from, is not touched.)
+   */
+  async returnAccount(hostId: string, rawDir: string, actor = 'owner'): Promise<{ moved: number; deleted: boolean }> {
+    const host = this.core.hosts.require(hostId);
+    const dir = stripEnd(String(rawDir ?? '').trim(), '/');
+    const lent = host.lent?.[dir];
+    if (!lent) throw new EngineError('that account was not lent to this machine');
+    const chatgpt = lent.service === 'chatgpt';
+    const on = this.core.employees.filter((e) => !e.archived && e.hostId === hostId && (chatgpt ? e.executionMode === 'codex_managed' && e.codexHome === dir : (e.claudeConfigDir ?? null) === dir));
+    for (const e of on) this.eng.employees.update(e.id, chatgpt ? { codexHome: null } : { claudeConfigDir: null }, actor);
+    const h = this.core.hosts.require(hostId);
+    if (chatgpt) h.codexAccounts = (h.codexAccounts ?? []).filter((d) => d !== dir);
+    else h.claudeAccounts = (h.claudeAccounts ?? []).filter((d) => d !== dir);
+    const { [dir]: _gone, ...rest } = h.lent ?? {};
+    h.lent = rest;
+    h.forget = [...new Set([...(h.forget ?? []), dir])];
+    this.core.put('host', h);
+    const deleted = await this.forgetReturned(hostId);
+    const what = `${chatgpt ? 'ChatGPT' : 'Claude'} account ${lent.email ?? lent.fromDir ?? 'default'} of ${lent.fromHost}`;
+    this.core.audit(actor, 'account.returned', hostId, { service: lent.service, dir, from: lent.fromHost, employees: on.map((e) => e.name), deleted });
+    this.eng.comms.notify({ kind: 'security', severity: 'info', title: `The ${what} was returned from ${h.name}`, body: `${on.length ? `${on.map((e) => e.name).join(', ')} went back to ${h.name}'s own login. ` : ''}${deleted ? `Its folder ${dir} was deleted there.` : `Its folder ${dir} is deleted there when ${h.name} is next in the office.`}`, hostId });
+    return { moved: on.length, deleted };
+  }
+
+  /** Delete the folders of returned accounts on a machine that is in the office (`Host.forget`). True when none is left. */
+  async forgetReturned(hostId: string): Promise<boolean> {
+    const host = this.core.hosts.get(hostId);
+    if (!host?.forget?.length) return true;
+    if (!this.core.agents.isOnline(hostId)) return false;
+    const left: string[] = [];
+    for (const dir of host.forget) {
+      try {
+        await this.core.agents.rpc(hostId, { method: 'account.forget', params: { dir } }, 15_000);
+      } catch (e) {
+        // (An agent from before lending cannot: it is said in the log, and tried again at its next connection.)
+        this.core.audit('office', 'account.forget_failed', hostId, { dir, error: truncate((e as Error).message, 200) });
+        left.push(dir);
+      }
+    }
+    const h = this.core.hosts.require(hostId);
+    h.forget = left;
+    this.core.put('host', h);
+    return !left.length;
   }
 
   /** Puts everybody on one ChatGPT account of a machine on another of the same machine (their sessions start again there). */
@@ -2206,6 +2303,7 @@ export class SessionRegistry {
   removeAccount(hostId: string, dir: string, actor = 'owner'): void {
     const host = this.core.hosts.require(hostId);
     const on = this.core.employees.filter((e) => !e.archived && e.hostId === hostId && (e.claudeConfigDir ?? null) === dir);
+    if (host.lent?.[dir]) throw new EngineError('that account was lent to this machine: Return it instead (its folder is then deleted there)');
     if (on.length) throw new EngineError(`${on.map((e) => e.name).join(', ')} ${on.length === 1 ? 'is' : 'are'} on that account; put them on another first`);
     host.claudeAccounts = (host.claudeAccounts ?? []).filter((d) => d !== dir);
     this.core.put('host', host);

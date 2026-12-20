@@ -1266,6 +1266,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     api.patch('/hosts/:id', async (req) => engine.hosts.rename(param(req, 'id'), String(body(req).name ?? '')));
     // More Claude accounts on a machine (owners: no rule in access.ts). Adding makes the folder there and says how to log in.
     api.post('/hosts/:id/accounts', async (req) => engine.sessions.addAccount(param(req, 'id'), String(body(req).dir ?? ''), actorOf(req)));
+    // Lending an account of one machine to another, and giving it back (docs/ACCOUNTS.md; owners only: no rule in access.ts).
+    api.post('/hosts/:id/accounts/lend', async (req) => {
+      const b = body(req);
+      return engine.sessions.lendAccount(param(req, 'id'), { service: b.service === 'chatgpt' ? 'chatgpt' : 'claude', fromHostId: String(b.fromHostId ?? ''), fromDir: b.fromDir ? String(b.fromDir) : null }, actorOf(req));
+    });
+    api.post('/hosts/:id/accounts/return', async (req) => engine.sessions.returnAccount(param(req, 'id'), String(body(req).dir ?? ''), actorOf(req)));
     // Signing in to an account from the office, and an account of another service (Z.AI). Owners only, like the rest.
     // What is typed (a sign-in code, an API key) is passed on to that machine and is not written anywhere here.
     api.post('/hosts/:id/accounts/login', async (req) => engine.sessions.accountLogin(param(req, 'id'), { op: 'start', dir: body(req).dir ? String(body(req).dir) : null, fresh: body(req).fresh === true, email: body(req).email ? String(body(req).email) : undefined }, actorOf(req)));

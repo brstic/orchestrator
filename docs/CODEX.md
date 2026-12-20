@@ -124,6 +124,8 @@ The owner's word (2026-12-16): "the same system as Claude, so it can have multip
 - **Not like Claude:** Codex reports no allowance to the office, so there are no meters and **no failover by itself** — when an account runs out, **Move** its people. (Codex's App Server does emit rate-limit updates; reading them into meters and failover is a next step, not built.)
 - RPC `codex.accounts` (who is signed in to each folder) and `codex.login` with `dir`; `GET /api/hosts/:id/codex/accounts`, `DELETE /api/hosts/:id/codex/accounts?dir=`, `POST /api/hosts/:id/codex/accounts/move`, `POST /api/hosts/:id/codex/login { op: 'start', fresh | dir }` — owners on any machine, a member on their own computer.
 
+- **Lent from another machine** (T-1730): an owner may have another machine sign in to the same ChatGPT account in a folder of its own (**Lend to…**, **Return**) — see `ACCOUNTS.md`, "Lending an account to another machine".
+
 **Checked:** `tests/e2e/79-connect-chatgpt.test.ts` adds a second account from the office (`~/.codex-2`, 700, on the list), signs in to it, lists both by email, hires a ChatGPT employee on it, starts them and finds their worker's login linked to `~/.codex-2/auth.json`; the account is not taken off the list while somebody is on it, Move puts them on the machine's own, then it can be; folders that are not account folders are refused; a colleague and a visitor are refused every route. In Electron on the development office (a fake Codex): the ChatGPT tab, **Add an account…** → the code → *codex-2@… is signed in* and the table shows both at once, **Hire a ChatGPT employee** with that account chosen, the account in the employee's Settings, the row's **Move … to …**. Not done with a real second ChatGPT account.
 
 ## Set up a host

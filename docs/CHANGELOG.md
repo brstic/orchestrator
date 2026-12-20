@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-20
+- AI Providers: **Lend to…** — an owner lets another machine of the office (a member's computer, or the server) use a Claude or ChatGPT account: that machine signs in to it in a folder of its own (no login copied), it joins that machine's failover; **Return** moves its people back and deletes that folder. Audited, in the Inbox. `ACCOUNTS.md`.
 - ChatGPT employees: **a terminal**, given per employee by an owner (Settings → ChatGPT → *A terminal*): `run_command` runs bash in their folder, each command through the deny rules, the fence around the office's own and credential files, and the high-risk/release gate (held for an Allow/Deny in the office); the vault by name (`$ORCH_VAULT`). Codex's own shell stays off. `CODEX.md` "A terminal".
 - Tasks: work sent back and changed in the author's same turn can be handed in — `complete_task`/`claim_task` take it up again instead of "no task in progress".
 - Telegram groups: a message plainly said to somebody else (a reply to them, an @mention, their name) is no longer a "follow-up" for the bot, is marked `A → B` in what the employee is given, and the group prompt makes NO_REPLY the default.

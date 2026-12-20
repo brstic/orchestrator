@@ -24,6 +24,7 @@ export function ChatGPTAccounts() {
   const [busy, run] = useAction();
   const [rows, setRows] = useState<Record<string, ChatGPTAccountRow[]>>({});
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [lending, setLending] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const mine = (h: Host) => !!can.me?.id && h.memberId === can.me.id;
   const rank = (h: Host) => (!h.memberId ? 0 : mine(h) ? 1 : 2);
@@ -40,9 +41,10 @@ export function ChatGPTAccounts() {
   useEffect(() => {
     void load();
   }, [load]);
-  const then = async (fn: () => Promise<unknown>, ok: string) => {
-    await run(fn, ok);
+  const then = async <T,>(fn: () => Promise<T>, ok: string) => {
+    const r = await run(fn, ok);
     await load();
+    return r;
   };
   if (can.visitor) return null;
 
@@ -99,6 +101,9 @@ export function ChatGPTAccounts() {
                   const isOpen = open === key;
                   const who = a.employeeIds.map((id) => employees[id]).filter((e): e is NonNullable<typeof e> => !!e);
                   const others = accounts.filter((x) => x.dir !== a.dir && x.signedIn);
+                  // Lent to this machine by an owner (docs/ACCOUNTS.md, "Lending an account to another machine").
+                  const lentHere = a.dir ? h.lent?.[a.dir] : undefined;
+                  const borrowers = Object.values(hosts).filter((x) => x.id !== h.id && x.status === 'online').sort((x, y) => x.name.localeCompare(y.name));
                   return (
                     <div key={key} className={`claude-account${isOpen ? ' cl-open' : ''}`} data-chatgpt-account={a.dir ?? 'own'}>
                       <div className="cl-row cl-row-chatgpt cl-click" role="button" tabIndex={0} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)} onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && (ev.preventDefault(), setOpen(isOpen ? null : key))}>
@@ -124,6 +129,22 @@ export function ChatGPTAccounts() {
                             <span className="muted">Used by</span> {who.length ? who.map((e) => e.name).join(', ') : 'nobody'}
                           </div>
                           {a.error && <div className="small warn">{a.error}</div>}
+                          {lentHere && (
+                            <div className="small" data-lent-from>
+                              <span className="muted">Lent from</span> {lentHere.fromHost}{lentHere.email ? ` (${lentHere.email})` : ''}. A login of this machine&apos;s own, with that account&apos;s allowance; <em>Return</em> deletes it here.
+                            </div>
+                          )}
+                          {can.admin && lending === key && (
+                            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} data-lend-to>
+                              <span className="small muted">Lend to</span>
+                              {borrowers.length === 0 && <span className="small faint">no other machine is online</span>}
+                              {borrowers.map((b) => (
+                                <Button key={b.id} small disabled={busy} title={`${b.name} signs in to this ChatGPT account with a device code of its own; its people can then work on it`} onClick={() => void then(() => api<{ dir: string }>('POST', `/hosts/${b.id}/accounts/lend`, { service: 'chatgpt', fromHostId: h.id, fromDir: a.dir }), `Lent to ${b.name}: sign in there`).then((r) => { setLending(null); if (r) setSheet({ hostId: b.id, dir: r.dir, fresh: false, again: false }); })}>
+                                  {b.name}
+                                </Button>
+                              ))}
+                            </div>
+                          )}
                           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                             <Button small variant={a.signedIn ? undefined : 'primary'} disabled={!online || busy} onClick={() => setSheet({ hostId: h.id, dir: a.dir, fresh: false, again: true })} data-chatgpt-sign-in>
                               {a.signedIn ? 'Sign in again…' : 'Sign in…'}
@@ -134,7 +155,17 @@ export function ChatGPTAccounts() {
                                   Move {who.length === 1 ? who[0]!.name : `these ${who.length}`} to {chatgptAccountName(o)}
                                 </Button>
                               ))}
-                            {a.listed && who.length === 0 && (
+                            {can.admin && !lentHere && a.signedIn && (
+                              <Button small variant="ghost" disabled={busy} aria-expanded={lending === key} title="Let another machine of the office use this account too: it signs in to it with a login of its own" onClick={() => setLending(lending === key ? null : key)} data-lend-open>
+                                Lend to…
+                              </Button>
+                            )}
+                            {can.admin && lentHere && (
+                              <Button small variant="ghost" disabled={busy} title="Its people go back to this machine's own login, and this machine's login to the account is deleted" onClick={() => void then(() => api('POST', `/hosts/${h.id}/accounts/return`, { dir: a.dir }), 'Returned')} data-lend-return>
+                                Return
+                              </Button>
+                            )}
+                            {a.listed && !lentHere && who.length === 0 && (
                               <Button small variant="ghost" disabled={busy} title="Takes the account off the office's list. Nothing on the machine is deleted." onClick={() => void then(() => api('DELETE', `/hosts/${h.id}/codex/accounts?dir=${encodeURIComponent(a.dir!)}`), 'Account removed from the list')} data-chatgpt-remove>
                                 Remove from the list
                               </Button>
