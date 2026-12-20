@@ -65,6 +65,8 @@ export const SHOWCASE_WORK = new Set([
   'POST /routines/:id/run',
   'DELETE /routines/:id',
   'POST /notifications/read',
+  'POST /notifications/resolve',
+  'POST /notifications/delete',
   'POST /notifications/:id/resolve',
   'POST /seen',
   'POST /radio/play',
@@ -1425,6 +1427,21 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const mine = forThem(req);
       engine.comms.markRead(engine.core.notifications.filter((n) => !n.readAt && mine(n) && (!Array.isArray(ids) || ids.includes(n.id))).map((n) => n.id));
       return { ok: true };
+    });
+    // Many at once (Branko, 2026-12-20: "let me mark everything in the inbox read, or delete it"): dismissed, then deleted.
+    // Only what is this person's, as for "read"; deleting takes only what was dismissed.
+    api.post('/notifications/resolve', async (req) => {
+      const ids = body(req).ids;
+      const mine = forThem(req);
+      engine.comms.resolveNotifications((n) => mine(n) && (!Array.isArray(ids) || ids.includes(n.id)));
+      return { ok: true };
+    });
+    api.post('/notifications/delete', async (req) => {
+      const ids = body(req).ids;
+      const mine = forThem(req);
+      const gone = engine.core.notifications.filter((n) => !!n.resolvedAt && mine(n) && (!Array.isArray(ids) || ids.includes(n.id)));
+      for (const n of gone) engine.core.remove('notification', n.id);
+      return { ok: true, deleted: gone.length };
     });
     api.post('/notifications/:id/resolve', async (req) => {
       const mine = forThem(req);

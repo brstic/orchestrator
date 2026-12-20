@@ -191,7 +191,12 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
             )}
             {waiting.length > 0 && (
               <section className="k-section">
-                {kinds > 1 && <div className="k-label">Waiting for you to act · {waiting.length}</div>}
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  {kinds > 1 ? <div className="k-label">Waiting for you to act · {waiting.length}</div> : <span />}
+                  <Button small variant="ghost" className="k-quiet" title="Dismiss all of these; they stay under News → dismissed until you delete them" onClick={() => act(() => api('POST', '/notifications/resolve', { ids: waiting.map((n) => n.id) }), `${waiting.length} dismissed`)} data-inbox-dismiss-waiting>
+                    Dismiss all
+                  </Button>
+                </div>
                 <div className="k-group">
                   {waiting.map((n) => (
                     <News key={n.id} n={n} onClose={onClose} need />
@@ -204,6 +209,11 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
               <button type="button" className="k-link" onClick={() => open_('all')} data-inbox-go="all">
                 News{unread ? ` · ${unread} new` : ''}
               </button>
+              {unread > 0 && (
+                <button type="button" className="k-link" onClick={() => act(() => api('POST', '/notifications/read', { ids: shownIds() }), 'All marked read')} data-inbox-read-all>
+                  Mark all read
+                </button>
+              )}
               <button type="button" className="k-link" onClick={() => open_('answered')} data-inbox-go="answered">
                 Your answers
               </button>
@@ -226,9 +236,14 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
                     {unread > 0 ? `${unread} new · ` : ''}
                     {live.length} to look at{dismissed.length ? ` · ${dismissed.length} dismissed` : ''}
                   </div>
-                  <Button small variant="ghost" className="k-quiet" disabled={unread === 0} onClick={() => act(() => api('POST', '/notifications/read', { ids: shownIds() }), mineOnly ? 'Your notifications marked read' : 'All notifications marked read')}>
-                    Mark all read
-                  </Button>
+                  <div className="row" style={{ gap: 4 }}>
+                    <Button small variant="ghost" className="k-quiet" disabled={unread === 0} onClick={() => act(() => api('POST', '/notifications/read', { ids: shownIds() }), mineOnly ? 'Your notifications marked read' : 'All notifications marked read')} data-inbox-read-all>
+                      Mark all read
+                    </Button>
+                    <Button small variant="ghost" className="k-quiet" disabled={live.length === 0} title="Dismiss everything shown here; it stays under “dismissed” until you delete it" onClick={() => act(() => api('POST', '/notifications/resolve', { ids: live.map((n) => n.id) }), `${live.length} dismissed`)} data-inbox-dismiss-all>
+                      Dismiss all
+                    </Button>
+                  </div>
                 </div>
                 {live.length === 0 && <div className="k-sub">Everything has been dismissed.</div>}
                 {byDay(live.slice(0, newsShown)).map((g) => (
@@ -248,6 +263,9 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
                 )}
                 {dismissed.length > 0 && (
                   <More summary={`${dismissed.length} dismissed`}>
+                    <Button small variant="ghost" className="k-quiet" style={{ alignSelf: 'flex-start' }} onClick={() => act(() => api('POST', '/notifications/delete', { ids: dismissed.map((n) => n.id) }), `${dismissed.length} deleted`)} data-inbox-delete-dismissed>
+                      Delete all {dismissed.length} dismissed
+                    </Button>
                     <div className="k-group">
                       {dismissed.slice(0, NEWS_STEP).map((n) => (
                         <News key={n.id} n={n} onClose={onClose} />

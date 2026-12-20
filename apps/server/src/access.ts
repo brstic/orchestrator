@@ -213,6 +213,8 @@ const RULES: Rule[] = [
   // ── the rest of working together ──
   rule('POST', '/notifications/read', 'work'),
   rule('POST', '/notifications/:id/resolve', 'work'),
+  rule('POST', '/notifications/resolve', 'work'),
+  rule('POST', '/notifications/delete', 'work'),
   rule('POST', '/meetings', 'work'),
   rule('POST', '/meetings/:id/cancel', 'work'),
   rule('POST', '/lessons', 'work'),
