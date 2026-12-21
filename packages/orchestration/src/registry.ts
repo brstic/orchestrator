@@ -2238,6 +2238,7 @@ export class SessionRegistry {
     if (ma && mb) return 'same';
     if (!ma && !mb && sa.hash === sb.hash) return 'same';
     if ((!ma && !sa.stamp) || (!mb && !sb.stamp)) throw new Error('cannot compare, skipped');
+    // (Equal ages with different contents — rare — go to `a`: in the sync that is the lending side.)
     const aNewer = mb || (!ma && sa.stamp >= (sb as { stamp: number }).stamp);
     const [src, dst] = aNewer ? [a, b] : [b, a];
     if ((only === 'a-to-b' && src !== a) || (only === 'b-to-a' && src !== b)) return 'skipped';
@@ -2304,13 +2305,26 @@ export class SessionRegistry {
     return { moved: on.length, deleted };
   }
 
+  /** One run of `forgetReturned` per machine at a time: Return, the minute's sync and a connection may all start one. */
+  private forgetting = new Map<string, Promise<boolean>>();
+
   /** Delete the folders of returned accounts on a machine that is in the office (`Host.forget`). True when none is left. */
-  async forgetReturned(hostId: string): Promise<boolean> {
+  forgetReturned(hostId: string): Promise<boolean> {
+    const run = (this.forgetting.get(hostId) ?? Promise.resolve(true)).catch(() => false).then(() => this.forgetReturnedNow(hostId));
+    this.forgetting.set(hostId, run);
+    void run.finally(() => {
+      if (this.forgetting.get(hostId) === run) this.forgetting.delete(hostId);
+    }).catch(() => undefined);
+    return run;
+  }
+
+  private async forgetReturnedNow(hostId: string): Promise<boolean> {
     const host = this.core.hosts.get(hostId);
     if (!host?.forget?.length) return true;
     if (!this.core.agents.isOnline(hostId)) return false;
+    const list = [...host.forget]; // (what this run handles: the stored list may grow while it works)
     const left: string[] = [];
-    for (const dir of host.forget) {
+    for (const dir of list) {
       // A refresh made only here must reach the lender first, or the lender would be left with a dead login. Until
       // that copy back is done (the lender in the office, the copy written), the folder stays.
       const lent = host.returning?.[dir];
@@ -2322,7 +2336,7 @@ export class SessionRegistry {
         try {
           await this.copyNewer(lent.service, { hostId: hostId, dir }, { hostId: lent.fromHostId, dir: lent.fromDir }, () => true, 'a-to-b');
         } catch (e) {
-          this.core.audit('office', 'account.sync_failed', hostId, { dir, error: truncate((e as Error).message, 200), returning: true });
+          this.returnFailed(hostId, dir, truncate((e as Error).message, 200));
           left.push(dir);
           continue;
         }
@@ -2335,11 +2349,38 @@ export class SessionRegistry {
         left.push(dir);
       }
     }
+    // Only the folders handled here leave the lists: one returned meanwhile stays on them (read again, not overwritten).
     const h = this.core.hosts.require(hostId);
-    h.forget = left;
-    if (h.returning) for (const d of Object.keys(h.returning)) if (!left.includes(d)) delete h.returning[d];
+    const done = list.filter((d) => !left.includes(d));
+    h.forget = (h.forget ?? []).filter((d) => !done.includes(d));
+    if (h.returning) for (const d of done) delete h.returning[d];
     this.core.put('host', h);
-    return !left.length;
+    return !h.forget.length;
+  }
+
+  /**
+   * The copy back before a Return failed: audited, but only for the first day — after 24 h of failing the owners are
+   * told once that the login copy is still on that machine, and the audit stops repeating it. The folder stays and a
+   * later success still deletes it. (The time survives a restart: it is kept with the return.)
+   */
+  private returnFailed(hostId: string, dir: string, reason: string): void {
+    const h = this.core.hosts.require(hostId);
+    const r = h.returning?.[dir];
+    if (!r) return;
+    const now = Date.now();
+    if (!r.failingSince) {
+      r.failingSince = new Date(now).toISOString();
+      this.core.put('host', h);
+    }
+    if (r.told) return;
+    if (now - Date.parse(r.failingSince) < 24 * 3600_000) {
+      this.core.audit('office', 'account.sync_failed', hostId, { dir, error: reason, returning: true });
+      return;
+    }
+    r.told = true;
+    this.core.put('host', h);
+    this.core.audit('office', 'account.return_stuck', hostId, { dir, error: reason });
+    this.eng.comms.notify({ kind: 'security', severity: 'warning', title: `The login copy on ${h.name} was not removed`, body: `The account returned from ${h.name} (${dir}) is still there: for a day its login could not be copied back to ${r.fromHost} first (${reason}), and deleting it before that could sign ${r.fromHost} out. The office keeps trying; you can remove the folder on ${h.name} yourself once ${r.fromHost} is signed in again.`, hostId: h.id });
   }
 
   /** Puts everybody on one ChatGPT account of a machine on another of the same machine (their sessions start again there). */

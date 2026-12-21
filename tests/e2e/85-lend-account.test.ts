@@ -187,6 +187,49 @@ test('a borrower that is away fails safe: the lender refreshes meanwhile and is 
   await back.stop();
 });
 
+test('two accounts returned at once are both deleted; a copy back that keeps failing tells the owners once after a day', async () => {
+  const pair = await h.addHost('pair');
+  fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.claude', '.credentials.json'), cred(30), { mode: 0o600 });
+  const one = await h.api<any>('POST', `/hosts/${pair.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-5' });
+  const two = await h.api<any>('POST', `/hosts/${pair.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: null });
+  assert.notEqual(one.dir, two.dir);
+  // Both at once (each Return runs its own deletion): neither folder is lost from the list, both go.
+  await Promise.all([h.api('POST', `/hosts/${pair.hostId}/accounts/return`, { dir: one.dir }), h.api('POST', `/hosts/${pair.hostId}/accounts/return`, { dir: two.dir })]);
+  await h.server.engine.sessions.syncLent();
+  assert.ok(!fs.existsSync(path.join(home, one.dir.slice(2))) && !fs.existsSync(path.join(home, two.dir.slice(2))), 'both folders deleted');
+  assert.deepEqual((await host(pair.hostId)).forget, []);
+
+  // A copy that cannot be read keeps the folder; after a day of that the owners hear it once and the audit stops repeating.
+  const three = await h.api<any>('POST', `/hosts/${pair.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-5' });
+  const file = path.join(home, three.dir.slice(2), '.credentials.json');
+  fs.chmodSync(file, 0o000);
+  const count = async () => (await h.api<any[]>('GET', '/audit')).filter((a) => a.action === 'account.sync_failed' && a.detail?.dir === three.dir && a.detail?.returning).length;
+  const before = await count(); // (an earlier test may have used the same folder name)
+  const failed = async () => (await count()) - before;
+  assert.equal((await h.api<any>('POST', `/hosts/${pair.hostId}/accounts/return`, { dir: three.dir })).deleted, false);
+  assert.equal(await failed(), 1);
+  const core = (h.server.engine as any).core;
+  const rec = core.hosts.require(pair.hostId);
+  assert.ok(rec.returning[three.dir].failingSince, 'the first failure is kept with the return');
+  rec.returning[three.dir].failingSince = new Date(Date.now() - 25 * 3600_000).toISOString();
+  core.put('host', rec);
+  const stuck = async () => (await h.state()).notifications.filter((n) => /was not removed/.test(n.title)).length;
+  await h.server.engine.sessions.syncLent();
+  await h.server.engine.sessions.syncLent();
+  assert.equal(await stuck(), 1, 'told once');
+  assert.equal(await failed(), 1, 'no more audit lines after the day');
+  const note = (await h.state()).notifications.find((n) => /was not removed/.test(n.title))!;
+  assert.ok(!/lender-access|lender-refresh/.test(JSON.stringify(note)));
+  assert.ok(fs.existsSync(file), 'the folder stays');
+  // Readable again: the next round copies back (nothing newer here) and deletes it.
+  fs.chmodSync(file, 0o600);
+  await h.server.engine.sessions.syncLent();
+  assert.ok(!fs.existsSync(file));
+  assert.deepEqual([(await host(pair.hostId)).forget, (await host(pair.hostId)).returning], [[], {}]);
+  await pair.stop();
+});
+
 test('a ChatGPT account is lent the same way: its Codex login is copied, kept in step, and Return deletes that folder', async () => {
   const fake = fileURLToPath(new URL('../fixtures/fake-codex-login.mjs', import.meta.url));
   const codexBox = await h.addHost('codex-borrower', { codexBin: fake });
