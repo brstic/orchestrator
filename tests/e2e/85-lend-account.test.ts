@@ -79,6 +79,12 @@ test('a refresh on either side reaches the other: the newer login wins, and a si
   fs.rmSync(path.join(home, '.claude-2', '.credentials.json'));
   assert.equal(await sync(), 1);
   assert.equal(read('.claude-2'), cred(3));
+  // Which is newer cannot be told (no expiry in one of them): nothing is copied, and the audit says so.
+  fs.writeFileSync(path.join(home, '.claude-2', '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'lender-access-x', refreshToken: 'lender-refresh-x' } }));
+  assert.equal(await sync(), 0);
+  assert.equal(read('.claude-5'), cred(3));
+  assert.ok((await h.api<any[]>('GET', '/audit')).some((a) => a.action === 'account.sync_failed' && a.detail.error === 'cannot compare, skipped'));
+  fs.writeFileSync(path.join(home, '.claude-2', '.credentials.json'), cred(3));
   // The login was never kept by the office: not in its state, events or audit.
   const all = JSON.stringify([await h.state(), await h.api('GET', '/events?limit=500'), await h.api('GET', '/audit')]);
   assert.ok(!/lender-(access|refresh)/.test(all));

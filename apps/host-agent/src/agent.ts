@@ -2114,8 +2114,9 @@ export class HostAgent {
       throw new Error(`the login file here is not readable (${path.basename(file)})`);
     }
     const hash = crypto.createHash('sha256').update(text).digest('hex');
-    // How new it is: Claude's access token's expiry; Codex's last refresh; else when the file was written.
-    const stamp = Number(json?.claudeAiOauth?.expiresAt) || Date.parse(json?.last_refresh ?? '') || fs.statSync(file).mtimeMs;
+    // How new it is: Claude's access token's expiry, Codex's last refresh. 0: not known — the office then does not
+    // compare (a file's time says nothing of which login is the valid one).
+    const stamp = Number(json?.claudeAiOauth?.expiresAt) || Date.parse(json?.last_refresh ?? '') || 0;
     if (!p.full) return { stamp, hash };
     const account = service === 'claude' ? this.claudeOauthAccount(p.dir ?? null) : undefined;
     return { stamp, hash, files: { login: text, ...(account ? { account } : {}) } };

@@ -2242,6 +2242,11 @@ export class SessionRegistry {
           const [sa, sb] = await Promise.all([ask(a), ask(b)]);
           if (!sa && !sb) continue;
           if (sa && sb && sa.hash === sb.hash) continue;
+          // Which is newer cannot be told (neither expiry nor last refresh in a file): skipped, never guessed.
+          if (sa && sb && (!sa.stamp || !sb.stamp)) {
+            this.core.audit('office', 'account.sync_failed', host.id, { dir, error: 'cannot compare, skipped' });
+            continue;
+          }
           // The newer one wins; a side with no login at all (signed out by a refresh) gets the other's.
           const [src, dst] = !sb || (sa && sa.stamp >= sb.stamp) ? [a, b] : [b, a];
           const full = await this.core.agents.rpc<{ files: { login: string; account?: unknown } }>(src.hostId, { method: 'account.export', params: { service: lent.service, dir: src.dir, full: true } }, 15_000);
