@@ -2098,15 +2098,13 @@ export class HostAgent {
     return path.join(base, '.credentials.json');
   }
 
-  private exportLogin(p: { service: 'claude' | 'chatgpt'; dir: string | null; full?: boolean }): { stamp: number; hash: string; files?: { login: string; account?: unknown } } {
+  private exportLogin(p: { service: 'claude' | 'chatgpt'; dir: string | null; full?: boolean }): { missing: true } | { stamp: number; hash: string; files?: { login: string; account?: unknown } } {
     const service = p.service === 'chatgpt' ? 'chatgpt' : 'claude';
     const file = this.loginFile(service, p.dir ?? null);
-    let text: string;
-    try {
-      text = fs.readFileSync(file, 'utf8');
-    } catch {
-      throw new Error(service === 'claude' && process.platform === 'darwin' ? 'this Mac keeps the Claude login in its Keychain, not in a file: it cannot be copied' : `nobody is signed in to that account here (no ${path.basename(file)})`);
-    }
+    if (service === 'claude' && process.platform === 'darwin') throw new Error('this Mac keeps the Claude login in its Keychain, not in a file: it cannot be copied');
+    // No login here at all is an answer of its own (the office may then copy one in); anything else is an error.
+    if (!fs.existsSync(file)) return { missing: true };
+    const text = fs.readFileSync(file, 'utf8');
     let json: any;
     try {
       json = JSON.parse(text);

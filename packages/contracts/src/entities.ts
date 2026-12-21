@@ -188,6 +188,8 @@ export interface Host {
   lent?: Record<string, LentAccount>;
   /** Folders of returned accounts still to be deleted on this machine, when it is next in the office. */
   forget?: string[];
+  /** Returned accounts whose folder waits for one last copy back to the lender before it is deleted (a refresh made only there must not be lost). */
+  returning?: Record<string, LentAccount>;
   /**
    * A personal host: the computer of a member of the office, connected while they are in it. Everything on it
    * (employees, sessions, folders) is that member's, not shared. Null or absent: a shared machine.

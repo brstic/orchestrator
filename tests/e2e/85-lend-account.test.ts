@@ -85,6 +85,16 @@ test('a refresh on either side reaches the other: the newer login wins, and a si
   assert.equal(read('.claude-5'), cred(3));
   assert.ok((await h.api<any[]>('GET', '/audit')).some((a) => a.action === 'account.sync_failed' && a.detail.error === 'cannot compare, skipped'));
   fs.writeFileSync(path.join(home, '.claude-2', '.credentials.json'), cred(3));
+  // One side cannot be read (an error, not "no login"): nothing is copied either way, the audit says so.
+  fs.writeFileSync(path.join(home, '.claude-5', '.credentials.json'), cred(4));
+  fs.chmodSync(path.join(home, '.claude-2', '.credentials.json'), 0o000);
+  assert.equal(await sync(), 0);
+  fs.chmodSync(path.join(home, '.claude-2', '.credentials.json'), 0o600);
+  assert.equal(read('.claude-2'), cred(3), 'not written over');
+  assert.equal(read('.claude-5'), cred(4), 'not written over');
+  assert.ok((await h.api<any[]>('GET', '/audit')).some((a) => a.action === 'account.sync_failed' && /EACCES|permission/i.test(a.detail.error)));
+  assert.equal(await sync(), 1);
+  assert.equal(read('.claude-2'), cred(4));
   // The login was never kept by the office: not in its state, events or audit.
   const all = JSON.stringify([await h.state(), await h.api('GET', '/events?limit=500'), await h.api('GET', '/audit')]);
   assert.ok(!/lender-(access|refresh)/.test(all));
@@ -97,8 +107,12 @@ test('a lent account is one more account of the machine; Return moves its people
   await h.api('PATCH', `/employees/${e.id}`, { claudeConfigDir: '~/.claude-2' });
   // Not taken off the list as an ordinary account would be: it is returned.
   await assert.rejects(h.api('DELETE', `/hosts/${borrower.hostId}/accounts?dir=${encodeURIComponent('~/.claude-2')}`), /Return it instead/);
+  // The borrower's Claude Code refreshed last: Return copies that login back to the lender before deleting the folder,
+  // or the lender would be left with a refresh token that no longer works.
+  fs.writeFileSync(path.join(home, '.claude-2', '.credentials.json'), cred(9));
   const res = await h.api<any>('POST', `/hosts/${borrower.hostId}/accounts/return`, { dir: '~/.claude-2' });
   assert.deepEqual(res, { moved: 1, deleted: true });
+  assert.equal(read('.claude-5'), cred(9), 'the lender got the newer login first');
   assert.equal((await h.state()).employees.find((x) => x.id === e.id)!.claudeConfigDir, null);
   assert.ok(!fs.existsSync(path.join(home, '.claude-2')), 'the borrower\'s login is gone');
   assert.ok(fs.existsSync(path.join(home, '.claude', 'projects')) || true);
@@ -157,7 +171,19 @@ test('a borrower that is away fails safe: the lender refreshes meanwhile and is 
   await waitFor(async () => (await host(away.hostId)).status === 'online', { label: 'the borrower is back', timeout: 15000 });
   await waitFor(() => read(dir) === cred(20), { label: 'the borrower got the refreshed login on its return', timeout: 15000 });
   assert.equal(read('.claude-5'), cred(20));
-  await h.api('POST', `/hosts/${away.hostId}/accounts/return`, { dir: lent.dir });
+  // Returned while the lender is away, after the borrower refreshed: the folder stays until the newer login is back
+  // with the lender — then it goes.
+  fs.writeFileSync(path.join(home, dir, '.credentials.json'), cred(21));
+  await h.stopAgent();
+  await waitFor(async () => (await host(h.hostId)).status !== 'online', { label: 'the lender is away', timeout: 15000 });
+  const res = await h.api<any>('POST', `/hosts/${away.hostId}/accounts/return`, { dir: lent.dir });
+  assert.equal(res.deleted, false);
+  assert.ok(fs.existsSync(path.join(home, dir, '.credentials.json')), 'kept while the lender is away');
+  await h.startAgent();
+  await h.server.engine.sessions.syncLent();
+  assert.equal(read('.claude-5'), cred(21));
+  assert.ok(!fs.existsSync(path.join(home, dir)), 'deleted once the lender has it');
+  assert.deepEqual([(await host(away.hostId)).forget, (await host(away.hostId)).returning], [[], {}]);
   await back.stop();
 });
 

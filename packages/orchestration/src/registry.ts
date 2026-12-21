@@ -2194,6 +2194,7 @@ export class SessionRegistry {
     const login = await this.core.agents.rpc<{ files: { login: string; account?: unknown } }>(from.id, { method: 'account.export', params: { service: p.service, dir: fromDir, full: true } }, 15_000).catch((e) => {
       throw old(e, from);
     });
+    if (!login?.files) throw new EngineError(`nobody is signed in to that account on ${from.name}`);
     let email: string | null = null;
     if (chatgpt) email = (await this.chatgptAccounts([from.id]).catch(() => [])).find((r) => r.hostId === from.id && (r.dir ?? null) === fromDir)?.email ?? null;
     else {
@@ -2224,6 +2225,31 @@ export class SessionRegistry {
   }
 
   /**
+   * Of two copies of one login, write the newer over the older. `missing` (the agent says there is none) gets the
+   * other's; an error on either side, or an age that cannot be told, copies nothing — never guess, never write over a
+   * login that may be the only valid one. `still`: asked again right before writing (the loan may be gone meanwhile).
+   */
+  private async copyNewer(service: 'claude' | 'chatgpt', a: { hostId: string; dir: string | null }, b: { hostId: string; dir: string | null }, still: () => boolean = () => true, only?: 'a-to-b' | 'b-to-a'): Promise<'same' | 'copied' | 'skipped'> {
+    type Seen = { missing: true } | { stamp: number; hash: string };
+    const ask = (x: { hostId: string; dir: string | null }) => this.core.agents.rpc<Seen>(x.hostId, { method: 'account.export', params: { service, dir: x.dir } }, 15_000);
+    const [sa, sb] = await Promise.all([ask(a), ask(b)]); // (an error on either side throws: nothing is copied)
+    const ma = 'missing' in sa;
+    const mb = 'missing' in sb;
+    if (ma && mb) return 'same';
+    if (!ma && !mb && sa.hash === sb.hash) return 'same';
+    if ((!ma && !sa.stamp) || (!mb && !sb.stamp)) throw new Error('cannot compare, skipped');
+    const aNewer = mb || (!ma && sa.stamp >= (sb as { stamp: number }).stamp);
+    const [src, dst] = aNewer ? [a, b] : [b, a];
+    if ((only === 'a-to-b' && src !== a) || (only === 'b-to-a' && src !== b)) return 'skipped';
+    if (!still()) return 'skipped';
+    const full = await this.core.agents.rpc<{ files: { login: string; account?: unknown } }>(src.hostId, { method: 'account.export', params: { service, dir: src.dir, full: true } }, 15_000);
+    if (!full?.files) throw new Error('the login could not be read');
+    await this.core.agents.rpc(dst.hostId, { method: 'account.import', params: { service, dir: dst.dir, files: full.files } }, 15_000);
+    this.core.log?.('info', `lent ${service} login: ${this.core.hosts.get(src.hostId)?.name} → ${this.core.hosts.get(dst.hostId)?.name}`);
+    return 'copied';
+  }
+
+  /**
    * Keep the copies of each lent login in step (every minute, and when a machine comes back). Claude Code and Codex
    * refresh their tokens themselves, and a refresh replaces the refresh token: the copy that was not refreshed would
    * be signed out at its next refresh. So whichever side holds the newer login, the other gets it. Only how new each
@@ -2231,6 +2257,8 @@ export class SessionRegistry {
    */
   async syncLent(onlyHostId?: string): Promise<number> {
     let copied = 0;
+    // Returned accounts still waiting for their copy back to the lender (it was away, or the copy failed): tried again.
+    for (const host of this.core.hosts.all()) if (host.forget?.length && this.core.agents.isOnline(host.id)) await this.forgetReturned(host.id).catch(() => false);
     for (const host of this.core.hosts.all()) {
       for (const [dir, lent] of Object.entries(host.lent ?? {})) {
         if (onlyHostId && host.id !== onlyHostId && lent.fromHostId !== onlyHostId) continue;
@@ -2238,21 +2266,7 @@ export class SessionRegistry {
         const a = { hostId: lent.fromHostId, dir: lent.fromDir };
         const b = { hostId: host.id, dir };
         try {
-          const ask = (x: { hostId: string; dir: string | null }) => this.core.agents.rpc<{ stamp: number; hash: string }>(x.hostId, { method: 'account.export', params: { service: lent.service, dir: x.dir } }, 15_000).catch(() => null);
-          const [sa, sb] = await Promise.all([ask(a), ask(b)]);
-          if (!sa && !sb) continue;
-          if (sa && sb && sa.hash === sb.hash) continue;
-          // Which is newer cannot be told (neither expiry nor last refresh in a file): skipped, never guessed.
-          if (sa && sb && (!sa.stamp || !sb.stamp)) {
-            this.core.audit('office', 'account.sync_failed', host.id, { dir, error: 'cannot compare, skipped' });
-            continue;
-          }
-          // The newer one wins; a side with no login at all (signed out by a refresh) gets the other's.
-          const [src, dst] = !sb || (sa && sa.stamp >= sb.stamp) ? [a, b] : [b, a];
-          const full = await this.core.agents.rpc<{ files: { login: string; account?: unknown } }>(src.hostId, { method: 'account.export', params: { service: lent.service, dir: src.dir, full: true } }, 15_000);
-          await this.core.agents.rpc(dst.hostId, { method: 'account.import', params: { service: lent.service, dir: dst.dir, files: full.files } }, 15_000);
-          copied++;
-          this.core.log?.('info', `lent ${lent.service} login ${dir}: ${this.core.hosts.get(src.hostId)?.name} → ${this.core.hosts.get(dst.hostId)?.name}`);
+          if ((await this.copyNewer(lent.service, a, b, () => !!this.core.hosts.get(host.id)?.lent?.[dir])) === 'copied') copied++;
         } catch (e) {
           this.core.audit('office', 'account.sync_failed', host.id, { dir, error: truncate((e as Error).message, 200) });
         }
@@ -2280,6 +2294,8 @@ export class SessionRegistry {
     const { [dir]: _gone, ...rest } = h.lent ?? {};
     h.lent = rest;
     h.forget = [...new Set([...(h.forget ?? []), dir])];
+    // One last copy back to the lender before the folder goes, if this side refreshed last (`forgetReturned`).
+    h.returning = { ...(h.returning ?? {}), [dir]: lent };
     this.core.put('host', h);
     const deleted = await this.forgetReturned(hostId);
     const what = `${chatgpt ? 'ChatGPT' : 'Claude'} account ${lent.email ?? lent.fromDir ?? 'default'} of ${lent.fromHost}`;
@@ -2295,6 +2311,22 @@ export class SessionRegistry {
     if (!this.core.agents.isOnline(hostId)) return false;
     const left: string[] = [];
     for (const dir of host.forget) {
+      // A refresh made only here must reach the lender first, or the lender would be left with a dead login. Until
+      // that copy back is done (the lender in the office, the copy written), the folder stays.
+      const lent = host.returning?.[dir];
+      if (lent) {
+        if (!this.core.agents.isOnline(lent.fromHostId)) {
+          left.push(dir);
+          continue;
+        }
+        try {
+          await this.copyNewer(lent.service, { hostId: hostId, dir }, { hostId: lent.fromHostId, dir: lent.fromDir }, () => true, 'a-to-b');
+        } catch (e) {
+          this.core.audit('office', 'account.sync_failed', hostId, { dir, error: truncate((e as Error).message, 200), returning: true });
+          left.push(dir);
+          continue;
+        }
+      }
       try {
         await this.core.agents.rpc(hostId, { method: 'account.forget', params: { dir } }, 15_000);
       } catch (e) {
@@ -2305,6 +2337,7 @@ export class SessionRegistry {
     }
     const h = this.core.hosts.require(hostId);
     h.forget = left;
+    if (h.returning) for (const d of Object.keys(h.returning)) if (!left.includes(d)) delete h.returning[d];
     this.core.put('host', h);
     return !left.length;
   }
