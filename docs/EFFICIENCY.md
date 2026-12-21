@@ -75,6 +75,13 @@ by itself. Settings → Growth shows *Tokens per task* once both sides of the co
 - Cost is measured for Claude employees only, and a task that began before 2026-12-21 carries only what came after.
 - When an employee talks to somebody while a task is in hand, that is counted as the task's.
 
+## Live
+
+On the server since 2026-12-21, 23:28 UTC (2026.1221.2323). A session takes the 250,000 window when it starts, so those
+already running then work without it until their next start. **The saving on the live office is not measured yet**: the
+12–18% above is the replay's estimate. To compare, run `scripts/measure-usage.mjs` over a full day after that date. Some
+employees moved to a newer model the same evening, which changes the figures too.
+
 ## Tests
 
 `packages/orchestration/test/compact-window.test.ts`, `context.test.ts` (in hand), `task-spent.test.ts`,
