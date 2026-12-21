@@ -80,6 +80,7 @@ test('after a compaction — when a session loses what it was told — the whole
   assert.match(seen, /^\[compact\]\n# The office's central context/);
   assert.match(seen, /Shop freeze/);
   assert.match(seen, /and tell the boss after/);
+  assert.doesNotMatch(seen, /What you have in hand/, 'nothing in hand');
 });
 
 test('get_context finds what is on demand; propose_context: one\'s own notes go in at once, the office\'s wait for a person', async () => {
@@ -167,4 +168,16 @@ test('whichever account an employee runs on — here a DeepSeek one, as the mach
   await h.api('POST', `/hosts/${h.hostId}/accounts`, { dir });
   const row = await waitFor(async () => (await h.api<any[]>('GET', '/usage')).find((r) => r.configDir === dir && r.provider), { label: 'the account is known', timeout: 15_000 });
   assert.deepEqual([row.provider, row.endpoint], ['deepseek', 'api.deepseek.com'], 'the office knows Ben is on DeepSeek');
+});
+
+test('after a compaction in the middle of a task, the task as the office has it is given again', async () => {
+  const tess = await h.employee('Tess', 'backend', { projectId, workingDir: h.makeRepo('ctx-tess'), autonomy: 'auto' });
+  const task = await h.api<any>('POST', '/tasks', { projectId, title: 'Coupon in the total', description: 'The total ignores the coupon. @@fake: ctx t-before.txt; compact; ctx t-after.txt; say in-hand-4545@@', acceptance: 'Ten percent off is ten percent off.', assigneeId: tess.id });
+  await waitFor(async () => (await h.api<any[]>('GET', `/events?employeeId=${tess.id}&limit=300`)).find((e) => e.type === 'agent.turn_finished' && /in-hand-4545/.test(String(e.data.lastMessage))), { label: 'the task turn', timeout: 60_000 });
+  // (Worked in the task's own worktree.)
+  const there = { workingDir: (await h.state()).tasks.find((t) => t.id === task.id)?.worktree ?? tess.workingDir };
+  assert.doesNotMatch(read(there, 't-before.txt'), /What you have in hand/);
+  const seen = read(there, 't-after.txt');
+  assert.match(seen, /^\[compact\]\n# The office's central context/);
+  assert.match(seen, new RegExp(`# What you have in hand[\\s\\S]*${task.key}: Coupon in the total[\\s\\S]*Ten percent off is ten percent off`));
 });

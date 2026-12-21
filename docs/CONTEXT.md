@@ -42,6 +42,7 @@ The owner's word: *"keep making the agents like real people"*. A person who work
 
 - **The pack** (`packFor`): office facts first (with the two derived items), then the project's, the role's, one's own; a version `rev` (a hash of the items). Sent to the machine when it differs from what was sent (`pushAll`, a quarter of a second after anything changes: a fact, an employee, a project, a rental; and again to a machine that connects).
 - **The machine's agent** keeps it per session (`Tracked.context`) and answers the two hooks itself, as it answers the fence: on `SessionStart` the whole pack (`renderContext`), on `UserPromptSubmit` only the change since what this session was last given (`renderContextChange`: new, changed, no longer holds) — nothing when nothing changed. The hook's event carries the version (`orch_context`); the office records it on the session (`contextRev`), so it knows who holds what.
+- **After a summary** (`SessionStart` with `compact` or `clear`) the task in hand and the goal come with it (`ContextPack.inHand`, 2026-12-21; `EFFICIENCY.md`). They are not facts: they do not change `rev`; the pack is sent again when they change.
 - **On demand**: `get_context { topic }` (MCP) — the employee's facts whose words match; with no topic, the titles of what is kept on demand.
 - **The launch's system prompt** tells every employee that the context exists, that it is the newest word, and to keep their own notes in it.
 

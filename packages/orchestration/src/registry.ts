@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type {
+  Task,
   AccountInfo,
   AccountLogin,
   ChatGPTAccountRow,
@@ -2649,8 +2650,35 @@ export class SessionRegistry {
   onUsage(hostId: string, sessionId: string, usage: SessionUsage): void {
     const s = this.core.sessions.get(sessionId);
     if (!s || s.hostId !== hostId) return;
+    const before = s.usage;
     s.usage = usage;
     this.core.put('session', s);
+    this.spentOnTask(s, before, usage);
+  }
+
+  /**
+   * What this report adds goes to the task it was spent on (`Task.spent`): the one in hand, or the one handed in since
+   * the last report — the usage comes when the turn is over, and the turn that hands a task in ends after it left the
+   * employee's hands. The first report of a conversation continued from before is not counted: most of it is older.
+   */
+  private spentOnTask(s: AgentSession, before: SessionUsage | null, usage: SessionUsage): void {
+    if (!before && s.resumed) return;
+    const keys = ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheCreationTokens'] as const;
+    const added = keys.map((k) => usage[k] - (before?.[k] ?? 0));
+    // Another transcript (a new conversation): the totals start again, and what was added cannot be told.
+    if (added.some((n) => !(n >= 0)) || !added.some((n) => n > 0)) return;
+    const since = before?.measuredAt ?? s.startedAt;
+    /** When it last left the employee's hands. */
+    const left = (t: Task) => t.history[t.history.findLastIndex((h) => h.status === 'IN_PROGRESS') + 1]?.ts;
+    const task =
+      this.eng.tasks.currentTask(s.employeeId) ??
+      this.core.tasks
+        .filter((t) => t.assigneeId === s.employeeId && !!t.startedAt && (left(t) ?? '') >= since)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+    if (!task) return;
+    const spent = { ...(task.spent ?? { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 }) };
+    keys.forEach((k, i) => (spent[k] += added[i]!));
+    this.core.put('task', { ...this.core.tasks.require(task.id), spent });
   }
 
   /**
@@ -3186,6 +3214,8 @@ export class SessionRegistry {
         ...(!codex && employee.claudeConfigDir ? { CLAUDE_CONFIG_DIR: employee.claudeConfigDir } : {}),
         // Their ChatGPT account (a Codex home of the office on their machine), if they were put on one.
         ...(codex && employee.codexHome ? { ORCH_CODEX_HOME: employee.codexHome } : {}),
+        // How large the conversation gets before Claude Code summarises it: every step reads the whole of it again (docs/EFFICIENCY.md).
+        ...(!codex && this.core.settings.compactWindow > 0 ? { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(this.core.settings.compactWindow) } : {}),
         // Let ask_boss hold a tool call open while the owner decides, and a wait for a colleague while they work.
         CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: String(Math.max(600_000, Math.max(this.core.timings.askBossWaitMs, this.core.timings.colleagueWaitMs) * 2)),
         MCP_TOOL_TIMEOUT: String(Math.max(900_000, Math.max(this.core.timings.askBossWaitMs, this.core.timings.colleagueWaitMs) * 3)),

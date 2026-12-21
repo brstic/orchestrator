@@ -2611,7 +2611,7 @@ export class HostAgent {
     } else if (held === null && (payload.hook_event_name === 'SessionStart' || payload.hook_event_name === 'UserPromptSubmit')) {
       const pack = tracked.context !== undefined ? tracked.context : (tracked.spec?.context ?? null);
       const whole = payload.hook_event_name === 'SessionStart';
-      const text = pack ? (whole ? renderContext(pack) : renderContextChange(tracked.contextGiven ?? null, pack)) : null;
+      const text = pack ? (whole ? renderContext(pack, payload.source === 'compact' || payload.source === 'clear') : renderContextChange(tracked.contextGiven ?? null, pack)) : null;
       if (pack && text) {
         tracked.contextGiven = pack;
         this.saveState();

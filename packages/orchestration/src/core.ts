@@ -194,6 +194,13 @@ export function sanitizeSleep(input: unknown, current: number): number {
   return n <= 0 ? 0 : Math.min(24 * 60, Math.max(5, n));
 }
 
+/** Claude Code takes no window under 100 000 tokens; 0 leaves it to Claude Code. */
+export function sanitizeCompactWindow(input: unknown, current: number): number {
+  if (typeof input !== 'number' || !Number.isFinite(input)) return current;
+  const n = Math.round(input);
+  return n <= 0 ? 0 : Math.min(1_000_000, Math.max(100_000, n));
+}
+
 const DEFAULT_SETTINGS: OwnerSettings = {
   companyName: 'My Company',
   ownerName: 'Boss',
@@ -210,6 +217,7 @@ const DEFAULT_SETTINGS: OwnerSettings = {
   projectZones: false,
   approachZoom: false,
   sleepAfterMinutes: 60,
+  compactWindow: 250_000,
   tv: {
     home: 'https://www.youtube.com/',
     bookmarks: [
@@ -335,6 +343,7 @@ export class Core {
     // Offices from before the foreman was removed kept its settings: they are dropped.
     delete (this._settings as { foreman?: unknown }).foreman;
     this._settings.sleepAfterMinutes = sanitizeSleep(this._settings.sleepAfterMinutes, DEFAULT_SETTINGS.sleepAfterMinutes);
+    this._settings.compactWindow = sanitizeCompactWindow(this._settings.compactWindow, DEFAULT_SETTINGS.compactWindow);
     this._layout = s.kvGet<OfficeLayout | null>('layout', null) ?? defaultLayout();
     this._milestones = s.kvGet<Milestone[] | null>('milestones', null) ?? initialMilestones();
     this._company = { ...emptyCompanyStats(), ...s.kvGet<Partial<CompanyStats>>('company', {}) };
@@ -459,6 +468,7 @@ export class Core {
       ...(patch.tv ? { tv: sanitizeTv(patch.tv, this._settings.tv) } : {}),
       selfImprovement: { ...this._settings.selfImprovement, ...(patch.selfImprovement ?? {}) },
       sleepAfterMinutes: patch.sleepAfterMinutes === undefined ? this._settings.sleepAfterMinutes : sanitizeSleep(patch.sleepAfterMinutes, this._settings.sleepAfterMinutes),
+      compactWindow: sanitizeCompactWindow(patch.compactWindow, this._settings.compactWindow),
       // A switch is on or off (anything that is not a plain "off" keeps the hold).
       ...(patch.unrestrictedAsksHighRisk === undefined ? {} : { unrestrictedAsksHighRisk: patch.unrestrictedAsksHighRisk !== false }),
       ...(patch.acceptStartPrompts === undefined ? {} : { acceptStartPrompts: patch.acceptStartPrompts !== false }),

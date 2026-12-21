@@ -60,6 +60,8 @@ export const OUTCOME_RULES = {
   /** A per-task count or the friction score has to move by a fifth of its baseline, and at least this much. */
   minCountDifference: 0.25,
   minCountShare: 0.2,
+  /** The cost of a task (compared as a logarithm) has to move by about a fifth to count: ln 0.8. */
+  minCostEffect: 0.223,
   /** One-sided 95%: to be called better or worse, a difference must be at least 1.645 standard errors from zero. */
   z: 1.645,
   confidence: 0.95,
@@ -102,13 +104,17 @@ function median(xs: number[]): number | null {
 
 // ───────────────────────── one task's outcome ─────────────────────────
 
-/** Tokens on a task, if a later version of the task record carries them (`tokens`, or a `usage` like a session's). */
-function tokensOf(task: Task): number | null {
-  const t = task as unknown as { tokens?: unknown; usage?: { inputTokens?: unknown; outputTokens?: unknown } | null };
-  if (typeof t.tokens === 'number' && Number.isFinite(t.tokens)) return t.tokens;
-  if (t.usage && typeof t.usage.inputTokens === 'number' && typeof t.usage.outputTokens === 'number') return t.usage.inputTokens + t.usage.outputTokens;
-  return null;
+/** What tokens cost beside plain input, by Anthropic's price list: a cache read a tenth, an hour's cache write double, output five times. */
+export const TOKEN_WEIGHTS = { inputTokens: 1, cacheReadTokens: 0.1, cacheCreationTokens: 2, outputTokens: 5 } as const;
+
+/** Tokens of four kinds as one number, in input tokens. */
+export function tokenCost(u: NonNullable<Task['spent']>): number {
+  let n = 0;
+  for (const k of Object.keys(TOKEN_WEIGHTS) as Array<keyof typeof TOKEN_WEIGHTS>) n += TOKEN_WEIGHTS[k] * (Number(u[k]) || 0);
+  return Math.round(n);
 }
+
+const tokensOf = (task: Task): number | null => (task.spent ? tokenCost(task.spent) || null : null);
 
 /**
  * A task as a small record of what it cost. `questions` are the office's questions (all of them or
@@ -171,7 +177,7 @@ export function statsOf(list: readonly TaskOutcome[]): OutcomeStats {
   const firstPass = list.filter((o) => o.firstPass).length;
   const per = (f: (o: TaskOutcome) => number): number | null => (n ? r3(sum(list.map(f)) / n) : null);
   const cycle = median(list.map((o) => o.cycleMs).filter((x): x is number => x !== null));
-  return { tasks: n, firstPass, firstPassRate: n ? r3(firstPass / n) : null, meanFriction: per((o) => o.frictionScore), questionsPerTask: per((o) => o.questions), approvalsPerTask: per((o) => o.approvalsAsked), medianCycleMs: cycle === null ? null : Math.round(cycle) };
+  return { tasks: n, firstPass, firstPassRate: n ? r3(firstPass / n) : null, meanFriction: per((o) => o.frictionScore), questionsPerTask: per((o) => o.questions), approvalsPerTask: per((o) => o.approvalsAsked), medianCycleMs: cycle === null ? null : Math.round(cycle), medianTokens: median(list.map((o) => o.tokens).filter((x): x is number => x !== null)) };
 }
 
 /** The Monday (UTC) of the week a moment falls in. */
@@ -345,9 +351,11 @@ const firstPassOf = (o: TaskOutcome): number => (o.firstPass ? 1 : 0);
  * ones that were not, and what that says. `finished` must be the measurable tasks; `allLessons` is
  * needed when `lessons` is only some of them (the fallback of `lessonsGivenTo` looks at all).
  *
- * Two measures: the first-pass rate (should rise) and the friction score (should fall).
+ * Two measures (and the cost, below): the first-pass rate (should rise) and the friction score (should fall).
  *   harmful      — first-pass clearly worse; or friction clearly worse and first-pass not clearly better.
  *   helping      — first-pass clearly better and friction not clearly worse; or friction clearly better.
+ *                  Where neither says anything, the measured cost of a task may: clearly a fifth cheaper is helping. Dearer
+ *                  never condemns a lesson by itself — it may be the price of work done well.
  *   not_helping  — at least 20 comparable tasks were given it, and for every measure that had room to
  *                  improve, a worthwhile improvement is ruled out.
  *   no_effect_yet — everything else, with the reason.
@@ -369,10 +377,12 @@ export function lessonOutcomes(lessons: readonly Lesson[], finished: readonly Fi
     const b = without.map((f) => f.outcome);
     const firstPass = compare(a, b, firstPassOf, true);
     const friction = compare(a, b, (o) => o.frictionScore, false);
+    const priced = (list: TaskOutcome[]) => list.filter((o) => o.tokens !== null && o.tokens > 0);
+    const tokens = compare(priced(a), priced(b), (o) => Math.log(o.tokens!), false);
     let verdict: OutcomeVerdict = 'no_effect_yet';
     let reason: OutcomeUndecided | null = null;
     let needed: LessonOutcome['needed'] = null;
-    let decidedBy: 'firstPass' | 'friction' = 'firstPass';
+    let decidedBy: 'firstPass' | 'friction' | 'tokens' = 'firstPass';
     if (firstPass.tasksA < R.minTasksPerSide || firstPass.tasksB < R.minTasksPerSide) {
       reason = 'too_few';
       needed = { with: Math.max(0, R.minTasksPerSide - firstPass.tasksA), without: Math.max(0, R.minTasksPerSide - firstPass.tasksB) };
@@ -386,6 +396,7 @@ export function lessonOutcomes(lessons: readonly Lesson[], finished: readonly Fi
       else if (fp === 'better' && fr !== 'worse') verdict = 'helping';
       else if (fr === 'better') (verdict = 'helping'), (decidedBy = 'friction');
       else if (fp === 'better') reason = 'mixed';
+      else if (tokens.tasksA >= R.minTasksPerSide && tokens.tasksB >= R.minTasksPerSide && judge(tokens, 'lower', R.minCostEffect) === 'better') (verdict = 'helping'), (decidedBy = 'tokens');
       else if (!rooms.length) reason = 'no_room';
       else if (firstPass.tasksA >= R.minTasksForNoBenefit && rooms.every((x) => x === 'no_benefit')) (verdict = 'not_helping'), (decidedBy = 'friction');
       else reason = 'unclear';
@@ -403,6 +414,7 @@ export function lessonOutcomes(lessons: readonly Lesson[], finished: readonly Fi
       notGiven: without.length,
       firstPass,
       friction,
+      tokens,
       verdict,
       reason,
       needed,
@@ -414,7 +426,7 @@ export function lessonOutcomes(lessons: readonly Lesson[], finished: readonly Fi
   return out;
 }
 
-function lessonLine(o: LessonOutcome, decidedBy: 'firstPass' | 'friction'): string {
+function lessonLine(o: LessonOutcome, decidedBy: 'firstPass' | 'friction' | 'tokens'): string {
   const head = `given to ${plural(o.given, 'task')}`;
   if (!o.given) return `not given to any finished task yet — not enough data: ${OUTCOME_RULES.minTasksPerSide} comparable tasks are needed with it and ${OUTCOME_RULES.minTasksPerSide} without`;
   if (o.reason === 'too_few') {
@@ -422,6 +434,7 @@ function lessonLine(o: LessonOutcome, decidedBy: 'firstPass' | 'friction'): stri
   }
   const fp = `${pct(o.firstPass.a)} first-pass, against ${pct(o.firstPass.b)} without`;
   const fr = `friction ${num(o.friction.a)} a task, against ${num(o.friction.b)} without`;
+  if (decidedBy === 'tokens') return `${head}: ${fp}; a task costs ${Math.round((1 - Math.exp(o.tokens!.diff!)) * 100)}% fewer tokens than without — helping`;
   const figures = decidedBy === 'friction' || o.verdict === 'no_effect_yet' ? `${fp}; ${fr}` : fp;
   const word =
     o.verdict === 'helping'

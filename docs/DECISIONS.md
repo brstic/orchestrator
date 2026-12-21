@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-21 — Conversations are summarised at 250,000, and a lesson may be judged by cost
+
+The owner asked for employees that spend less and remember more. Measured (`EFFICIENCY.md`): the cache works; the cost is
+long conversations read again at every step. A replay of a day's steps put the best window between 225,000 and 300,000;
+250,000 saves in every case tried, 180,000 can cost more than it saves. Rejected: a fresh session per ticket (loses the
+employee's knowledge of the code), and turning Alive down (2.4% of the usage). Earlier summaries lose more often, so
+the task in hand is given again after each. A lesson may be found to help by cost alone, never to harm by it: work done
+more carefully costs more, and the office must not learn to do less.
+
 ## 2026-12-16 — Alive v2: the model chooses through one bounded tool, within a shared budget
 
 The plan's PR 5: the office still finds the reason and checks who is free; the employee's own model only decides

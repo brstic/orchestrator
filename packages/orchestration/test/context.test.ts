@@ -43,6 +43,35 @@ test('a pack: the office first, then the project, the role and one\'s own notes 
   assert.notEqual(c.packFor(kira).rev, rev);
 });
 
+test('after a compaction: the task in hand and the goal come with the pack — sent to the machine when they change, never as a change of the facts', async () => {
+  const { eng, shop, kira } = office();
+  assert.equal(eng.context.packFor(kira).inHand ?? null, null, 'nothing in hand, nothing said');
+  const rev = eng.context.packFor(kira).rev;
+  const task = eng.tasks.createTask({ projectId: shop.id, title: 'Cart total', description: 'The total ignores the coupon.', acceptance: 'A coupon of 10% takes 10% off.', released: false }, 'owner');
+  eng.core.put('task', { ...eng.core.tasks.require(task.id), status: 'IN_PROGRESS', assigneeId: kira.id, branch: 'kira/cart', comments: [{ id: 'c1', ts: now(), from: { kind: 'owner', id: null, name: 'the boss' }, to: [], kind: 'comment', body: 'Rounded down, please.' }] } as never);
+  const pack = eng.context.packFor(eng.core.employees.require(kira.id));
+  assert.equal(pack.rev, rev, 'the facts did not change');
+  assert.match(pack.inHand!, new RegExp(`${task.key}: Cart total`));
+  for (const said of [/ignores the coupon/, /takes 10% off/, /Branch: kira\/cart/, /Rounded down, please/]) assert.match(pack.inHand!, said);
+  assert.doesNotMatch(renderContext(pack), /Cart total/, 'a start is not given it: its prompt or its conversation has it');
+  assert.match(renderContext(pack, true), /# What you have in hand[\s\S]*Cart total/);
+  assert.equal(renderContextChange({ ...pack, inHand: null }, pack), null);
+  // A long ticket is cut, and says where the rest is.
+  eng.core.put('task', { ...eng.core.tasks.require(task.id), description: 'x'.repeat(20_000) } as never);
+  const long = eng.context.packFor(eng.core.employees.require(kira.id)).inHand!;
+  assert.ok(long.length < 8000, String(long.length));
+  assert.match(long, /get_current_task/);
+  // To the machine: once when it changed, not again when it did not.
+  eng.core.put('session', { id: 's-hand', employeeId: kira.id, hostId: host.id, status: 'running' } as never);
+  sent.length = 0;
+  eng.context.pushAll();
+  eng.context.pushAll();
+  assert.equal(sent.filter((x) => x.method === 'session.context').length, 1);
+  eng.core.put('task', { ...eng.core.tasks.require(task.id), status: 'DONE' } as never);
+  eng.context.pushAll();
+  assert.equal(sent.filter((x) => x.method === 'session.context').at(-1)!.params.context.inHand ?? null, null);
+});
+
 test('what a change says: new, changed, gone — and nothing when nothing changed', () => {
   const a = { rev: 'aaaa', onDemand: 0, items: [{ id: '1', layer: 'office' as const, section: 'The office', title: 'Deploy', text: 'From main.' }, { id: '2', layer: 'office' as const, section: 'The office', title: 'Old', text: 'x' }] };
   const b = { rev: 'bbbb', onDemand: 0, items: [{ id: '1', layer: 'office' as const, section: 'The office', title: 'Deploy', text: 'From main, by script.' }, { id: '3', layer: 'office' as const, section: 'The office', title: 'New', text: 'y' }] };

@@ -68,7 +68,7 @@ export class CentralContext {
     // What anybody holds can change with who works where, on what, for whom: looked at again when that changes.
     this.core.bus.on('entity', (kind, op, data) => {
       if (kind === 'session' && op === 'upsert' && (data as { status?: string }).status === 'running' && !this.sent.has((data as { id: string }).id)) this.later();
-      else if ((kind === 'employee' || kind === 'project') && op === 'upsert') this.later();
+      else if ((kind === 'employee' || kind === 'project' || kind === 'task') && op === 'upsert') this.later();
       else if (kind === 'host' && op === 'upsert' && (data as { status?: string }).status === 'online') {
         // (Its agent may have been restarted or updated: it is told again.)
         for (const s of this.core.sessions.filter((x) => x.hostId === (data as { id: string }).id)) this.sent.delete(s.id);
@@ -444,6 +444,36 @@ export class CentralContext {
     return out;
   }
 
+  /**
+   * The task in hand and the goal as the office has them now, for the moment after a compaction: a summary keeps the
+   * thread but loses the exact criteria and what was said on the ticket. Short: the rest is one get_current_task away.
+   */
+  private inHand(e: Employee): string | null {
+    const t = this.eng.tasks.currentTask(e.id);
+    const goal = this.eng.goals.describe(e.id);
+    if (!t) return goal;
+    const cut = (s: string, n: number) => (s.length > n ? `${truncate(s, n)} (cut — the whole of it: get_current_task)` : s);
+    const thread = this.eng.talk.threadText(t, 5);
+    const review = t.evidence?.review?.verdict === 'changes_requested' ? t.evidence.review.comments : '';
+    return [
+      `${t.key}: ${t.title} [${t.status}]`,
+      t.branch ? `Branch: ${t.branch}` : '',
+      t.worktree ? `Worktree: ${t.worktree}` : '',
+      cut(t.description ?? '', 1800),
+      t.acceptance ? `Acceptance criteria:\n${cut(t.acceptance, 1500)}` : '',
+      review ? `Review feedback to address: ${cut(review, 1200)}` : '',
+      thread ? `The last said on it (newest last):\n${cut(thread, 2000)}` : '',
+      goal ?? '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  /** What the machine has of a pack: the facts' version, and what is in hand. */
+  private static key(pack: ContextPack): string {
+    return pack.inHand ? `${pack.rev}:${crypto.createHash('sha1').update(pack.inHand).digest('hex').slice(0, 8)}` : pack.rev;
+  }
+
   /** The pack this employee holds now: their facts in order, within the hard cap, and its version. */
   packFor(e: Employee): ContextPack {
     const order: ContextLayer[] = ['office', 'project', 'role', 'self'];
@@ -464,7 +494,7 @@ export class CentralContext {
     // The office's own words first, then the team as the office sees it, then the rest by layer.
     items.sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer));
     const rev = crypto.createHash('sha1').update(JSON.stringify(items)).digest('hex').slice(0, 8);
-    return { rev, items, onDemand: facts.length - always.length + over };
+    return { rev, items, onDemand: facts.length - always.length + over, inHand: this.inHand(e) };
   }
 
   /** What an employee finds on demand: their facts (held or not) whose words match. Empty topic: the titles of the on-demand ones. */
@@ -517,8 +547,9 @@ export class CentralContext {
       if (!e || this.unable.has(s.id) || !this.core.agents.isOnline(s.hostId)) continue;
       if ((this.resting.get(s.hostId) ?? 0) > Date.now()) continue;
       const pack = this.packFor(e);
-      if (this.sent.get(s.id) === pack.rev) continue;
-      this.sent.set(s.id, pack.rev);
+      const key = CentralContext.key(pack);
+      if (this.sent.get(s.id) === key) continue;
+      this.sent.set(s.id, key);
       void this.core.agents.rpc(s.hostId, { method: 'session.context', params: { sessionId: s.id, context: pack } }, 8000).catch((err) => {
         const message = (err as Error).message;
         if (/unsupported rpc method/.test(message)) {
@@ -543,7 +574,7 @@ export class CentralContext {
   /** At a start: the pack goes with the launch, and counts as sent. */
   forLaunch(e: Employee, sessionId: string): ContextPack {
     const pack = this.packFor(e);
-    this.sent.set(sessionId, pack.rev);
+    this.sent.set(sessionId, CentralContext.key(pack));
     return pack;
   }
 }

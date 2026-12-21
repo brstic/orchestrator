@@ -753,6 +753,7 @@ function ShelfView({ shelf, adding, onAdded }: { shelf: Shelf; adding: boolean; 
 
 const pct = (v: number | null): string => (v == null ? '—' : `${Math.round(v * 100)}%`);
 const num = (v: number | null): string => (v == null ? '—' : `${Math.round(v * 100) / 100}`);
+const kilo = (n: number): string => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : `${Math.round(n / 1000)}k`);
 
 /** Whether what was learned is paying off, as the office measures it from finished tasks. */
 function Outcomes() {
@@ -774,6 +775,8 @@ function Outcomes() {
     { label: 'Trouble per task', before: num(previous.meanFriction), after: num(last.meanFriction), better: previous.meanFriction == null || last.meanFriction == null || previous.meanFriction === last.meanFriction ? null : last.meanFriction < previous.meanFriction },
     { label: 'Questions per task', before: num(previous.questionsPerTask), after: num(last.questionsPerTask), better: previous.questionsPerTask == null || last.questionsPerTask == null || previous.questionsPerTask === last.questionsPerTask ? null : last.questionsPerTask < previous.questionsPerTask },
     { label: 'Permissions asked per task', before: num(previous.approvalsPerTask), after: num(last.approvalsPerTask), better: previous.approvalsPerTask == null || last.approvalsPerTask == null || previous.approvalsPerTask === last.approvalsPerTask ? null : last.approvalsPerTask < previous.approvalsPerTask },
+    // Only once it was measured on both sides (tasks from before 2026-12-21 carry no cost).
+    ...(previous.medianTokens != null && last.medianTokens != null ? [{ label: 'Tokens per task (as input)', before: kilo(previous.medianTokens), after: kilo(last.medianTokens), better: previous.medianTokens === last.medianTokens ? null : last.medianTokens < previous.medianTokens }] : []),
   ];
   const judged = report.lessons.filter((l) => l.verdict !== 'no_effect_yet');
   const changes = report.improvements;

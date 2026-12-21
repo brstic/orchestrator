@@ -1,0 +1,79 @@
+# Efficiency — what the employees' work costs, and what keeps it down
+
+Read this before changing how long a conversation gets, what an employee is given after a summary, or how a task's cost
+is counted. _Written 2026-12-21, on the owner's goal: spend less, get more done, remember more._
+
+## Where the usage goes (measured)
+
+`nice -n 19 node scripts/measure-usage.mjs [--hours 24] [--until <ISO>]` reads the transcripts Claude Code keeps on
+this machine and prints numbers only. The office's server, the 24 hours to 2026-12-21 21:36 UTC, **before** any of
+this was live:
+
+| | |
+|---|---|
+| Steps (one request to the model) | 7,879 |
+| Cost, as input tokens | 238.3M (30k a step) |
+| – the conversation read again from the cache | 73% |
+| – written to the cache | 18% |
+| – written by the model | 9% |
+| Conversation at a step | 224k on average, 220k median, 367k largest |
+| Summaries (compactions) | 47, at 365k |
+| Steps with a single tool call | 90% of those that call a tool |
+
+Cost is counted "as input tokens": a cache read a tenth, a cache write double (the one-hour cache), output five times.
+The prompt cache itself works — what is not cached is under 1%. What costs is the *length* of the conversation times
+the *number* of steps.
+
+Count a message once: a conversation moved to another account is copied there whole. The first try at this counted
+each step about seven times; the shares came out right, the totals did not.
+
+## What the office does about it
+
+**1. A conversation is summarised earlier.** `OwnerSettings.compactWindow` (Settings → Employees → *Summarise a
+conversation at*; 250,000 unless changed, 0 = Claude Code's own) goes to a Claude Code session at its start as
+`CLAUDE_CODE_AUTO_COMPACT_WINDOW` (`SessionRegistry.buildSpec`). Claude Code takes nothing under 100,000 and caps it at
+the model's own window. Claude Code's own choice on these models was about 400,000, summarising at 367,000.
+
+Why 250,000: replayed over that day's steps with what a conversation really holds after a summary (105k median; 75k
+and 105k tried) and with 0 or 20k tokens read again after each, it saves **12–18%**. Smaller is not safer: at 180,000
+the same replay ran from 18% saved to 16% *more* spent, because summaries come one after another. It is an estimate, not
+a result: run the script again once sessions have started with it.
+
+**2. The work in hand survives the summary.** A summary keeps the thread and loses the exact words. After one (and after
+`/clear`) the machine's agent hands over, with the central context, the task as the office has it now: key, branch,
+description, acceptance criteria, review feedback, the last five comments, and the goal (`ContextPack.inHand`,
+`CentralContext.inHand`; cut to about 7,000 characters, the rest is `get_current_task`). It is not a fact: it does not
+change the pack's version and is never announced as a change. Not given at an ordinary start, where the prompt or the
+conversation has it. ChatGPT employees do not get it (Codex has no such hook).
+
+**3. Fewer, fuller steps.** Every employee's instructions say that each step reads the whole conversation again: make
+independent calls together, join commands, read the part of a file that is needed, keep long output out — and that
+checking the work is not what to save on (`prompts.ts`).
+
+**4. The office learns from the cost.** Each report of a session's usage is added to the task it was spent on
+(`Task.spent`, `SessionRegistry.spentOnTask`), the turn that hands it in included. A finished task's outcome carries it
+(`TaskOutcome.tokens`), so a lesson that changes neither how often work passes nor its friction can still be found to
+help: a fifth cheaper, clearly, over at least eight comparable tasks on each side. Dearer never condemns a lesson
+by itself. Settings → Growth shows *Tokens per task* once both sides of the comparison have it
+(`docs/learning/outcomes.md`).
+
+## Looked at and left alone
+
+- **Alive** (free time and Alive v2's questions): 2.4% of the usage, and 1 turn in 142 came after the cache had run out.
+- **Waking after the cache ran out**: about 5% of the usage. Claude Code already offers a summary when a long, old
+  conversation is resumed, and the office takes it.
+- **A fresh session for every ticket**: saves more on paper, but loses what the employee knows of the code.
+
+## Limits, plainly
+
+- Where exactly Claude Code summarises with a window set by hand is not documented; 33,000 before it is what its own
+  choice does.
+- The instructions of point 3 are words to a model: whether they change anything shows only in the last line of the script.
+- Cost is measured for Claude employees only, and a task that began before 2026-12-21 carries only what came after.
+- When an employee talks to somebody while a task is in hand, that is counted as the task's.
+
+## Tests
+
+`packages/orchestration/test/compact-window.test.ts`, `context.test.ts` (in hand), `task-spent.test.ts`,
+`learning-outcomes.test.ts`; `tests/e2e/61-context.test.ts` (a compaction in the middle of a task — fails without the
+agent's half).

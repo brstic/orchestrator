@@ -156,7 +156,8 @@ test('the outcome of a task is read off its record, and the friction score is th
   // Without the questions, the denials the task counted itself are still known.
   assert.deepEqual([outcomeOf(rough).approvalsAsked, outcomeOf(rough).approvalsDenied], [1, 1]);
   // Tokens are reported when a task record carries them, never invented.
-  assert.equal(outcomeOf(task({ day: 1 }, { tokens: 48_200 } as any)).tokens, 48_200);
+  assert.equal(outcomeOf(task({ day: 1 }, { spent: { inputTokens: 100, cacheReadTokens: 10_000, cacheCreationTokens: 500, outputTokens: 200 } })).tokens, 100 + 1000 + 1000 + 1000);
+  assert.equal(outcomeOf(task({ day: 1 })).tokens, null);
   // Work in progress has no cycle time and is not a first pass; reviews and manually closed tasks are not measured.
   const running = outcomeOf(task({ day: 1 }, { status: 'IN_PROGRESS', completedAt: null }));
   assert.deepEqual([running.firstPass, running.cycleMs], [false, null]);
@@ -572,4 +573,18 @@ test('in the office: performance carries the decayed record, routing reads it, a
   const second = eng.improver.outcomes.report();
   assert.notEqual(second.lessons, first.lessons);
   assert.deepEqual([first.tasks, second.tasks, second.trends.byEmployee.map((r) => r.label).sort()], [8, 9, ['Alex', 'Bo']]);
+});
+
+test('a lesson that changes nothing but the cost of a task: a fifth cheaper is helping, dearer condemns nothing', () => {
+  const spent = (n: number) => ({ spent: { inputTokens: n, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0 } });
+  const l = lesson('batch', 0);
+  const run = (withIt: number, without: number) => {
+    const list = Array.from({ length: 24 }, (_, i) => task({ day: i, lessonIds: i % 2 ? ['batch'] : [] }, spent((i % 2 ? withIt : without) * (1 + (i % 3) / 20))));
+    return lessonOutcomes([l], list.map((t) => ({ task: t, outcome: outcomeOf(t) })))[0]!;
+  };
+  const cheaper = run(50_000, 100_000);
+  assert.equal(cheaper.verdict, 'helping');
+  assert.match(cheaper.line, /50% fewer tokens than without — helping/);
+  assert.notEqual(run(100_000, 50_000).verdict, 'harmful');
+  assert.equal(run(95_000, 100_000).verdict, 'no_effect_yet', 'five percent is not a fifth');
 });

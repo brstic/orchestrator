@@ -49,6 +49,11 @@ export interface ContextPack {
   items: ContextItem[];
   /** How many facts there are beyond these, on demand. */
   onDemand: number;
+  /**
+   * The task in hand and the goal, in words — given only after a compaction (or /clear), when the prompt that brought
+   * the task is gone. Not a fact: it does not change `rev`, and is never said as a change.
+   */
+  inHand?: string | null;
 }
 
 /** About 4,000 tokens: what every employee has in front of them always. Past it the window warns; past the hard cap the rest is on demand. */
@@ -58,8 +63,8 @@ export const CONTEXT_HARD_CAP_CHARS = 24_000;
 const INTRO =
   "# The office's central context\nWhat everybody in this office is to know, kept by the office. It holds whatever conversation you are in. Where it and anything you were told earlier disagree, this is the newer word. Facts not shown here are found with get_context; propose a fact others should know with propose_context.";
 
-/** The whole pack as the model reads it. */
-export function renderContext(pack: ContextPack): string {
+/** The whole pack as the model reads it; `inHand`: with the task in hand, for a conversation that was just summarised. */
+export function renderContext(pack: ContextPack, inHand = false): string {
   const out: string[] = [INTRO, `(version ${pack.rev})`];
   let section = '';
   for (const it of pack.items) {
@@ -70,6 +75,7 @@ export function renderContext(pack: ContextPack): string {
     out.push(`- **${it.title}** — ${it.text.trim()}`);
   }
   if (pack.onDemand) out.push('', `(${pack.onDemand} more fact${pack.onDemand === 1 ? '' : 's'} on demand: get_context.)`);
+  if (inHand && pack.inHand) out.push('', '# What you have in hand', 'Your conversation was just summarised. This is the office\'s record of your work as it stands now; where the summary differs, this is right. Go on from there: do not start over, and do not read again what the summary already tells you.', '', pack.inHand);
   return out.join('\n');
 }
 

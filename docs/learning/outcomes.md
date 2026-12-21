@@ -26,7 +26,7 @@ Counted for tasks that are `DONE` through the office's own completion (the emplo
 | `nudges` | `task.nudges` — **the last hand-over only**: the office resets this counter every time the task is handed over again |
 | `sentBack` | `task.attempts` (a failed verification or a review that asked for changes sends the work back) |
 | `cycleMs` | `completedAt − startedAt`: wall time from the first start, waiting included |
-| `tokens` | `task.tokens` (a number) or `task.usage.inputTokens + outputTokens`, if a task record carries them. **It does not today**, so this is always `null` |
+| `tokens` | `task.spent` as input tokens (`tokenCost`: cache read ×0.1, cache write ×2, output ×5); `null` where nothing was measured (tasks before 2026-12-21, ChatGPT employees) |
 | `frictionScore` | the weighted sum below |
 
 **Friction score** (`FRICTION_WEIGHTS`): failed verification 3 · review rejection 3 · merge conflict 2 · blocker 2 · approval denied 2 · question 1 · nudge 1 · approval asked 0.5. The reasoning: a failed verification or a rejected review is a whole extra round of work; a conflict, a blocker or a denial stops the work until someone steps in; a question or a nudge is one interruption; an approval request is a short one (a denied one therefore costs 2.5 in all). 0 is a clean run. The weights are a judgement, not a measurement — they order tasks sensibly, they are not minutes.
@@ -41,7 +41,7 @@ Counted for tasks that are `DONE` through the office's own completion (the emplo
   lessons: LessonOutcome[], improvements: ImprovementOutcome[] }
 ```
 
-Every trend row is flat — `{ key, label, tasks, firstPass, firstPassRate, meanFriction, questionsPerTask, approvalsPerTask, medianCycleMs }` — so a table or a simple chart can show it as it is. Rates and means are `null` for an empty group. Weeks start on Monday (UTC), are keyed by that day (`2026-11-09`), come oldest first, include weeks in which nothing was finished, and go back twelve weeks. A task belongs to the week it was finished in. Cycle time is the **median**, because one task that waited overnight for an answer would otherwise dominate a week.
+Every trend row is flat — `{ key, label, tasks, firstPass, firstPassRate, meanFriction, questionsPerTask, approvalsPerTask, medianCycleMs, medianTokens }` — so a table or a simple chart can show it as it is. Rates and means are `null` for an empty group. Weeks start on Monday (UTC), are keyed by that day (`2026-11-09`), come oldest first, include weeks in which nothing was finished, and go back twelve weeks. A task belongs to the week it was finished in. Cycle time is the **median**, because one task that waited overnight for an answer would otherwise dominate a week.
 
 **Who sees what.** Owners get everything. Anyone else gets the report counted only from what they may read — the same line `stateFor`/`eventFor` draw: tasks, employees and projects on another member's own computer are left out of every figure, and so are lessons and improvements about them (`outcomesScopeFor` at the end of `apps/server/src/access.ts`). A consequence: a colleague's verdict on a company-wide lesson is computed from the shared tasks only and can differ from the owner's — and it is the owner's (whole-office) verdict that the office acts on.
 
@@ -199,7 +199,7 @@ The bonus still only breaks ties between suitable employees (role fit is worth 4
 - **The verdict is looked at after every finished task.** Repeated looks make a chance crossing likelier than the nominal 5% (or 20% for "not helping"). The minimum effect and minimum counts limit this; it is not corrected for.
 - **Small-sample approximation.** The test uses the normal curve; for friction with few tasks a t-test would ask for slightly more (about 1.76 instead of 1.645 standard errors at 8 a side).
 - **`lessonIds` does not exist yet**, so `basis` is always `inferred` today; the `recorded` path is tested with fabricated tasks only.
-- **Tokens are never available today** (`tokens` is always `null`); there is no per-task token record to read.
+- **Tokens are there only for Claude employees' tasks since 2026-12-21.** They can make a lesson *helping* (clearly a fifth cheaper, eight comparable tasks a side, when first-pass and friction decide nothing), never *harmful*.
 - **Nudges** are those of the last hand-over only.
 - **The route** is covered by the access test (who gets which scope, and that nothing of a member's computer is in a non-owner's report) and by unit tests of the report; it was called once by hand as the owner through a test office with the scripted worker (two tasks, one lesson: the figures and the "not enough data" line came back as expected), not as a member through the door, and there is no committed end-to-end test for it.
 - **The Growth window shows none of this yet** — the report, `proven`, `outcomesRetired` and the setting have no UI until the window area adds it. Until then the setting can only be changed through `PATCH /api/settings`.

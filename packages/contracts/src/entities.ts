@@ -1155,6 +1155,11 @@ export interface Task {
   stalledReported?: boolean;
   /** Counted problems on the way to done. Input for retrospectives and learned routing. */
   friction: { failedVerifications: number; reviewRejections: number; mergeConflicts: number; blockers: number; questions: number; denials: number };
+  /**
+   * Tokens spent in the turns worked on it, as Claude Code recorded them: what each report of the session's usage added
+   * while it was in hand (`SessionRegistry.onUsage`). Absent where nothing was measured (a ChatGPT employee, older tasks).
+   */
+  spent?: Pick<SessionUsage, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheCreationTokens'>;
   blockedReason: string | null;
   progress: { percent: number | null; note: string | null; ts: ISODate | null };
   evidence: TaskEvidence;
@@ -1974,7 +1979,7 @@ export interface TaskOutcome {
   sentBack: number;
   /** Wall time from the first start to done, waiting included. Null when either end was not recorded. */
   cycleMs: number | null;
-  /** Tokens used on the task, when the task record carries them (it does not today). */
+  /** What the task cost, as input tokens (`tokenCost`: a cache read a tenth, a cache write double, output five times). Null when it was not measured. */
   tokens: number | null;
   /** The counts above as one number; the weights are in `FRICTION_WEIGHTS` (docs/learning/outcomes.md). 0 is a clean run. */
   frictionScore: number;
@@ -1990,6 +1995,8 @@ export interface OutcomeStats {
   approvalsPerTask: number | null;
   /** Median wall time from start to done, over the tasks where both were recorded. */
   medianCycleMs: number | null;
+  /** Median cost of a task in input tokens (`TaskOutcome.tokens`), over the tasks where it was measured. */
+  medianTokens?: number | null;
 }
 
 /** One row of a trend table or one point of a trend chart. */
@@ -2050,6 +2057,8 @@ export interface LessonOutcome {
   /** A = tasks given the lesson, B = comparable tasks without it. */
   firstPass: OutcomeComparison;
   friction: OutcomeComparison;
+  /** The cost of a task (the natural logarithm of `TaskOutcome.tokens`: a difference is a share, and one huge task does not decide), over the tasks where it was measured. */
+  tokens?: OutcomeComparison;
   verdict: OutcomeVerdict;
   reason: OutcomeUndecided | null;
   /** How many more comparable tasks each side needs before there can be a verdict; null when there are enough. */
@@ -2506,6 +2515,12 @@ export interface OwnerSettings {
    * ("asleep"); what they are next needed for starts them again, continuing the same conversation. 0: never.
    */
   sleepAfterMinutes: number;
+  /**
+   * The size, in tokens, a Claude Code conversation is taken to have room for: it is summarised a little before (about
+   * 33 000). Every step reads the whole conversation again, so a smaller one costs less (`docs/EFFICIENCY.md`). From a
+   * session's next start. 0: Claude Code's own; otherwise 100 000 – 1 000 000.
+   */
+  compactWindow: number;
   quality: 'low' | 'medium' | 'high';
   keybindings: Record<string, string>;
   lastSeenAt: ISODate | null;

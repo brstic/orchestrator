@@ -786,6 +786,27 @@ function SleepSetting({ settings }: { settings: OwnerSettings }) {
   );
 }
 
+function CompactSetting({ settings }: { settings: OwnerSettings }) {
+  // An older server has no such setting: nothing to choose.
+  if (settings.compactWindow === undefined) return null;
+  const choices = [0, 200_000, 250_000, 300_000, 400_000];
+  const now = settings.compactWindow;
+  return (
+    <Field
+      label="Summarise a conversation at"
+      hint="Every step an employee takes reads its whole conversation again; most of the usage goes there. Claude Code summarises the conversation a little before this size, and the office gives the employee its task and the central context again. Smaller costs less until summaries come too often. From a session's next start. Claude employees only."
+    >
+      <Select value={String(now)} onChange={(ev) => void save({ compactWindow: Number(ev.target.value) }, 'Saved: from each session\'s next start')} aria-label="Summarise a conversation at" style={{ maxWidth: 260 }} data-compact-window>
+        {(choices.includes(now) ? choices : [...choices, now].sort((a, b) => a - b)).map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? "Claude Code's own choice" : `${Math.round(n / 1000)},000 tokens${n === 250_000 ? ' (recommended)' : ''}`}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+}
+
 function AuditSection() {
   const load = useLoad<AuditEntry[]>('/audit?limit=200');
   const rows = load.data ?? [];
@@ -1077,6 +1098,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                   </Toggle>
                   {settings.accountFailover !== false && <FailoverSetting settings={settings} />}
                   <SleepSetting settings={settings} />
+                  <CompactSetting settings={settings} />
                   <div className="set-group-head">
                     <Glyph name="users" size={15} />
                     <span className="set-group-title">Who decides on the work</span>
