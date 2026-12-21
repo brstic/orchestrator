@@ -43,7 +43,23 @@ function setup() {
   fs.writeFileSync(path.join(downloads, 'latest.json'), JSON.stringify(latest));
   return { root, out, downloads, latest };
 }
-const offer = (s: ReturnType<typeof setup>) => execFileSync('node', [script, '--from', s.out, '--version', V, '--build', 'abc1234 2026-12-21T09:00Z', '--downloads', s.downloads]).toString().trim();
+// The trial run on the Windows test computer, faked (the real one is scripts/try-windows.mjs over `ssh win`):
+// TRY=pass|fail|away decides; what it was given is written down.
+const fakeTry = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'fake-try-')), 'try.mjs');
+fs.writeFileSync(
+  fakeTry,
+  `import fs from 'node:fs';
+fs.appendFileSync(process.env.TRIED, JSON.stringify(process.argv.slice(2)) + '\\n');
+const t = process.env.TRY || 'pass';
+if (t === 'pass') { console.log('tried on the Windows test computer: it started and reached the office'); process.exit(0); }
+if (t === 'away') { console.log('the Windows test computer does not answer'); process.exit(3); }
+console.log('the trial run on the Windows test computer failed: the app closed by itself (exit 1)'); process.exit(1);
+`,
+);
+const tried = (s: { root: string }) => path.join(s.root, 'tried.log');
+const run = (s: { root: string }, args: string[], t = 'pass') => execFileSync('node', [script, ...args, '--office', 'https://office.test', '--try-with', fakeTry], { env: { ...process.env, TRY: t, TRIED: tried(s) } }).toString().trim();
+const offer = (s: ReturnType<typeof setup>, t = 'pass') => run(s, ['--from', s.out, '--version', V, '--build', 'abc1234 2026-12-21T09:00Z', '--downloads', s.downloads], t);
+const OFFERED = '(tried on the Windows test computer)';
 const latestOf = (s: ReturnType<typeof setup>) => JSON.parse(fs.readFileSync(path.join(s.downloads, 'latest.json'), 'utf8'));
 
 test('the x64 zip is offered; ARM, not built here, keeps the old one, and the line says why', () => {
@@ -51,7 +67,7 @@ test('the x64 zip is offered; ARM, not built here, keeps the old one, and the li
   zipOf(s.out, V, 'x64');
   fs.writeFileSync(path.join(s.out, 'windows-arm64.failed'), 'Command failed: docker run --rm --platform linux/arm64 …\n');
   const line = offer(s);
-  assert.equal(line, `Windows x64 ${V} offered; Windows arm64 not built (no ARM emulation on this server), stays at 2026.1217.1117`);
+  assert.equal(line, `Windows x64 ${V} offered ${OFFERED}; Windows arm64 not built (no ARM emulation on this server), stays at 2026.1217.1117`);
   const l = latestOf(s);
   assert.deepEqual(l.mac, s.latest.mac);
   assert.deepEqual(l.windows.map((w: any) => [w.arch, w.version]), [['x64', V], ['arm64', '2026.1217.1117']]);
@@ -105,4 +121,34 @@ test('beside the code, a zip must match the one offered before (same Electron); 
   const back = execFileSync('node', [script, '--put-back', '--downloads', s2.downloads]).toString();
   assert.match(back, /put back: \["x64 2026\.1217\.1117","arm64 2026\.1217\.1117"\]/);
   assert.deepEqual(latestOf(s2), s2.latest);
+});
+
+test('the trial run decides: a zip that failed it, or could not be tried, is not offered and the line says why', () => {
+  const s = setup();
+  const zip = zipOf(s.out, V, 'x64');
+  assert.match(offer(s, 'fail'), /^Windows x64 not offered: the trial run on the Windows test computer failed: the app closed by itself \(exit 1\), stays at 2026\.1217\.1117; /);
+  assert.deepEqual(latestOf(s), s.latest);
+  assert.match(offer(s, 'away'), /^Windows x64 not offered: not tried \(the Windows test computer does not answer\), stays at 2026\.1217\.1117; /);
+  assert.deepEqual(latestOf(s), s.latest);
+  // It was given the office's address and this zip; a zip refused by the checks is never tried.
+  assert.deepEqual(fs.readFileSync(tried(s), 'utf8').trim().split('\n').map((l) => JSON.parse(l)), [['--office', 'https://office.test', zip], ['--office', 'https://office.test', zip]]);
+  const s2 = setup();
+  zipOf(s2.out, V, 'x64', { private: true });
+  assert.match(offer(s2), /not offered: it holds docs\/private/);
+  assert.ok(!fs.existsSync(tried(s2)));
+});
+
+test('--again checks, tries and offers the live version from the zips Put live kept', () => {
+  const s = setup();
+  const kept = path.join(s.root, 'windows-built');
+  zipOf(kept, V, 'x64');
+  // Not live yet: nothing.
+  fs.writeFileSync(path.join(s.root, 'release.json'), JSON.stringify({ phase: 'building', version: V }));
+  assert.throws(() => run(s, ['--again', '--downloads', s.downloads]), /no live version/);
+  // The computer was away at Put live; now it is back.
+  fs.writeFileSync(path.join(s.root, 'release.json'), JSON.stringify({ phase: 'live', version: V, build: 'abc1234 2026-12-21T09:00Z' }));
+  assert.match(run(s, ['--again', '--downloads', s.downloads], 'away'), /^Windows x64 not offered: not tried/);
+  assert.match(run(s, ['--again', '--downloads', s.downloads]), new RegExp(`^Windows x64 ${V} offered`));
+  const x64 = latestOf(s).windows[0];
+  assert.deepEqual([x64.version, x64.build], [V, 'abc1234 2026-12-21T09:00Z']);
 });

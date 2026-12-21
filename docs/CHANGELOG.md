@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-21
+- Put live: the Windows app is tried on the Windows test computer before it is offered (started for up to 40 s with a profile of its own, must reach the office, then everything it made deleted); not tried or failed means not offered, said in the release line. `offer-windows.mjs --again` repeats the check, trial and offer for the live version later. Building and offering Windows is now on by default (`ORCH_SELF_WINDOWS=0` leaves it out) (T-1766).
 - Lending (T-1730, review): a Return made while another machine's deletion run was working could drop off the list and leave its login copy behind — one run per machine now, and a run removes only what it handled. A copy back that fails for a day tells the owners once and stops the minute-by-minute audit lines. e2e 85 8/8.
 - Put live builds the Windows app of the version and, once it is live and its zip passes the checks, offers it for every Windows app to update itself; ARM (not buildable on the server) is named as left behind; the previous offer kept to put back (`scripts/offer-windows.mjs`, `DOWNLOADS.md`).
 - AI Providers: **Lend to…** now copies the account's login to the other machine, ready at once with no sign-in; the office keeps both copies in step (the newer wins, every minute and on connect). Claude to or from a Mac refused (Keychain). `ACCOUNTS.md`.

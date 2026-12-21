@@ -5,6 +5,8 @@
  * named in its `latest.json`, from which every Windows app updates itself.
  *
  *   node scripts/offer-windows.mjs --from <build folder> --version <v> --build "<commit> <time>" --downloads <folder>
+ *       [--office <address>] [--try-with <script>]
+ *   node scripts/offer-windows.mjs --again --downloads <folder>        check, try and offer again the live version's zips
  *   node scripts/offer-windows.mjs --put-back --downloads <folder>     the offer before this one, back at once
  *
  * A zip is offered only when it is whole (`unzip -t`), is this version (its package.json), has the app and the agent
@@ -12,9 +14,14 @@
  * size as the zip offered before it (Electron, its DLLs, the Linux node and tmux for WSL), unless Electron itself changed. A processor whose zip was not built or did not pass keeps what was offered
  * before, and the line printed says so — it is never left behind without a word. What was offered before is kept
  * (`latest.json.prev` and its zips), so the offer can be put back at once: `mv latest.json.prev latest.json`.
+ * Before a zip is offered it is also tried on the Windows test computer (scripts/try-windows.mjs, or `--try-with`
+ * for tests: exit 0 passed, 3 could not be tried, other failed): a zip not tried, or that failed, is not offered.
+ * `--again` takes the version and build from the office's release.json (it must be live) and the zips Put live kept
+ * beside the downloads (`windows-built/`), for when the test computer was away during Put live. The office's
+ * address: `--office`, else ORCH_PUBLIC_URL, else the `--address` of the office's systemd unit.
  * Prints one line for the release's status; exits 0 unless it was called wrongly.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,13 +42,49 @@ if (argv.includes('--put-back')) {
   console.log(`put back: ${JSON.stringify(JSON.parse(fs.readFileSync(path.join(d, 'latest.json'), 'utf8')).windows?.map((w) => `${w.arch} ${w.version}`))}`);
   process.exit(0);
 }
-const from = arg('from');
-const version = arg('version');
-const build = arg('build') ?? '';
 const downloads = arg('downloads');
+let from = arg('from');
+let version = arg('version');
+let build = arg('build') ?? '';
+if (argv.includes('--again') && downloads) {
+  // The live version, from what Put live wrote; its zips, from where Put live kept them.
+  let rel = null;
+  try {
+    rel = JSON.parse(fs.readFileSync(arg('status') ?? path.join(downloads, '..', 'release.json'), 'utf8'));
+  } catch {
+    /* none */
+  }
+  if (rel?.phase !== 'live' || !rel.version) {
+    console.error('no live version to offer (release.json is not "live")');
+    process.exit(1);
+  }
+  version = rel.version;
+  build = rel.build ?? '';
+  from = from ?? path.join(downloads, '..', 'windows-built');
+}
 if (!from || !version || !downloads || !/^\d+\.\d+\.\d+$/.test(version)) {
-  console.error('usage: offer-windows.mjs --from <dir> --version <v> --build "<b>" --downloads <dir>');
+  console.error('usage: offer-windows.mjs --from <dir> --version <v> --build "<b>" --downloads <dir> | --again --downloads <dir>');
   process.exit(2);
+}
+const tryWith = arg('try-with') ?? path.join(path.dirname(new URL(import.meta.url).pathname), 'try-windows.mjs');
+function officeAddress() {
+  if (arg('office')) return arg('office');
+  if (process.env.ORCH_PUBLIC_URL) return process.env.ORCH_PUBLIC_URL;
+  try {
+    const unit = execFileSync('systemctl', ['--user', 'cat', process.env.ORCH_SELF_UNIT || 'orchestrator-office'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return /--address\s+(https?:\/\/\S+)/.exec(unit)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+/** The trial run on the Windows test computer: null when it passed, else why the zip is not offered. */
+function trial(zip) {
+  const office = officeAddress();
+  if (!office) return 'not tried (the office\'s address is not known)';
+  const r = spawnSync('node', [tryWith, '--office', office, zip], { encoding: 'utf8', timeout: 30 * 60_000 });
+  const line = (r.stdout || '').trim().split('\n').pop() || (r.error ? r.error.message : `exit ${r.status}`);
+  if (r.status === 0) return null;
+  return r.status === 3 ? `not tried (${line})` : line;
 }
 
 const ARCHES = ['x64', 'arm64'];
@@ -140,7 +183,7 @@ for (const arch of ARCHES) {
     const reason = fs.existsSync(failed) ? fs.readFileSync(failed, 'utf8').trim() : '';
     why = /docker|exec format|qemu/i.test(reason) ? 'no ARM emulation on this server' : reason || 'no zip was built';
     said.push(`Windows ${arch} not built (${why.slice(0, 120)})${stays}`);
-  } else if ((why = refusal(zip, dirName))) {
+  } else if ((why = refusal(zip, dirName) ?? trial(zip))) {
     said.push(`Windows ${arch} not offered: ${why}${stays}`);
   }
   if (why) {
@@ -153,7 +196,7 @@ for (const arch of ARCHES) {
   fs.renameSync(incoming, path.join(downloads, name));
   const sha256 = crypto.createHash('sha256').update(fs.readFileSync(path.join(downloads, name))).digest('hex');
   windows.push({ file: name, version, build, arch, sha256 });
-  said.push(`Windows ${arch} ${version} offered`);
+  said.push(`Windows ${arch} ${version} offered (tried on the Windows test computer)`);
   offered++;
 }
 

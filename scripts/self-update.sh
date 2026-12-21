@@ -21,7 +21,7 @@
 #   ORCH_SELF_URL      what must answer after a swap (default: http://127.0.0.1:4600/)
 #   ORCH_SELF_WAIT     seconds to wait for it        (default: 180)
 #   ORCH_SELF_RESTART  command that restarts it      (default: systemctl --user restart $ORCH_SELF_UNIT)
-#   ORCH_SELF_WINDOWS  1: also build and offer the Windows app (off until reviewed, T-1766)
+#   ORCH_SELF_WINDOWS  0: do not build and offer the Windows app (default 1)
 set -eu
 DIR="${ORCH_SELF_DIR:-$HOME/orchestrator-office}"
 UNIT="${ORCH_SELF_UNIT:-orchestrator-office}"
@@ -126,16 +126,21 @@ case "${1:-}" in
     OUT="$(mktemp -d)"
     # The Windows app of the same version beside it (the owner, 2026-12-21: "all automatic"); a processor that cannot be
     # built here is written down and the rest go on (--keep-going). The office's own package is what must succeed.
-    # Off until its review (T-1766, with a trial run on the Windows test computer): ORCH_SELF_WINDOWS=1 switches it on.
-    if [ "${ORCH_SELF_WINDOWS:-0}" = 1 ]; then
+    # ORCH_SELF_WINDOWS=0 leaves it out.
+    if [ "${ORCH_SELF_WINDOWS:-1}" = 1 ]; then
       node scripts/package.mjs --no-app --windows --keep-going --out "$OUT" >> "$LOG" 2>&1 || [ -f "$OUT/orchestrator-$VERSION.tar.gz" ] || fail "the build failed (see release.log)"
     else
       node scripts/package.mjs --no-app --out "$OUT" >> "$LOG" 2>&1 || fail "the build failed (see release.log)"
     fi
     swap "$OUT/orchestrator-$VERSION.tar.gz" "$BUILD"
-    # Live: only now is its Windows app offered (checked first; what was offered before kept to put back).
-    if [ "${ORCH_SELF_WINDOWS:-0}" = 1 ]; then
-      WIN="$(node scripts/offer-windows.mjs --from "$OUT" --version "$VERSION" --build "$BUILD" --downloads "$(dirname "$STATUS")/downloads" 2>> "$LOG" || echo 'Windows app not offered (see release.log)')"
+    # Live: only now is its Windows app offered — checked, then tried on the Windows test computer (what was offered
+    # before kept to put back). Its zips are kept beside the downloads (not served), so that the check, the trial and
+    # the offer can be repeated later for this version: node scripts/offer-windows.mjs --again --downloads <downloads>.
+    # Whatever happens here, the version stays live; the line says what was offered.
+    if [ "${ORCH_SELF_WINDOWS:-1}" = 1 ]; then
+      KEPT="$(dirname "$STATUS")/windows-built"
+      rm -rf "$KEPT" && mkdir -p "$KEPT" && cp "$OUT"/orchestrator-desktop-*-windows-*.zip "$OUT"/windows-*.failed "$KEPT"/ 2>/dev/null || true
+      WIN="$(node scripts/offer-windows.mjs --from "$KEPT" --version "$VERSION" --build "$BUILD" --downloads "$(dirname "$STATUS")/downloads" 2>> "$LOG" || echo 'Windows app not offered (see release.log)')"
       say live "$VERSION is live · $WIN"
     fi
     rm -rf "$OUT"
