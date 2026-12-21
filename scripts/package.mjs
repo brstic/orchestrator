@@ -17,6 +17,7 @@
  *   --no-app       only the tarball
  *   --no-dmg       the .app but no disk image
  *   --out <dir>    write everything to this folder instead of release/
+ *   --keep-going   with --windows/--linux: a target that cannot be built is written down (<out>/<target>.failed), the rest are built
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -240,60 +241,66 @@ if (args.has('--linux') || args.has('--windows')) {
   const sums = fs.readFileSync(await download('SHASUMS256.txt'), 'utf8');
   const targets = [...(args.has('--linux') ? [['linux', 'arm64'], ['linux', 'x64']] : []), ...(args.has('--windows') ? [['win32', 'x64'], ['win32', 'arm64']] : [])];
   for (const [platform, arch] of targets) {
-    const zipName = `electron-v${electronVersion}-${platform}-${arch}.zip`;
-    const zip = await download(zipName);
-    const expected = new RegExp(`^([0-9a-f]{64}) \\*?${zipName.replace(/\./g, '\\.')}$`, 'm').exec(sums)?.[1];
-    const actual = createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
-    if (!expected || expected !== actual) {
-      fs.rmSync(zip, { force: true });
-      throw new Error(`${zipName}: checksum mismatch (expected ${expected ?? 'an entry in SHASUMS256.txt'}, got ${actual})`);
-    }
-    const dirName = `orchestrator-desktop-${version}-${platform === 'win32' ? 'windows' : 'linux'}-${arch}`;
-    const dir = path.join(release, dirName);
-    fs.rmSync(dir, { recursive: true, force: true });
-    fs.mkdirSync(dir, { recursive: true });
-    run('unzip', ['-q', '-o', zip, '-d', dir]);
-    fs.rmSync(path.join(dir, 'resources', 'default_app.asar'), { force: true });
-    const appDir = path.join(dir, 'resources', 'app');
-    stagePayload(appDir);
-    fs.cpSync(path.join(root, 'apps/desktop/electron'), path.join(appDir, 'apps/desktop/electron'), { recursive: true });
-    fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
-    if (platform === 'win32') {
-      // Windows: the app is a client. Workers need tmux, so the office itself runs in WSL2 or on
-      // another machine, and the app's connect screen points at it. Built here, never run here.
-      fs.renameSync(path.join(dir, 'electron.exe'), path.join(dir, 'Orchestrator.exe'));
-      // The program's own icon (Explorer, the Start menu, a shortcut) and its name in the file's details.
-      await brandWindowsExe(path.join(dir, 'Orchestrator.exe'), version);
-      // Node.js and tmux for Linux, which the app copies into the person's WSL: they install nothing there by hand
-      // (scripts/linux-tools.mjs, electron/wsl-host.cjs, docs/DOWNLOADS.md "Windows: what the app sets up").
-      const { linuxTools } = await import('./linux-tools.mjs');
-      const lt = await linuxTools({ arch, log: () => undefined });
-      const into = path.join(appDir, 'vendor', 'linux');
-      fs.mkdirSync(into, { recursive: true });
-      for (const f of ['node', 'tmux', 'VERSIONS']) fs.copyFileSync(path.join(lt.dir, f), path.join(into, f));
-      fs.writeFileSync(
-        path.join(dir, 'README-WINDOWS.txt'),
-        `Orchestrator ${version} — Windows desktop app (${arch})\r\n\r\nNOT TESTED: this bundle was assembled on macOS from Electron's official Windows build and has\r\nnever been started on Windows.\r\n\r\nRun Orchestrator.exe and open the invitation link you were given. For a room of your own the app\r\nsets up Node.js, tmux and Claude Code inside WSL2 by itself; WSL2 itself is the one step that needs\r\nWindows' permission (the app offers it).\r\n\r\n  - Server in WSL2 on this PC:  http://localhost:4600   (run the server and agent inside WSL2;\r\n    see docs/INSTALL.md in resources\\app\\docs)\r\n  - Server on another machine:  https://office.example.com\r\n\r\nClaude Code workers need tmux, so employees never run natively on Windows.\r\n`,
-      );
-      const outZip = path.join(release, `${dirName}.zip`);
-      fs.rmSync(outZip, { force: true });
-      run('zip', ['-qr', '-X', outZip, dirName], { cwd: release });
-      console.log(`${path.relative(root, outZip)}  ${size(outZip)}  (Electron ${electronVersion}, checksum verified; NOT run — no Windows machine)`);
-      continue;
-    }
-    fs.writeFileSync(
-      path.join(dir, 'orchestrator-desktop'),
-      `#!/bin/sh
+    // --keep-going (Put live): a target that cannot be built here is said, in `<out>/<platform>-<arch>.failed`, and the
+    // others are built — the server has no ARM emulation, so Windows ARM fails there while Windows x64 is fine.
+    const failed = path.join(release, `${platform === 'win32' ? 'windows' : platform}-${arch}.failed`);
+    fs.rmSync(failed, { force: true });
+    try {
+      await (async () => {
+        const zipName = `electron-v${electronVersion}-${platform}-${arch}.zip`;
+        const zip = await download(zipName);
+        const expected = new RegExp(`^([0-9a-f]{64}) \\*?${zipName.replace(/\./g, '\\.')}$`, 'm').exec(sums)?.[1];
+        const actual = createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
+        if (!expected || expected !== actual) {
+          fs.rmSync(zip, { force: true });
+          throw new Error(`${zipName}: checksum mismatch (expected ${expected ?? 'an entry in SHASUMS256.txt'}, got ${actual})`);
+        }
+        const dirName = `orchestrator-desktop-${version}-${platform === 'win32' ? 'windows' : 'linux'}-${arch}`;
+        const dir = path.join(release, dirName);
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.mkdirSync(dir, { recursive: true });
+        run('unzip', ['-q', '-o', zip, '-d', dir]);
+        fs.rmSync(path.join(dir, 'resources', 'default_app.asar'), { force: true });
+        const appDir = path.join(dir, 'resources', 'app');
+        stagePayload(appDir);
+        fs.cpSync(path.join(root, 'apps/desktop/electron'), path.join(appDir, 'apps/desktop/electron'), { recursive: true });
+        fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
+        if (platform === 'win32') {
+          // Windows: the app is a client. Workers need tmux, so the office itself runs in WSL2 or on
+          // another machine, and the app's connect screen points at it. Built here, never run here.
+          fs.renameSync(path.join(dir, 'electron.exe'), path.join(dir, 'Orchestrator.exe'));
+          // The program's own icon (Explorer, the Start menu, a shortcut) and its name in the file's details.
+          await brandWindowsExe(path.join(dir, 'Orchestrator.exe'), version);
+          // Node.js and tmux for Linux, which the app copies into the person's WSL: they install nothing there by hand
+          // (scripts/linux-tools.mjs, electron/wsl-host.cjs, docs/DOWNLOADS.md "Windows: what the app sets up").
+          const { linuxTools } = await import('./linux-tools.mjs');
+          const lt = await linuxTools({ arch, log: () => undefined });
+          const into = path.join(appDir, 'vendor', 'linux');
+          fs.mkdirSync(into, { recursive: true });
+          for (const f of ['node', 'tmux', 'VERSIONS']) fs.copyFileSync(path.join(lt.dir, f), path.join(into, f));
+          fs.writeFileSync(
+            path.join(dir, 'README-WINDOWS.txt'),
+            `Orchestrator ${version} — Windows desktop app (${arch})\r\n\r\nNOT TESTED: this bundle was assembled on macOS from Electron's official Windows build and has\r\nnever been started on Windows.\r\n\r\nRun Orchestrator.exe and open the invitation link you were given. For a room of your own the app\r\nsets up Node.js, tmux and Claude Code inside WSL2 by itself; WSL2 itself is the one step that needs\r\nWindows' permission (the app offers it).\r\n\r\n  - Server in WSL2 on this PC:  http://localhost:4600   (run the server and agent inside WSL2;\r\n    see docs/INSTALL.md in resources\\app\\docs)\r\n  - Server on another machine:  https://office.example.com\r\n\r\nClaude Code workers need tmux, so employees never run natively on Windows.\r\n`,
+          );
+          const outZip = path.join(release, `${dirName}.zip`);
+          fs.rmSync(outZip, { force: true });
+          run('zip', ['-qr', '-X', outZip, dirName], { cwd: release });
+          console.log(`${path.relative(root, outZip)}  ${size(outZip)}  (Electron ${electronVersion}, checksum verified; NOT run — no Windows machine)`);
+          return;
+        }
+        fs.writeFileSync(
+          path.join(dir, 'orchestrator-desktop'),
+          `#!/bin/sh
 # Orchestrator ${version} desktop app (Electron ${electronVersion}, linux-${arch})
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 exec "$HERE/electron" "$@"
 `,
-      { mode: 0o755 },
-    );
-    fs.writeFileSync(path.join(dir, 'orchestrator.desktop'), `[Desktop Entry]\nType=Application\nName=Orchestrator\nComment=Your code. Your company. Your world.\nExec=${dirName}/orchestrator-desktop\nTerminal=false\nCategories=Development;\n`);
-    fs.writeFileSync(
-      path.join(dir, 'README-LINUX.txt'),
-      `Orchestrator ${version} — Linux desktop app (${arch})
+          { mode: 0o755 },
+        );
+        fs.writeFileSync(path.join(dir, 'orchestrator.desktop'), `[Desktop Entry]\nType=Application\nName=Orchestrator\nComment=Your code. Your company. Your world.\nExec=${dirName}/orchestrator-desktop\nTerminal=false\nCategories=Development;\n`);
+        fs.writeFileSync(
+          path.join(dir, 'README-LINUX.txt'),
+          `Orchestrator ${version} — Linux desktop app (${arch})
 
 Needs on this machine: Node.js 22.18+ (the app starts the server and this machine's agent with it;
 set ORCH_NODE if it is not on PATH), tmux, git and the claude CLI.
@@ -311,11 +318,18 @@ To open an office that runs on another machine instead of starting one here:
 
 Edit the Exec= line of orchestrator.desktop to the full path if you want a menu entry.
 `,
-    );
-    const out = path.join(release, `${dirName}.tar.gz`);
-    fs.rmSync(out, { force: true });
-    run('tar', ['--no-xattrs', '-czf', out, '-C', release, dirName], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
-    console.log(`${path.relative(root, out)}  ${size(out)}  (Electron ${electronVersion}, checksum verified)`);
+        );
+        const out = path.join(release, `${dirName}.tar.gz`);
+        fs.rmSync(out, { force: true });
+        run('tar', ['--no-xattrs', '-czf', out, '-C', release, dirName], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
+        console.log(`${path.relative(root, out)}  ${size(out)}  (Electron ${electronVersion}, checksum verified)`);
+      })();
+    } catch (e) {
+      if (!args.has('--keep-going')) throw e;
+      const why = String(e?.message ?? e).split('\n')[0].slice(0, 300);
+      fs.writeFileSync(failed, why + '\n');
+      console.error(`${platform}-${arch}: not built: ${why}`);
+    }
   }
 }
 

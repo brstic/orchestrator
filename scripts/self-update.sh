@@ -9,6 +9,9 @@
 # office answers with the new version; if it does not within three minutes, it puts the old version back and restarts
 # again. What it is doing is written to a status file the office reads (the Put live button, the Builders' screen).
 #
+# Since 2026-12-21 it also builds the Windows app of the version and, once that version is live, offers it to every
+# Windows app to update itself (scripts/offer-windows.mjs; a Mac's app still comes only from a Mac).
+#
 # The same steps as `deploy-server.sh` does from a Mac; this runs from the copy of this script in the running
 # program's folder, so a version being built cannot change how it is swapped in.
 #
@@ -120,8 +123,13 @@ case "${1:-}" in
     $PNPM -s typecheck >> "$LOG" 2>&1 || fail "the typecheck failed (see release.log): nothing was changed"
     say building "Building $VERSION"
     OUT="$(mktemp -d)"
-    node scripts/package.mjs --no-app --out "$OUT" >> "$LOG" 2>&1 || fail "the build failed (see release.log)"
+    # The Windows app of the same version beside it (the owner, 2026-12-21: "all automatic"); a processor that cannot be
+    # built here is written down and the rest go on (--keep-going). The office's own package is what must succeed.
+    node scripts/package.mjs --no-app --windows --keep-going --out "$OUT" >> "$LOG" 2>&1 || [ -f "$OUT/orchestrator-$VERSION.tar.gz" ] || fail "the build failed (see release.log)"
     swap "$OUT/orchestrator-$VERSION.tar.gz" "$BUILD"
+    # Live: only now is its Windows app offered (checked first; what was offered before kept to put back).
+    WIN="$(node scripts/offer-windows.mjs --from "$OUT" --version "$VERSION" --build "$BUILD" --downloads "$(dirname "$STATUS")/downloads" 2>> "$LOG" || echo 'Windows app not offered (see release.log)')"
+    say live "$VERSION is live · $WIN"
     rm -rf "$OUT"
     ;;
   *)

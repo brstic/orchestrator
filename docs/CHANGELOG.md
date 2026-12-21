@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-21
+- Put live builds the Windows app of the version and, once it is live and its zip passes the checks, offers it for every Windows app to update itself; ARM (not buildable on the server) is named as left behind; the previous offer kept to put back (`scripts/offer-windows.mjs`, `DOWNLOADS.md`).
 - AI Providers: **Lend to…** now copies the account's login to the other machine, ready at once with no sign-in; the office keeps both copies in step (the newer wins, every minute and on connect). Claude to or from a Mac refused (Keychain). `ACCOUNTS.md`.
 
 ## 2026-12-20
