@@ -31,7 +31,10 @@ Since 2026-12-11 the page offers the Windows app too (the owner: "put a download
 
 **Said on the page, because it is so:** the packaged Windows app **has not been run on a Windows PC** (the same program from the repository was, on Windows 11, up to a computer online in a test office — `INSTALL.md`); it is not signed (SmartScreen: *More info → Run anyway*); and a room of one's own on Windows runs inside WSL2 (below).
 
-## Windows: offered by every Put live (2026-12-21)
+## Windows: offered by every Put live (2026-12-21) — switched off until reviewed
+
+**Not on yet:** the code is in, but `self-update.sh` runs it only with `ORCH_SELF_WINDOWS=1`, which nothing sets: the project manager's condition is a trial run on the Windows test computer before an offer, and a review (T-1766). Until then a Windows offer is made by hand, as on 2026-12-21.
+
 
 Until 2026-12-21 a Windows zip came only from a deploy on a Mac, so a Put live on the server changed the office but not the app on a member's Windows computer — nor its agent, which the app carries and starts in WSL: a change in the agent (a ChatGPT employee's terminal, T-1717) never reached that computer. An owner decided (2026-12-21, "all automatic"): every Put live builds the Windows app of the same version and, **once that version is live**, offers it.
 
