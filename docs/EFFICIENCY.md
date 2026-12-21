@@ -62,6 +62,9 @@ by itself. Settings → Growth shows *Tokens per task* once both sides of the co
 - **Alive** (free time and Alive v2's questions): 2.4% of the usage, and 1 turn in 142 came after the cache had run out.
 - **Waking after the cache ran out**: about 5% of the usage. Claude Code already offers a summary when a long, old
   conversation is resumed, and the office takes it.
+- **Messages between employees**: turns that a colleague's message starts are about half of the usage, but they are mostly
+  work. Turns in which no tool was used at all — read, answered, nothing done — are under 5% of the usage, whoever or
+  whatever started them. Gathering messages (`ProjectPolicy.gatherSec`, `TASKS.md`) stays a project's choice.
 - **A fresh session for every ticket**: saves more on paper, but loses what the employee knows of the code.
 
 ## Limits, plainly
