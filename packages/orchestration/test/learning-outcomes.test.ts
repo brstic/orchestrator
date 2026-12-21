@@ -466,6 +466,8 @@ test('the periodic pass retires a lesson only past the thresholds, never with th
   eng.improver.outcomes.act();
   assert.deepEqual(status(), ['active', 'active', 'active', 'active']);
   assert.equal(o.events('learning.retired').length, 0);
+  const doubted = () => ['L-harm', 'L-early', 'L-owner', 'L-help'].filter((id) => eng.core.lessons.require(id).doubted);
+  assert.deepEqual(doubted(), [], 'the setting off: nothing is ranked down either');
   assert.equal(eng.core.lessons.require('L-help').proven, true);
   const proven = o.events('learning.proven');
   assert.equal(proven.length, 1);
@@ -481,6 +483,8 @@ test('the periodic pass retires a lesson only past the thresholds, never with th
   eng.core.updateSettings({ selfImprovement: { enabled: true } } as any);
   eng.improver.analyze();
   assert.deepEqual(status(), ['retired', 'active', 'active', 'active']);
+  // Harmful but not yet past the threshold: kept, and doubted until it goes or is cleared. Never the owner's words.
+  assert.deepEqual(doubted(), ['L-early']);
   const retired = o.events('learning.retired');
   assert.equal(retired.length, 1);
   const data = retired[0]!.data as any;
@@ -587,4 +591,14 @@ test('a lesson that changes nothing but the cost of a task: a fifth cheaper is h
   assert.match(cheaper.line, /50% fewer tokens than without — helping/);
   assert.notEqual(run(100_000, 50_000).verdict, 'harmful');
   assert.equal(run(95_000, 100_000).verdict, 'no_effect_yet', 'five percent is not a fifth');
+});
+
+test('a doubted lesson is trusted again when the record no longer speaks against it', async () => {
+  const o = await office();
+  o.load(harmfulWorld(9, 'L-early', o.shop, o.cy));
+  o.eng.improver.outcomes.act();
+  assert.equal(o.eng.core.lessons.require('L-early').doubted, true);
+  o.load({ tasks: many(30, (i) => task({ day: 40 + i * 0.1, employee: o.cy, project: o.shop, lessonIds: ['L-early'] })) });
+  o.eng.improver.outcomes.act();
+  assert.notEqual(o.eng.core.lessons.require('L-early').doubted, true);
 });

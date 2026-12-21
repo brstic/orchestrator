@@ -537,3 +537,11 @@ test('promotion needs the same project: the same lesson in two projects stays wi
   o.eng.improver.analyze();
   assert.deepEqual(o.lessons().map((l) => l.scope), ['employee', 'employee']);
 });
+
+test('a doubted lesson is ranked at half, and takes no place kept for new ones', () => {
+  const fresh = lesson({ id: 'fresh', scope: 'employee', employeeId: 'alex', text: 'Back up the database before a migration.' });
+  const one = (over: Partial<Lesson>) => selectLessons({ lessons: [{ ...fresh, ...over }], employeeId: 'alex', context: migrationTask }).chosen[0]!;
+  assert.ok(Math.abs(one({ doubted: true }).score - one({}).score / 2) < 0.002);
+  const s = selectLessons({ lessons: [{ ...fresh, doubted: true }], employeeId: 'alex', context: migrationTask });
+  assert.ok(s.chosen.every((c) => !c.newestOwn));
+});

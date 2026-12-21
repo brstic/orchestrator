@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-21
+- Growth: a lesson the finished tasks speak against, but not yet enough to retire it, is given less often meanwhile (`Lesson.doubted`: half rank, no place kept for it); cleared when the record changes. Never the owner's own words.
 - Long memory: every result says which record it is from. MemPalace returns the piece that fits, and 29 of 48 results on the live office began in the middle of a record, with no task, name or date; each now carries its record's title, and the pieces of one record are one result (`memory.ts` `wholeHits`).
 - Every drop-down list is readable in the light theme: its box had a fixed dark colour under dark words (`kit.css` `.k-pop`), now the theme's surface.
 - Efficiency (`EFFICIENCY.md`): a Claude conversation is summarised at a window the owner sets (Settings → Employees → *Summarise a conversation at*, 250,000 by default, was Claude Code's own ~400,000); after a summary the employee is given its task, criteria, last comments and goal again; every task records the tokens spent on it, shown in Growth and used to judge lessons; `scripts/measure-usage.mjs` measures where usage goes.

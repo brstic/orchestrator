@@ -1789,6 +1789,11 @@ export interface Lesson {
   /** Outcomes: tasks given this lesson measurably went better than comparable tasks without it (docs/learning/outcomes.md). Retrieval may prefer these. */
   proven?: boolean;
   /**
+   * Outcomes: the record speaks against this lesson, but too few tasks were given it to retire it: ranked at half until
+   * it is retired or the record clears it. Only a lesson the office learned by itself, never the owner's words.
+   */
+  doubted?: boolean;
+  /**
    * Outcomes: set when the office retired this lesson by itself because the record showed it was not helping.
    * It stays on the lesson after someone re-activates it, and such a lesson is never retired automatically again.
    */

@@ -807,6 +807,7 @@ export class Outcomes {
       if (bad && si.outcomesAutoRetire === true && retirable(lesson, o)) {
         lesson.status = 'retired';
         lesson.proven = false;
+        lesson.doubted = false;
         lesson.outcomesRetired = { at: nowIso(), verdict: o.verdict as 'harmful' | 'not_helping', why: o.line };
         lesson.updatedAt = nowIso();
         this.core.put('lesson', lesson);
@@ -823,6 +824,15 @@ export class Outcomes {
         this.mark(lesson, false, o.line, numbers);
       } else if (o.verdict === 'helping' && !lesson.proven) {
         this.mark(lesson, true, o.line, numbers);
+      }
+      // Against it, but not yet enough to retire: said less often meanwhile. (Before, 17 such lessons on the live office
+      // went on being given like any other.) The same lessons, and the same setting, as retiring.
+      const doubted = lesson.status === 'active' && o.verdict === 'harmful' && si.outcomesAutoRetire === true && !lesson.outcomesRetired && lesson.source !== 'owner' && lesson.source !== 'owner_answer';
+      if (doubted !== (lesson.doubted === true)) {
+        lesson.doubted = doubted;
+        lesson.updatedAt = nowIso();
+        this.core.put('lesson', lesson);
+        this.core.audit('orchestrator', doubted ? 'learning.doubted' : 'learning.cleared', lesson.id, { why: o.line });
       }
     }
     for (const o of improvements) {

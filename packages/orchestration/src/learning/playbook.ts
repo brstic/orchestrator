@@ -32,6 +32,8 @@ export const MATCH_THRESHOLD = 0.12;
 /** Included this many task prompts in a row without fitting the task: ranked down from then on. */
 export const STALE_AFTER = 8;
 const STALE_FACTOR = 0.5;
+/** A lesson the outcomes speak against, not yet enough to retire it: said less often, which also gives tasks without it to compare with. */
+const DOUBTED_FACTOR = 0.5;
 const SCOPE_BOOST: Record<Lesson['scope'], number> = { employee: 0.15, project: 0.08, company: 0 };
 const KIND_BOOST = 0.08;
 /** Knowledge that was asked about again although it existed goes ahead of anything that only shares words with the task. */
@@ -450,13 +452,17 @@ export function selectLessons(input: { lessons: Lesson[]; employeeId: string; co
       score *= STALE_FACTOR;
       reasons.push(`ranked down: included ${lesson.playbook!.unmatchedStreak} task prompts in a row without fitting the task`);
     }
+    if (lesson.doubted) {
+      score *= DOUBTED_FACTOR;
+      reasons.push('ranked down: tasks given it went worse so far');
+    }
     return { lesson, score: round(score), relevance, matched: matched.map((m) => m.term), reasons, newestOwn: false, own, stale, fits };
   });
 
   const newestFirst = (a: Lesson, b: Lesson) => (a.createdAt === b.createdAt ? (a.id < b.id ? -1 : 1) : a.createdAt < b.createdAt ? 1 : -1);
   const ranked = [...scored].sort((a, b) => b.score - a.score || newestFirst(a.lesson, b.lesson));
   const quota = scored
-    .filter((s) => s.own && !s.stale)
+    .filter((s) => s.own && !s.stale && !s.lesson.doubted)
     .sort((a, b) => newestFirst(a.lesson, b.lesson))
     .slice(0, input.newestOwn ?? NEWEST_OWN_QUOTA);
 
