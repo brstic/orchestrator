@@ -281,10 +281,13 @@ export class Memory {
       timer.unref?.();
     });
     // (A question that begins with a dash would be read by the program as one of its own options.)
-    const found = this.run(['search', q.replace(/^[-\s]+/, '') || '?', '--wing', WING, '--results', String(opts.results ?? 5), ...(opts.room ? ['--room', opts.room] : [])], limit).then(
+    // (A few more than wanted: pieces of one record become one result.)
+    const wanted = opts.results ?? 5;
+    const found = this.run(['search', q.replace(/^[-\s]+/, '') || '?', '--wing', WING, '--results', String(wanted + 3), ...(opts.room ? ['--room', opts.room] : [])], limit).then(
       (out) => {
         this.lastError = null;
-        return parseSearch(out).filter((h) => h.source !== 'README.md');
+        const hits = parseSearch(out).filter((h) => h.source !== 'README.md');
+        return wholeHits(hits, (room, source) => this.record(room, source)).slice(0, wanted);
       },
       (e) => {
         // Asked before anything was filed: MemPalace says "Run: mempalace mine". That is an empty memory, not a fault.
@@ -293,6 +296,16 @@ export class Memory {
       },
     );
     return Promise.race([found, late]).finally(() => clearTimeout(timer));
+  }
+
+  /** A record as the office wrote it, by the room and file name MemPalace names; null when it is not one of ours. */
+  private record(room: string, source: string): string | null {
+    if (!ROOMS.includes(room as MemoryRoom) || source !== path.basename(source)) return null;
+    try {
+      return fs.readFileSync(path.join(this.records, room, source), 'utf8');
+    } catch {
+      return null;
+    }
   }
 
   /** The same, as a block of text for a prompt or a tool's answer: only what is close enough in meaning. */
@@ -397,6 +410,31 @@ const ROOM_ABOUT: Record<MemoryRoom, string> = {
   meetings: 'What meetings decided.',
   notes: 'Notes employees wrote down for later: decisions and their reasons, how things here work, what was tried and dropped.',
 };
+
+/**
+ * MemPalace files a long record in pieces and finds the piece that fits: from the middle of a record it says neither
+ * which task it is, nor whose, nor when. Each result is given its record's title (the first line), a half word at its
+ * start is dropped, and the pieces of one record become one result, at the place of the best.
+ */
+export function wholeHits(hits: MemoryHit[], read: (room: string, source: string) => string | null): MemoryHit[] {
+  const out = new Map<string, { hit: MemoryHit; title: string; pieces: string[] }>();
+  for (const h of hits) {
+    const key = `${h.room}/${h.source}`;
+    const known = out.get(key);
+    const record = read(h.room, h.source);
+    const title = record ? record.split('\n', 1)[0]!.trim() : '';
+    let text = h.text;
+    if (title && text.startsWith(title)) text = text.slice(title.length).trim();
+    else if (record) {
+      const at = record.indexOf(text.slice(0, 40));
+      if (at > 0 && /[\p{L}\p{N}]/u.test(record[at - 1]!) && /^[\p{L}\p{N}]/u.test(text)) text = text.replace(/^\S+\s*/, '');
+      text = `…${text}`;
+    }
+    if (known) known.pieces.push(text);
+    else out.set(key, { hit: h, title, pieces: [text] });
+  }
+  return [...out.values()].map(({ hit, title, pieces }) => ({ ...hit, text: title ? `${title}${pieces[0]!.startsWith('…') ? '\n' : '\n\n'}${pieces.join('\n')}`.trim() : hit.text }));
+}
 
 /**
  * MemPalace's `search` output → results. It prints, per result:

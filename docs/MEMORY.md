@@ -62,6 +62,7 @@ Each record is one Markdown file, written once, under `<data folder>/palace/reco
 Two tools, shown only while the memory is available (`MEMORY_TOOLS` in `packages/integrations/src/mcp.ts`; handlers in `packages/orchestration/src/mcp-tools.ts`):
 
 - **`recall { query }`** → up to six records, closest first, each with its room and how close it is: `1. (answers, match 0.68)` and the text. Only records at or above `RELEVANT` (0.42 cosine similarity) are shown; below that the answer is "nothing close", naming the nearest thing so the employee can see it is about something else.
+  MemPalace files a long record in pieces and returns the piece that fits, so `wholeHits` puts the record's title (its first line: the task, whose, when) in front of a piece from the middle, and makes the pieces of one record one result (2026-12-21; before, 29 of 48 live results had no title and 9 were a second piece of the same record).
 - **`remember { about?, note }`** → a note in `notes`. Refused when it is too short to be understood without the conversation, and for an employee on a member's own computer.
 
 The system prompt tells them when (`prompts.ts`, the `longMemory` lines): ask before starting something that may have been done, decided or tried before; write down a decision and its reason, how something really works, what was tried and dropped. It also says what they need not write down, because the office does.
