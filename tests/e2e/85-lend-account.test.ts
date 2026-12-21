@@ -179,6 +179,17 @@ test('a borrower that is away fails safe: the lender refreshes meanwhile and is 
   const res = await h.api<any>('POST', `/hosts/${away.hostId}/accounts/return`, { dir: lent.dir });
   assert.equal(res.deleted, false);
   assert.ok(fs.existsSync(path.join(home, dir, '.credentials.json')), 'kept while the lender is away');
+  // Away for a day: the owners are told once that the copy is still there (not a silent copy).
+  const core = (h.server.engine as any).core;
+  const rec = core.hosts.require(away.hostId);
+  assert.ok(rec.returning[lent.dir].failingSince, 'the lender being away counts toward the day');
+  rec.returning[lent.dir].failingSince = new Date(Date.now() - 25 * 3600_000).toISOString();
+  core.put('host', rec);
+  const stuck = async () => (await h.state()).notifications.filter((n) => /was not removed/.test(n.title) && n.body.includes(lent.dir)).length;
+  await h.server.engine.sessions.syncLent();
+  await h.server.engine.sessions.syncLent();
+  assert.equal(await stuck(), 1);
+  assert.match((await h.state()).notifications.find((n) => /was not removed/.test(n.title) && n.body.includes(lent.dir))!.body, /is not in the office/);
   await h.startAgent();
   await h.server.engine.sessions.syncLent();
   assert.equal(read('.claude-5'), cred(21));
@@ -214,12 +225,12 @@ test('two accounts returned at once are both deleted; a copy back that keeps fai
   assert.ok(rec.returning[three.dir].failingSince, 'the first failure is kept with the return');
   rec.returning[three.dir].failingSince = new Date(Date.now() - 25 * 3600_000).toISOString();
   core.put('host', rec);
-  const stuck = async () => (await h.state()).notifications.filter((n) => /was not removed/.test(n.title)).length;
+  const stuck = async () => (await h.state()).notifications.filter((n) => /was not removed/.test(n.title) && /on pair /.test(n.title)).length;
   await h.server.engine.sessions.syncLent();
   await h.server.engine.sessions.syncLent();
   assert.equal(await stuck(), 1, 'told once');
   assert.equal(await failed(), 1, 'no more audit lines after the day');
-  const note = (await h.state()).notifications.find((n) => /was not removed/.test(n.title))!;
+  const note = (await h.state()).notifications.find((n) => /was not removed/.test(n.title) && /on pair /.test(n.title))!;
   assert.ok(!/lender-access|lender-refresh/.test(JSON.stringify(note)));
   assert.ok(fs.existsSync(file), 'the folder stays');
   // Readable again: the next round copies back (nothing newer here) and deletes it.

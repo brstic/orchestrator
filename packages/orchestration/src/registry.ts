@@ -2330,6 +2330,8 @@ export class SessionRegistry {
       const lent = host.returning?.[dir];
       if (lent) {
         if (!this.core.agents.isOnline(lent.fromHostId)) {
+          // (Counted toward the day like a failure, so a lender away for days is not a silent copy; not audited each minute.)
+          this.returnFailed(hostId, dir, `${lent.fromHost} is not in the office`, false);
           left.push(dir);
           continue;
         }
@@ -2363,7 +2365,7 @@ export class SessionRegistry {
    * told once that the login copy is still on that machine, and the audit stops repeating it. The folder stays and a
    * later success still deletes it. (The time survives a restart: it is kept with the return.)
    */
-  private returnFailed(hostId: string, dir: string, reason: string): void {
+  private returnFailed(hostId: string, dir: string, reason: string, audit = true): void {
     const h = this.core.hosts.require(hostId);
     const r = h.returning?.[dir];
     if (!r) return;
@@ -2374,7 +2376,7 @@ export class SessionRegistry {
     }
     if (r.told) return;
     if (now - Date.parse(r.failingSince) < 24 * 3600_000) {
-      this.core.audit('office', 'account.sync_failed', hostId, { dir, error: reason, returning: true });
+      if (audit) this.core.audit('office', 'account.sync_failed', hostId, { dir, error: reason, returning: true });
       return;
     }
     r.told = true;
