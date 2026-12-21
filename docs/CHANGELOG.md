@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-21
+- Agents: `set_account` — a Project Manager moves an employee to another Claude account of the same machine and service before theirs runs out (never a pinned one); failover's move at the end of the turn, with the reason in the feed and the audit. `get_usage` names each account the way the tool takes it (`account ~/.claude-2`, `account default`) (T-1729).
 - Windows offer: the check beside the code let `README-WINDOWS.txt` differ in size only when its versioned first line did not change length; it is now among the files whose size may change (found on the first offer of 2026.1221.809, which it refused).
 - Put live: the Windows app is tried on the Windows test computer before it is offered (started for up to 40 s with a profile of its own, must reach the office, then everything it made deleted); not tried or failed means not offered, said in the release line. `offer-windows.mjs --again` repeats the check, trial and offer for the live version later. Building and offering Windows is now on by default (`ORCH_SELF_WINDOWS=0` leaves it out) (T-1766).
 - Lending (T-1730, review): a Return made while another machine's deletion run was working could drop off the list and leave its login copy behind — one run per machine now, and a run removes only what it handled. A copy back that fails for a day tells the owners once and stops the minute-by-minute audit lines. e2e 85 8/8.

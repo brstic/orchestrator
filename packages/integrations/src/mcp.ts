@@ -484,6 +484,20 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     inputSchema: { type: 'object', properties: {} },
   },
   {
+    name: 'set_account',
+    description:
+      "A Project Manager: put an employee on another Claude account of their own machine before theirs runs out — e.g. from one at 93 % of its week to one at 6 % (get_usage shows the accounts, their figures, how fresh those are, and who is on each). Only an account of the same machine and the same service (never Claude ↔ Z.AI or another), one somebody is logged in to; never someone an owner pinned to their account. Their session starts again there with the same conversation, at once between turns or at the end of their turn, never mid tool call. Say why in \"reason\": it is on the record and they are told.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        employee: str("Who: a teammate's name"),
+        account: str('The account to put them on: its folder on their machine as get_usage shows it (e.g. ~/.claude-2), or "default" for the machine\'s own login'),
+        reason: str('Why, in a sentence (e.g. "~/.claude-3 is at 93 % of its week")'),
+      },
+      required: ['employee', 'account', 'reason'],
+    },
+  },
+  {
     name: 'list_access_requests',
     description: "A Project Manager the boss lets act as them: the people at the office's door now, asking to be let in (name, how they came — a browser or the app — and the four-digit code they see too). Decide each with decide_access_request.",
     inputSchema: { type: 'object', properties: {} },

@@ -63,6 +63,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const by = (e: Employee) => `employee:${e.name}`;
   /** A task this employee may know about (their own project's first when two share a key). One answer for "no such task" and "not yours to see". */
   /** Is `to` on a member's own computer whose room is closed to `from`? The words to refuse with, or null. */
+  /** Who may use set_account: a Project Manager of the office, not rented out (owners move people in AI Providers). */
+  const mayMoveAccounts = (e: Employee): boolean => e.roleKey === 'pm' && !e.archived && !eng.rent.isRented(e.id);
   const closedTo = (from: Employee, to: Employee): string | null => {
     const member = eng.hosts.memberOfHost(to.hostId);
     if (!member || eng.hosts.memberOfHost(from.hostId) === member || !eng.hosts.isClosed(member)) return null;
@@ -485,12 +487,33 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       return lines
         .map((l) =>
           [
-            `${l.machine} · ${l.configDir ?? 'default login'}${l.email ? ` · ${l.email}` : ''}${l.organization ? ` (${l.organization})` : ''}${l.provider && l.provider !== 'anthropic' ? ` · ${l.provider}` : ''}`,
+            `${l.machine} · account ${l.configDir ?? 'default'}${l.configDir ? '' : ' (the default login)'}${l.email ? ` · ${l.email}` : ''}${l.organization ? ` (${l.organization})` : ''}${l.provider && l.provider !== 'anthropic' ? ` · ${l.provider}` : ''}`,
             `  5 hours: ${w(l.fiveHour)} · 7 days: ${w(l.sevenDay)}${Object.entries(l.modelWeeks).map(([m, x]) => ` · ${m} week: ${w(x)}`).join('')}${l.usedUp ? ` · USED UP${l.usedUpUntil ? ` until ${l.usedUpUntil.slice(0, 16).replace('T', ' ')} UTC` : ''}` : ''}`,
             `  on it: ${l.employees.length ? l.employees.join(', ') : 'nobody'}${l.reportedAt ? ` · reported ${l.reportedAt.slice(0, 16).replace('T', ' ')} UTC` : ''}`,
           ].join('\n'),
         )
         .join('\n');
+    },
+    set_account: async (a, { employee }) => {
+      if (!mayMoveAccounts(employee)) return err('Only a Project Manager moves people between Claude accounts (an owner does it in Company → AI Providers).');
+      const reason = String(a.reason ?? '').trim();
+      if (reason.length < 8) return err('Say in "reason" why — it is on the record, and they are told.');
+      const name = String(a.employee ?? '').trim();
+      const to = name ? eng.comms.resolveTeammate(employee, name) : null;
+      if (!to || to.archived) return err(`No teammate matches "${name}". Use get_team.`);
+      const closed = closedTo(employee, to);
+      if (closed) return err(closed);
+      // A member's own computer: its accounts are that member's (and the owners') to manage, not a manager's elsewhere.
+      const member = eng.hosts.memberOfHost(to.hostId);
+      if (member && member !== eng.hosts.memberOfHost(employee.hostId)) return err(`${to.name} works on a member's own computer: its Claude accounts are that member's and the owners' to choose.`);
+      const often = tooMany(employee, 'account move', 20);
+      if (often) return err(often);
+      try {
+        const r = await eng.sessions.managerMove(to.id, String(a.account ?? ''), employee.name, truncate(reason, 300));
+        return `${to.name} goes from ${r.from} to ${r.to}: at once if between turns, else at the end of their turn (never mid tool call). On the record with your reason; they are told. Check get_usage again after a while: the new account's figures come from the sessions on it.`;
+      } catch (e) {
+        return err((e as Error).message);
+      }
     },
     list_access_requests: async (_a, { employee }) => {
       const at = eng.access.list(employee);
@@ -936,6 +959,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     handlers,
     onListed: (names, { session }) => eng.sessions.noteTools(session.id, names),
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'post_to_group' || !!eng.groupPost?.groups(employee.id).length) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'post_to_group' || !!eng.groupPost?.groups(employee.id).length) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (tool.name !== 'set_account' || mayMoveAccounts(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

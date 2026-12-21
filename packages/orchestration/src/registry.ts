@@ -2521,7 +2521,7 @@ export class SessionRegistry {
    * session started again there with the same conversation — at once if they are between turns, at the end of the turn
    * if not (`restartForChange`), never in the middle of a tool call.
    */
-  private switchAccount(e: Employee, from: AccountUsage, to: AccountUsage, how: { actor: string; why: 'ran out' | 'an owner moved them' | 'back'; resetsAt?: string | null }): void {
+  private switchAccount(e: Employee, from: AccountUsage, to: AccountUsage, how: { actor: string; why: 'ran out' | 'an owner moved them' | 'back'; resetsAt?: string | null; reason?: string }): void {
     // (The ten minutes are for the office's own moves: an owner's choice does not keep the office from moving them later.)
     if (how.why !== 'an owner moved them') this.movedAt.set(e.id, Date.now());
     if (how.why === 'ran out') {
@@ -2529,16 +2529,56 @@ export class SessionRegistry {
     } else delete e.accountHome;
     e.claudeConfigDir = to.configDir;
     this.core.put('employee', e);
-    this.core.audit(how.actor, 'account.switched', e.id, { from: from.configDir, to: to.configDir, why: how.why });
+    this.core.audit(how.actor, 'account.switched', e.id, { from: from.configDir, to: to.configDir, why: how.why, ...(how.reason ? { reason: how.reason } : {}) });
     const by = how.actor === 'owner' ? 'the boss' : how.actor;
     const summary =
       how.why === 'ran out'
         ? `${e.name} was put on another Claude account (${accountLabel(to)}): ${accountLabel(from)} has used up its allowance${how.resetsAt ? ` until ${how.resetsAt.slice(11, 16)} UTC` : ''}`
         : how.why === 'back'
           ? `${e.name} went back to ${accountLabel(to)} from ${accountLabel(from)}: it has room again`
-          : `${e.name} was put on another Claude account (${accountLabel(from)} → ${accountLabel(to)}) by ${by}`;
-    this.core.event({ type: 'account.switched', source: how.why === 'an owner moved them' ? 'owner' : 'server', summary, employeeId: e.id, hostId: from.hostId, data: { from: from.configDir, to: to.configDir, why: how.why, resetsAt: how.resetsAt ?? null } });
-    this.restartForChange(e.id, how.why === 'ran out' ? 'you were put on another Claude account (the one you were on ran out)' : 'you were put on another Claude account');
+          : `${e.name} was put on another Claude account (${accountLabel(from)} → ${accountLabel(to)}) by ${by}${how.reason ? `: ${how.reason}` : ''}`;
+    this.core.event({ type: 'account.switched', source: how.why === 'an owner moved them' && how.actor === 'owner' ? 'owner' : 'server', summary, employeeId: e.id, hostId: from.hostId, data: { from: from.configDir, to: to.configDir, why: how.why, resetsAt: how.resetsAt ?? null, ...(how.reason ? { reason: how.reason, by: how.actor } : {}) } });
+    this.restartForChange(e.id, how.why === 'ran out' ? 'you were put on another Claude account (the one you were on ran out)' : how.reason ? `${by} put you on another Claude account (${accountLabel(to)}): ${how.reason}` : 'you were put on another Claude account');
+  }
+
+  /**
+   * A Project Manager puts one employee on another Claude account before theirs runs out (the `set_account` tool,
+   * docs/ACCOUNTS.md "A project manager moves someone"). Failover's rules: an account of the same machine and the same
+   * service (never Claude ↔ Z.AI or another), somebody really logged in to it (asked now), never a pinned employee
+   * (that is an owner's choice), never a session somebody runs themselves; failover's move — at once between turns, at
+   * the end of the turn if not, never mid tool call — with the reason on the record (audit, event) and told to them.
+   */
+  async managerMove(employeeId: string, rawDir: string, actor: string, reason: string): Promise<{ from: string; to: string }> {
+    const e = this.core.employees.require(employeeId);
+    if (e.archived) throw new EngineError(`${e.name} has left the office`);
+    if (e.executionMode === 'codex_managed') throw new EngineError(`${e.name} works with ChatGPT (Codex): a Claude account is not theirs to change`);
+    if (!e.hostId) throw new EngineError(`${e.name} has no machine`);
+    if (e.accountPinned) throw new EngineError(`${e.name} is pinned to their Claude account by an owner (Settings → Claude account): only an owner moves them`);
+    const theirs = this.core.runningSessionOf(e.id);
+    if ((theirs && theirs.origin !== 'managed') || e.selfDriven) throw new EngineError(`${e.name}'s session is run by a person, not the office: it is not moved`);
+    if (!this.core.agents.isOnline(e.hostId)) throw new EngineError(`${e.name}'s machine is not in the office now`);
+    const host = this.core.hosts.require(e.hostId);
+    const raw = String(rawDir ?? '').trim();
+    const dir = !raw || /^(default|default login)$/i.test(raw) ? null : stripEnd(raw, '/');
+    const fromDir = e.claudeConfigDir ?? null;
+    if (dir === fromDir) throw new EngineError(`${e.name} is on that account already`);
+    const accounts = this.accountUsage();
+    const known = accounts.find((a) => a.hostId === host.id && (a.configDir ?? null) === dir);
+    if (!known && dir !== null && !(host.claudeAccounts ?? []).includes(dir)) throw new EngineError(`${host.name} has no Claude account ${raw}: an account of ${e.name}'s own machine, as get_usage lists it`);
+    // Asked now: who is logged in there, and which service each of the two is.
+    const fresh = await this.checkAccounts(host.id, [fromDir, dir]).catch((x: Error) => {
+      throw new EngineError(`${host.name} could not be asked about its accounts: ${x.message}`);
+    });
+    const info = (d: string | null) => fresh.find((f) => (f.dir ?? null) === d);
+    if (!info(dir)?.loggedIn) throw new EngineError(`nobody is logged in to ${raw} on ${host.name}: nobody can be moved onto it`);
+    const service = (d: string | null) => info(d)?.provider ?? accounts.find((a) => a.hostId === host.id && (a.configDir ?? null) === d)?.provider ?? 'anthropic';
+    if (service(dir) !== service(fromDir)) throw new EngineError(`${raw} is another service (${service(dir)}) than ${e.name}'s account (${service(fromDir)}): only an owner moves someone between services`);
+    const stub = (d: string | null): AccountUsage => ({ key: `${host.id}|${d ?? 'default'}`, hostId: host.id, configDir: d, email: info(d)?.email ?? null, organization: null, fiveHour: null, sevenDay: null, reportedAt: null, reportedBy: null, employeeIds: [] });
+    const to = this.accountUsage().find((a) => a.hostId === host.id && (a.configDir ?? null) === dir) ?? stub(dir);
+    const from = this.accountUsage().find((a) => a.hostId === host.id && (a.configDir ?? null) === fromDir) ?? stub(fromDir);
+    this.switchAccount(e, from, to, { actor, why: 'an owner moved them', reason });
+    this.eng.tasks.schedule();
+    return { from: accountLabel(from), to: accountLabel(to) };
   }
 
   /**

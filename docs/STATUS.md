@@ -12,6 +12,8 @@ _Last updated: 2026-12-16. Update this file with every piece of work (see `CLAUD
 
 **An owner is shown a vault value through an employee that never sees it** (2026-12-19, T-1524): `vault_reveal_to_owner` → a one-time link to `/reveal` for the owner who asked (Inbox and Telegram), 10 minutes, once; refused unless the newest word to the employee is that owner's own (`VAULT.md`). e2e `82-vault-reveal` (3/3), `21-vault` (6/6); the `/reveal` page checked only by typecheck and in the live office after release (see the ticket).
 
+**A Project Manager moves people between Claude accounts** (2026-12-21, T-1729, `ACCOUNTS.md` "A project manager moves someone"): `set_account(employee, account, reason)` — PM only, same machine and service, logged-in target, never pinned; failover's move at the end of the turn; event + audit with the reason. e2e 87 3/3.
+
 **Agents read the accounts' usage, and a Project Manager answers the door** (2026-12-19, T-1496): `get_usage` for every employee (each account's 5h/7d %, resets, who is on it; no secrets); `list_access_requests` / `decide_access_request` for a `pm` the boss lets act as them — visitor or colleague, never owner, audited as `employee:<name>`, owners told (`ACCESS.md`, `ACCOUNTS.md`, `SECURITY.md`). e2e `81-agents-usage-and-door` (3/3) and `15-knock` (4/4); not yet used in the live office.
 
 **A person's words stop an employee at work** (2026-12-18, the owner's word): shown after its next tool call with a line to answer at once; not shown within a minute, the employee is stopped (Escape) and answers first (`CLAUDE-CODE-INTEGRATION.md`). e2e 74 (4/4); not yet seen in the live office.
