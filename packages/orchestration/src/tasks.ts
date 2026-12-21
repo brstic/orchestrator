@@ -966,8 +966,11 @@ export class TaskManager {
       if (own && own !== path.resolve(project.repoPath) && own.startsWith(path.resolve(project.repoPath) + path.sep)) return own;
       return project.repoPath;
     }
-    // The project's repository lives on another machine: this employee needs their own clone.
-    return employee.workingDir;
+    // The project's repository lives on another machine: this employee works in their own folder — their own clone,
+    // or the folder of their own project on their machine.
+    if (employee.workingDir) return employee.workingDir;
+    const own = this.core.projects.get(employee.projectId ?? '');
+    return own && own.id !== project.id && own.repoPath && (!own.hostId || own.hostId === employee.hostId) ? own.repoPath : null;
   }
 
   worktreePaths(repo: string, employee: Employee): { employee: string; integration: string } {
@@ -1095,8 +1098,12 @@ export class TaskManager {
     /** Was the task stopped, removed or given to somebody else while this hand-over waited? */
     const takenBack = () => this.takenBack.has(task.id) || !this.core.tasks.get(task.id) || this.core.tasks.get(task.id)!.assigneeId !== employee.id || !this.core.employees.get(employee.id);
     try {
-      // Someone lent to this project keeps their own; anyone else moves here with the task.
-      if (employee.projectId !== project.id && !employee.alsoProjectIds?.includes(project.id)) {
+      // Someone lent to this project keeps their own; anyone else moves here with the task — unless the project's folder
+      // is on another machine: an employee works on their own machine, so they stay on their own project and do it in
+      // their own folder (`repoFor`). (Moving them there left their own folder behind: Put live found no clone, 2026-12-21.)
+      const elsewhere = !!project.hostId && project.hostId !== employee.hostId;
+      if (elsewhere && !this.repoFor(project, employee)) return void this.fail(task, `${task.key}'s project ${project.name} is on ${this.core.hosts.get(project.hostId!)?.name ?? 'another machine'}, and ${employee.name} works on ${this.core.hosts.get(employee.hostId ?? '')?.name ?? 'another machine'} with no folder of their own there: give it to someone on that machine, or give ${employee.name} a folder (a clone) of their own.`);
+      if (!elsewhere && employee.projectId !== project.id && !employee.alsoProjectIds?.includes(project.id)) {
         employee.projectId = project.id;
         this.core.put('employee', employee);
       }
