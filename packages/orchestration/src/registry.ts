@@ -1429,7 +1429,8 @@ export class SessionRegistry {
       // conversation. (It still reports the end of that attempt through a hook: a sign of life, but not of a
       // conversation — which is why the first test alone let the same failing start be repeated for ever.)
       const refused = /no conversation found/i.test(reason) && !this.turnSince.has(s.id);
-      if (s.lastEventAt === before || refused) {
+      // (Stopped on purpose before it had said anything — two changes of settings in a row — says nothing about the conversation.)
+      if ((s.lastEventAt === before && !onPurpose) || refused) {
         // Not tried again with the same conversation: the next start begins a new one, and says so.
         s.lastEventAt = null;
         this.core.put('session', s);

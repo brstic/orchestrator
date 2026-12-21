@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-21
+- **Fixed: two changes of an employee's model or effort within a few seconds could leave them in a new conversation.** The second restart stopped the session before its first sign of life, which was read as a conversation Claude Code could not continue. A session stopped on purpose no longer counts as that (`sessionDied`; `restart-twice.test.ts`).
 - Growth: a lesson the finished tasks speak against, but not yet enough to retire it, is given less often meanwhile (`Lesson.doubted`: half rank, no place kept for it); cleared when the record changes. Never the owner's own words.
 - Long memory: every result says which record it is from. MemPalace returns the piece that fits, and 29 of 48 results on the live office began in the middle of a record, with no task, name or date; each now carries its record's title, and the pieces of one record are one result (`memory.ts` `wholeHits`).
 - Every drop-down list is readable in the light theme: its box had a fixed dark colour under dark words (`kit.css` `.k-pop`), now the theme's surface.
