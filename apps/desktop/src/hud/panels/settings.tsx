@@ -796,7 +796,7 @@ function CompactSetting({ settings }: { settings: OwnerSettings }) {
       label="Summarise a conversation at"
       hint="Every step an employee takes reads its whole conversation again; most of the usage goes there. Claude Code summarises the conversation a little before this size, and the office gives the employee its task and the central context again. Smaller costs less until summaries come too often. From a session's next start. Claude employees only."
     >
-      <Select value={String(now)} onChange={(ev) => void save({ compactWindow: Number(ev.target.value) }, 'Saved: from each session\'s next start')} aria-label="Summarise a conversation at" style={{ maxWidth: 260 }} data-compact-window>
+      <Select value={String(now)} onChange={(ev) => void save({ compactWindow: Number(ev.target.value) }, 'Saved: from each session\'s next start')} aria-label="Summarise a conversation at" style={{ maxWidth: 300 }} data-compact-window>
         {(choices.includes(now) ? choices : [...choices, now].sort((a, b) => a - b)).map((n) => (
           <option key={n} value={n}>
             {n === 0 ? "Claude Code's own choice" : `${Math.round(n / 1000)},000 tokens${n === 250_000 ? ' (recommended)' : ''}`}

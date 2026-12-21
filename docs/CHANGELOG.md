@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-21
+- Every drop-down list is readable in the light theme: its box had a fixed dark colour under dark words (`kit.css` `.k-pop`), now the theme's surface.
 - Efficiency (`EFFICIENCY.md`): a Claude conversation is summarised at a window the owner sets (Settings → Employees → *Summarise a conversation at*, 250,000 by default, was Claude Code's own ~400,000); after a summary the employee is given its task, criteria, last comments and goal again; every task records the tokens spent on it, shown in Growth and used to judge lessons; `scripts/measure-usage.mjs` measures where usage goes.
 - Vault: a credential taken out of a message is named for what it opens from the words around it (a bare site like `eia.gov`, a product word like "Stripe key"); with nothing to say, `<recipient>-<date>-<kind>` marked "needs a name". An employee renames and describes what it stored or what was taken out of a message to it (`vault_rename`, or the same value put under a new name), audited (T-1813).
 - Codex: a ChatGPT employee with a terminal attaches the files its commands made (a screenshot) to a ticket itself — `attach_file` and `files` on `comment_on_task` — only from its working folder; credential files and the office's own refused as `run_command` refuses them (T-1788; get-file unit test, e2e 64).
