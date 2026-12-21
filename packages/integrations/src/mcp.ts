@@ -736,6 +736,19 @@ export const VAULT_TOOLS: McpToolSpec[] = [
     },
   },
   {
+    name: 'vault_rename',
+    description: 'Give a credential in the vault a name that says what it opens, and/or say in a description what it is for (which service, which project). Only one you stored yourself, or one the office took out of a message to you (marked "needs a name" in vault_list). Never the value. Colleagues use the new name from then on; tell whoever used the old one.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: str('Its name now'),
+        new_name: str('The new name: lower case with dashes, <service>-<account or project>-<kind>, e.g. "eia-api-key-haulerindex"'),
+        description: str('What it opens and for which project, in a few words'),
+      },
+      required: ['name'],
+    },
+  },
+  {
     name: 'vault_read',
     description: 'The helper\'s own call. Use $("$ORCH_VAULT" get NAME) in a command instead.',
     inputSchema: { type: 'object', properties: { name: str('The credential\'s name') }, required: ['name'] },

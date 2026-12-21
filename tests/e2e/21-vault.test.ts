@@ -86,14 +86,22 @@ test('a password the boss writes in a message is moved to the vault: the employe
   await tell('Log in to staging as admin, the password is Winter2026!ok and report back. @@fake: say on-it@@', /on-it/);
   const prompts = (await events(`employeeId=${alex}`)).filter((e) => e.type === 'agent.prompt_submitted').map((e) => String(e.data.prompt ?? ''));
   const delivered = prompts.find((p) => /Log in to staging/.test(p))!;
-  assert.match(delivered, /the password is \{\{vault:alex-password\}\} and report back/);
+  // (Nothing in the message says what it opens: named for whom it was sent to and the day, marked as needing a name — T-1813.)
+  const named = `alex-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-password`;
+  assert.ok(delivered.includes(`the password is {{vault:${named}}} and report back`), delivered);
   assert.ok(!(await pane()).includes('Winter2026!ok'), 'the value never reached the terminal');
   assert.ok(!(await everything()).includes('Winter2026!ok'));
-  const entry = (await vault()).find((e) => e.name === 'alex-password');
-  assert.deepEqual([entry.kind, entry.source, entry.createdBy.kind], ['password', 'captured', 'owner']);
+  const entry = (await vault()).find((e) => e.name === named);
+  assert.deepEqual([entry.kind, entry.source, entry.createdBy.kind, entry.needsName, entry.capturedFor], ['password', 'captured', 'owner', true, alex]);
   // …and the employee can use it under that name.
-  await tell('Go on. @@fake: bash "$ORCH_VAULT" get alex-password > pw.txt; say logged-in@@', /logged-in/);
+  await tell(`Go on. @@fake: bash "$ORCH_VAULT" get ${named} > pw.txt; say logged-in@@`, /logged-in/);
   assert.equal(fs.readFileSync(path.join(cwd, 'pw.txt'), 'utf8'), 'Winter2026!ok');
+  // It was taken out of a message to Alex, so Alex may name it: the same value put under a better name is a rename (T-1813).
+  await tell('Name it. @@fake: bash printf %s "$(cat pw.txt)" | "$ORCH_VAULT" put staging-admin-password > put.txt; say named@@', /named/);
+  assert.match(fs.readFileSync(path.join(cwd, 'put.txt'), 'utf8'), /now called "staging-admin-password"/);
+  const renamed = (await vault()).find((e) => e.id === entry.id);
+  assert.deepEqual([renamed.name, renamed.needsName ?? false], ['staging-admin-password', false]);
+  assert.equal((await vault()).filter((e) => e.kind === 'password' && e.source === 'captured').length, 1, 'one value, one entry');
   // A task is read the same way.
   const t = await h.task({ projectId: (await h.state()).projects[0]!.id, title: 'Rotate the key', released: false, description: 'The old one is sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWX1234, replace it.' });
   assert.equal((await h.getTask(t.id)).description, 'The old one is {{vault:anthropic-api-key}}, replace it.');
@@ -147,6 +155,6 @@ test('removed by an owner, it can no longer be used', async () => {
   // What is in the vault outlives a restart of the office.
   await h.restartServer();
   const after = await vault();
-  assert.ok(after.some((e) => e.name === 'alex-password'));
-  assert.equal((await h.api<any>('POST', `/vault/${after.find((e) => e.name === 'alex-password').id}/reveal`, {})).value, 'Winter2026!ok');
+  assert.ok(after.some((e) => e.name === 'staging-admin-password'));
+  assert.equal((await h.api<any>('POST', `/vault/${after.find((e) => e.name === 'staging-admin-password').id}/reveal`, {})).value, 'Winter2026!ok');
 });

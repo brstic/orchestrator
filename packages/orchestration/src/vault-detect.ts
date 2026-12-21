@@ -148,9 +148,25 @@ export function detectSecrets(text: string): FoundSecret[] {
       if (new RegExp(PLACEHOLDER.source).test(f.username)) f.username = '';
     }
     if (!f.service) f.service = [...text.slice(Math.max(0, f.start - 300), f.end + 200).matchAll(URL)][0]?.[1] ?? '';
+    // Or written without a scheme: "the eia.gov key", "za api.stripe.com" (2026-12-21: a key sent with only the site
+    // around it was named after the employee it was sent to).
+    if (!f.service) f.service = [...text.slice(Math.max(0, f.start - 200), f.end + 120).matchAll(BARE_DOMAIN)].map((m) => m[1]!).find((d) => !d.includes('@')) ?? '';
+    // Or by the word in front of what it is: "EIA api key", "Stripe token", "Hetzner lozinka".
+    if (!f.service) {
+      const lead = PRODUCT_BEFORE.exec(text.slice(Math.max(0, f.start - 80), f.start));
+      const word = lead?.[1] ?? '';
+      if (word && !FILLER.has(word.toLowerCase()) && !generic(slug(word))) f.service = word;
+    }
   }
   return out;
 }
+
+/** A site written without a scheme, at a word boundary. */
+const BARE_DOMAIN = /(?<![@\w.-])((?:[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?\.)+(?:com|net|org|gov|edu|io|dev|app|ai|co|rs|si|hr|ba|me|eu|de|uk|us|info|biz|cloud|tech|xyz|site|online|store|shop))\b(?![.\w-]*@)/gi;
+/** The word right before a credential's name (and what may stand between it and the value). */
+const PRODUCT_BEFORE = /([A-Za-z][A-Za-z0-9_-]{1,30})\s+(?:api[\s_-]*)?(?:key|keys|kljuc|ključ|token|password|passwd|lozinka|lozinku|šifra|šifru|sifra|sifru|secret)\b[^\n\w]{0,4}(?:\s*(?:is|je|glasi)\b)?[\s:=]*$/i;
+/** Words that can stand in front of "api key" and name nothing: "here is your api key", "evo ti api key", "novi token". */
+const FILLER = new Set(['evo', 'ti', 'vam', 'mi', 'ovo', 'to', 'je', 'taj', 'tvoj', 'moj', 'naš', 'nas', 'novi', 'nova', 'stari', 'ovaj', 'here', 'is', 'your', 'our', 'their', 'this', 'that', 'a', 'an', 'and', 'with', 'use', 'its', 'his', 'her', 'and', 'i', 'da', 'za', 'for', 'the', 'new', 'old', 'my', 'test', 'prod', 'dev', 'pa', 'ali', 'sad', 'sada', 'imas', 'imaš', 'dajem', 'saljem', 'šaljem', 'send', 'sent', 'got', 'give', 'given']);
 
 export function slug(text: string, limit = 40): string {
   return text
@@ -185,6 +201,19 @@ export function nameFor(f: Pick<FoundSecret, 'kind' | 'service' | 'username'>, h
   if (!generic(name)) return name;
   const lead = hints.map((h) => slug(h, 24)).find((h) => h && !generic(h));
   return slug([lead, name].filter(Boolean).join('-'), 60) || 'secret';
+}
+
+/**
+ * A name for a credential taken out of what somebody wrote (a message, a task): what it opens, from the text around it
+ * (`detectSecrets`: a site, a product word). When nothing says — "evo ti api key" — the office does not make a name up:
+ * `<hint>-<date>-<kind>` (whom it was sent to, or the project), and the entry is marked as needing a name (T-1813).
+ */
+export function capturedName(f: Pick<FoundSecret, 'kind' | 'service' | 'username'>, hints: string[], at: Date): { name: string; needsName: boolean } {
+  const own = nameFor(f);
+  if (!generic(own) && (f.service || f.username)) return { name: own, needsName: false };
+  const lead = hints.map((h) => slug(h, 30)).find((h) => h && !generic(h)) ?? 'office';
+  const day = at.toISOString().slice(0, 10).replace(/-/g, '');
+  return { name: slug(`${lead}-${day}-${KIND_WORD[f.kind]}`, 60), needsName: true };
 }
 
 /** A name no other credential has: a qualifier it lacks is added before a number is. */

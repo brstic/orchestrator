@@ -8,6 +8,7 @@ import { answerLine } from './prompts.ts';
 import { GOAL_IDLE_TURNS } from './goals.ts';
 import { RELEVANT } from './memory.ts';
 import { officeHelp } from './office-help.ts';
+import { slug } from './vault-detect.ts';
 
 /** Who is calling: resolved from the session's bearer token, never from tool arguments. */
 export interface McpContext {
@@ -850,7 +851,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (!entries.length) return a.query ? `Nothing in the vault matches "${a.query}".` : 'The vault is empty.';
       return [
         `${entries.length} in the vault. Use one in a command as $("$ORCH_VAULT" get NAME); the value is never shown.`,
-        ...entries.map((e) => `- ${e.name} (${e.kind.replace('_', ' ')})${e.service ? ` · ${e.service}` : ''}${e.username ? ` · login ${e.username}` : ''}${e.description ? ` — ${e.description}` : ''}`),
+        ...entries.map((e) => `- ${e.name} (${e.kind.replace('_', ' ')})${e.service ? ` · ${e.service}` : ''}${e.username ? ` · login ${e.username}` : ''}${e.description ? ` — ${e.description}` : ''}${e.needsName ? ' · needs a name (vault_rename)' : ''}`),
       ].join('\n');
     },
 
@@ -869,9 +870,30 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const value = String(a.value ?? '');
       if (/^\{\{vault:[^}]+\}\}$/.test(value.trim())) return err('That is the name of something already in the vault, not a value. Nothing to store.');
       const { entry, created } = eng.vault.put({ name: String(a.name ?? ''), value, kind: a.kind, service: a.service ? String(a.service) : '', username: a.username ? String(a.username) : '', description: a.description ? String(a.description) : '' }, { kind: 'employee', id: employee.id, name: employee.name }, 'stored');
-      return created
-        ? `Stored as "${entry.name}". From now on write {{vault:${entry.name}}} when you mention it, and $("$ORCH_VAULT" get ${entry.name}) where a command needs it. Do not repeat the value anywhere.`
-        : `That value is already in the vault as "${entry.name}". Use that name.`;
+      if (created) return `Stored as "${entry.name}". From now on write {{vault:${entry.name}}} when you mention it, and $("$ORCH_VAULT" get ${entry.name}) where a command needs it. Do not repeat the value anywhere.`;
+      // The same value under a better name: a rename, where it is theirs to rename (T-1813) — one value, one entry.
+      const wanted = slug(String(a.name ?? ''), 60);
+      if (wanted && wanted !== entry.name && eng.vault.mayEdit(entry.id, employee.id)) {
+        try {
+          const now = eng.vault.rename(entry.id, { name: wanted, ...(a.description ? { description: String(a.description) } : {}) }, { kind: 'employee', id: employee.id, name: employee.name });
+          return `That value was in the vault as "${entry.name}"; it is now called "${now.name}". Use the new name.`;
+        } catch (e) {
+          return `That value is already in the vault as "${entry.name}", and it could not be renamed: ${(e as Error).message}. Use "${entry.name}".`;
+        }
+      }
+      return `That value is already in the vault as "${entry.name}". Use that name.`;
+    },
+
+    vault_rename: async (a, { employee }) => {
+      const many = tooMany(employee, 'vault rename', 30);
+      if (many) return err(many);
+      try {
+        const before = eng.vault.entry(String(a.name ?? ''));
+        const now = eng.vault.rename(before.id, { ...(a.new_name !== undefined ? { name: String(a.new_name) } : {}), ...(a.description !== undefined ? { description: String(a.description) } : {}) }, { kind: 'employee', id: employee.id, name: employee.name });
+        return now.name !== before.name ? `"${before.name}" is now called "${now.name}"${now.description ? ` (${now.description})` : ''}. Use {{vault:${now.name}}} and $("$ORCH_VAULT" get ${now.name}) from now on.` : `"${now.name}" now says: ${now.description || '(no description)'}.`;
+      } catch (e) {
+        return err((e as Error).message);
+      }
     },
 
     // The helper's call: the value goes to the command that asked, and the use is on the record.

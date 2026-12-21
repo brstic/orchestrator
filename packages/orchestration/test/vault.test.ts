@@ -6,6 +6,8 @@ import path from 'node:path';
 import { detectSecrets, nameFor, serviceWord, uniqueName } from '../src/vault-detect.ts';
 import { Vault } from '../src/vault.ts';
 
+/** The day a credential with nothing to say what it opens is named after (`capturedName`). */
+const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
 const found = (text: string) => detectSecrets(text).map((f) => [f.pattern, f.value, f.service, f.username]);
 
 test('credentials are found by their format: provider tokens, private keys, passwords inside addresses', () => {
@@ -113,9 +115,10 @@ test('a credential written into a message is taken out of it: the message goes o
   const vault = new Vault(f.core, null);
   const gh = `ghp_${'Z9y8'.repeat(9)}`;
   const first = vault.capture(`Push with ${gh}; the db password is Winter2026!ok. Thanks`, boss, ['Alex']);
-  assert.equal(first.text, 'Push with {{vault:github-token}}; the db password is {{vault:alex-password}}. Thanks');
-  assert.deepEqual(first.names, ['github-token', 'alex-password']);
-  assert.deepEqual(vault.list().map((e) => [e.name, e.kind, e.source]), [['alex-password', 'password', 'captured'], ['github-token', 'token', 'captured']]);
+  // ("the db password": the word in front says what it opens — T-1813.)
+  assert.equal(first.text, 'Push with {{vault:github-token}}; the db password is {{vault:db-password}}. Thanks');
+  assert.deepEqual(first.names, ['github-token', 'db-password']);
+  assert.deepEqual(vault.list().map((e) => [e.name, e.kind, e.source]), [['db-password', 'password', 'captured'], ['github-token', 'token', 'captured']]);
   // The same token in a later message gets the name it already has; nothing new is stored.
   assert.equal(vault.capture(`again: ${gh}`, alex).text, 'again: {{vault:github-token}}');
   assert.equal(vault.size, 2);
@@ -152,13 +155,13 @@ test('credentials that already stand in old tasks, messages and questions are mo
   });
   const vault = new Vault(f.core, null);
   assert.equal(vault.sweep(), 3);
-  assert.equal(tasks[0]!.description, 'clone everything from git.example.net, username branko sifra {{vault:branko-password}}');
+  assert.equal(tasks[0]!.description, 'clone everything from git.example.net, username branko sifra {{vault:example-branko-password}}');
   assert.equal(messages[0]!.body, 'push with {{vault:github-token}} please');
-  assert.equal(questions[0]!.answer, 'the staging one, password: {{vault:alex-password}}');
+  assert.equal(questions[0]!.answer, `the staging one, password: {{vault:alex-${day}-password}}`);
   // Only the records in which something was found are written back.
   assert.deepEqual(saved, [['task', 't1'], ['message', 'm1'], ['question', 'q1']]);
-  assert.deepEqual(vault.list().map((e) => [e.name, e.source, e.createdBy.kind]), [['alex-password', 'captured', 'office'], ['branko-password', 'captured', 'office'], ['github-token', 'captured', 'office']]);
-  assert.equal(vault.use('branko-password', { kind: 'owner', id: null, name: 'Boss' }, 'revealed').value, 'Winter2026!ok');
+  assert.deepEqual(vault.list().map((e) => [e.name, e.source, e.createdBy.kind]), [[`alex-${day}-password`, 'captured', 'office'], ['example-branko-password', 'captured', 'office'], ['github-token', 'captured', 'office']]);
+  assert.equal(vault.use('example-branko-password', { kind: 'owner', id: null, name: 'Boss' }, 'revealed').value, 'Winter2026!ok');
   // A second start finds nothing left to move.
   saved.length = 0;
   assert.equal(vault.sweep(), 0);
@@ -252,4 +255,50 @@ test('a new value under the same name: employees keep using the name they know, 
   assert.ok(f.audit.some(([actor, action, , d]) => actor === 'owner' && action === 'vault.changed' && d.name === 'mail-admin'));
   assert.ok(!JSON.stringify([f.audit, f.events, vault.list()]).includes(fresh), 'the new value is not in the record');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a credential taken out of a message is named for what it opens, from the words around it; with nothing to say, it is marked as needing a name (T-1813)', () => {
+  const f = fakeCore();
+  const vault = new Vault(f.core, null);
+  const key = 'Qk7xT2mW9pL4vR8nZ3sY6bH1';
+  const named = (text: string, hints = ['Xagio Project Manager']) => {
+    const before = new Set(vault.list().map((e) => e.name));
+    vault.capture(text, boss, hints, { for: 'e-pm' });
+    return vault.list().find((e) => !before.has(e.name))!;
+  };
+  // A site written without a scheme…
+  const site = named(`here is the eia.gov api key: ${key}`);
+  assert.deepEqual([site.name, site.needsName ?? false, site.service], ['eia-api-key', false, 'eia.gov']);
+  // …a product word in front of what it is…
+  const word = named('Stripe api key: Zr4Lq8Wn2Kd7Tf1Hs9Vb3Xc6');
+  assert.deepEqual([word.name, word.needsName ?? false], ['stripe-api-key', false]);
+  // …and nothing: "evo ti api key" names nothing, so the name says whom it was given to and when, and that it needs a name.
+  const none = named('evo ti api key: Pq2Wm8Rt5Yn1Bv7Cx4Lk9Jh3');
+  assert.deepEqual([none.name, none.needsName], [`xagio-project-manager-${day}-api-key`, true]);
+  assert.equal(none.capturedFor, 'e-pm');
+  assert.ok(!JSON.stringify([f.audit, f.events, vault.list()]).includes(key), 'no value anywhere');
+});
+
+test('an employee renames and describes what it stored or what was taken out of a message to it — audited; nobody else does; the same value put under a new name is a rename (T-1813)', () => {
+  const f = fakeCore();
+  const vault = new Vault(f.core, null);
+  const pm = { kind: 'employee' as const, id: 'e-pm', name: 'PM' };
+  vault.capture('evo ti api key: Pq2Wm8Rt5Yn1Bv7Cx4Lk9Jh3', boss, ['PM'], { for: 'e-pm' });
+  const loose = `pm-${day}-api-key`;
+  // Another employee may not.
+  assert.equal(vault.mayEdit(loose, alex.id), false);
+  assert.throws(() => vault.rename(loose, { name: 'stolen-name' }, alex), /only the boss renames it/);
+  // The one it was given to may: the name, and what it is for.
+  const renamed = vault.rename(loose, { name: 'eia-api-key-haulerindex', description: 'EIA Open Data, weekly diesel prices for HaulerIndex' }, pm);
+  assert.deepEqual([renamed.name, renamed.description, renamed.needsName ?? false], ['eia-api-key-haulerindex', 'EIA Open Data, weekly diesel prices for HaulerIndex', false]);
+  const audited = f.audit.find(([, action]) => action === 'vault.updated')!;
+  assert.deepEqual([audited[0], audited[3].name, audited[3].from, audited[3].fields], ['employee:PM', 'eia-api-key-haulerindex', loose, ['name', 'description']]);
+  // The description alone.
+  assert.equal(vault.rename('eia-api-key-haulerindex', { description: 'EIA key (HaulerIndex)' }, pm).description, 'EIA key (HaulerIndex)');
+  assert.throws(() => vault.rename('eia-api-key-haulerindex', {}, pm), /a new name, a description, or both/);
+  // A name already taken is refused.
+  vault.put({ name: 'taken', value: 'Other-Value-123456' }, pm, 'stored');
+  assert.throws(() => vault.rename('eia-api-key-haulerindex', { name: 'taken' }, pm), /already something called "taken"/);
+  // What an employee stored itself is its own to rename too.
+  assert.equal(vault.rename('taken', { name: 'mine-now' }, pm).name, 'mine-now');
 });

@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { newId, nowIso } from '@orchestrator/contracts';
 import { EngineError, type Core } from './core.ts';
-import { PLACEHOLDER, detectSecrets, nameFor, placeholder, slug, uniqueName, type FoundSecret, type SecretKind } from './vault-detect.ts';
+import { PLACEHOLDER, capturedName, detectSecrets, nameFor, placeholder, slug, uniqueName, type FoundSecret, type SecretKind } from './vault-detect.ts';
 
 export type VaultSource = 'added' | 'stored' | 'captured' | 'noticed';
 
@@ -53,6 +53,10 @@ export interface VaultEntry {
   lastUsedBy: VaultActor | null;
   /** How long the value is, so the window can show that there is one without showing it. */
   length: number;
+  /** Taken out of a message with nothing around it to say what it opens: named `<hint>-<date>-<kind>` until somebody names it (T-1813). */
+  needsName?: boolean;
+  /** The employee a message it was taken out of was for: they may rename and describe it, as whoever stored it may. */
+  capturedFor?: string | null;
 }
 
 interface Stored extends VaultEntry {
@@ -69,6 +73,8 @@ export interface VaultInput {
   service?: string;
   username?: string;
   description?: string;
+  needsName?: boolean;
+  capturedFor?: string | null;
 }
 
 const KV = 'vault';
@@ -241,6 +247,8 @@ export class Vault {
       lastUsedAt: null,
       lastUsedBy: null,
       length: value.length,
+      ...(input.needsName ? { needsName: true } : {}),
+      ...(input.capturedFor ? { capturedFor: input.capturedFor } : {}),
       secret: this.encrypt(value, id),
       fingerprint: fp,
     };
@@ -260,11 +268,14 @@ export class Vault {
   /** Change what is known about a credential (never its value: store a new one for that). */
   update(ref: string, patch: Partial<Pick<VaultEntry, 'name' | 'service' | 'username' | 'description' | 'kind'>>, by: VaultActor): VaultEntry {
     const e = this.require(ref);
+    let renamed: string | null = null;
     if (patch.name !== undefined) {
       const name = slug(String(patch.name), 60);
       if (!name) throw new EngineError('a name is letters, digits and dashes');
       if (name !== e.name && this.byName(name)) throw new EngineError(`there is already something called "${name}" in the vault`);
+      if (name !== e.name) renamed = e.name;
       e.name = name;
+      delete e.needsName;
     }
     if (patch.service !== undefined) e.service = String(patch.service).trim().slice(0, 120);
     if (patch.username !== undefined) e.username = String(patch.username).trim().slice(0, 120);
@@ -272,8 +283,22 @@ export class Vault {
     if (patch.kind !== undefined && KINDS.includes(patch.kind)) e.kind = patch.kind;
     e.updatedAt = nowIso();
     this.save();
-    this.core.audit(actorOf(by), 'vault.updated', e.id, { name: e.name, fields: Object.keys(patch) });
+    this.core.audit(actorOf(by), 'vault.updated', e.id, { name: e.name, fields: Object.keys(patch).filter((k) => (patch as Record<string, unknown>)[k] !== undefined), ...(renamed ? { from: renamed } : {}) });
     return this.view(e);
+  }
+
+  /** Whether an employee may rename and describe an entry: one they stored, or one taken out of a message to them. */
+  mayEdit(ref: string, employeeId: string): boolean {
+    const e = this.require(ref);
+    return (e.createdBy.kind === 'employee' && e.createdBy.id === employeeId) || e.capturedFor === employeeId;
+  }
+
+  /** An employee names (and describes) an entry it may edit (`vault_rename`; T-1813). Never the value. */
+  rename(ref: string, change: { name?: string; description?: string }, by: VaultActor & { kind: 'employee'; id: string }): VaultEntry {
+    const e = this.require(ref);
+    if (!this.mayEdit(e.id, by.id)) throw new EngineError(`"${e.name}" was not put in by you nor taken out of a message to you: only the boss renames it (the vault's window)`, 403);
+    if (change.name === undefined && change.description === undefined) throw new EngineError('give a new name, a description, or both');
+    return this.update(e.id, { ...(change.name !== undefined ? { name: change.name } : {}), ...(change.description !== undefined ? { description: change.description } : {}) }, by);
   }
 
   /**
@@ -332,7 +357,7 @@ export class Vault {
    * what comes back reads `{{vault:name}}` where each value was, so the value itself is not delivered, stored
    * with the message or shown in the feed. A value already in the vault is replaced by the name it has.
    */
-  capture(text: string, by: VaultActor, hints: string[] = []): { text: string; names: string[] } {
+  capture(text: string, by: VaultActor, hints: string[] = [], opts: { for?: string | null } = {}): { text: string; names: string[] } {
     const found = detectSecrets(text);
     if (!found.length) return { text, names: [] };
     let out = '';
@@ -349,7 +374,8 @@ export class Vault {
     for (const f of found.slice(0, CAPTURE_AT_ONCE)) {
       let name: string;
       try {
-        name = this.put({ name: nameFor(f, hints), value: f.value, kind: f.kind, service: f.service, username: f.username, description: describe(f) }, by, 'captured').entry.name;
+        const named = capturedName(f, hints, new Date());
+        name = this.put({ name: named.name, needsName: named.needsName, capturedFor: opts.for ?? null, value: f.value, kind: f.kind, service: f.service, username: f.username, description: describe(f) }, by, 'captured').entry.name;
       } catch (e) {
         // Could not be stored (the vault is full, the key is unreadable): the text goes on as it was written — and
         // the owner is told, because from now on credentials stay where they were typed.
