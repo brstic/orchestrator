@@ -966,11 +966,9 @@ export class TaskManager {
       if (own && own !== path.resolve(project.repoPath) && own.startsWith(path.resolve(project.repoPath) + path.sep)) return own;
       return project.repoPath;
     }
-    // The project's repository lives on another machine: this employee works in their own folder — their own clone,
-    // or the folder of their own project on their machine.
-    if (employee.workingDir) return employee.workingDir;
-    const own = this.core.projects.get(employee.projectId ?? '');
-    return own && own.id !== project.id && own.repoPath && (!own.hostId || own.hostId === employee.hostId) ? own.repoPath : null;
+    // The project's repository lives on another machine: this employee needs their own clone (their folder). Never the
+    // folder of their own project — another repository: the work, and its merge, would land in the wrong one (review).
+    return employee.workingDir ?? null;
   }
 
   worktreePaths(repo: string, employee: Employee): { employee: string; integration: string } {

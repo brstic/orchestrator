@@ -32,6 +32,8 @@ before(async () => {
   const there = repoIn(other.root, 'there-project');
   ids.Alex = (await h.api('POST', '/employees', { name: 'Alex', roleKey: 'backend', hostId: h.hostId, workingDir: here, autonomy: 'auto' })).id;
   ids.Vera = (await h.api('POST', '/employees', { name: 'Vera', roleKey: 'backend', hostId: other.hostId, workingDir: there, autonomy: 'auto' })).id;
+  // One who works in their project's folder, with no folder of their own (as the Builder on the server, 2026-12-21).
+  ids.Bo = (await h.employee('Bo', 'backend', { projectId: (await h.project('Here', h.makeRepo('bo-project'))).id, autonomy: 'auto' })).id;
 });
 after(async () => {
   await h?.cleanup();
@@ -53,4 +55,18 @@ test("given a task of a project on another machine, an employee stays on their o
   const s = await h.session(ids.Alex!);
   assert.equal(s?.hostId, h.hostId);
   assert.equal(path.resolve(s!.cwd!), path.resolve(alex.workingDir!), 'in their own folder');
+});
+
+test('with no folder of their own on their machine, the task is blocked with the reason: not moved, no session, not worked in another repository', async () => {
+  const state = await h.state();
+  const bo = state.employees.find((e) => e.id === ids.Bo)!;
+  assert.equal(bo.workingDir ?? null, null);
+  const theirs = state.employees.find((e) => e.id === ids.Vera)!.projectId!;
+  const t = await h.task({ projectId: theirs, title: 'Code over there', kind: 'feature', assigneeId: ids.Bo, description: '@@fake: write x.txt x; commit x; complete x@@' });
+  await waitFor(async () => (await h.getTask(t.id)).status === 'BLOCKED', { label: 'blocked', timeout: 20000 });
+  const blocked = await h.getTask(t.id);
+  assert.match(blocked.blockedReason ?? '', /is on elsewhere, and Bo works on test-host with no folder of their own there: give it to someone on that machine, or give Bo a folder \(a clone\) of their own/);
+  const after = (await h.state()).employees.find((e) => e.id === ids.Bo)!;
+  assert.equal(after.projectId, bo.projectId, 'not moved');
+  assert.equal(await h.session(ids.Bo!), undefined, 'no session started');
 });
