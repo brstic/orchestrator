@@ -15,6 +15,7 @@ const V = '2026.1221.900';
 
 function zipOf(out: string, version: string, arch: string, opts: { agent?: boolean; private?: boolean; claims?: string } = {}): string {
   const dirName = `orchestrator-desktop-${version}-windows-${arch}`;
+  fs.mkdirSync(out, { recursive: true });
   const dir = path.join(out, 'stage', dirName);
   fs.mkdirSync(path.join(dir, 'resources/app/apps/host-agent/dist'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'Orchestrator.exe'), 'exe');
@@ -82,4 +83,26 @@ test('a broken zip is not offered', () => {
   fs.writeFileSync(path.join(s.out, `orchestrator-desktop-${V}-windows-x64.zip`), 'not a zip');
   assert.match(offer(s), /^Windows x64 not offered: the zip is broken/);
   assert.deepEqual(latestOf(s), s.latest);
+});
+
+test('beside the code, a zip must match the one offered before (same Electron); put back undoes an offer at once', () => {
+  const s = setup();
+  // The zip offered before, a real one: it had a DLL the new one lacks.
+  const prevOut = path.join(s.root, 'prev');
+  fs.mkdirSync(prevOut);
+  const prev = zipOf(prevOut, '2026.1217.1117', 'x64');
+  execFileSync('zip', ['-qj', prev, execFileSync('mktemp').toString().trim()]);
+  fs.copyFileSync(prev, path.join(s.downloads, 'orchestrator-desktop-2026.1217.1117-windows-x64.zip'));
+  zipOf(s.out, V, 'x64');
+  assert.match(offer(s), /^Windows x64 not offered: beside the code it differs from 2026\.1217\.1117: no tmp\./);
+  assert.deepEqual(latestOf(s), s.latest);
+  // The same files beside the code: offered; then put back with one command.
+  const s2 = setup();
+  const prev2 = zipOf(path.join(s2.root, 'p2'), '2026.1217.1117', 'x64');
+  fs.copyFileSync(prev2, path.join(s2.downloads, 'orchestrator-desktop-2026.1217.1117-windows-x64.zip'));
+  zipOf(s2.out, V, 'x64');
+  assert.match(offer(s2), new RegExp(`^Windows x64 ${V} offered`));
+  const back = execFileSync('node', [script, '--put-back', '--downloads', s2.downloads]).toString();
+  assert.match(back, /put back: \["x64 2026\.1217\.1117","arm64 2026\.1217\.1117"\]/);
+  assert.deepEqual(latestOf(s2), s2.latest);
 });
