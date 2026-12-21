@@ -138,6 +138,29 @@ test('returned while the machine is offline: its folder is deleted when it is ne
   assert.ok((await h.state()).notifications.some((n) => /is next in the office/.test(n.body)));
 });
 
+test('a borrower that is away fails safe: the lender refreshes meanwhile and is never signed out; the borrower gets the new login when it is back', async () => {
+  const away = await h.addHost('away');
+  const lent = await h.api<any>('POST', `/hosts/${away.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-5' });
+  const dir = lent.dir.slice(2);
+  await away.agent.stop();
+  await waitFor(async () => (await host(away.hostId)).status !== 'online', { label: 'the borrower is away', timeout: 15000 });
+  // The lender's Claude Code refreshes while the borrower is away: nothing is copied either way, the lender keeps its login.
+  fs.writeFileSync(path.join(home, '.claude-5', '.credentials.json'), cred(20));
+  await h.server.engine.sessions.syncLent();
+  assert.equal(read('.claude-5'), cred(20));
+  assert.notEqual(read(dir), cred(20));
+  // Back in the office: brought in step at once (on connect), the newer login copied to it.
+  // (The same machine starting its agent again, as after a lost connection.)
+  const { HostAgent } = await import('../../apps/host-agent/src/agent.ts');
+  const back = new HostAgent(away.cfg, path.join(path.dirname(away.root), 'agent-away'), () => undefined);
+  await back.start();
+  await waitFor(async () => (await host(away.hostId)).status === 'online', { label: 'the borrower is back', timeout: 15000 });
+  await waitFor(() => read(dir) === cred(20), { label: 'the borrower got the refreshed login on its return', timeout: 15000 });
+  assert.equal(read('.claude-5'), cred(20));
+  await h.api('POST', `/hosts/${away.hostId}/accounts/return`, { dir: lent.dir });
+  await back.stop();
+});
+
 test('a ChatGPT account is lent the same way: its Codex login is copied, kept in step, and Return deletes that folder', async () => {
   const fake = fileURLToPath(new URL('../fixtures/fake-codex-login.mjs', import.meta.url));
   const codexBox = await h.addHost('codex-borrower', { codexBin: fake });
