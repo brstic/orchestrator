@@ -157,8 +157,9 @@ function differs(zip, dirName) {
   }
   b = shell(zip);
   if (a.electron !== b.electron) return null; // Electron itself changed: its files may
-  // Orchestrator.exe carries the version in its details; the Linux tools' own list of versions may change.
-  const loose = new Set(['Orchestrator.exe', 'resources/app/vendor/linux/VERSIONS']);
+  // Orchestrator.exe carries the version in its details, README-WINDOWS.txt in its first line; the Linux tools' own
+  // list of versions may change.
+  const loose = new Set(['Orchestrator.exe', 'README-WINDOWS.txt', 'resources/app/vendor/linux/VERSIONS']);
   const diff = [];
   for (const [name, size] of b.files) if (!a.files.has(name)) diff.push(`new ${name}`);
   else if (a.files.get(name) !== size && !loose.has(name)) diff.push(`${name} changed size`);

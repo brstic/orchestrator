@@ -19,6 +19,8 @@ function zipOf(out: string, version: string, arch: string, opts: { agent?: boole
   const dir = path.join(out, 'stage', dirName);
   fs.mkdirSync(path.join(dir, 'resources/app/apps/host-agent/dist'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'Orchestrator.exe'), 'exe');
+  // (Its first line names the version, so its size changes with the version's length: 2026.1220.2014 → 2026.1221.809.)
+  fs.writeFileSync(path.join(dir, 'README-WINDOWS.txt'), `Orchestrator ${version} — Windows desktop app (${arch})\n`);
   fs.writeFileSync(path.join(dir, 'resources/app/package.json'), JSON.stringify({ version: opts.claims ?? version }));
   if (opts.agent !== false) fs.writeFileSync(path.join(dir, 'resources/app/apps/host-agent/dist/orchestrator-agent.mjs'), '// agent');
   if (opts.private) {
