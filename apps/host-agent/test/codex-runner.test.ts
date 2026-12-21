@@ -44,6 +44,13 @@ test('no folder is named in a configuration key, so a dot in it cannot break Cod
   assert.equal(projects, `projects={ ${JSON.stringify(dotted)} = { trust_level = "untrusted" } }`);
 });
 
+test('Codex itself is offered attach_file only with a terminal; get_task_files and vault_read never (T-1788)', () => {
+  const base = { scratch: '/s', specPath: '/x/spec.json', effort: null, mcp: { url: 'http://127.0.0.1:1/mcp', token: 't' }, execPath: '/usr/bin/node', entry: '/cli.js', electron: false };
+  const disabled = (shell: boolean) => JSON.parse(codexConfig({ ...base, shell }).find((c) => c.startsWith('mcp_servers.orchestrator.disabled_tools='))!.split('=').slice(1).join('='));
+  assert.deepEqual(disabled(false), ['attach_file', 'get_task_files', 'vault_read']);
+  assert.deepEqual(disabled(true), ['get_task_files', 'vault_read']);
+});
+
 test('when Codex stops at once, its own reason is kept — without anything that looks like a token', () => {
   assert.equal(errorLine('\x1b[31mError: ERR unknown configuration field `projects.*.x"` for -c/--config.\x1b[0m'), 'ERR unknown configuration field `projects.*.x"` for -c/--config.');
   assert.equal(errorLine('Error: bad token sk-abcdefghijklmnopqrstuvwxyz0123456789'), 'bad token …');

@@ -217,6 +217,18 @@ test("a ChatGPT employee an owner gave a terminal runs commands in its folder, u
   assert.ok(fs.existsSync(path.join(folder, 'allowed.txt')), 'the allowed command ran in the folder');
   // The vault's helper, as a Claude session has it: credentials by name from a command.
   assert.match(vault!.text, /vault=\/.+\/vault$/m);
+  // A file a command made — a screenshot — it gives itself, from its folder (T-1788); nothing of the office's, no temporary folder.
+  await h.api('POST', `/employees/${employee.id}/message`, { body: 'Please attach a screenshot.' });
+  const shot = await waitFor(async () => (await h.api('GET', `/events?employeeId=${employee.id}&limit=200`)).find((e: any) => e.type === 'agent.turn_finished' && /^attached /.test(e.data?.lastMessage ?? '')), { label: 'attach turn', timeout: 30000 });
+  const [mine, theirs, temporary] = JSON.parse(shot.data.lastMessage.slice('attached '.length)) as Array<{ error: boolean; text: string }>;
+  assert.equal(mine!.error, false, mine!.text);
+  assert.match(mine!.text, /shot\.png/);
+  const given = await waitFor(async () => (await h.api('GET', `/events?employeeId=${employee.id}&limit=200`)).find((e: any) => e.type === 'agent.file_given'), { label: 'the screenshot is given' });
+  assert.match(given.data.file.mime, /^image\/png$/);
+  assert.equal(theirs!.error, true);
+  assert.match(theirs!.text, /office's own files|looks like a key|cannot be attached from there/);
+  assert.equal(temporary!.error, true);
+  assert.match(temporary!.text, /cannot be attached from there/);
 });
 
 test('without the switch a ChatGPT employee has no terminal', async () => {

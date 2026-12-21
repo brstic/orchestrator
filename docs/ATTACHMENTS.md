@@ -96,7 +96,9 @@ window ──(pieces of ≤ 384 KB)──▶ office: <data folder>/files-said/<e
 `attach_file { path, caption? }` is how an employee gives a person a file. **On a task** it is that task's evidence (above). **With no task in progress** it goes into their conversation with the boss: the office takes it from their machine (`Attachments.pull` → `files.get`, the same limits on what may be read), keeps it beside the files that were said to them (`SaidFiles.give`; listed in the office's key-value store under `saidFiles.given`, seven days), and records `agent.file_given` — which is what the conversation window draws: a picture is shown (a click looks closer), and every file has **Download**. The boss is told in the Inbox ("… gave you a file"). A file left on a task is recorded with the same event (with `taskId`), so the conversation shows it too, from the task's own copy. An employee may give sixty files an hour this way. Their instructions say: when the boss asks to see something, give it with `attach_file`; a path in a reply shows nobody anything.
 
 A **ChatGPT (Codex) employee** has no `attach_file` of its own: the pictures it makes are given by its runner the same
-way, from the session's `images` folder — the only file a ChatGPT session can give (`CODEX.md`, "Pictures").
+way, from the session's `images` folder (`CODEX.md`, "Pictures"). One an owner gave a terminal (`codexShell`) also gives,
+itself, files from the folder it works in — `attach_file` and `files` on a comment — never a credential file or the
+office's own (`CODEX.md`, "Files it made, on a ticket"; 2026-12-21).
 
 ### Files with a comment on a task
 

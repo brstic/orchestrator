@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-21
+- Codex: a ChatGPT employee with a terminal attaches the files its commands made (a screenshot) to a ticket itself — `attach_file` and `files` on `comment_on_task` — only from its working folder; credential files and the office's own refused as `run_command` refuses them (T-1788; get-file unit test, e2e 64).
 - Tasks: a task of a project whose folder is on another machine no longer moves the employee to that project; they stay on their own and do it in their own folder (their clone), or — with no folder of their own there — the task is blocked with a reason (never worked in their own project's repository, which is another one). Before, each try of the scheduler moved them, and Put live then found no clone for the Builder (T-1780, e2e 88).
 - Put live: the first automatic Windows offer (2026.1221.826) did not run — after the swap the script was in the install folder and looked for `scripts/offer-windows.mjs` there; it goes back to the repository first now. The version went live regardless, and the offer stayed at 2026.1221.809, as designed.
 - Agents: `set_account` — a Project Manager moves an employee to another Claude account of the same machine and service before theirs runs out (never a pinned one); failover's move at the end of the turn, with the reason in the feed and the audit. `get_usage` names each account the way the tool takes it (`account ~/.claude-2`, `account default`) (T-1729).

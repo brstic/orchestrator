@@ -64,6 +64,7 @@ import {
 } from '@orchestrator/execution';
 import { AGENT_VERSION, type AgentConfig, coalesced, paths, readJson, saveConfig, toWsUrl, writePrivate } from './config.ts';
 import type { CodexSpec } from './codex-runner.ts';
+import { CREDENTIAL_SEGMENT } from './codex-files.ts';
 import type { ManagedSpec } from './managed-runner.ts';
 import { locateSdk } from './sdk.ts';
 import * as mover from './move.ts';
@@ -2039,7 +2040,11 @@ export class HostAgent {
     // A ChatGPT (Codex) session gives nothing but the pictures it made, which its runner puts into the session's own
     // `images` folder (codex-runner.ts, `giveImage`): Codex has no file tools of its own on this machine.
     const pictures = tracked ? folder(path.join(this.p.sessions, tracked.sessionId, 'images'), false) : null;
-    const bases = (tracked?.mode === 'codex_managed' ? [pictures] : [folder(p.cwd, true), folder(tracked?.cwd, false), folder(tracked?.repoRoot, false), tracked ? folder(path.join(this.p.sessions, tracked.sessionId, 'browser'), false) : null, pictures, folder(this.filesRoot(), false), folder(os.tmpdir(), false), folder('/tmp', false)]).filter((x): x is string => !!x);
+    // One with a terminal (`run_command`, `Employee.codexShell`) makes files with its commands — a screenshot, a report —
+    // so it gives them too, but only from the folder it works in (its task's folder, that folder's repository): not a
+    // temporary folder, not the folder a browser saves to (2026-12-21, T-1788).
+    const codexShell = tracked?.mode === 'codex_managed' && tracked.spec?.codexShell === true;
+    const bases = (tracked?.mode === 'codex_managed' ? [pictures, ...(codexShell ? [folder(tracked.cwd, false), folder(tracked.repoRoot, false)] : [])] : [folder(p.cwd, true), folder(tracked?.cwd, false), folder(tracked?.repoRoot, false), tracked ? folder(path.join(this.p.sessions, tracked.sessionId, 'browser'), false) : null, pictures, folder(this.filesRoot(), false), folder(os.tmpdir(), false), folder('/tmp', false)]).filter((x): x is string => !!x);
     const base = bases.filter((r) => real.startsWith(r + path.sep)).sort((x, y) => y.length - x.length)[0];
     const where = [p.cwd ?? tracked?.cwd, 'the folder your browser saves to', 'a temporary folder'].filter(Boolean).join(', ');
     if (!base) {
@@ -2048,6 +2053,13 @@ export class HostAgent {
     // Nothing hidden (a `.git`, a `.env`, a `.ssh`, a `.netrc`), and nothing that is a key or a credential by its name.
     const below = real.slice(base.length + 1).split(path.sep);
     if (below.some((part) => part.startsWith('.'))) throw new Error(`${abs} is a hidden file or in a hidden folder; those are not attached to tasks`);
+    if (codexShell && base !== pictures) {
+      // As `run_command` refuses them: a credential file by any part of its name, and the office's own files on this
+      // machine — its folders, the servers' — with no exception for the session's own folder, which holds its tokens.
+      if (below.some((part) => CREDENTIAL_SEGMENT.test(part))) throw new Error(`${path.basename(real)} looks like a key or a credential; those are not attached to tasks`);
+      const inside = (root: string) => { const r = realpathOfDeepestExisting(path.resolve(root)); return real === r || real.startsWith(r + path.sep); };
+      if ([path.dirname(this.p.sessions), ...this.officeServers()].some(inside)) throw new Error(`${abs} is one of the office's own files; those are not attached to tasks`);
+    }
     if (/(^|\/)(id_(rsa|dsa|ecdsa|ed25519)[^/]*|[^/]*\.(pem|key|p12|pfx|kdbx|keystore)|owner-token|vault\.key|[^/]*credentials[^/]*|netrc|config\.json|mcp\.json|settings\.json|managed\.json|state\.json|outbox\.json|vault(\.mjs)?)$/i.test(real)) throw new Error(`${path.basename(real)} looks like a key or a credential; those are not attached to tasks`);
     const st = fs.statSync(real);
     if (!st.isFile()) throw new Error(`${abs} is not a file`);

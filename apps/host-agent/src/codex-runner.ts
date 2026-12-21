@@ -268,8 +268,9 @@ export function codexConfig(o: { scratch: string; specPath: string; effort: stri
       // off Codex otherwise reviews each call by itself and turns them away ("Automatic approval review rejected …").
       // What a call may do is the office's to decide, per employee, on the other side of the token.
       'mcp_servers.orchestrator.default_tools_approval_mode="approve"',
-      // These tools can read local files or secrets outside Codex's file boundary.
-      'mcp_servers.orchestrator.disabled_tools=["attach_file","get_task_files","vault_read"]',
+      // These tools can read local files or secrets outside Codex's file boundary. With a terminal it gives the files
+      // its commands made (`attach_file`): the machine's agent takes them only from its working folder (`getFile`, T-1788).
+      `mcp_servers.orchestrator.disabled_tools=${JSON.stringify([...(o.shell ? [] : ['attach_file']), 'get_task_files', 'vault_read'])}`,
     );
   }
   return config;
@@ -588,7 +589,7 @@ export async function runCodex(specPath: string): Promise<void> {
       sandbox: 'workspace-write',
       developerInstructions: `${spec.appendSystemPrompt}
 When you are asked for a picture, make it with your image generation tool: each picture you make is given to the person by the office at once (on your task as evidence, otherwise in your conversation with them), so do not try to save or attach it yourself — say in your reply what you made.
-The native Codex working directory is private scratch space. The employee’s selected workspace is ${spec.cwd}. Use the workspace MCP tools for the selected directory, including write_file when provided. Its file policy is enforced independently of the native sandbox.${spec.shell ? `\nYou have a terminal: the workspace tool run_command runs a shell command in ${spec.cwd} (tests, node, git, ffmpeg, a headless browser…) and gives back its exit code and output. Every command passes the office's rules first, as a Claude employee's does: the project's deny rules, nothing of the office's own files or of credential files, and a high-risk command waits for the owner's answer — when one is refused, do not try it another way; ask the boss. Credentials only by name: $("$ORCH_VAULT" get NAME). The machine is shared: never search the whole disk, and run anything heavy with nice -n 19. Use read_file/write_file for files you edit, so that commit can take them; git commands of your own are fine too.` : ''}`,
+The native Codex working directory is private scratch space. The employee’s selected workspace is ${spec.cwd}. Use the workspace MCP tools for the selected directory, including write_file when provided. Its file policy is enforced independently of the native sandbox.${spec.shell ? `\nYou have a terminal: the workspace tool run_command runs a shell command in ${spec.cwd} (tests, node, git, ffmpeg, a headless browser…) and gives back its exit code and output. Every command passes the office's rules first, as a Claude employee's does: the project's deny rules, nothing of the office's own files or of credential files, and a high-risk command waits for the owner's answer — when one is refused, do not try it another way; ask the boss. Credentials only by name: $("$ORCH_VAULT" get NAME). The machine is shared: never search the whole disk, and run anything heavy with nice -n 19. Use read_file/write_file for files you edit, so that commit can take them; git commands of your own are fine too. To leave a screenshot or another file you made on a task, save it inside ${spec.cwd} and give its path to attach_file (or in files on comment_on_task); a file anywhere else — a temporary folder included — is refused, so copy it into the folder first.` : ''}`,
     };
     let resumed = Boolean(spec.codexThreadId);
     let result: JsonObject;

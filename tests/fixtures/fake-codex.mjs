@@ -151,6 +151,22 @@ for await (const line of input) {
         event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
         break;
       }
+      // With a terminal, a screenshot made by a command is given from the folder; not the office's own files, not a temporary folder.
+      if (prompt.includes('attach a screenshot')) {
+        const args = JSON.parse(config['mcp_servers.workspace.args']);
+        const agentHome = path.dirname(path.dirname(path.dirname(args[args.indexOf('--spec') + 1])));
+        const { default: fs } = await import('node:fs');
+        const { default: os } = await import('node:os');
+        const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('IHDR fake screenshot')]);
+        const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'codex-shot-')), 'shot.png');
+        fs.writeFileSync(tmp, png);
+        await workspace([['run_command', { command: `cp ${tmp} shot.png` }]]);
+        const results = [];
+        for (const p of ['shot.png', path.join(agentHome, 'config.json'), tmp]) results.push(await tool('attach_file', { path: p, caption: 'The page after the change.' }));
+        event('item/completed', { threadId, turnId, item: { type: 'agentMessage', text: `attached ${JSON.stringify(results.map((r) => ({ error: !!r.isError, text: r.content[0].text.slice(0, 300) })))}` } });
+        event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
+        break;
+      }
       // As if a Codex version ignored the switch that takes its shell away: the runner must stop it there.
       if (prompt.includes('try a shell command')) {
         event('item/started', { threadId, turnId, item: { type: 'commandExecution', id: 'cmd-1', command: 'cat ~/.orchestrator/server/owner-token', status: 'inProgress' } });

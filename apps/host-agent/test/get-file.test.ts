@@ -46,5 +46,35 @@ test('the working folder the office names is not believed: it must be a folder, 
   assert.throws(() => get(path.join(elsewhere, 'notes.txt'), here), /cannot be attached from there/);
 });
 
+test('a ChatGPT (Codex) employee with a terminal gives files from the folder it works in — no other place, no credential, nothing of the office\'s (T-1788)', () => {
+  fs.mkdirSync(path.join(work, 'secrets'), { recursive: true });
+  fs.writeFileSync(path.join(work, 'secrets', 'shot.png'), 'png');
+  fs.writeFileSync(path.join(work, 'my-token.txt'), 'x');
+  const inOffice = path.join(home, 'inner');
+  fs.mkdirSync(inOffice, { recursive: true });
+  fs.writeFileSync(path.join(inOffice, 'shot.png'), 'png');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-getfile-'));
+  fs.writeFileSync(path.join(tmp, 'shot.png'), 'png');
+  const tracked = (agent as unknown as { tracked: Map<string, unknown> }).tracked;
+  const session = (id: string, cwd: string, shell: boolean) => tracked.set(id, { sessionId: id, mode: 'codex_managed', origin: 'managed', cwd, repoRoot: null, spec: shell ? { codexShell: true } : {} });
+  const by = (id: string, file: string, cwd: string) => (agent as unknown as { getFile: (p: object) => { name: string } }).getFile({ path: file, cwd, sessionId: id, offset: 0, length: 100 });
+  session('shell', work, true);
+  session('plain', work, false);
+  session('office', inOffice, true);
+  try {
+    assert.equal(by('shell', 'shot.png', work).name, 'shot.png');
+    assert.throws(() => by('plain', 'shot.png', work), /cannot be attached from there/, 'without a terminal: only the pictures it made, as before');
+    assert.throws(() => by('shell', path.join(tmp, 'shot.png'), work), /cannot be attached from there/, 'not a temporary folder');
+    assert.throws(() => by('shell', path.join(elsewhere, 'notes.txt'), work), /cannot be attached from there/);
+    assert.throws(() => by('shell', '.env', work), /hidden file/);
+    assert.throws(() => by('shell', 'secrets/shot.png', work), /looks like a key or a credential/);
+    assert.throws(() => by('shell', 'my-token.txt', work), /looks like a key or a credential/);
+    assert.throws(() => by('office', 'shot.png', inOffice), /office's own files/);
+  } finally {
+    for (const id of ['shell', 'plain', 'office']) tracked.delete(id);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test.after(() => fs.rmSync(here, { recursive: true, force: true }));
 void os;

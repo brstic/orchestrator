@@ -52,7 +52,7 @@ export interface WorkspaceSpec {
 export type CommandGate = (command: string, cwd: string) => Promise<string | null>;
 
 /** A file a command must not name: keys, logins, the places they are kept. (Words that only sound like one — "token" in a message — are not paths.) */
-const CREDENTIAL_SEGMENT = /^(?:\.env(?:\.(?!example$|sample$|template$|dist$)[^/]+)?|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.ssh|\.aws|\.gnupg|\.docker|\.kube|\.codex(?:-[^/]*)?|\.claude(?:-[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|auth\.json|.*\.(?:pem|key|p12|pfx|keystore|jks|kdbx))$|(?:^|[._-])(?:credentials?|secrets?|passwords?|tokens?)(?:[._-]|$)/i;
+export const CREDENTIAL_SEGMENT = /^(?:\.env(?:\.(?!example$|sample$|template$|dist$)[^/]+)?|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.ssh|\.aws|\.gnupg|\.docker|\.kube|\.codex(?:-[^/]*)?|\.claude(?:-[^/]*)?|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|auth\.json|.*\.(?:pem|key|p12|pfx|keystore|jks|kdbx))$|(?:^|[._-])(?:credentials?|secrets?|passwords?|tokens?)(?:[._-]|$)/i;
 const TERMINAL_OUTPUT = 48 * 1024;
 const TERMINAL_DEFAULT_S = 600;
 const TERMINAL_MAX_S = 3600;
