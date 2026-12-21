@@ -201,6 +201,10 @@ export type AgentRpc =
   | { method: 'claude.provider'; params: { dir: string; provider: ServiceProvider; token: string; baseUrl?: string; models?: { opus?: string; sonnet?: string; haiku?: string } } }
   /** A returned account's folder on this machine (`~/.claude-…` / `~/.codex-…`): deleted with the login in it (docs/ACCOUNTS.md, "Lending an account"). */
   | { method: 'account.forget'; params: { dir: string } }
+  /** A lent account's login here: how new and a fingerprint, or (`full`) the file itself — passed on to the other machine, never kept by the office. */
+  | { method: 'account.export'; params: { service: 'claude' | 'chatgpt'; dir: string | null; full?: boolean } }
+  /** Write a lent account's login here: a copy of the other machine's (a new folder, or a refresh made there). */
+  | { method: 'account.import'; params: { service: 'claude' | 'chatgpt'; dir: string | null; files: { login: string; account?: unknown } } }
   /** A piece of a file for an employee on this machine (a task's attachment). Kept in the agent's own folder; answers with its path there. */
   | { method: 'files.put'; params: { folder: string; name: string; offset: number; dataBase64: string; last: boolean } }
   /** A piece of a file an employee on this machine leaves as evidence. Read only from the allowed roots, the agent's own folders and the temp folder. */

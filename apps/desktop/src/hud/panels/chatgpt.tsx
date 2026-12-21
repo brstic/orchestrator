@@ -131,7 +131,7 @@ export function ChatGPTAccounts() {
                           {a.error && <div className="small warn">{a.error}</div>}
                           {lentHere && (
                             <div className="small" data-lent-from>
-                              <span className="muted">Lent from</span> {lentHere.fromHost}{lentHere.email ? ` (${lentHere.email})` : ''}. A login of this machine&apos;s own, with that account&apos;s allowance; <em>Return</em> deletes it here.
+                              <span className="muted">Lent from</span> {lentHere.fromHost}{lentHere.email ? ` (${lentHere.email})` : ''}. A copy of that machine&apos;s login, kept in step with it; <em>Return</em> deletes it here.
                             </div>
                           )}
                           {can.admin && lending === key && (
@@ -139,7 +139,7 @@ export function ChatGPTAccounts() {
                               <span className="small muted">Lend to</span>
                               {borrowers.length === 0 && <span className="small faint">no other machine is online</span>}
                               {borrowers.map((b) => (
-                                <Button key={b.id} small disabled={busy} title={`${b.name} signs in to this ChatGPT account with a device code of its own; its people can then work on it`} onClick={() => void then(() => api<{ dir: string }>('POST', `/hosts/${b.id}/accounts/lend`, { service: 'chatgpt', fromHostId: h.id, fromDir: a.dir }), `Lent to ${b.name}: sign in there`).then((r) => { setLending(null); if (r) setSheet({ hostId: b.id, dir: r.dir, fresh: false, again: false }); })}>
+                                <Button key={b.id} small disabled={busy} title={`The login is copied to ${b.name}, ready at once; the office keeps the two copies in step`} onClick={() => void then(() => api<{ dir: string }>('POST', `/hosts/${b.id}/accounts/lend`, { service: 'chatgpt', fromHostId: h.id, fromDir: a.dir }), `Lent to ${b.name}: ready to use there`).then(() => setLending(null))}>
                                   {b.name}
                                 </Button>
                               ))}
@@ -156,7 +156,7 @@ export function ChatGPTAccounts() {
                                 </Button>
                               ))}
                             {can.admin && !lentHere && a.signedIn && (
-                              <Button small variant="ghost" disabled={busy} aria-expanded={lending === key} title="Let another machine of the office use this account too: it signs in to it with a login of its own" onClick={() => setLending(lending === key ? null : key)} data-lend-open>
+                              <Button small variant="ghost" disabled={busy} aria-expanded={lending === key} title="Let another machine of the office use this account too: its login is copied there" onClick={() => setLending(lending === key ? null : key)} data-lend-open>
                                 Lend to…
                               </Button>
                             )}

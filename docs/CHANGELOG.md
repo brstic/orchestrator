@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-21
+- AI Providers: **Lend to…** now copies the account's login to the other machine, ready at once with no sign-in; the office keeps both copies in step (the newer wins, every minute and on connect). Claude to or from a Mac refused (Keychain). `ACCOUNTS.md`.
+
 ## 2026-12-20
 - Inbox: **Dismiss all** (in News and over "Waiting for you to act"), **Delete all dismissed**, and **Mark all read** in the queue too (`POST /notifications/resolve`, `/notifications/delete` — only one's own notifications; deleting takes only dismissed ones).
 - AI Providers: **Lend to…** — an owner lets another machine of the office (a member's computer, or the server) use a Claude or ChatGPT account: that machine signs in to it in a folder of its own (no login copied), it joins that machine's failover; **Return** moves its people back and deletes that folder. Audited, in the Inbox. `ACCOUNTS.md`.

@@ -1413,6 +1413,10 @@ export class HostAgent {
         return { account: this.setAccountProvider(rpc.params) };
       case 'account.forget':
         return this.forgetAccount(String(rpc.params?.dir ?? ''));
+      case 'account.export':
+        return this.exportLogin(rpc.params);
+      case 'account.import':
+        return this.importLogin(rpc.params);
       case 'codex.login':
         return this.codexLogin(rpc.params);
       case 'codex.accounts':
@@ -2079,6 +2083,97 @@ export class HostAgent {
     fs.rmSync(dir, { recursive: true, force: true });
     this.log('info', `deleted the returned account folder ${raw}`);
     return { dir: raw, deleted: true };
+  }
+
+  /**
+   * A lent account's login, as a file (docs/ACCOUNTS.md, "Lending an account to another machine"): Claude Code's
+   * `.credentials.json` (with who it is, from `.claude.json`), or Codex's `auth.json`. `full: false` says only how new
+   * it is and a fingerprint, so the office can keep the copies in step without the login crossing the network each
+   * time. On a Mac Claude Code keeps its login in the Keychain, not in a file: then there is nothing to copy.
+   */
+  private loginFile(service: 'claude' | 'chatgpt', raw: string | null): string {
+    if (raw !== null && !/^~\/\.(?:claude|codex)(?:-[A-Za-z0-9._@+-]+)?$/.test(raw)) throw new Error(`${raw} is not an account folder of the office`);
+    if (service === 'chatgpt') return path.join(codexAccountPath(raw), 'auth.json');
+    const base = raw ? this.accountDir(raw) : (process.env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'));
+    return path.join(base, '.credentials.json');
+  }
+
+  private exportLogin(p: { service: 'claude' | 'chatgpt'; dir: string | null; full?: boolean }): { stamp: number; hash: string; files?: { login: string; account?: unknown } } {
+    const service = p.service === 'chatgpt' ? 'chatgpt' : 'claude';
+    const file = this.loginFile(service, p.dir ?? null);
+    let text: string;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      throw new Error(service === 'claude' && process.platform === 'darwin' ? 'this Mac keeps the Claude login in its Keychain, not in a file: it cannot be copied' : `nobody is signed in to that account here (no ${path.basename(file)})`);
+    }
+    let json: any;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`the login file here is not readable (${path.basename(file)})`);
+    }
+    const hash = crypto.createHash('sha256').update(text).digest('hex');
+    // How new it is: Claude's access token's expiry; Codex's last refresh; else when the file was written.
+    const stamp = Number(json?.claudeAiOauth?.expiresAt) || Date.parse(json?.last_refresh ?? '') || fs.statSync(file).mtimeMs;
+    if (!p.full) return { stamp, hash };
+    const account = service === 'claude' ? this.claudeOauthAccount(p.dir ?? null) : undefined;
+    return { stamp, hash, files: { login: text, ...(account ? { account } : {}) } };
+  }
+
+  private claudeOauthAccount(raw: string | null): unknown {
+    for (const file of raw ? [path.join(this.accountDir(raw), '.claude.json')] : [path.join(process.env.CLAUDE_CONFIG_DIR ?? os.homedir(), '.claude.json'), path.join(os.homedir(), '.claude.json')]) {
+      try {
+        const account = JSON.parse(fs.readFileSync(file, 'utf8'))?.oauthAccount;
+        if (account && typeof account === 'object') return account;
+      } catch {
+        /* not there */
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Put a lent account's login here (a copy of the other machine's), so employees can work on it at once. Into an
+   * account folder of the office's, or — keeping the copies in step after a refresh on the other side — into the
+   * machine's own. Written whole and then renamed, readable by this user only.
+   */
+  private importLogin(p: { service: 'claude' | 'chatgpt'; dir: string | null; files: { login: string; account?: unknown } }): { dir: string | null; written: boolean } {
+    const service = p.service === 'chatgpt' ? 'chatgpt' : 'claude';
+    const raw = p.dir ?? null;
+    const text = String(p.files?.login ?? '');
+    try {
+      JSON.parse(text);
+    } catch {
+      throw new Error('that is not a login file');
+    }
+    if (text.length > 64_000) throw new Error('that login file is too big');
+    const file = this.loginFile(service, raw);
+    if (service === 'claude' && raw) this.describeAccount(raw, true);
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    const had = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    if (had !== text) {
+      const tmp = `${file}.orch-${process.pid}`;
+      fs.writeFileSync(tmp, text, { mode: 0o600 });
+      fs.renameSync(tmp, file);
+      fs.chmodSync(file, 0o600);
+    }
+    if (service === 'claude' && raw) {
+      // Who it is and that the folder is set up, so the first session neither asks to sign in nor shows first-run screens.
+      const state = path.join(this.accountDir(raw), '.claude.json');
+      let own: Record<string, any> = {};
+      try {
+        const was = JSON.parse(fs.readFileSync(state, 'utf8'));
+        if (was && typeof was === 'object' && !Array.isArray(was)) own = was;
+      } catch {
+        /* none yet */
+      }
+      own.hasCompletedOnboarding = true;
+      if (p.files.account && typeof p.files.account === 'object') own.oauthAccount = p.files.account;
+      fs.writeFileSync(state, JSON.stringify(own, null, 2) + '\n', { mode: 0o600 });
+    }
+    if (had !== text) this.log('info', `wrote the lent ${service === 'claude' ? 'Claude' : 'ChatGPT'} login in ${raw ?? 'the default account'}`);
+    return { dir: raw, written: had !== text };
   }
 
   private accountDir(raw: string): string {

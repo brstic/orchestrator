@@ -333,7 +333,7 @@ export function ClaudeAccounts() {
                       {a.spentUntil && Date.parse(a.spentUntil) > Date.now() && <div className="small warn">Claude refused a turn on this account for its limit; it counts as used up until {new Date(a.spentUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.</div>}
                       {lentHere && (
                         <div className="small" data-lent-from>
-                          <span className="muted">Lent from</span> {lentHere.fromHost}{lentHere.email ? ` (${lentHere.email})` : ''}, {timeAgo(lentHere.at)}. A login of this machine&apos;s own, with that account&apos;s allowance; <em>Return</em> deletes it here.
+                          <span className="muted">Lent from</span> {lentHere.fromHost}{lentHere.email ? ` (${lentHere.email})` : ''}, {timeAgo(lentHere.at)}. A copy of that machine&apos;s login, kept in step with it; <em>Return</em> deletes it here.
                         </div>
                       )}
                       {can.admin && lending === a.key && (
@@ -345,12 +345,9 @@ export function ClaudeAccounts() {
                               key={b.id}
                               small
                               disabled={busy}
-                              title={`${b.name} signs in to this account in a folder of its own (you sign in once, on the page it gives); its people can then work on it`}
+                              title={`The login is copied to ${b.name}, ready at once; the office keeps the two copies in step`}
                               onClick={() =>
-                                void then(() => api<{ dir: string }>('POST', `/hosts/${b.id}/accounts/lend`, { service: 'claude', fromHostId: a.hostId, fromDir: a.configDir }), `Lent to ${b.name}: sign in there`).then((r) => {
-                                  setLending(null);
-                                  if (r) setSigning({ hostId: b.id, dir: r.dir });
-                                })
+                                void then(() => api<{ dir: string }>('POST', `/hosts/${b.id}/accounts/lend`, { service: 'claude', fromHostId: a.hostId, fromDir: a.configDir }), `Lent to ${b.name}: ready to use there`).then(() => setLending(null))
                               }
                             >
                               {b.name}
@@ -361,7 +358,7 @@ export function ClaudeAccounts() {
                       {can.admin && (
                         <div className="row" style={{ gap: 6 }}>
                           {!lentHere && a.loggedIn !== false && (
-                            <Button small variant="ghost" disabled={busy} aria-expanded={lending === a.key} title="Let another machine of the office use this account too: it signs in to it with a login of its own" onClick={() => setLending(lending === a.key ? null : a.key)} data-lend-open>
+                            <Button small variant="ghost" disabled={busy} aria-expanded={lending === a.key} title="Let another machine of the office use this account too: its login is copied there" onClick={() => setLending(lending === a.key ? null : a.key)} data-lend-open>
                               Lend to…
                             </Button>
                           )}

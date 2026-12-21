@@ -296,6 +296,8 @@ export class HostRegistry {
     this.takeOver(host);
     // Returned accounts whose folders were still there: deleted now (`returnAccount`).
     if (host.forget?.length) setTimeout(() => void this.eng.sessions.forgetReturned(hostId).catch(() => undefined), 2000);
+    // Lent logins: brought in step with the other machine's at once (a refresh may have happened while it was away).
+    setTimeout(() => void this.eng.sessions.syncLent(hostId).catch(() => undefined), 2500);
     this.core.event({ type: 'worker.connected', source: 'host', summary: `Host "${host.name}" connected`, hostId, data: { claude: info.claudeVersion, tmux: info.tmuxVersion } });
     clearTimeout(this.offlineAlarms.get(hostId));
     this.offlineAlarms.delete(hostId);
@@ -2173,41 +2175,85 @@ export class SessionRegistry {
    * machine's (failover, Move, Settings). An owner's alone (routes without a rule in `access.ts`); on the record and in
    * the owners' Inbox.
    */
-  async lendAccount(toHostId: string, p: { service: 'claude' | 'chatgpt'; fromHostId: string; fromDir?: string | null }, actor = 'owner'): Promise<{ dir: string; login: AccountLogin | CodexLogin }> {
+  async lendAccount(toHostId: string, p: { service: 'claude' | 'chatgpt'; fromHostId: string; fromDir?: string | null }, actor = 'owner'): Promise<{ dir: string; email: string | null }> {
     const to = this.core.hosts.require(toHostId);
     const from = this.core.hosts.require(p.fromHostId);
     if (to.id === from.id) throw new EngineError('that account is on this machine already');
     if (to.status === 'revoked') throw new EngineError(`${to.name} is no longer in the office`);
-    if (!this.core.agents.isOnline(to.id)) throw new EngineError(`${to.name} is offline: it signs in itself, so it has to be in the office`);
+    if (!this.core.agents.isOnline(to.id)) throw new EngineError(`${to.name} is offline: the login is copied there, so it has to be in the office`);
+    if (!this.core.agents.isOnline(from.id)) throw new EngineError(`${from.name} is offline: the login is copied from there, so it has to be in the office`);
     const chatgpt = p.service === 'chatgpt';
     const fromDir = chatgpt ? codexDirOf(p.fromDir) : p.fromDir ? stripEnd(String(p.fromDir).trim(), '/') : null;
     if (fromDir && !(chatgpt ? from.codexAccounts ?? [] : from.claudeAccounts ?? []).includes(fromDir)) throw new EngineError(`that is not an account of ${from.name}`);
-    // Who is signed in to it there, as the office knows it: the borrower is told to sign in as the same person.
+    // Claude Code on a Mac keeps its login in the Keychain, not in a file: there is nothing to copy from it, and a copy
+    // put in a file there would not be the one it reads.
+    const mac = [from, to].find((x) => x.info?.platform === 'darwin');
+    if (!chatgpt && mac) throw new EngineError(`${mac.name} is a Mac, where Claude Code keeps its login in the Keychain: a Claude account cannot be lent from or to it`);
+    // The login itself, from the machine it is on: passed straight to the other machine, never kept by the office.
+    const old = (e: unknown, who: Host) => (/unknown|unsupported|not implemented/i.test((e as Error).message) ? new EngineError(`${who.name} runs an older agent that cannot lend an account: update the app there`) : e);
+    const login = await this.core.agents.rpc<{ files: { login: string; account?: unknown } }>(from.id, { method: 'account.export', params: { service: p.service, dir: fromDir, full: true } }, 15_000).catch((e) => {
+      throw old(e, from);
+    });
     let email: string | null = null;
     if (chatgpt) email = (await this.chatgptAccounts([from.id]).catch(() => [])).find((r) => r.hostId === from.id && (r.dir ?? null) === fromDir)?.email ?? null;
     else {
       this.loadAccounts();
-      email = this.accounts.get(`${from.id}|${fromDir ?? 'default'}`)?.email ?? null;
+      email = this.accounts.get(`${from.id}|${fromDir ?? 'default'}`)?.email ?? ((login.files.account as { emailAddress?: unknown } | undefined)?.emailAddress as string | undefined) ?? null;
     }
     let dir: string;
-    let login: AccountLogin | CodexLogin;
     if (chatgpt) {
-      const res = await this.codexLogin(to.id, { op: 'start', fresh: true }, actor);
-      dir = res.account?.dir ?? '';
-      if (!dir) throw new EngineError(`${to.name} runs an older agent that cannot take another ChatGPT account: update the app there`);
-      login = res;
-    } else {
-      dir = this.accountFolder(to, null);
-      login = await this.accountLogin(to.id, { op: 'start', dir, ...(email ? { email } : {}) }, actor);
-    }
-    const lent: LentAccount = { service: p.service, fromHostId: from.id, fromHost: from.name, fromDir, email, by: actor, at: nowIso() };
+      const taken = new Set<string>([...(to.codexAccounts ?? []), ...(to.forget ?? []), ...this.core.employees.filter((e) => e.hostId === to.id && !!e.codexHome).map((e) => e.codexHome!)]);
+      for (let i = 2; ; i++) if (!taken.has((dir = `~/.codex-${i}`))) break;
+    } else dir = this.accountFolder(to, null);
+    await this.core.agents.rpc(to.id, { method: 'account.import', params: { service: p.service, dir, files: login.files } }, 15_000).catch((e) => {
+      throw old(e, to);
+    });
     const host = this.core.hosts.require(to.id);
+    if (chatgpt) {
+      if (!(host.codexAccounts ?? []).includes(dir)) host.codexAccounts = [...(host.codexAccounts ?? []), dir];
+      this.core.audit(actor, 'codex.account_added', to.id, { dir, lentFrom: from.name });
+    } else this.listAccount(host, dir, actor, { lentFrom: from.name });
+    const lent: LentAccount = { service: p.service, fromHostId: from.id, fromHost: from.name, fromDir, email, by: actor, at: nowIso() };
     host.lent = { ...(host.lent ?? {}), [dir]: lent };
     this.core.put('host', host);
+    if (!chatgpt) void this.checkAccounts(to.id, [dir]).catch(() => undefined);
     const what = `${chatgpt ? 'ChatGPT' : 'Claude'} account ${email ?? fromDir ?? 'default'} of ${from.name}`;
     this.core.audit(actor, 'account.lent', to.id, { service: p.service, dir, from: from.name, fromDir: fromDir ?? 'default', email });
-    this.eng.comms.notify({ kind: 'security', severity: 'info', title: `The ${what} was lent to ${to.name}`, body: `${to.name} signs in to it in ${dir}, a login of its own with the same allowance. Return it from Company → AI Providers.`, hostId: to.id });
-    return { dir, login };
+    this.eng.comms.notify({ kind: 'security', severity: 'info', title: `The ${what} was lent to ${to.name}`, body: `Its login was copied to ${to.name} (${dir}) and is ready there; the office keeps the two copies in step when either side refreshes it. Return it from Company → AI Providers.`, hostId: to.id });
+    return { dir, email };
+  }
+
+  /**
+   * Keep the copies of each lent login in step (every minute, and when a machine comes back). Claude Code and Codex
+   * refresh their tokens themselves, and a refresh replaces the refresh token: the copy that was not refreshed would
+   * be signed out at its next refresh. So whichever side holds the newer login, the other gets it. Only how new each
+   * is and a fingerprint are asked for; the login itself crosses only when they differ, and the office keeps none.
+   */
+  async syncLent(onlyHostId?: string): Promise<number> {
+    let copied = 0;
+    for (const host of this.core.hosts.all()) {
+      for (const [dir, lent] of Object.entries(host.lent ?? {})) {
+        if (onlyHostId && host.id !== onlyHostId && lent.fromHostId !== onlyHostId) continue;
+        if (!this.core.agents.isOnline(host.id) || !this.core.agents.isOnline(lent.fromHostId)) continue;
+        const a = { hostId: lent.fromHostId, dir: lent.fromDir };
+        const b = { hostId: host.id, dir };
+        try {
+          const ask = (x: { hostId: string; dir: string | null }) => this.core.agents.rpc<{ stamp: number; hash: string }>(x.hostId, { method: 'account.export', params: { service: lent.service, dir: x.dir } }, 15_000).catch(() => null);
+          const [sa, sb] = await Promise.all([ask(a), ask(b)]);
+          if (!sa && !sb) continue;
+          if (sa && sb && sa.hash === sb.hash) continue;
+          // The newer one wins; a side with no login at all (signed out by a refresh) gets the other's.
+          const [src, dst] = !sb || (sa && sa.stamp >= sb.stamp) ? [a, b] : [b, a];
+          const full = await this.core.agents.rpc<{ files: { login: string; account?: unknown } }>(src.hostId, { method: 'account.export', params: { service: lent.service, dir: src.dir, full: true } }, 15_000);
+          await this.core.agents.rpc(dst.hostId, { method: 'account.import', params: { service: lent.service, dir: dst.dir, files: full.files } }, 15_000);
+          copied++;
+          this.core.log?.('info', `lent ${lent.service} login ${dir}: ${this.core.hosts.get(src.hostId)?.name} → ${this.core.hosts.get(dst.hostId)?.name}`);
+        } catch (e) {
+          this.core.audit('office', 'account.sync_failed', host.id, { dir, error: truncate((e as Error).message, 200) });
+        }
+      }
+    }
+    return copied;
   }
 
   /**

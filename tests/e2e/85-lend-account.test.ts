@@ -1,8 +1,9 @@
 /**
  * Lending an account to another machine (docs/ACCOUNTS.md, "Lending an account to another machine"; T-1730): an owner
- * has the other machine sign in to an account the first one uses, in a folder of its own — its own login and tokens,
- * the same allowance. It is one more account there; Return moves its people back and deletes that folder; a machine
- * that is offline has it deleted when it comes back. Nothing secret passes through the office.
+ * has the login of an account one machine uses copied to another, into a folder of its own, ready at once — no
+ * sign-in. The office keeps the two copies in step: whichever side refreshes, the other gets the new login. It is one
+ * more account there; Return moves its people back and deletes that folder (when the machine is next in the office,
+ * if it is away). The login passes through the office in memory only: never in its state, events or audit.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,14 +22,19 @@ type Harness = Awaited<ReturnType<typeof createHarness>>;
 let h: Harness;
 let borrower: Awaited<ReturnType<Harness['addHost']>>;
 const host = async (id: string) => (await h.state()).hosts.find((x) => x.id === id)!;
-const login = (hostId: string, dir: string) => h.api<any>('GET', `/hosts/${hostId}/accounts/login?dir=${encodeURIComponent(dir)}`);
+/** A Claude Code login file as it looks after its n-th refresh: a later expiry each time. */
+const cred = (n: number) => JSON.stringify({ claudeAiOauth: { accessToken: `lender-access-${n}`, refreshToken: `lender-refresh-${n}`, expiresAt: 1_900_000_000_000 + n * 1000 } });
+const read = (dir: string) => fs.readFileSync(path.join(home, dir, '.credentials.json'), 'utf8');
 
 before(async () => {
   fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'first@example.test' } }));
   const lender = path.join(home, '.claude-5');
   fs.mkdirSync(lender, { mode: 0o700 });
   fs.writeFileSync(path.join(lender, '.claude.json'), JSON.stringify({ oauthAccount: { emailAddress: 'lender@example.test', organizationName: 'Lender Org' } }));
-  fs.writeFileSync(path.join(lender, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'lender-access-1', refreshToken: 'lender-refresh-1' } }), { mode: 0o600 });
+  fs.writeFileSync(path.join(lender, '.credentials.json'), cred(1), { mode: 0o600 });
+  const codex = process.env.CODEX_HOME ?? path.join(home, '.codex');
+  fs.mkdirSync(codex, { recursive: true });
+  fs.writeFileSync(path.join(codex, 'auth.json'), JSON.stringify({ tokens: { access_token: 'chatgpt-access-1', refresh_token: 'chatgpt-refresh-1' }, last_refresh: '2026-12-01T00:00:00Z' }), { mode: 0o600 });
   h = await createHarness();
   await h.api('POST', `/hosts/${h.hostId}/accounts`, { dir: '~/.claude-5' });
   borrower = await h.addHost('borrower');
@@ -38,33 +44,42 @@ after(async () => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-test('an owner lends an account: the other machine signs in to it in a folder of its own, on the record and in the Inbox', async () => {
+test('an owner lends an account: its login is copied to the other machine, ready at once — on the record and in the Inbox', async () => {
   const lent = await h.api<any>('POST', `/hosts/${borrower.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-5' });
-  assert.equal(lent.dir, '~/.claude-2');
+  assert.deepEqual(lent, { dir: '~/.claude-2', email: 'lender@example.test' });
   const b = await host(borrower.hostId);
   assert.deepEqual(b.claudeAccounts, ['~/.claude-2']);
   assert.deepEqual({ ...b.lent!['~/.claude-2'], at: '' }, { service: 'claude', fromHostId: h.hostId, fromHost: (await host(h.hostId)).name, fromDir: '~/.claude-5', email: 'lender@example.test', by: 'owner', at: '' });
-  // The borrower's own sign-in (Claude Code's, as for any account added from the office): a code from the page.
-  await waitFor(async () => (await login(borrower.hostId, '~/.claude-2')).lines.some((x: string) => /Paste code here/.test(x)), { label: 'the borrower asks for the code', timeout: 20000 });
-  await h.api('POST', `/hosts/${borrower.hostId}/accounts/login/input`, { dir: '~/.claude-2', text: 'second', key: 'enter' });
-  await waitFor(async () => { const l = await login(borrower.hostId, '~/.claude-2'); return l.account.loggedIn && !l.running ? l : null; }, { label: 'signed in', timeout: 15000 });
-  await h.api('DELETE', `/hosts/${borrower.hostId}/accounts/login?dir=${encodeURIComponent('~/.claude-2')}`);
+  // The same login, readable by that user only, and the folder set up: who it is, first-run screens done.
+  assert.equal(read('.claude-2'), cred(1));
+  assert.equal(fs.statSync(path.join(home, '.claude-2', '.credentials.json')).mode & 0o777, 0o600);
+  const state = JSON.parse(fs.readFileSync(path.join(home, '.claude-2', '.claude.json'), 'utf8'));
+  assert.deepEqual([state.hasCompletedOnboarding, state.oauthAccount.emailAddress], [true, 'lender@example.test']);
+  // The office knows it as signed in, without anybody signing in.
+  const [acc] = await h.server.engine.sessions.checkAccounts(borrower.hostId, ['~/.claude-2']);
+  assert.equal(acc!.loggedIn, true);
   const audit = await h.api<any[]>('GET', '/audit');
   assert.ok(audit.some((a) => a.action === 'account.lent' && a.target === borrower.hostId && a.detail.dir === '~/.claude-2' && a.detail.email === 'lender@example.test'), JSON.stringify(audit.slice(-5)));
   const notes = (await h.state()).notifications;
   assert.ok(notes.some((n) => /lent to borrower/.test(n.title)), JSON.stringify(notes.map((n) => n.title)));
 });
 
-test("a refresh of the lender's login does not touch the borrower's: each has its own", async () => {
-  const lender = path.join(home, '.claude-5');
-  const mine = path.join(home, '.claude-2');
-  const before = fs.readdirSync(mine).filter((f) => f !== 'projects').map((f) => [f, fs.readFileSync(path.join(mine, f), 'utf8')]);
-  assert.ok(!fs.readdirSync(mine).some((f) => fs.lstatSync(path.join(mine, f)).isSymbolicLink() && fs.realpathSync(path.join(mine, f)).startsWith(lender)), 'nothing of the lender\'s folder is linked in');
-  // As Claude Code does when it refreshes: a new access token and a new refresh token in the lender's file.
-  fs.writeFileSync(path.join(lender, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'lender-access-2', refreshToken: 'lender-refresh-2' } }));
-  const after = fs.readdirSync(mine).filter((f) => f !== 'projects').map((f) => [f, fs.readFileSync(path.join(mine, f), 'utf8')]);
-  assert.deepEqual(after, before);
-  // Nothing of the lender's login was ever in the office: not in its state, events or audit.
+test('a refresh on either side reaches the other: the newer login wins, and a side signed out gets it back', async () => {
+  const sync = () => h.server.engine.sessions.syncLent();
+  assert.equal(await sync(), 0, 'nothing to do while they are the same');
+  // The lender's Claude Code refreshes: a new access and refresh token in its file.
+  fs.writeFileSync(path.join(home, '.claude-5', '.credentials.json'), cred(2));
+  assert.equal(await sync(), 1);
+  assert.equal(read('.claude-2'), cred(2));
+  // Then the borrower's does.
+  fs.writeFileSync(path.join(home, '.claude-2', '.credentials.json'), cred(3));
+  assert.equal(await sync(), 1);
+  assert.equal(read('.claude-5'), cred(3));
+  // A side whose login is gone (signed out by a refresh it lost) gets the other's.
+  fs.rmSync(path.join(home, '.claude-2', '.credentials.json'));
+  assert.equal(await sync(), 1);
+  assert.equal(read('.claude-2'), cred(3));
+  // The login was never kept by the office: not in its state, events or audit.
   const all = JSON.stringify([await h.state(), await h.api('GET', '/events?limit=500'), await h.api('GET', '/audit')]);
   assert.ok(!/lender-(access|refresh)/.test(all));
 });
@@ -93,6 +108,12 @@ test('a lent account is one more account of the machine; Return moves its people
 test('only an owner lends or returns, and an account is not lent to the machine it is on', async () => {
   await assert.rejects(h.api('POST', `/hosts/${h.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-5' }), /on this machine already/);
   await assert.rejects(h.api('POST', `/hosts/${borrower.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-9' }), /not an account of/);
+  // A Mac keeps Claude Code's login in the Keychain: nothing to copy.
+  const hb = h.server.engine.core.hosts.require(borrower.hostId);
+  const was = hb.info;
+  hb.info = { ...hb.info!, platform: 'darwin' };
+  await assert.rejects(h.api('POST', `/hosts/${borrower.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-5' }), /Keychain/);
+  hb.info = was;
   const { mayCall } = await import('../../apps/server/src/access.ts');
   for (const route of ['/hosts/x/accounts/lend', '/hosts/x/accounts/return']) {
     const r = mayCall(h.server.engine, { kind: 'guest', id: 'm1', name: 'M', role: 'member' } as any, 'POST', route, {});
@@ -102,7 +123,6 @@ test('only an owner lends or returns, and an account is not lent to the machine 
 
 test('returned while the machine is offline: its folder is deleted when it is next in the office', async () => {
   await h.api('POST', `/hosts/${borrower.hostId}/accounts/lend`, { service: 'claude', fromHostId: h.hostId, fromDir: '~/.claude-5' });
-  await h.api('DELETE', `/hosts/${borrower.hostId}/accounts/login?dir=${encodeURIComponent('~/.claude-2')}`);
   assert.ok(fs.existsSync(path.join(home, '.claude-2')));
   await borrower.stop();
   await waitFor(async () => (await host(borrower.hostId)).status !== 'online', { label: 'the borrower is offline', timeout: 15000 });
@@ -112,17 +132,24 @@ test('returned while the machine is offline: its folder is deleted when it is ne
   assert.ok((await h.state()).notifications.some((n) => /is next in the office/.test(n.body)));
 });
 
-test('a ChatGPT account is lent the same way: the other machine signs in to it with its own device code, and Return deletes that folder', async () => {
+test('a ChatGPT account is lent the same way: its Codex login is copied, kept in step, and Return deletes that folder', async () => {
   const fake = fileURLToPath(new URL('../fixtures/fake-codex-login.mjs', import.meta.url));
   const codexBox = await h.addHost('codex-borrower', { codexBin: fake });
   const lent = await h.api<any>('POST', `/hosts/${codexBox.hostId}/accounts/lend`, { service: 'chatgpt', fromHostId: h.hostId, fromDir: null });
   assert.equal(lent.dir, '~/.codex-2');
   const b = await host(codexBox.hostId);
   assert.deepEqual([b.codexAccounts, b.lent!['~/.codex-2']!.service], [['~/.codex-2'], 'chatgpt']);
-  await waitFor(async () => { const l = await h.api<any>('GET', `/hosts/${codexBox.hostId}/codex/login?dir=${encodeURIComponent('~/.codex-2')}`); return l.account?.signedIn && !l.running ? l : null; }, { label: 'the borrower signed in to ChatGPT', timeout: 20000 });
-  assert.ok(fs.existsSync(path.join(home, '.codex-2')));
+  const own = path.join(process.env.CODEX_HOME ?? path.join(home, '.codex'), 'auth.json');
+  const copy = path.join(home, '.codex-2', 'auth.json');
+  assert.equal(fs.readFileSync(copy, 'utf8'), fs.readFileSync(own, 'utf8'));
+  // Codex refreshes on the borrower: the lender's own login gets it.
+  const refreshed = JSON.stringify({ tokens: { access_token: 'chatgpt-access-2', refresh_token: 'chatgpt-refresh-2' }, last_refresh: '2026-12-02T00:00:00Z' });
+  fs.writeFileSync(copy, refreshed);
+  await h.server.engine.sessions.syncLent();
+  assert.equal(fs.readFileSync(own, 'utf8'), refreshed);
   const res = await h.api<any>('POST', `/hosts/${codexBox.hostId}/accounts/return`, { dir: '~/.codex-2' });
   assert.deepEqual(res, { moved: 0, deleted: true });
   assert.ok(!fs.existsSync(path.join(home, '.codex-2')));
+  assert.ok(fs.existsSync(own), "the lender's own login is untouched");
   assert.deepEqual((await host(codexBox.hostId)).codexAccounts, []);
 });
