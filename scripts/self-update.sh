@@ -138,6 +138,7 @@ case "${1:-}" in
     # the offer can be repeated later for this version: node scripts/offer-windows.mjs --again --downloads <downloads>.
     # Whatever happens here, the version stays live; the line says what was offered.
     if [ "${ORCH_SELF_WINDOWS:-1}" = 1 ]; then
+      cd "$REPO" # (swap works in the install folder; the offer's scripts are in the repository, not the program)
       KEPT="$(dirname "$STATUS")/windows-built"
       rm -rf "$KEPT" && mkdir -p "$KEPT" && cp "$OUT"/orchestrator-desktop-*-windows-*.zip "$OUT"/windows-*.failed "$KEPT"/ 2>/dev/null || true
       WIN="$(node scripts/offer-windows.mjs --from "$KEPT" --version "$VERSION" --build "$BUILD" --downloads "$(dirname "$STATUS")/downloads" 2>> "$LOG" || echo 'Windows app not offered (see release.log)')"

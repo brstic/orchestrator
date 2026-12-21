@@ -76,3 +76,14 @@ test('a package with no office in it is refused before anything is swapped', asy
   assert.ok(!fs.existsSync(o.restarts), 'nothing restarted');
   assert.equal(JSON.parse(read(o.status)).phase, 'failed');
 });
+
+test('after the swap (which works in the install folder) the Windows offer still runs from the repository', () => {
+  // 2026-12-21, 2026.1221.826: `swap` does `cd "$DIR"`, and the offer that followed it looked for
+  // scripts/offer-windows.mjs in the install folder ("Cannot find module"), so nothing was offered. The release goes
+  // back to the repository before it — its scripts are not in the installed program.
+  const text = read(script);
+  const release = text.slice(text.indexOf('swap "$OUT/orchestrator-$VERSION.tar.gz" "$BUILD"'));
+  const offer = release.indexOf('node scripts/offer-windows.mjs --from');
+  assert.ok(offer > 0);
+  assert.match(release.slice(0, offer), /\n\s*cd "\$REPO"/, 'back in the repository before the offer');
+});
