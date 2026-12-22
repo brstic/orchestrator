@@ -40,6 +40,109 @@ function wordsOf(command: string, depth = 0): string[] {
   return out;
 }
 
+/** Tools of the system that load nothing of a project's: what they work on, the command names. */
+const KNOWN = new Set(('[ awk base64 basename break bzip2 cat cd chmod chown clear cmp comm continue cp curl cut date dd df diff dig dirname du echo egrep exit export false fgrep file find gawk gh grep gunzip gzip head hostname id jq kill less ln local ls mail mailx md5sum mkdir mktemp msmtp mv nc openssl paste ping popd printf ps pushd pwd read readlink realpath return rm rmdir sed sendmail seq set sha1sum sha256sum shift shopt sleep sort stat swaks tail tar tee test touch tr trap true uname uniq unset unzip wait wc wget which whoami xxd xz yes zcat zip : done esac fi in for case function }').split(' '));
+/** Words after which the program comes. */
+const BEFORE = new Set('! { builtin command do doas elif else env eval exec if ionice nice nohup parallel setsid stdbuf sudo then time timeout until watch while xargs'.split(' '));
+const SHELL = /^(?:ba|z|da|k|fi)?sh$/;
+const INTERPRETER = /^(?:(?:ba|z|da|k|fi)?sh|source|\.|python[\d.]*|pypy[\d.]*|node|nodejs|tsx|ts-node|ruby[\d.]*|perl[\d.]*|php[\d.]*|lua[\d.]*|java|Rscript|osascript|pwsh)$/;
+const PROJECT = /^(?:npm|npx|pnpm|pnpx|yarn|bun|bunx|deno|uv|uvx|poetry|pipenv|pipx|pdm|hatch|rye|tox|make|just|task|rake|bundle|composer|cargo|go|gradle|gradlew|mvn|mvnw|ant)$/;
+const ELSEWHERE = /^(?:ssh|scp|sftp|rsync|docker|podman|kubectl)$/;
+
+/**
+ * The programs a command starts that run or load something the command does not name: an interpreter's script or
+ * module, and any program that is not a known tool of the system. One too many does no harm: it is only said.
+ */
+function programsOf(command: string, depth = 0): string[] {
+  const out: string[] = [];
+  let words: Array<{ text: string; quoted: boolean }> = [];
+  let word = '';
+  let quoted = false;
+  let aside = false; // the word after `<` or `>` is a file, not a program
+  const program = (from: number): void => {
+    for (let i = from; i < words.length; i++) {
+      const name = path.basename(words[i]!.text) || words[i]!.text;
+      if (/^\w+=/.test(name) || /^\w+=/.test(words[i]!.text) || /^-/.test(name) || /^\d+[smhd]?$/.test(name) || BEFORE.has(name)) continue;
+      const rest = words.slice(i + 1);
+      if (INTERPRETER.test(name)) {
+        const inline = rest.findIndex((w) => (SHELL.test(name) ? /^-[a-z]*c$/ : /^(?:-c|-e|-p|-r|--eval|--print)$/).test(w.text));
+        const module = rest.findIndex((w) => w.text === '-m');
+        const script = rest.find((w) => !w.text.startsWith('-'));
+        if (inline >= 0 && SHELL.test(name) && rest[inline + 1]) {
+          if (depth < 3) out.push(...programsOf(rest[inline + 1]!.text, depth + 1));
+        } else if (inline >= 0) out.push(name);
+        else if (module >= 0 && !SHELL.test(name)) out.push(rest[module + 1]?.text ?? name);
+        else out.push(script ? path.basename(script.text) : name);
+      } else if (!KNOWN.has(name) && !PROJECT.test(name) && !ELSEWHERE.test(name) && !/[$`]/.test(name)) out.push(name);
+      return;
+    }
+  };
+  const next = () => {
+    if (word || quoted) {
+      if (!aside) words.push({ text: word, quoted });
+      aside = false;
+    }
+    word = '';
+    quoted = false;
+  };
+  const end = () => {
+    next();
+    aside = false;
+    if (words.length) program(0);
+    // `eval "…"`, `watch '…'`: the text is a command itself. `find … -exec …`: so is what follows.
+    let takesText = false;
+    let ran = 0;
+    words.forEach((w, i) => {
+      if (takesText && w.quoted && depth < 3 && /\s/.test(w.text)) out.push(...programsOf(w.text, depth + 1));
+      if (/^(?:eval|watch|parallel|su)$/.test(w.text)) takesText = true;
+      if (/^-(?:exec|execdir|ok|okdir)$/.test(w.text) && ++ran <= 20) program(i + 1);
+    });
+    words = [];
+  };
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i]!;
+    if (c === "'" || c === '"') {
+      quoted = true;
+      let to = i + 1;
+      while (to < command.length && command[to] !== c) {
+        if (c === '"' && command[to] === '\\') to++;
+        word += command[to] ?? '';
+        to++;
+      }
+      i = to;
+    } else if (c === '\\') {
+      i++;
+      if (command[i] !== '\n') word += command[i] ?? '';
+    } else if (c === '#' && !word && !quoted) {
+      while (i + 1 < command.length && command[i + 1] !== '\n') i++;
+    } else if (c === '<' || c === '>') {
+      next();
+      aside = true;
+    } else if (c === '&' && /[<>]/.test(command[i - 1] ?? '')) continue; // `2>&1`
+    else if (/[;|&()`\n]/.test(c)) end();
+    else if (/\s/.test(c)) next();
+    else word += c;
+  }
+  end();
+  return out;
+}
+
+/** A text written into the command (`cat <<END … END`) is no command, unless a shell reads it. */
+function withoutTexts(command: string): string {
+  const out: string[] = [];
+  let until: string | null = null;
+  for (const line of command.split('\n')) {
+    if (until !== null) {
+      if (line.trim() === until) until = null;
+      continue;
+    }
+    out.push(line);
+    const at = /<<-?[ \t]{0,8}(["']?)([A-Za-z_]\w{0,60})\1/.exec(line);
+    if (at && !/(?:^|[\s;|&/(])(?:ba|z|da|k)?sh(?:\s|$)/.test(line)) until = at[2]!;
+  }
+  return out.join('\n');
+}
+
 /** What a word may name: itself, and what stands after `=` or `@` in it (`--file=a.json`, `-F mail=@a.txt`, `-d@a`). */
 const partsOf = (word: string): string[] => [...new Set([word, word.slice(word.indexOf('=') + 1), word.slice(word.lastIndexOf('@') + 1), word.replace(/^-[a-zA-Z]/, '')])].filter((p) => p && !p.startsWith('-') && !p.includes('://') && !p.includes('\0') && p.length < 1024);
 
@@ -78,8 +181,9 @@ export async function namedFiles(command: string, cwd: string): Promise<NamedFil
   const from = [...new Set(bases)].slice(0, 8);
   if (/\$(?!HOME\b|\{HOME\})|`/.test(command)) unsure.add('names the command puts together itself ($…)');
   if (words.some((w) => /[*?]|\[.+\]|\{.*,.*\}/.test(w) && !w.includes('://'))) unsure.add('files it names by a pattern (*)');
-  if (words.some((w) => /^(ssh|scp|sftp|rsync|docker|podman|kubectl)$/.test(path.basename(w)))) unsure.add('files on another machine or in a container');
-  if (words.some((w) => /^(npm|npx|pnpm|yarn|make|just|composer|cargo|go)$/.test(path.basename(w)))) unsure.add("what the project's own scripts run");
+  if (words.some((w) => ELSEWHERE.test(path.basename(w)))) unsure.add('files on another machine or in a container');
+  if (words.some((w) => PROJECT.test(path.basename(w)))) unsure.add("what the project's own scripts run");
+  const loads = new Set(programsOf(withoutTexts(command)).map((n) => n.slice(0, 60)));
   for (const part of new Set(words.flatMap(partsOf))) {
     for (const base of from) {
       const at = path.resolve(base, plain(part));
@@ -91,12 +195,15 @@ export async function namedFiles(command: string, cwd: string): Promise<NamedFil
       const print = await printOf(at);
       if (typeof print === 'string') {
         files.set(at, print);
-        if (/\.(sh|bash|py|js|mjs|cjs|ts|php|rb|pl)$/i.test(at) || (await isProgram(at))) unsure.add(`what ${path.basename(at)} itself opens or loads`);
+        if (/\.(sh|bash|py|js|mjs|cjs|ts|php|rb|pl)$/i.test(at) || (await isProgram(at))) loads.add(path.basename(at));
       } else if (print === null && looksLikeFile(part)) files.set(at, null);
       else if (print === undefined && fs.existsSync(at) && !at.startsWith('/dev/') && !bases.includes(at)) unsure.add(`what is in ${path.basename(at) || at}`);
     }
   }
-  return { files: [...files].map(([p, sha]) => ({ path: p, sha })).sort((a, b) => (a.path < b.path ? -1 : 1)), unsure: [...unsure].slice(0, 10) };
+  const named = [...loads];
+  // (First: it is the one an owner has most use for.)
+  const said = [...(named.length ? [`what ${named.slice(0, 5).join(', ')}${named.length > 5 ? ` and ${named.length - 5} more` : ''} ${named.length > 1 ? 'themselves run' : 'itself runs'} or ${named.length > 1 ? 'load' : 'loads'}`] : []), ...unsure];
+  return { files: [...files].map(([p, sha]) => ({ path: p, sha })).sort((a, b) => (a.path < b.path ? -1 : 1)), unsure: said.slice(0, 10) };
 }
 
 const isProgram = (file: string): Promise<boolean> => fs.promises.access(file, fs.constants.X_OK).then(() => true, () => false);

@@ -33,7 +33,7 @@ test('marks the content; one that is not there is known as not there', async () 
 
 test('says what it cannot look at', async () => {
   const unsure = async (c: string) => (await namedFiles(c, dir)).unsure.join('; ');
-  assert.match(await unsure('python3 send.py'), /what send\.py itself opens or loads/);
+  assert.match(await unsure('python3 send.py'), /what send\.py itself runs or loads/);
   assert.match(await unsure('cat $LIST | mail x'), /puts together itself/);
   assert.match(await unsure('curl -T sub/*.csv x'), /pattern/);
   assert.match(await unsure('ssh box php send.php'), /another machine/);
@@ -41,4 +41,60 @@ test('says what it cannot look at', async () => {
   assert.match(await unsure('tar c sub | curl -T - x'), /what is in sub/);
   assert.equal(await unsure('curl -d @mail.txt https://example.invalid 2>/dev/null'), '');
   assert.match(await unsure('x'.repeat(70_000)), /too long/);
+});
+
+test('says of every program that is not a tool of the system that what it loads is not looked at', async () => {
+  put('tools/send_mail.py');
+  put('notify');
+  const unsure = async (c: string) => (await namedFiles(c, dir)).unsure.join('; ');
+  for (const [command, name] of [
+    ['python3 -m tools.send_mail', 'tools.send_mail'],
+    ['python3 -u -m tools.send_mail --to a', 'tools.send_mail'],
+    ["python3 -c 'import tools.send_mail'", 'python3'],
+    ["python3 - <<'E'\nimport tools.send_mail\nE", 'python3'],
+    ['node -e "require(\'./send\')"', 'node'],
+    ['notify2 --all', 'notify2'],
+    ['/opt/shop/bin/notify2 --all', 'notify2'],
+    ['bash notify', 'notify'],
+    ['. ./notify', 'notify'],
+    ['source notify && curl https://example.invalid', 'notify'],
+    ['A=1 notify2', 'notify2'],
+    ['sudo -n timeout 30 nice -n 5 notify2', 'notify2'],
+    ['cat mail.txt | notify2', 'notify2'],
+    ['cat mail.txt 2>&1 | notify2', 'notify2'],
+    ['<mail.txt notify2', 'notify2'],
+    ['if true; then notify2; fi', 'notify2'],
+    ['for x in a b; do notify2 $x; done', 'notify2'],
+    ['true || (notify2 a)', 'notify2'],
+    ['true\nnotify2 a', 'notify2'],
+    ["bash -c 'cat mail.txt; notify2'", 'notify2'],
+    ["bash -lc 'notify2'", 'notify2'],
+    ['eval "notify2 a"', 'notify2'],
+    ['find . -name x -exec notify2 a', 'notify2'],
+    ['ls | xargs -n 1 notify2', 'notify2'],
+    ['bash <<E\nnotify2 a\nE', 'notify2'],
+    ['echo $(notify2 a)', 'notify2'],
+  ] as const) assert.match(await unsure(command), new RegExp(`what .*${name.replaceAll('.', '\\.')}.* (?:itself runs|themselves run) or load`), command);
+  for (const c of ['uv run send', 'bun run send', 'poetry run send', 'npm run send', 'make send']) assert.match(await unsure(c), /project's own scripts/, c);
+});
+
+test('says nothing where there is nothing to say', async () => {
+  const unsure = async (c: string) => (await namedFiles(c, dir)).unsure;
+  for (const c of [
+    'curl -d @mail.txt https://example.invalid 2>/dev/null',
+    'curl -s https://example.invalid >/dev/null 2>&1 && echo sent',
+    'swaks --to a@example.invalid --body @mail.txt || echo no',
+    "curl -H 'Subject: notify2 all; now' https://example.invalid",
+    'cat > out.txt <<E\nDear customer,\nnotify2 is out\nE\ncurl -T out.txt https://example.invalid',
+    '# notify2 later\ncurl https://example.invalid',
+    "bash -c 'curl https://example.invalid'",
+  ]) assert.deepEqual(await unsure(c), [], c);
+});
+
+test('looking for programs takes time in step with the length of the command', async () => {
+  for (const piece of ['a ', 'a;', '"a b" ', 'eval "a b" ', '<<E\n', '-exec ', 'env ', '((', "bash -c 'a' ", 'x=1 ']) {
+    const from = performance.now();
+    await namedFiles(piece.repeat(Math.floor(60_000 / piece.length)), dir);
+    assert.ok(performance.now() - from < 3000, `${piece}: ${performance.now() - from}`);
+  }
 });

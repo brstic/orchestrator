@@ -63,7 +63,7 @@ const yes = (o: Awaited<ReturnType<typeof office>>, id: string) => o.eng.comms.a
 test('after 15 minutes the session goes on and the request stays open; it no longer shows as standing still', async () => {
   const o = await office();
   const t = o.task('Alex', 'Charge in EUR');
-  const call = o.run('Alex', PAYS, { unsure: ['what pay.sh itself opens or loads'] });
+  const call = o.run('Alex', PAYS, { unsure: ['what pay.sh itself runs or loads'] });
   const [q] = o.asked('Alex');
   o.later(14);
   assert.equal(call.answer(), undefined);
@@ -102,7 +102,7 @@ test('a request that others may decide is not let go: only what waits for an own
 
 test('a late yes lets the identical call through once and nothing else', async () => {
   const o = await office();
-  o.run('Alex', PAYS, { unsure: ['what pay.sh itself opens or loads'] });
+  o.run('Alex', PAYS, { unsure: ['what pay.sh itself runs or loads'] });
   const id = o.asked('Alex')[0]!.id;
   o.later(16);
   await yes(o, id);
