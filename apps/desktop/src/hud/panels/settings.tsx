@@ -970,7 +970,9 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
   const [capturing, setCapturing] = useState<string | null>(null);
   // On a phone the sections are a line that slides (docs/PHONE.md): the chosen one is on the screen.
   const nav = useRef<HTMLElement>(null);
-  useEffect(() => nav.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }), [section, !settings]);
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [section, !settings]);
   if (!settings) return null;
   const pick = (id: SectionId) => {
     setCapturing(null);
