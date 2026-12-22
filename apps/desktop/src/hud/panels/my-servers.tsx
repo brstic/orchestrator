@@ -202,7 +202,7 @@ export function MyServers({ memberId }: { memberId: string }) {
           return (
             <div key={h.id} className="k-row my-server-row" style={{ flexWrap: 'wrap' }}>
               <span className={`k-dot ${h.status === 'online' ? '' : 'k-dot-off'}`} title={h.status === 'online' ? 'in the office' : 'not connected'} aria-hidden />
-              <div className="k-main">
+              <div className="k-main" style={{ flex: '1 1 260px' }}>
                 <div className="k-title">
                   {h.name}
                   <span className="k-title-note">{rec?.target ?? h.info?.hostname ?? ''}</span>
