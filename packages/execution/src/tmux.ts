@@ -146,13 +146,20 @@ export class Tmux {
   }
 
   async listPanes(): Promise<PaneInfo[]> {
-    let out: string;
-    try {
-      out = await this.exec(['list-panes', '-a', '-F', PANE_FORMAT]);
-    } catch (e) {
-      // "no server running" is a normal empty state, not an error.
-      if (e instanceof TmuxError && /no server running|No such file|error connecting/i.test(e.stderr + e.message)) return [];
-      throw e;
+    let out: string | null = null;
+    for (let tries = 1; out === null; tries++) {
+      try {
+        out = await this.exec(['list-panes', '-a', '-F', PANE_FORMAT]);
+      } catch (e) {
+        if (!(e instanceof TmuxError)) throw e;
+        const said = e.stderr + e.message;
+        // "no server running" is a normal empty state, not an error.
+        if (/no server running|No such file|error connecting/i.test(said)) return [];
+        // The server ends with its last session: who asks in that moment is cut off. A moment later there is no
+        // server, or a new one — asked again, never taken for "no panes".
+        if (tries >= 5 || !/server exited|lost server/i.test(said)) throw e;
+        await new Promise((r) => setTimeout(r, 50 * tries));
+      }
     }
     return out
       .split('\n')
