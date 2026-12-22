@@ -202,6 +202,9 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   in the office or on Telegram, words that say approve ("a odobri ti umesto mene…") lets it take this up for 4 hours;
   the feed quotes the word. A client's words on the Rent portal, a colleague's and a group's do not count
   (`Message.fromOwner`, set by Talk and Telegram for an owner). Rented employees have the tool.
+  A **Project Manager** let approve this way is given at once what already waits: what it may decide, whole and with
+  ids, and apart what only an owner decides (`CommunicationHub.waitingFor`, 2026-12-22; `HELD-REQUESTS.md`, "The
+  manager knows what waits").
 - **So does a blocker on it**: a colleague blocked on a manager's ticket is the manager's to clear (it is told, with
   `unblock_task` or `ask_boss` as the way on); the boss's Inbox no longer gets a "blocked" line for it as well.
 - **So does a tag of the boss on it** (`TaskTalk.byEmployee`): "@boss …" from a colleague on a manager's ticket goes to

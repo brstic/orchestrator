@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { detectSecrets, type Engine } from '@orchestrator/orchestration';
-import { newId, nowIso, redactSecrets, truncate, type Task } from '@orchestrator/contracts';
+import { hideSecrets, type Engine } from '@orchestrator/orchestration';
+import { newId, nowIso, truncate, type Task } from '@orchestrator/contracts';
 
 /**
  * A script's lines on a ticket (docs/SCRIPT-NOTES.md): a cron job on the office's own machine posts one line of text
@@ -67,13 +67,7 @@ export function noteLine(text: string): string {
 export function maskSecrets(given: string): string {
   // Every kind of line break is one, and characters nobody sees go: one inside a key would hide it from the search.
   const text = given.replace(/\r\n|[\v\f\u0085\u2028\u2029]/g, '\n').replace(/(?![\n\r\t])[\p{Cc}\p{Cf}]/gu, '');
-  let out = '';
-  let at = 0;
-  for (const f of detectSecrets(text)) {
-    out += `${text.slice(at, f.start)}[REDACTED]`;
-    at = f.end;
-  }
-  return redactSecrets(out + text.slice(at));
+  return hideSecrets(text);
 }
 
 export class ScriptNotes {

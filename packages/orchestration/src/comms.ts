@@ -5,9 +5,12 @@ import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { answerPrompt, messagePrompt } from './prompts.ts';
 import { BOSS_ANSWERS, MANAGER_ANSWERS } from './tasks.ts';
+import { hideSecrets } from './vault-detect.ts';
 
 /** How much of a permission request a manager is shown in the message that asks them, in characters. */
 const REQUEST_MAX = 16_000;
+/** How much of what waits a manager is given at once (`waitingFor`): one request of the greatest length always fits. */
+const WAITING_MAX = 40_000;
 
 /**
  * Keys that select the affirmative option of Claude Code's workspace-trust
@@ -621,6 +624,7 @@ export class Comms {
       projectId: question.projectId,
       questionId: question.id,
     });
+    if (question.ownerOnly) this.managerWaits(question);
     // A question about a task is part of that task's conversation.
     if (!q.onTask) this.eng.talk.questionAsked(question);
     if (!q.quietEvent) {
@@ -903,8 +907,8 @@ export class Comms {
    */
   private requestShown(question: Question): { text: string; whole: boolean } {
     const input = question.tool?.input;
-    if (!question.tool || !input || typeof input !== 'object') return { text: truncate(question.text, 1500), whole: true };
-    const fields = Object.entries(redactDeep(input) as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    if (!question.tool || !input || typeof input !== 'object') return { text: truncate(hideSecrets(question.text), 1500), whole: true };
+    const fields = Object.entries(redactDeep(input) as Record<string, unknown>).map(([k, v]) => `${k}: ${hideSecrets(typeof v === 'string' ? v : JSON.stringify(v))}`);
     const all = fields.join('\n');
     const left = Math.max(0, all.length - REQUEST_MAX) + (question.tool.notShown ?? 0);
     return { text: `${question.tool.name}\n${all.slice(0, REQUEST_MAX)}${left ? `\n[${left} more characters are not shown]` : ''}`, whole: !left };
@@ -915,8 +919,8 @@ export class Comms {
    * `answerAsManager`). A permission request is never decided by anyone but the owner.
    */
   /** What a manager is told of a question that waits for its answer in the boss's place. */
-  private managerBrief(question: Question, who: string, task: Task | undefined): string {
-    const about = `${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}, work you put on the board`;
+  private managerBrief(question: Question, who: string, task: Task | undefined, theirs = true): string {
+    const about = `${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}${theirs ? ', work you put on the board' : ''}`;
     const choices = question.options.length && question.kind !== 'permission' ? `\nChoices: ${question.options.map((o) => `${o.label}${o.releases ? ' (opens the release gate for them for an hour)' : ''}`).join(' / ')}` : '';
     if (question.kind === 'permission') {
       const shown = this.requestShown(question);
@@ -924,6 +928,62 @@ export class Comms {
       return `${who} asks for permission on ${about} — it waits for your decision, in the boss's place. ${shown.whole ? 'The whole request' : 'The beginning of the request'} (credentials masked):\n---\n${shown.text}\n---\n${why ? `Why it needs permission: ${why}\n` : ''}${shown.whole ? `Decide it with answer_team_question (question_id "${question.id}", decision "allow" or "deny"). If it needs the boss, escalate_question with why.` : `It is too long to show you whole, so you cannot allow it: deny it with answer_team_question (question_id "${question.id}", decision "deny") and ask for it in smaller steps, or pass it to the boss with escalate_question.`}`;
     }
     return `${who} asks about ${about} — it waits for your answer, in the boss's place:\n${truncate(question.text, 1500)}${choices}\nAnswer it with answer_team_question (question_id "${question.id}"). If it needs the boss — the direction of the work, money, anything that cannot be undone, or you are not sure — escalate_question with why: the boss answers it then.`;
+  }
+
+  /** What waits for an owner alone, in a line or two for a manager: whose, on what, since when, why. Nothing to answer with. */
+  private ownersLine(q: Question): string {
+    const task = q.taskId ? this.core.tasks.get(q.taskId) : undefined;
+    const why = q.ownerOnly ? `it ${[...new Set((q.risks ?? []).map((r) => r.label))].join(', and ') || 'spends money or credits, or contacts somebody'}` : q.escalated ? `${q.escalated.by} passed it to the boss` : 'it is the boss\'s to decide';
+    return `${this.core.employees.get(q.employeeId)?.name ?? 'A colleague'}, ${task ? `${task.key} "${truncate(task.title, 80)}"` : 'no ticket'}, since ${q.createdAt.slice(0, 16).replace('T', ' ')} UTC. Held because ${why}. It begins:\n> ${truncate(this.requestShown(q).text.replace(/\s+/g, ' '), 300)}`;
+  }
+
+  /**
+   * A colleague's request waits for an owner alone: their manager is told, once, so that it can plan around it (the
+   * boss's own rule keeps the decision from it, and until 2026-12-22 it did not even know).
+   */
+  managerWaits(question: Question): void {
+    const manager = this.eng.tasks.managerForQuestion(question);
+    if (!manager) return;
+    // (The same request asked again within the hour is the one it was told of.)
+    const same = JSON.stringify(question.tool?.input ?? question.text);
+    const since = new Date(Date.now() - 3600_000).toISOString();
+    if (this.core.questions.filter((q) => q.id !== question.id && !!q.ownerOnly && q.employeeId === question.employeeId && q.createdAt >= since && JSON.stringify(q.tool?.input ?? q.text) === same).length) return;
+    this.sendMessage({
+      from: { kind: 'system', id: null, name: 'the office' },
+      toEmployeeId: manager.id,
+      kind: 'system',
+      taskId: question.taskId,
+      body: `A colleague waits for an owner: ${this.ownersLine(question)}\n\nThis is for you to know. Only an owner decides it, in their Inbox; you cannot answer it, also not in the boss's place. If other work depends on it, plan around it.`,
+    });
+  }
+
+  /**
+   * What waits now, for a manager just let approve in the boss's place: every request and question it may decide, each
+   * whole and with its id, and apart what stays an owner's. Empty where nothing waits.
+   */
+  waitingFor(manager: Employee): string {
+    if (manager.roleKey !== 'pm') return '';
+    const open = this.core.questions
+      .filter((q) => q.status === 'open' && q.employeeId !== manager.id && BOSS_ANSWERS.has(q.kind) && (!q.managerId || q.managerId === manager.id) && (!q.projectId || this.eng.tasks.canSee(manager, { projectId: q.projectId })))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const owners = open.filter((q) => q.ownerOnly || q.escalated);
+    const parts: string[] = [];
+    let size = 0;
+    let left = 0;
+    for (const q of open.filter((x) => !owners.includes(x))) {
+      const brief = this.managerBrief(q, this.core.employees.get(q.employeeId)?.name ?? 'A colleague', q.taskId ? this.core.tasks.get(q.taskId) : undefined, false);
+      // (Whole or not at all: nobody decides what they were shown a part of.)
+      if (left || (parts.length && size + brief.length > WAITING_MAX)) {
+        left++;
+        continue;
+      }
+      size += brief.length;
+      parts.push(brief);
+    }
+    const out: string[] = [];
+    if (parts.length) out.push(`Waiting now, yours to decide (${parts.length}${left ? ` of ${parts.length + left}; the rest did not fit here: call approve_for_boss again when these are decided` : ''}):\n\n${parts.join('\n\n')}`);
+    if (owners.length) out.push(`Only an owner decides these, in their Inbox (${owners.length}); for you to know:\n${owners.slice(0, 20).map((q) => `- ${this.ownersLine(q)}`).join('\n')}${owners.length > 20 ? `\n- and ${owners.length - 20} more` : ''}`);
+    return out.join('\n\n');
   }
 
   /**

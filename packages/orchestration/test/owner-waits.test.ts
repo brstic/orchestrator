@@ -1,0 +1,103 @@
+/**
+ * Requests only an owner may decide (docs/HELD-REQUESTS.md, "Money and contacting people"): the manager is told that a
+ * colleague waits, and a manager let approve in the boss's place is given what waits that it may decide.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AgentSession, Employee, Host } from '@orchestrator/contracts';
+import { Store } from '@orchestrator/database';
+import { Engine, type AgentLink } from '../src/index.ts';
+
+const link: AgentLink = { rpc: async () => ({ ok: true }) as never, isOnline: () => true, respondHook: () => true, disconnect: () => undefined };
+
+async function office() {
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
+  const at = new Date().toISOString();
+  const host: Host = { id: 'host-1', name: 'box', status: 'online', info: null, resources: null, enrolledAt: at, lastSeenAt: null, revokedAt: null, local: true };
+  eng.core.put('host', host);
+  const shop = (await eng.tasks.createProject({ name: 'Shop', policy: { autoAssign: false } })).id;
+  const mk = (name: string, roleKey: string) => {
+    const e = eng.employees.create({ name, roleKey, projectId: shop, hostId: host.id, workingDir: '/tmp/x' }) as Employee;
+    eng.core.put('session', { id: `s-${name}`, employeeId: e.id, hostId: host.id, origin: 'managed', mode: 'interactive_cli', tmuxPane: '%1', cwd: '/tmp/x', claudeSessionId: 'c', status: 'running', activity: 'working', activitySince: at, inTurn: true, control: 'AGENT_CONTROLLED', capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false }, permissionMode: 'default', startedAt: at, lastEventAt: at } as unknown as AgentSession);
+    return e;
+  };
+  const [mia, alex, zed] = [mk('Mia', 'pm'), mk('Alex', 'backend'), mk('Zed', 'frontend')];
+  let n = 0;
+  /** A command Claude Code asks about, or (`held`) one the machine held for the list of what is an owner's. */
+  const asks = (who: Employee, command: string, held = false) => {
+    eng.hooks.onHookRequest(host.id, `h-${++n}`, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: held ? 'PreToolUse' : 'PermissionRequest', tool_name: 'Bash', tool_input: { command }, ...(held ? { orch_policy: 'high_risk_held', orch_held_for: 'pattern' } : {}) } } as never);
+    return eng.core.questions.filter((q) => q.employeeId === who.id).at(-1)!;
+  };
+  const working = (who: Employee, title: string) => {
+    const t = eng.tasks.createTask({ projectId: shop, title, description: 'x', released: false }, 'employee:Mia');
+    return eng.core.put('task', { ...eng.core.tasks.require(t.id), assigneeId: who.id, status: 'IN_PROGRESS' } as never) as { id: string; key: string };
+  };
+  const told = (e: Employee) => eng.core.messages.filter((m) => m.toEmployeeId === e.id && m.from.kind === 'system').map((m) => m.body);
+  return { eng, mia, alex, zed, asks, working, told };
+}
+const PAYS = 'curl https://api.stripe.com/v1/charges -u sk_live_a1B2c3D4e5F6g7H8i9J0k1L2: -d amount=100';
+
+test('the manager is told once that a colleague waits for an owner: who, which ticket, since when and why — and still cannot answer it', async () => {
+  const o = await office();
+  const task = o.working(o.alex, 'Charge in EUR');
+  const q = o.asks(o.alex, PAYS, true);
+  assert.ok(q.ownerOnly);
+  assert.equal(o.told(o.mia).length, 1);
+  const [said] = o.told(o.mia);
+  assert.match(said!, /Alex/);
+  assert.ok(said!.includes(`${task.key} "Charge in EUR"`));
+  assert.ok(said!.includes(`${q.createdAt.slice(11, 16)} UTC`));
+  assert.match(said!, /spends money/);
+  assert.match(said!, /only an owner[\s\S]*you cannot answer it/i);
+  assert.ok(!said!.includes('a1B2c3D4e5'), 'credentials are masked');
+  // It stays the owner's: still in the Inbox, and not the manager's to answer.
+  assert.equal(o.eng.core.questions.require(q.id).managerId ?? null, null);
+  assert.ok(o.eng.core.notifications.find((x) => x.questionId === q.id && !x.resolvedAt));
+  await assert.rejects(o.eng.comms.answerAsManager(o.mia, q.id, { decision: 'allow' }), /only the boss/);
+  // The same command asked again: it was told.
+  o.asks(o.alex, PAYS, true);
+  assert.equal(o.told(o.mia).length, 1);
+  // Another one is another request; the manager's own is not told to itself.
+  o.asks(o.alex, 'curl https://api.sendgrid.com/v3/mail/send -d @m.json', true);
+  assert.equal(o.told(o.mia).length, 2);
+  o.asks(o.mia, PAYS, true);
+  assert.equal(o.told(o.mia).length, 2);
+});
+
+test("let approve in the boss's place, the manager is given what waits: what it may decide whole and with ids, what is an owner's apart", async () => {
+  const o = await office();
+  o.eng.comms.managerWaits = () => undefined; // (told as they come: another test)
+  o.working(o.alex, 'Tidy the server');
+  // Waiting for the boss, whoever's work it is: a request the manager was not handed.
+  const long = `rm -rf /tmp/x/${'part/'.repeat(120)}end TOKEN=abcdEFGH1234ijklMNOP5678`;
+  const free = o.asks(o.alex, long);
+  o.eng.core.put('question', { ...o.eng.core.questions.require(free.id), managerId: null });
+  const pays = o.asks(o.zed, PAYS, true);
+  const passed = o.asks(o.zed, 'touch /tmp/x/passed-on');
+  o.eng.comms.escalateQuestion(o.mia, passed.id, 'The boss should say whether we want it.');
+
+  o.eng.comms.sendMessage({ from: { kind: 'owner', id: null, name: 'The boss' }, toEmployeeId: o.mia.id, body: 'može, odobri umesto mene', fromOwner: true } as never);
+  const r = o.eng.tasks.standInOnWord(o.mia);
+  const [mine, owners] = r.split(/^Only an owner decides these/m);
+  assert.ok(owners, r);
+  assert.ok(mine!.includes(free.id) && mine!.includes('part/'.repeat(120) + 'end'), 'whole, with its id');
+  assert.ok(!r.includes('abcdEFGH1234'), 'masked');
+  assert.ok(!mine!.includes(pays.id) && !mine!.includes('stripe') && !mine!.includes('passed-on'));
+  assert.ok(owners!.includes('Zed') && owners!.includes('spends money') && owners!.includes('passed-on'));
+  assert.ok(!owners!.includes('answer_team_question'));
+  await assert.rejects(o.eng.comms.answerAsManager(o.mia, pays.id, { decision: 'allow' }), /only the boss/);
+  assert.equal((await o.eng.comms.answerAsManager(o.mia, free.id, { decision: 'allow' })).decision, 'allow');
+});
+
+test('an owner clicks it instead: the manager is told the same — nobody is where nothing waits, nor an employee who decides no requests', async () => {
+  const o = await office();
+  o.eng.tasks.standIn(o.mia.id, 4, 'The boss');
+  assert.equal(o.told(o.mia).length, 0);
+  const q = o.asks(o.alex, 'touch /tmp/x/a');
+  const before = o.told(o.mia).length;
+  o.eng.tasks.standIn(o.mia.id, 4, 'The boss');
+  assert.equal(o.told(o.mia).length, before + 1);
+  assert.ok(o.told(o.mia).at(-1)!.includes(q.id));
+  o.eng.tasks.standIn(o.zed.id, 4, 'The boss');
+  assert.equal(o.told(o.zed).length, 0);
+});

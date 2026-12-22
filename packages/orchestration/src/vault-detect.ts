@@ -8,7 +8,7 @@
  * (The patterns and the naming follow the owner's Ahoy project, `backend/ahoyyy/vault.py`, minus its model call.)
  */
 
-import { stripEnd } from '@orchestrator/contracts';
+import { redactSecrets, stripEnd } from '@orchestrator/contracts';
 
 export type SecretKind = 'password' | 'api_key' | 'token' | 'ssh_key' | 'other';
 
@@ -84,6 +84,20 @@ function notAValue(value: string): boolean {
 }
 
 const trim = (value: string): string => stripEnd(value, '.,;');
+
+/**
+ * The text with every credential the office recognises hidden, and nothing else changed: the vault's own detection, and
+ * what `redactSecrets` hides on top. Before any cutting: half a key is still a key's half.
+ */
+export function hideSecrets(text: string): string {
+  let out = '';
+  let at = 0;
+  for (const f of detectSecrets(text)) {
+    out += `${text.slice(at, f.start)}[REDACTED]`;
+    at = f.end;
+  }
+  return redactSecrets(out + text.slice(at));
+}
 
 /** Credentials in a text, in order, without overlaps (the first and longest wins). */
 export function detectSecrets(text: string): FoundSecret[] {

@@ -2255,7 +2255,7 @@ export class TaskManager {
    * question that offered it (`QuestionOption.standsIn`), or *Approve for me* in the employee's conversation. Its verdicts
    * are the boss's in all but name: also a release, as the boss's approval would. Never on work it did or helped with.
    */
-  standIn(employeeId: string, hours: number, by: string, opts: { always?: boolean } = {}): { until: string } {
+  standIn(employeeId: string, hours: number, by: string, opts: { always?: boolean; told?: boolean } = {}): { until: string } {
     const e = this.core.employees.require(employeeId);
     const h = Math.max(1, Math.min(24, Math.round(hours) || 4));
     // `always`: an owner's switch in the employee's window — on until switched off (the owner, 2026-12-16).
@@ -2266,6 +2266,9 @@ export class TaskManager {
     if (!standing) this.core.store.kvSet(STAND_INS, [...list, { employeeId: e.id, until, by }]);
     this.core.audit(by, 'board.stand_in', e.id, { employee: e.name, ...(opts.always ? { always: true } : { hours: h }) });
     this.core.event({ type: 'task.updated', source: 'owner', summary: opts.always ? `${by} lets ${e.name} approve on the board in their place until an owner switches it off` : `${by} lets ${e.name} approve on the board in their place until ${until.slice(11, 16)} UTC`, employeeId: e.id, data: { standIn: true, until } });
+    // By an owner's click: what waits that it may now decide is brought to it (on their word it comes with the answer).
+    const waits = opts.told ? '' : this.eng.comms.waitingFor(e);
+    if (waits) this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: e.id, kind: 'system', body: `${by} lets you approve in their place.\n\n${waits}` });
     return { until: standing ? ALWAYS : until };
   }
 
@@ -2288,11 +2291,12 @@ export class TaskManager {
     if (!word) throw new EngineError('No word of an owner in your conversation in the last two hours lets you approve in their place. Ask them to say it to you there, or to click "Approve for me" in your conversation.');
     const quoted = truncate((word.said ?? word.body).replace(/\s+/g, ' '), 200);
     const by = word.from.name.replace(/\s*\(an owner of this office\)$/, '');
-    const { until } = this.standIn(employee.id, 4, by === 'the boss' ? 'The boss' : by);
+    const { until } = this.standIn(employee.id, 4, by === 'the boss' ? 'The boss' : by, { told: true });
     this.core.event({ type: 'task.updated', source: 'owner', summary: `${employee.name} approves on the board in their place on ${by === 'the boss' ? "the boss's" : `${by}'s`} word ${Release.untilWords(until)}`, employeeId: employee.id, data: { standIn: true, until, word: quoted, messageId: word.id } });
     // A manager acting as the boss may do anything on their yes: its own releases too.
     const released = asBoss && this.eng.release.on() ? this.eng.release.grant(employee.id, 240, `${by === 'the boss' ? 'The boss' : by} (said: "${truncate(quoted, 80)}")`).until : null;
-    return `You may approve on the board in the boss's place ${Release.untilWords(until)}, on their word: "${quoted}". submit_review as for any verdict (with "checked"); never on work you did or helped with.${released ? ` The release gate is open for you until ${released.slice(11, 16)} UTC: release what the boss said yes to.` : ''}`;
+    const waits = this.eng.comms.waitingFor(employee);
+    return `You may approve on the board in the boss's place ${Release.untilWords(until)}, on their word: "${quoted}". submit_review as for any verdict (with "checked"); never on work you did or helped with.${released ? ` The release gate is open for you until ${released.slice(11, 16)} UTC: release what the boss said yes to.` : ''}${waits ? `\n\n${waits}` : ''}`;
   }
 
   /** Until when this employee may approve in the boss's place (null: not now). */
