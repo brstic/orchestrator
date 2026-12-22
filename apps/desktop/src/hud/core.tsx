@@ -1623,7 +1623,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
                 <Button variant="primary" disabled={busy || !text.trim()} onClick={() => send({ answer: text })}>
                   Send reply
                 </Button>
-                <span className="small faint">⌘/Ctrl + Enter</span>
+                <span className="small faint keys-hint">⌘/Ctrl + Enter</span>
               </div>
             </>
           )}
