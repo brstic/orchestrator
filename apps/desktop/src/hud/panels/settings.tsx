@@ -1,5 +1,5 @@
 import { useTick } from './company-shared.tsx';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RELEASE_RISK_NAMES, releaseRulesOf, SURROUNDINGS, reviewDefaultOf, surroundingsOf, type AuditEntry, type OwnerSettings, type ReviewBy, type SelfImprovementSettings, type Surroundings } from '@orchestrator/contracts';
 import { Badge, Button, Field, Window, timeAgo } from '@orchestrator/ui';
 import './panels-work.css';
