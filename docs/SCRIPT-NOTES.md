@@ -48,7 +48,8 @@ in which the office itself was not running does not count. The office checks onc
 
 Each alarm is told on its own. One that could not be written on its ticket is tried again a minute later; one that is
 written is not written again, and a colleague who could not be told does not keep it from the others (the office's log
-says who).
+says who). The exception is a fault of the office's own database (a full disk, say): while it cannot be written to, an
+alarm can be lost and is not tried again.
 
 ## Going back to a version without this
 
