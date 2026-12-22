@@ -294,8 +294,9 @@ export class HookReceiver {
    */
   private askOwnerOnly(employee: Employee | null | undefined, session: AgentSession, tool: string, payload: HookPayload, risks: Array<{ pattern: string; label: string }>, hold: { hostId: string; requestId: string; kind: 'pretool' | 'permission'; eventId: string }): void {
     // Asked before and not decided in time: joined to that request, or — allowed since, exactly this call — let through once.
-    const call = { tool, input: payload.tool_input, cwd: payload.cwd, hostId: hold.hostId };
-    if (this.eng.ownerLater.known(employee?.id, call, hold.eventId, (a) => this.core.agents.respondHook(hold.hostId, hold.requestId, heldOutput(hold.kind, a)))) return;
+    const call = { tool, input: payload.tool_input, cwd: payload.cwd, hostId: hold.hostId, files: payload.orch_files };
+    const before = this.eng.ownerLater.known(employee?.id, call, hold.eventId, (a) => this.core.agents.respondHook(hold.hostId, hold.requestId, heldOutput(hold.kind, a)));
+    if (before === true) return;
     const labels = [...new Set(risks.map((r) => r.label))];
     const q = this.eng.comms.createQuestion({
       kind: 'permission',
@@ -304,9 +305,10 @@ export class HookReceiver {
       session,
       risks,
       ownerOnly: true,
+      files: payload.orch_files,
       text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
       context: this.permissionContext(payload),
-      why: `It ${labels.join(', and ')}: anything that spends money or credits, or contacts somebody outside the office, waits for you first — whatever else is switched off.`,
+      why: `${before ? `${before} ` : ''}It ${labels.join(', and ')}: anything that spends money or credits, or contacts somebody outside the office, waits for you first — whatever else is switched off.`,
       options: [
         { label: 'Allow', description: 'Let this one action run' },
         { label: 'Deny', description: 'Refuse it; the agent is told and continues without it' },

@@ -1,4 +1,4 @@
-import type { ID, ISODate } from './entities.ts';
+import type { ID, ISODate, NamedFiles } from './entities.ts';
 
 /**
  * Stable, normalized Orchestrator event schema.
@@ -209,6 +209,8 @@ export interface HookPayload {
   orch_context?: string;
   /** Added by the machine's agent to a PostToolUse: the ids of what a person said that it showed the model with it (`session.notes`). */
   orch_notes?: string[];
+  /** Added by the machine's agent to a command only an owner may decide: the files it names, as they are now (docs/HELD-REQUESTS.md). */
+  orch_files?: NamedFiles;
   /** Added by the machine's agent to a PreToolUse: what the agent last wrote in words in this turn (`saying`). */
   orch_said?: string;
   /** Added by the machine's agent to a PreToolUse: the end of the newest thinking of this turn (`pulse.thought`, docs/LIVE.md). */

@@ -25,7 +25,7 @@ import type {
   CodexModel,
 } from '@orchestrator/contracts';
 import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
-import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin } from '@orchestrator/contracts';
+import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin, NamedFiles } from '@orchestrator/contracts';
 import { codexAccountPath, codexAuth, hasNpm, installArgv, listCodexModels, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
   NESTED_SESSION_ENV,
@@ -68,6 +68,7 @@ import { CREDENTIAL_SEGMENT } from './codex-files.ts';
 import type { ManagedSpec } from './managed-runner.ts';
 import { locateSdk } from './sdk.ts';
 import * as mover from './move.ts';
+import { namedFiles, printOf } from './named-files.ts';
 
 /** What the office can send to a managed worker without touching its terminal. */
 type ManagedItem = { type: 'prompt'; text: string } | { type: 'interrupt' } | { type: 'exit' };
@@ -257,6 +258,8 @@ export class HostAgent {
   private lastMessageAt = Date.now();
   private tracked = new Map<string, Tracked>();
   private runtime = new Map<string, Runtime>();
+  /** The files named in held commands that this agent told the office about (`orch_files`). */
+  private reportedFiles = new Set<string>();
   private outbox: RawHookEvent[] = [];
   private outboxDirty = false;
   private hostSeq = Date.now() * 1000;
@@ -807,14 +810,27 @@ export class HostAgent {
   }
 
   /** Sessions whose launch is in progress; the periodic monitor leaves them alone until it finishes. */
-  private launching = new Set<string>();
+  private launching = new Map<string, Promise<void>>();
+
+  /**
+   * The process of a session being started runs, and may report in, before the start is finished and the session is on
+   * the list. What it says then waits for that instead of being turned away as a stranger's (its first hook is how the
+   * office learns that it is ready).
+   */
+  private async trackedAfterStart(sessionId: string | null): Promise<Tracked | undefined> {
+    if (!sessionId) return undefined;
+    if (!this.tracked.has(sessionId)) await this.launching.get(sessionId);
+    return this.tracked.get(sessionId);
+  }
 
   async createSession(sessionId: string, spec: LaunchSpec): Promise<AgentSessionReport> {
-    this.launching.add(sessionId);
+    let started = () => {};
+    this.launching.set(sessionId, new Promise<void>((resolve) => (started = resolve)));
     try {
       return await this.launchSession(sessionId, spec);
     } finally {
       this.launching.delete(sessionId);
+      started();
     }
   }
 
@@ -1428,6 +1444,22 @@ export class HostAgent {
       case 'codex.accounts':
         // Who is signed in to each ChatGPT account (Codex home) asked about: the machine's own (null) and the office's folders.
         return { accounts: (rpc.params.dirs ?? [null]).map((dir: string | null) => { try { return { dir, ...codexAuth(codexAccountPath(dir)) }; } catch (e) { return { dir, signedIn: false, via: null, email: null, plan: null, error: (e as Error).message }; } }) };
+      case 'files.now': {
+        // Only what this agent itself reported with a held command, or what lies in the folders the office may look into.
+        const files: NamedFiles['files'] = [];
+        for (const p of (rpc.params.paths ?? []).slice(0, 40).map(String)) {
+          if (!this.reportedFiles.has(p)) {
+            try {
+              this.assertAllowed(p);
+            } catch {
+              continue;
+            }
+          }
+          const sha = await printOf(p);
+          if (sha !== undefined) files.push({ path: p, sha });
+        }
+        return { files };
+      }
       case 'fs.inspect':
         return inspectPath(this.assertAllowed(rpc.params.path));
       case 'fs.browse': {
@@ -1653,7 +1685,7 @@ export class HostAgent {
 
   /** Endpoints used by managed workers, authenticated with each session's own token. */
   private async onManaged(url: URL, req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const t = this.tracked.get(String(req.headers['x-orch-session'] ?? ''));
+    const t = await this.trackedAfterStart(String(req.headers['x-orch-session'] ?? '') || null);
     const launch = String(req.headers['x-orch-launch'] ?? '');
     if (!t?.hookToken || (t.mode !== 'managed_sdk' && t.mode !== 'codex_managed') || !safeEqual(String(req.headers['x-orch-token'] ?? ''), t.hookToken)
       || (t.mode === 'codex_managed' && launch !== t.hookLaunch)) {
@@ -1715,6 +1747,17 @@ export class HostAgent {
   private isBlocking(payload: HookPayload): boolean {
     const ev = payload.hook_event_name;
     return ev === 'PermissionRequest' || ev === 'Stop' || (ev === 'PreToolUse' && payload.tool_name === 'AskUserQuestion');
+  }
+
+  /** Whether a command is one of those only an owner may decide (`LaunchSpec.ownerOnlyPatterns`). */
+  private ownersOnly(t: Tracked, command: string): boolean {
+    return (t.spec?.ownerOnlyPatterns ?? []).some((p) => {
+      try {
+        return new RegExp(p, 'i').test(command);
+      } catch {
+        return false;
+      }
+    });
   }
 
   /**
@@ -2489,7 +2532,7 @@ export class HostAgent {
     const sid = String(req.headers['x-orch-session'] ?? '') || null;
     const pane = String(req.headers['x-tmux-pane'] ?? '') || null;
     const body = await this.readBody(req);
-    let tracked = sid ? this.tracked.get(sid) : undefined;
+    let tracked = await this.trackedAfterStart(sid);
     if (!tracked && pane) tracked = [...this.tracked.values()].find((t) => t.paneId === pane && !t.gone);
     const authorized = tracked?.hookToken ? safeEqual(token, tracked.hookToken) : safeEqual(token, this.cfg.localToken);
     if (!authorized) {
@@ -2639,6 +2682,15 @@ export class HostAgent {
         res.end(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: midTurnNotes(notes.map((n) => n.text)) } }));
         return;
       }
+    }
+    // What only an owner may decide can be allowed long after it was asked: the files it names go with it, as they are now.
+    delete payload.orch_files;
+    if (tracked.mode === 'interactive_cli' && payload.tool_name === 'Bash' && (held !== null || payload.hook_event_name === 'PermissionRequest') && this.ownersOnly(tracked, String(payload.tool_input?.command ?? ''))) {
+      const files = await namedFiles(String(payload.tool_input?.command ?? ''), payload.cwd ?? tracked.cwd);
+      if (this.reportedFiles.size > 2000) this.reportedFiles.clear();
+      for (const f of files.files) this.reportedFiles.add(f.path);
+      payload = { ...payload, orch_files: files };
+      event.payload = payload;
     }
     if (held !== null) event.payload = payload;
     const refuse = (why: string) => JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: releasing ? `Orchestrator release gate: this command releases work (${releasing}), which the office lets through only for work an owner approved. ${why} Do not try it another way.` : `Orchestrator policy: this command matches a high-risk pattern (${held}) and needs the owner's approval. ${why} Do not try it another way: wait, or ask the boss (ask_boss).` } });

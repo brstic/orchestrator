@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { nowIso, truncate, type Question, type RawHookEvent, type Task } from '@orchestrator/contracts';
+import path from 'node:path';
+import { nowIso, truncate, type NamedFiles, type Question, type RawHookEvent, type Task } from '@orchestrator/contracts';
 import { heldOutput } from './comms.ts';
 import type { Engine } from './engine.ts';
 import { hideSecrets } from './vault-detect.ts';
@@ -16,7 +17,17 @@ interface HeldCall {
   input: unknown;
   cwd: string | null | undefined;
   hostId: string;
+  /** The files it names, as its machine found them now. Absent: the machine does not say (an older agent, an SDK or Codex worker). */
+  files?: NamedFiles;
 }
+
+/** The names of the files that are not what they were (all of them compared: one more or one fewer counts). */
+export function changedFiles(was: NamedFiles['files'], now: NamedFiles['files']): string[] {
+  const [a, b] = [was, now].map((l) => new Map(l.map((f) => [f.path, f.sha])));
+  return [...new Set([...a!.keys(), ...b!.keys()])].filter((p) => a!.get(p) !== b!.get(p) || a!.has(p) !== b!.has(p)).map((p) => path.basename(p));
+}
+
+const list = (names: string[]) => `${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}`;
 
 const PATIENCE = 'Do not look for another way to do it: no other command, tool, script or colleague for the same thing. Each is held just the same.';
 
@@ -34,11 +45,15 @@ export function callMark(c: HeldCall): string {
  * The held call is let go — refused, with "not decided yet" — so that the session goes on with what does not need it,
  * and the request stays open. A yes that comes later holds for exactly that call, once, for an hour from the click; it
  * is kept on the request itself, and the next such call is let through here. Who decides is not touched by any of this
- * (`Comms.answer`, `ownerOnly`), and every other call is held as before.
+ * (`Comms.answer`, `ownerOnly`), and every other call is held as before. The files the call names have to be what they
+ * were when it was asked: its machine marks them both times (`orch_files`). A machine or a kind of worker that does not
+ * is left out of all this: its calls wait for the owner as they always did.
  */
 export class OwnerLater {
   private eng: Engine;
   private timer: NodeJS.Timeout | null = null;
+  /** Requests whose files are being looked at right now. */
+  private looking = new Set<string>();
 
   constructor(eng: Engine) {
     this.eng = eng;
@@ -73,7 +88,28 @@ export class OwnerLater {
     this.lapseOf((q) => !!q.taskId && this.over(q));
     for (const q of this.core.questions.filter((x) => !!x.ownerOnly)) {
       if (q.allowedUntil && !q.usedAt && q.status === 'delivered' && Date.parse(q.allowedUntil) <= now) this.eng.comms.supersede(q.id, 'Allowed, but not run within the hour; it is asked about again if it is tried.');
-      if (q.status === 'open' && !q.goneOn && now - Date.parse(q.createdAt) >= this.waitMs) this.letGo(q);
+      if (q.status === 'open' && q.files?.files.length) void this.lookAtFiles(q);
+      if (q.status === 'open' && !q.goneOn && q.files && now - Date.parse(q.createdAt) >= this.waitMs) this.letGo(q);
+    }
+  }
+
+  /** Whether the files a waiting request names are still what they were — for the owner to see before they decide. */
+  private async lookAtFiles(q: Question): Promise<void> {
+    const hostId = q.goneOn?.hostId ?? this.core.sessions.get(q.sessionId)?.hostId;
+    if (!hostId || this.looking.has(q.id) || !this.core.agents.isOnline(hostId)) return;
+    this.looking.add(q.id);
+    try {
+      const was = q.files!.files;
+      const res = (await this.core.agents.rpc(hostId, { method: 'files.now', params: { paths: was.map((f) => f.path) } }, 20_000)) as { files?: NamedFiles['files'] };
+      const now = this.core.questions.get(q.id);
+      if (!Array.isArray(res?.files) || now?.status !== 'open') return;
+      const said = new Set(res.files.map((f) => f.path));
+      const changed = changedFiles(was.filter((f) => said.has(f.path)), res.files);
+      if (JSON.stringify(changed) !== JSON.stringify(now.filesChanged ?? [])) this.core.put('question', { ...now, filesChanged: changed });
+    } catch {
+      // Not known now; looked at again. What decides is the look the machine takes when the call is made.
+    } finally {
+      this.looking.delete(q.id);
     }
   }
 
@@ -82,7 +118,7 @@ export class OwnerLater {
     const held = this.eng.comms.heldCall(q.id);
     // (Not held at the moment: its machine is out of reach, or is only just coming back. Looked at again.)
     if (!held) return;
-    if (!this.eng.comms.releaseHeld(q.id, { allow: false, reason: this.notYet(held.cwd ?? null) })) return;
+    if (!this.eng.comms.releaseHeld(q.id, { allow: false, reason: this.notYet(q, held.cwd ?? null) })) return;
     q.goneOn = { at: nowIso(), cwd: held.cwd ?? null, hostId: held.hostId, mark: callMark({ tool: q.tool?.name ?? '', input: held.toolInput, cwd: held.cwd, hostId: held.hostId }) };
     this.core.put('question', q);
     const session = this.core.sessions.get(q.sessionId);
@@ -90,21 +126,31 @@ export class OwnerLater {
     this.core.audit('office', 'owner_only.went_on', q.employeeId ?? q.id, { employee: this.core.employees.get(q.employeeId)?.name, question: q.id });
   }
 
-  private notYet(cwd: string | null): string {
+  private notYet(q: Question, cwd: string | null): string {
+    const { noted, unsure } = this.filesOf(q);
     return [
       'Not decided yet: only an owner of the office decides this, and none has answered. It was not run. The request stays open in their Inbox; do not send it again.',
       `Go on with work that does not need this step and that does not come after it. If there is none, end your turn and wait. ${PATIENCE}`,
-      `If the call reads a script or any other file, write the sha256 of each on your ticket now (comment_on_task), so that you can tell later whether it is still what you asked for.`,
+      ...(noted ? [`The office noted what is in the files it names (${noted}): a yes holds only while they stay as they are.`] : []),
+      ...(unsure ? [`It cannot check ${unsure}. If the call depends on that, write the sha256 of those files on your ticket now (comment_on_task), so that you can tell later whether they are still what you asked for.`] : []),
       `You are told when an owner decides. A yes then holds for exactly this call${cwd ? `, in ${cwd}` : ''}, once.`,
     ].join('\n');
   }
 
+  /** The files a request names, and what its machine could not look at, in words. */
+  private filesOf(q: Question): { noted: string; unsure: string } {
+    return { noted: list((q.files?.files ?? []).filter((f) => f.sha !== null).map((f) => path.basename(f.path))), unsure: (q.files?.unsure ?? []).join('; ') };
+  }
+
   /**
    * A call held for an owner comes in: what is already known about it. Null: nothing, it is put to an owner.
-   * `sent` tells whether the answer could be given to the machine — a yes is spent only then.
+   * `sent` tells whether the answer could be given to the machine — a yes is spent only then. A text: it is put to an
+   * owner anew, and this is why (a file it names has changed since the earlier request, which is over).
    */
-  known(employeeId: string | null | undefined, call: HeldCall, eventId: string, send: (a: HeldAnswer) => boolean): boolean {
-    if (!employeeId) return false;
+  known(employeeId: string | null | undefined, call: HeldCall, eventId: string, send: (a: HeldAnswer) => boolean): boolean | string {
+    if (!employeeId || !call.files) return false;
+    let anew: string | false = false;
+    const changed = (q: Question) => (q.files ? changedFiles(q.files.files, call.files!.files) : ['a file it names']);
     const mark = callMark(call);
     const same = this.core.questions.filter((q) => !!q.ownerOnly && q.employeeId === employeeId && (q.goneOn?.mark ?? this.markOfHeld(q)) === mark);
     for (const q of same) {
@@ -112,6 +158,15 @@ export class OwnerLater {
       // (The machine sends the same held call again when its answer was lost on the way: the same answer.)
       const again = !!q.usedAt && q.usedBy === eventId;
       if (!again && (q.usedAt || q.status !== 'delivered' || Date.parse(q.allowedUntil) <= Date.now() || this.over(q))) continue;
+      const other = changed(q);
+      if (other.length) {
+        // (Used already: that permission is spent, and this is a call of its own.)
+        if (again) continue;
+        this.eng.comms.supersede(q.id, `Allowed, but not run: ${list(other)} changed since it was asked. It is asked about again.`);
+        this.core.audit('office', 'owner_only.changed_since', employeeId, { employee: this.core.employees.get(employeeId)?.name, question: q.id, files: other });
+        anew = `An owner allowed this before, and it was not run: ${list(other)} changed after it was asked.`;
+        continue;
+      }
       if (!send({ allow: true, reason: 'Allowed once by an owner of the office.' })) return true;
       if (again) return true;
       q.usedAt = nowIso();
@@ -121,7 +176,13 @@ export class OwnerLater {
       return true;
     }
     const waits = same.find((q) => q.status === 'open' && !this.over(q));
-    if (!waits) return false;
+    if (!waits) return anew;
+    const other = changed(waits);
+    if (other.length) {
+      const why = `Asked before and not decided; ${list(other)} changed since.`;
+      if (waits.goneOn) this.eng.comms.supersede(waits.id, `${list(other)} changed since it was asked. It is asked about again.`);
+      return why;
+    }
     send({ allow: false, reason: `Not decided yet: exactly this call already waits for an owner (since ${waits.createdAt.slice(0, 16).replace('T', ' ')} UTC); it was not asked again, and not run. Go on with work that does not need it, or end your turn and wait: you are told when it is decided. ${PATIENCE}` });
     return true;
   }
@@ -132,7 +193,7 @@ export class OwnerLater {
     const kind = p?.hook_event_name === 'PreToolUse' && p.orch_policy === 'high_risk_held' && p.orch_held_for === 'pattern' ? 'pretool' : p?.hook_event_name === 'PermissionRequest' ? 'permission' : null;
     const session = this.core.sessions.get(raw.sessionId);
     if (!kind || !session || session.hostId !== hostId || (raw.launchId && raw.launchId !== session.launchId)) return false;
-    return this.known(session.employeeId, { tool: p.tool_name ?? 'tool', input: p.tool_input, cwd: p.cwd, hostId }, raw.id, (a) => this.core.agents.respondHook(hostId, requestId, heldOutput(kind, a)));
+    return this.known(session.employeeId, { tool: p.tool_name ?? 'tool', input: p.tool_input, cwd: p.cwd, hostId, files: p.orch_files }, raw.id, (a) => this.core.agents.respondHook(hostId, requestId, heldOutput(kind, a))) === true;
   }
 
   /** The mark of a call that is held right now; undefined when none is. */
@@ -143,7 +204,7 @@ export class OwnerLater {
 
   /** What a machine is told that sends a call again which was already let go (the answer did not reach it). */
   toldAgain(q: Question): string {
-    return this.notYet(q.goneOn?.cwd ?? null);
+    return this.notYet(q, q.goneOn?.cwd ?? null);
   }
 
   /** Before an owner's answer is taken: a request whose ticket was closed meanwhile is over. */
@@ -162,13 +223,14 @@ export class OwnerLater {
     const what = truncate(hideSecrets(typeof command === 'string' ? command : q.text), 1500);
     const asked = `${q.createdAt.slice(0, 16).replace('T', ' ')} UTC`;
     const note = q.answer ? `\n\nThe owner's note: ${q.answer}` : '';
+    const { unsure } = this.filesOf(q);
     if (q.decision === 'allow') {
       q.allowedUntil = new Date(Date.parse(q.answeredAt!) + (this.core.timings.ownerYesMs ?? 3600_000)).toISOString();
       this.eng.comms.settleLater(q, 'delivered', `Allowed for exactly this call, once, until ${q.allowedUntil.slice(11, 16)} UTC. ${employee.name} is told.`);
       this.say(
         q,
         `An owner now allows what you asked for at ${asked}: exactly that call, once, until ${q.allowedUntil.slice(11, 16)} UTC${q.goneOn?.cwd ? `, run in ${q.goneOn.cwd}` : ''}. Anything different is held again.\n\n${what}\n\n` +
-          `Time has passed, so before you run it:\n- Check that the step is still right and still wanted.\n- If it reads a script or any other file, compare its sha256 with what you wrote on the ticket, and say on the ticket that you did. If it differs, or you did not write it down, do not run it: say so there and ask again.${note}`,
+          `Time has passed, so before you run it:\n- Check that the step is still right and still wanted.\n${unsure ? `- The office could not check ${unsure}. If the call depends on that, compare the sha256 of those files with what you wrote on the ticket, and say on the ticket that you did. If one differs, or you did not write it down, do not run it: say so there.` : '- Leave the files it names as they are: changed, it is asked about again.'}${note}`,
         true,
       );
     } else {

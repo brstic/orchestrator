@@ -55,3 +55,30 @@ test('the session goes on without the answer; a late yes runs the same call once
   assert.equal(fs.readFileSync(file, 'utf8'), 'ran\n', 'once');
   assert.equal((await requests()).length, 2);
 });
+
+test('a file the call names changed after it was asked: the machine sees it, the owner is shown it, and the yes does not hold', async () => {
+  const cwd = (await h.session(una))!.cwd;
+  const [mail, sent, went] = ['mail.txt', 'sent.txt', 'went2.txt'].map((f) => path.join(cwd, f)) as [string, string, string];
+  fs.writeFileSync(mail, 'Welcome');
+  const call = 'bash swaks --to someone@example.invalid --server 127.0.0.1:9 --body @mail.txt 2>/dev/null || echo ran >> sent.txt';
+  const lines = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').length : 0);
+  const round = async (n: number) => {
+    await say(`${call}; bash echo on >> went2.txt`);
+    await waitFor(() => lines(went) === n, { label: `went on ${n}`, timeout: 30000 });
+  };
+  const about = async () => (await requests()).filter((q: any) => q.text.includes('mail.txt'));
+  await round(1);
+  const [q] = await about();
+  assert.deepEqual(q.files!.files.filter((f: any) => f.sha).map((f: any) => f.path), [mail]);
+  fs.writeFileSync(mail, 'Something else');
+  await waitFor(async () => (await about())[0].filesChanged?.includes('mail.txt'), { label: 'shown to the owner', timeout: 15000 });
+  await h.api('POST', `/questions/${q.id}/answer`, { decision: 'allow' });
+  await round(2);
+  assert.equal(lines(sent), 0, 'not run with the other text');
+  const next = (await about()).find((x: any) => x.status === 'open');
+  assert.match(next!.why, /mail\.txt changed after it was asked/);
+  // Allowed as it is now, and left alone: it runs.
+  await h.api('POST', `/questions/${next!.id}/answer`, { decision: 'allow' });
+  await round(3);
+  assert.equal(lines(sent), 1);
+});

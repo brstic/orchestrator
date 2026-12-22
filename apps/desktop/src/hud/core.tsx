@@ -1499,6 +1499,13 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
           <div className="small muted">If you allow it, exactly this may be run once, within an hour. They are asked to check first that it is still right.</div>
         </div>
       )}
+      {open && !!q.filesChanged?.length && (
+        <div className="q-settled" role="status" data-question-files-changed>
+          <b className="warn-text">Changed since it was asked: {q.filesChanged.join(', ')}.</b>
+          <div className="small muted">{q.goneOn ? 'A yes would not let it run any more: they have to ask again.' : 'It would run with the file as it is now.'}</div>
+        </div>
+      )}
+      {open && q.goneOn && !!q.files?.unsure.length && <div className="small muted" data-question-files-unsure>The office cannot tell whether this changed: {q.files.unsure.join('; ')}.</div>}
       {!open && (
         <div className="q-settled" role="status" data-question-settled>
           <b>{q.kind === 'permission' ? (q.decision === 'allow' ? 'Allowed' : q.decision === 'deny' ? 'Denied' : 'Decided elsewhere') : q.status === 'superseded' ? 'Settled elsewhere' : 'Answered'}</b>

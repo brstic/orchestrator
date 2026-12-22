@@ -1261,6 +1261,9 @@ export interface Question {
    * is the call it is about, to compare by. An open question without this is one its session stands still at (`standsStill`).
    */
   goneOn?: { at: ISODate; cwd: string | null; hostId: ID; mark: string } | null;
+  /** The files the held command names, as its machine found them when it was asked; and those of them that are different by now. */
+  files?: NamedFiles;
+  filesChanged?: string[];
   /** Allowed after the session had gone on: until when exactly that call is let through, once; and when, and as which hook event, it was. */
   allowedUntil?: ISODate | null;
   usedAt?: ISODate | null;
@@ -1310,6 +1313,12 @@ export interface Question {
   captureAnsweredBefore?: { questionId: ID; text: string; answer: string; answeredAt: ISODate | null; askedBy: string | null; answeredBy: string; lessonId: ID | null; similarity: number } | null;
   /** autopilot: who decided a permission request, as the audit log names them ('owner', 'member:<name>'). Absent on older records. */
   autopilotDecidedBy?: string | null;
+}
+
+/** The files a held command names: each with its sha256 (null: there was none), and in words what could not be looked at. */
+export interface NamedFiles {
+  files: Array<{ path: string; sha: string | null }>;
+  unsure: string[];
 }
 
 /** Whether somebody stands still until this is answered: it is open, and its session was not told to go on without it. */

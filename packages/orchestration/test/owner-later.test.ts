@@ -10,13 +10,16 @@ import { Engine, type AgentLink } from '../src/index.ts';
 
 const MIN = 60_000;
 const PAYS = 'curl https://api.stripe.com/v1/charges -u sk_live_a1B2c3D4e5F6g7H8i9J0k1L2: -d amount=100';
+type Files = Array<{ path: string; sha: string | null }>;
 type Said = { requestId: string; decision: string; reason: string };
 
 async function office(store = new Store(':memory:'), first = true) {
   const answers: Said[] = [];
   const net = { up: true };
+  // What the machine finds now, when the office looks (`files.now`).
+  const disk: { files: Files } = { files: [] };
   const link: AgentLink = {
-    rpc: async () => ({ ok: true }) as never,
+    rpc: async (_h, rpc) => (rpc.method === 'files.now' ? { files: disk.files } : { ok: true }) as never,
     isOnline: () => net.up,
     disconnect: () => undefined,
     respondHook: (_h, requestId, output) => {
@@ -38,10 +41,10 @@ async function office(store = new Store(':memory:'), first = true) {
   }
   const who = (name: string) => eng.core.employees.find((e) => e.name === name)!;
   let n = 0;
-  const run = (name: string, command: string, o: { cwd?: string; input?: object; held?: boolean; event?: string } = {}) => {
+  const run = (name: string, command: string, o: { cwd?: string; input?: object; held?: boolean; event?: string; files?: Files | null; unsure?: string[] } = {}) => {
     const requestId = `h-${++n}`;
     const held = o.held !== false;
-    eng.hooks.onHookRequest('host-1', requestId, { id: o.event ?? `r-${Date.now()}-${Math.random()}`, ts: at, hostSeq: n, sessionId: `s-${name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: o.cwd ?? '/tmp/x', hook_event_name: held ? 'PreToolUse' : 'PermissionRequest', tool_name: 'Bash', tool_input: { command, ...o.input }, ...(held ? { orch_policy: 'high_risk_held', orch_held_for: 'pattern' } : { orch_policy: 'high_risk' }) } } as never);
+    eng.hooks.onHookRequest('host-1', requestId, { id: o.event ?? `r-${Date.now()}-${Math.random()}`, ts: at, hostSeq: n, sessionId: `s-${name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: o.cwd ?? '/tmp/x', hook_event_name: held ? 'PreToolUse' : 'PermissionRequest', tool_name: 'Bash', tool_input: { command, ...o.input }, ...(o.files === null ? {} : { orch_files: { files: o.files ?? [], unsure: o.unsure ?? [] } }), ...(held ? { orch_policy: 'high_risk_held', orch_held_for: 'pattern' } : { orch_policy: 'high_risk' }) } } as never);
     return { requestId, answer: () => answers.find((a) => a.requestId === requestId) };
   };
   const asked = (name: string) => eng.core.questions.filter((q) => q.employeeId === who(name).id);
@@ -53,14 +56,14 @@ async function office(store = new Store(':memory:'), first = true) {
   const later = (min: number) => eng.ownerLater.tick(Date.now() + min * MIN);
   const q = (id: string) => eng.core.questions.require(id) as Question;
   const activity = (name: string) => eng.core.sessions.require(`s-${name}`).activity;
-  return { eng, answers, net, run, asked, task, told, later, q, who, activity, store };
+  return { eng, answers, net, disk, run, asked, task, told, later, q, who, activity, store };
 }
 const yes = (o: Awaited<ReturnType<typeof office>>, id: string) => o.eng.comms.answer(id, { decision: 'allow' });
 
 test('after 15 minutes the session goes on and the request stays open; it no longer shows as standing still', async () => {
   const o = await office();
   const t = o.task('Alex', 'Charge in EUR');
-  const call = o.run('Alex', PAYS);
+  const call = o.run('Alex', PAYS, { unsure: ['what pay.sh itself opens or loads'] });
   const [q] = o.asked('Alex');
   o.later(14);
   assert.equal(call.answer(), undefined);
@@ -99,7 +102,7 @@ test('a request that others may decide is not let go: only what waits for an own
 
 test('a late yes lets the identical call through once and nothing else', async () => {
   const o = await office();
-  o.run('Alex', PAYS);
+  o.run('Alex', PAYS, { unsure: ['what pay.sh itself opens or loads'] });
   const id = o.asked('Alex')[0]!.id;
   o.later(16);
   await yes(o, id);
@@ -236,4 +239,84 @@ test('a permission prompt (not a held call) is let go in its own shape', async (
   o.later(16);
   assert.equal(call.answer()!.decision, 'deny');
   assert.match(call.answer()!.reason, /not decided yet/i);
+});
+
+const PAY = '/tmp/x/pay.sh';
+const RUNS = 'bash pay.sh && curl https://api.stripe.com/v1/charges';
+const was: Files = [{ path: PAY, sha: 'aaa' }, { path: '/tmp/x/out.json', sha: null }];
+
+for (const [what, now] of [
+  ['changed', [{ path: PAY, sha: 'bbb' }, was[1]!]],
+  ['gone', [{ path: PAY, sha: null }, was[1]!]],
+  ['there now, and was not', [was[0]!, { path: '/tmp/x/out.json', sha: 'ccc' }]],
+  ['one more than there were', [...was, { path: '/tmp/x/new', sha: 'ddd' }]],
+] as Array<[string, Files]>) {
+  test(`a late yes does not hold when a file the call names is ${what}: it is asked about again, and says why`, async () => {
+    const o = await office();
+    o.run('Alex', RUNS, { files: was });
+    const id = o.asked('Alex')[0]!.id;
+    o.later(16);
+    await yes(o, id);
+    const call = o.run('Alex', RUNS, { files: now });
+    assert.equal(call.answer(), undefined);
+    assert.equal(o.q(id).status, 'superseded');
+    const next = o.asked('Alex').find((q) => q.status === 'open')!;
+    assert.match(next.why, /allowed this before[\s\S]*changed after it was asked/);
+    // The old yes does not come back with the old file.
+    assert.equal(o.run('Alex', RUNS, { files: was }).answer(), undefined);
+  });
+}
+
+test('a late yes holds while the files are what they were', async () => {
+  const o = await office();
+  o.run('Alex', RUNS, { files: was });
+  const id = o.asked('Alex')[0]!.id;
+  o.later(16);
+  assert.match(o.answers.at(-1)!.reason, /noted what is in the files it names \(pay\.sh\)/);
+  await yes(o, id);
+  assert.equal(o.run('Alex', RUNS, { files: [was[1]!, was[0]!] }).answer()!.decision, 'allow');
+});
+
+test('the same call with a changed file does not join the old request: that one is over, and it is asked anew', async () => {
+  const o = await office();
+  o.run('Alex', RUNS, { files: was });
+  const id = o.asked('Alex')[0]!.id;
+  o.later(16);
+  const call = o.run('Alex', RUNS, { files: [{ path: PAY, sha: 'bbb' }, was[1]!] });
+  assert.equal(call.answer(), undefined);
+  assert.equal(o.q(id).status, 'superseded');
+  assert.equal(o.asked('Alex').filter((q) => q.status === 'open').length, 1);
+});
+
+test('the owner sees that a file changed while the request waited, and when it is as it was again', async () => {
+  const o = await office();
+  o.run('Alex', RUNS, { files: was });
+  const id = o.asked('Alex')[0]!.id;
+  const look = async (files: Files) => {
+    o.disk.files = files;
+    o.later(16);
+    await new Promise((r) => setTimeout(r, 5));
+    return o.q(id).filesChanged ?? [];
+  };
+  assert.deepEqual(await look(was), []);
+  assert.deepEqual(await look([{ path: PAY, sha: 'bbb' }, was[1]!]), ['pay.sh']);
+  // (What the machine does not say about is not called changed.)
+  assert.deepEqual(await look([was[1]!]), []);
+  assert.deepEqual(await look(was), []);
+  assert.equal(o.q(id).status, 'open');
+});
+
+test('a machine or worker that does not mark the files: its call waits for the owner as it always did', async () => {
+  const o = await office();
+  const call = o.run('Alex', PAYS, { files: null });
+  const id = o.asked('Alex')[0]!.id;
+  o.later(60);
+  assert.equal(call.answer(), undefined);
+  assert.equal(o.q(id).goneOn, undefined);
+  assert.equal(o.activity('Alex'), 'needs_approval');
+  // Nor is a permission given for one that did mark them used by one that does not.
+  o.run('Zed', PAYS);
+  o.later(76);
+  await yes(o, o.asked('Zed')[0]!.id);
+  assert.equal(o.run('Zed', PAYS, { files: null }).answer(), undefined);
 });

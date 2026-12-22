@@ -560,6 +560,7 @@ export class Comms {
     rentClientId?: string | null;
     /** The owner's alone to decide: it spends money or credits, or contacts somebody outside (prompts.ts `OWNER_ONLY_PATTERNS`). */
     ownerOnly?: boolean;
+    files?: Question['files'];
   }): Question {
     const task = q.employee ? this.eng.tasks.currentTask(q.employee.id) : undefined;
     // Whose Inbox it waits in: the people who work with this employee (not what only an owner decides, which every owner sees).
@@ -584,7 +585,7 @@ export class Comms {
       tool: q.tool ?? null,
       ...(q.risks?.length ? { risks: q.risks } : {}),
       ...(q.rentClientId && !q.ownerOnly ? { rentClientId: q.rentClientId } : {}),
-      ...(q.ownerOnly ? { ownerOnly: true } : {}),
+      ...(q.ownerOnly ? { ownerOnly: true, ...(q.files ? { files: q.files } : {}) } : {}),
       parts: q.parts ?? [],
       answers: null,
       status: 'open',
