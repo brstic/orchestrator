@@ -6,6 +6,9 @@
  * and its legs, which walk by how the body really moves, stumble. So the character is drawn a moment in the past
  * (`REMOTE_DELAY`), at the place the reports say it had then: between two reports it moves evenly from one to the
  * other, by the *sender's* clock, so the unevenness of the way here does not show.
+ *
+ * When the way here is worse than that (a slow line, an office that is busy), they are drawn as much further back as it
+ * takes, and when no report comes at all they wait at the last one and then hurry after the rest — never put there.
  */
 
 export interface RemoteReport {
@@ -37,6 +40,12 @@ interface Snap {
  * moved ahead of what was reported — guessing ahead means stepping back when the guess was wrong.
  */
 export const REMOTE_DELAY = 300;
+/** The furthest back they are drawn, however late the reports come (ms). */
+const MOST_DELAY = 1000;
+/** Fallen behind (no report came for a while): caught up at this much of real time on top of their own pace. */
+const HURRY = 0.6;
+/** Further behind than this (ms) there is no catching up: they are put where they are. */
+const LOST = 2500;
 /** A window reports this often while its person moves (ms). */
 const STEP = 100;
 /**
@@ -61,6 +70,11 @@ export class RemoteTrack {
   /** The difference the character is drawn by; it follows `best` gently, so a correction never shows as a jump. */
   private used: number | null = null;
   private sampledAt: number | null = null;
+  /** The moment, in the sender's time, that is being drawn. */
+  private play: number | null = null;
+  /** How late reports have come lately, over the quickest (ms): the worst of them, slowly forgotten. */
+  private late = 0;
+  private delay = REMOTE_DELAY;
 
   /** A report arrived (`seen`: our clock, ms). */
   push(r: RemoteReport, seen: number): void {
@@ -72,12 +86,15 @@ export class RemoteTrack {
     if (this.best === null || Math.abs(est - this.best) > 5000) {
       this.best = est;
       this.used = est;
-      this.buf = [];
+      this.restart();
+      this.late = 0;
+      this.delay = REMOTE_DELAY;
     } else this.best = Math.min(est, this.best + 1);
+    this.late = Math.max(this.late, est - this.best);
     const last = this.buf[this.buf.length - 1];
     if (last) {
       // (At most three reports' time: somebody who stood still for a while and is then far off was put there.)
-      if (Math.hypot(r.x - last.x, (r.y ?? 0) - last.y, r.z - last.z) > TELEPORT + (FASTEST * Math.min(Math.max(0, t - last.t), STEP * 3)) / 1000) this.buf = [];
+      if (Math.hypot(r.x - last.x, (r.y ?? 0) - last.y, r.z - last.z) > TELEPORT + (FASTEST * Math.min(Math.max(0, t - last.t), STEP * 3)) / 1000) this.restart();
       else {
         if (t <= last.t) t = last.t + 1;
         // They had come to a stop there (their last report said so) and have set off since: they stood at that place
@@ -86,7 +103,13 @@ export class RemoteTrack {
       }
     }
     this.buf.push({ t, x: r.x, y: r.y ?? 0, z: r.z, rot: r.rot, moving: r.moving !== false });
-    if (this.buf.length > 24) this.buf.splice(0, this.buf.length - 24);
+    if (this.buf.length > 40) this.buf.splice(0, this.buf.length - 40);
+  }
+
+  /** What came before does not count any more: they are drawn at the next place reported. */
+  private restart(): void {
+    this.buf = [];
+    this.play = null;
   }
 
   /** Where the character is at our time `now` (ms). Null before the first report. */
@@ -94,11 +117,25 @@ export class RemoteTrack {
     const b = this.buf;
     if (!b.length || this.best === null || this.used === null) return null;
     // Towards the better measure at a tenth of real time at most: the character plays a little faster or slower for a moment, it does not skip.
-    const dt = this.sampledAt === null ? 0 : Math.max(0, Math.min(now - this.sampledAt, 250));
+    const passed = this.sampledAt === null ? 0 : Math.max(0, now - this.sampledAt);
+    const dt = Math.min(passed, 250);
     this.sampledAt = now;
     const gap = this.best - this.used;
     this.used += Math.sign(gap) * Math.min(Math.abs(gap), dt * 0.1);
-    const rt = now - this.used - REMOTE_DELAY;
+    // As far back as the latest reports lately need (one report's time, its lateness and a little), just as gently.
+    this.late = Math.max(0, this.late - dt * 0.02);
+    const wanted = Math.min(MOST_DELAY, Math.max(REMOTE_DELAY, this.late + STEP + 40)) - this.delay;
+    this.delay += Math.sign(wanted) * Math.min(Math.abs(wanted), dt * 0.1);
+    const due = now - this.used - this.delay;
+    const newest = b[b.length - 1]!;
+    if (this.play === null || due - this.play - passed > LOST) this.play = due;
+    else {
+      const behind = due - (this.play + passed);
+      this.play += passed + (behind > 0 ? Math.min(behind, passed * HURRY) : behind);
+    }
+    // No later report yet, and they were under way: wait there. (Where they had stopped, time goes on: they stand.)
+    if (newest.moving && this.play > newest.t) this.play = newest.t;
+    const rt = this.play;
     const first = b[0]!;
     if (b.length === 1 || rt <= first.t) return { x: first.x, y: first.y, z: first.z, rot: first.rot };
     const last = b[b.length - 1]!;

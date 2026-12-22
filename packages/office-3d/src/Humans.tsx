@@ -201,16 +201,25 @@ function sameButForPlace(a: { h: HumanView }, b: { h: HumanView }): boolean {
   return x.id === y.id && x.look === y.look && x.memberId === y.memberId && x.name === y.name && x.role === y.role && x.hue === y.hue && x.saying === y.saying && !!x.sit === !!y.sit && x.jumpAt === y.jumpAt && x.whipAt === y.whipAt && x.ouchAt === y.ouchAt && x.emote?.at === y.emote?.at && x.emote?.name === y.emote?.name && !!x.speaking === !!y.speaking && !!x.out === !!y.out;
 }
 
-/** The other people in the office: real persons at their own computers, drawn where they say they are. */
-export function Humans({ humans }: { humans: HumanView[] }) {
-  // The places go to the frame loop; only what changes how somebody looks redraws them.
+/** Where people are now, straight from the office's report: their characters go there without anything being drawn anew. */
+export function reportPlaces(people: Array<Pick<HumanView, 'id' | 'x' | 'z' | 'rot' | 'moving' | 'at' | 'out'>>): void {
   const now = performance.now();
-  const here = new Set<string>();
-  for (const h of humans) {
-    here.add(h.id);
+  for (const h of people) {
     const r = reports.get(h.id);
     if (!r || r.x !== h.x || r.z !== h.z || r.rot !== h.rot || r.moving !== h.moving || r.at !== h.at || r.out !== h.out) reports.set(h.id, { x: h.x, z: h.z, rot: h.rot, moving: h.moving, at: h.at, out: h.out, seen: now });
   }
+}
+
+/** The other people in the office: real persons at their own computers, drawn where they say they are. */
+export function Humans({ humans }: { humans: HumanView[] }) {
+  // The places go to the frame loop; only what changes how somebody looks redraws them.
+  const taken = useRef<HumanView[] | null>(null);
+  if (taken.current !== humans) {
+    taken.current = humans;
+    // (What `reportPlaces` has brought meanwhile is newer than this list.)
+    reportPlaces(humans.filter((h) => !((reports.get(h.id)?.at ?? -Infinity) >= (h.at ?? Infinity))));
+  }
+  const here = new Set(humans.map((h) => h.id));
   for (const id of reports.keys()) if (!here.has(id)) reports.delete(id);
   return (
     <>

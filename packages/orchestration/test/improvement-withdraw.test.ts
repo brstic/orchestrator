@@ -36,3 +36,34 @@ test('a suggestion about a situation that no longer shows is taken back; one tha
   assert.equal(get('allow:old').status, 'proposed', 'a rule waits for somebody to decide');
   assert.equal(get('stall:fresh').status, 'proposed', 'too fresh to take back');
 });
+
+test('the office reads its own record in pieces: what else it has to do gets its turn in between, and the findings are the same', async () => {
+  const office = async () => {
+    const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
+    for (let p = 0; p < 4; p++) {
+      const id = (await eng.tasks.createProject({ name: `Shop ${p}` })).id;
+      for (let i = 0; i < 3; i++) {
+        const t = eng.tasks.createTask({ projectId: id, title: `Change ${i}`, description: 'x', released: false }, 'owner');
+        eng.core.put('task', { ...eng.core.tasks.require(t.id), status: 'DONE', evidence: { ...t.evidence, commits: [{ sha: `a${i}`, subject: 's', author: 'a', ts: ago(DAY) }], verification: null } } as Task);
+      }
+    }
+    return eng;
+  };
+  const kinds = (eng: Engine) => eng.core.improvements.all().map((i) => i.kind).sort();
+  const whole = await office();
+  whole.improver.analyze();
+  const eng = await office();
+  let turns = 0;
+  let reading = true;
+  const others = (): void => {
+    if (!reading) return;
+    turns++;
+    setImmediate(others);
+  };
+  setImmediate(others);
+  await eng.improver.analyzeInSteps();
+  reading = false;
+  assert.ok(turns >= 5, `other work ran between the pieces (${turns} times)`);
+  assert.ok(kinds(eng).length > 0);
+  assert.deepEqual(kinds(eng), kinds(whole));
+});

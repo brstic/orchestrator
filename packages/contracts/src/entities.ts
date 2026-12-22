@@ -1128,6 +1128,13 @@ export interface Task {
   /** The conversation on the task. Absent: nothing was said yet. */
   comments?: TaskComment[];
   /**
+   * Set only on what a window is sent when it comes in (never kept): a finished task as the lists need it, without its
+   * conversation, long texts and full record. Opening the ticket reads the whole of it (`GET /tasks/:id`).
+   */
+  light?: true;
+  /** With `light`: how many comments the task has. */
+  commentCount?: number;
+  /**
    * Why a BLOCKED task waits, when it waits for something that will come rather than for a problem to be solved:
    * the answer to a question asked in its conversation, or the parts it was split into.
    */

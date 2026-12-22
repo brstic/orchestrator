@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { tasksViewFrom, type TasksView } from '../../lib/tasks-view.ts';
 import { reviewFound } from '../../lib/reviews.ts';
 import type { Task, TaskPriority, TaskStatus } from '@orchestrator/contracts';
@@ -52,7 +52,7 @@ function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) =>
   const helpers = (task.helperIds ?? []).filter((id) => employees[id] && !employees[id]!.archived).length;
   const parent = task.parentId ? tasks[task.parentId] : undefined;
   const parts = Object.values(tasks).filter((t) => t.parentId === task.id);
-  const comments = task.comments?.length ?? 0;
+  const comments = task.comments?.length ?? task.commentCount ?? 0;
   return (
     <div
       className={`tcard ${need.group === 'you' && task.status !== 'BACKLOG' ? 'tcard-you' : ''}`}
@@ -387,10 +387,35 @@ function TasksPanel({ onClose }: PanelProps) {
 
 // ───────────────────────────── one task ─────────────────────────────
 
+/**
+ * The whole of a finished task: the window was sent only the short of it when it came in (`light`). Read when its ticket
+ * is opened — and again after a reconnect, which brings the short one back.
+ */
+function useWholeTask(task: Task | undefined): { missing: boolean; failed: string | null; again: () => void } {
+  const [failed, setFailed] = useState<string | null>(null);
+  const [turn, setTurn] = useState(0);
+  const id = task?.light ? task.id : null;
+  useEffect(() => {
+    setFailed(null);
+    if (!id) return;
+    let gone = false;
+    api<Task>('GET', `/tasks/${id}`).then(
+      // (A change that came meanwhile is newer than what was asked for: it is whole already, and stays.)
+      (whole) => useOffice.setState((s) => (s.tasks[id]?.light ? { tasks: { ...s.tasks, [id]: whole } } : {})),
+      (e: Error) => !gone && setFailed(e.message),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [id, turn]);
+  return { missing: !!id, failed, again: () => setTurn((n) => n + 1) };
+}
+
 function Ticket({ id, initialTab, onClose }: { id: string; initialTab: TicketTab; onClose: () => void }) {
   const task = useOffice((s) => s.tasks[id]);
   const project = useOffice((s) => (task ? s.projects[task.projectId] : undefined));
   const [tab, setTab] = useState<TicketTab>(initialTab);
+  const whole = useWholeTask(task);
   if (!task) {
     return (
       <Window kit title="Task" onClose={onClose} width={520}>
@@ -417,7 +442,20 @@ function Ticket({ id, initialTab, onClose }: { id: string; initialTab: TicketTab
       }
     >
       <div className="pw-frame tk-frame">
-        <TicketView task={task} tab={tab} onTab={setTab} />
+        {!whole.missing ? (
+          <TicketView task={task} tab={tab} onTab={setTab} />
+        ) : whole.failed ? (
+          <div style={{ gridColumn: '1 / -1' }}>
+            <Empty title="This task could not be opened">{whole.failed}</Empty>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <Button onClick={whole.again}>Try again</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="muted" style={{ gridColumn: '1 / -1', padding: 24 }} role="status">
+            Opening {task.key}…
+          </div>
+        )}
       </div>
     </Window>
   );

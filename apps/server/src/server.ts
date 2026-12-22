@@ -10,7 +10,7 @@ import { cannotRelease, liveVersion, releaseStatus, startRelease } from './relea
 import { PHONE_MESSAGE, isPhone, phonePage } from './phone.ts';
 import { Logins, SESSION_DAYS } from './logins.ts';
 import { Knocks, type Admission } from './knocks.ts';
-import { allowed, closedTo, eventFor, mayCall, mayReadMessage, mayReadRoutine, memberOf, outcomesScopeFor, stateFor } from './access.ts';
+import { allowed, closedTo, eventFor, mayCall, mayReadMessage, mayReadRoutine, memberOf, outcomesScopeFor, shownTo, stateFor } from './access.ts';
 import { talkPage, talkSearch, type TalkDeps } from './talk-history.ts';
 import { Telegram } from './telegram.ts';
 import { transcribe, voiceConfig } from './speech.ts';
@@ -239,7 +239,15 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   // A window's WebSocket carries its token as a subprotocol ("orch.token.<token>") next to "orch.v1", which is the one
   // the server agrees to: a browser cannot set headers on a WebSocket, and a token in the address would end up in the
   // access log of every proxy on the way.
-  await app.register(fastifyWebsocket, { options: { maxPayload: 8 * 1024 * 1024, handleProtocols: (protocols: Set<string>) => (protocols.has('orch.v1') ? 'orch.v1' : false) } });
+  //
+  // What a window is sent when it comes in is megabytes of text, for some over a slow line: it goes compressed (off this
+  // thread; short messages — nearly all the others — go as they are). Not for the machines' agents: their side would
+  // then compress every piece of every terminal.
+  app.server.prependListener('upgrade', (req) => {
+    if (!/^\/ws\/client\b/.test(req.url ?? '')) delete req.headers['sec-websocket-extensions'];
+  });
+  const perMessageDeflate = { threshold: 64 * 1024, serverNoContextTakeover: true, clientNoContextTakeover: true, concurrencyLimit: 4, zlibDeflateOptions: { level: 4 } };
+  await app.register(fastifyWebsocket, { options: { maxPayload: 8 * 1024 * 1024, perMessageDeflate, handleProtocols: (protocols: Set<string>) => (protocols.has('orch.v1') ? 'orch.v1' : false) } });
 
   const tokenOf = (req: FastifyRequest): string | null => {
     const h = req.headers.authorization;
@@ -574,7 +582,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
     const token = tokenOf(req);
     const session = token && logins.isSession(token) ? store.checkCredential('guest', token) : null;
-    clients.handle(socket as any, who, session ? Logins.keyOf(token!) : null, session?.expiresAt ?? null);
+    clients.handle(socket as any, who, session ? Logins.keyOf(token!) : null, session?.expiresAt ?? null, (req.query as { light?: string } | undefined)?.light === '1');
   });
 
   // ───────────── MCP (authenticated per worker session) ─────────────
@@ -1330,6 +1338,11 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     // Who made it is written down (`owner`, or `member:<name>`), so a member finds the tasks they made.
     api.post('/tasks', async (req) => engine.tasks.createTask(body(req) as any, actorOf(req)));
     api.post('/tasks/release', async (req) => engine.tasks.release(body(req).ids ?? []));
+    api.get('/tasks/:id', async (req, reply) => {
+      const task = engine.core.tasks.get(param(req, 'id'));
+      const seen = task ? shownTo(engine, whoOf(req), 'task', task) : null;
+      return seen ?? reply.code(404).send({ error: 'no such task' });
+    });
     api.patch('/tasks/:id', async (req) => engine.tasks.updateTask(param(req, 'id'), body(req), actorOf(req)));
     api.delete('/tasks/:id', async (req) => {
       engine.tasks.deleteTask(param(req, 'id'));

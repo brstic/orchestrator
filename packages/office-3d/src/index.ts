@@ -13,6 +13,7 @@ export { EMOTE_SECONDS, isEmotePose, type EmotePose } from './character/motion.t
 export { drawScreen, parseSgrLine } from './terminal-texture.ts';
 export type { TvFrames, TvView } from './TV.tsx';
 export type { HumanView } from './Humans.tsx';
+export { reportPlaces } from './Humans.tsx';
 export type { TalkMark } from './TalkMarks.tsx';
 export { CEO_LOOK, defaultLook, filledLook } from './looks.ts';
 export { paceView, powerSaving, isWarm } from './pace.ts';

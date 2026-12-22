@@ -43,7 +43,8 @@ import { api, connection, type ConnState } from './api.ts';
 import { controlOnConn } from './control.ts';
 import { SETTLE_MS, UNACKNOWLEDGED_MS, answerAmong, askState, type AskState } from './asks.ts';
 import { playKnock, playOuch, playReply, playWhip } from './sfx.ts';
-import { crackFalloff, ownerOutside, ownerPosition } from '@orchestrator/office-3d';
+import { crackFalloff, ownerOutside, ownerPosition, reportPlaces } from '@orchestrator/office-3d';
+import { onlyMoved } from './people-moves.ts';
 import { apart, type OutsideAt } from '@orchestrator/contracts';
 
 /**
@@ -710,6 +711,9 @@ function sameLook(person: string, look: Appearance): Appearance {
   return look;
 }
 
+/** Set while people walk: the next time the window is told of it. */
+let peopleTold: ReturnType<typeof setTimeout> | null = null;
+
 function handle(msg: ServerToClient): void {
   switch (msg.t) {
     case 'ready':
@@ -731,7 +735,19 @@ function handle(msg: ServerToClient): void {
       if (st.people.length === msg.people.length && others(st.people) === others(msg.people)) break;
       // A look that has not changed stays the same object: a character is rebuilt only when its look changes, not
       // with every step anybody takes.
-      useOffice.setState({ people: msg.people.map((p) => (p.look ? { ...p, look: sameLook(p.memberId ?? p.id, p.look) } : p)) });
+      const people = msg.people.map((p) => (p.look ? { ...p, look: sameLook(p.memberId ?? p.id, p.look) } : p));
+      // Where they are goes to their characters at once, whatever else is drawn.
+      reportPlaces(people.filter((p) => p.id !== st.clientId));
+      if (onlyMoved(st.people, people)) {
+        // Whoever asks where somebody is finds them there; what is drawn from it (who walks up to whom) follows once a second.
+        people.forEach((p, i) => Object.assign(st.people[i]!, p));
+        peopleTold ??= setTimeout(() => {
+          peopleTold = null;
+          useOffice.setState((s) => ({ people: [...s.people] }));
+        }, 1000);
+        break;
+      }
+      useOffice.setState({ people });
       break;
     }
     case 'me.look': {

@@ -250,6 +250,11 @@ While a member's own computer (a personal host, `Host.memberId`) is online, a ro
 
 **Since 2026-11-10:** a room is derived for every member computer the office knows (not only the connected ones); `MemberHost.locked` makes it dark and doorless, and `MemberHost.prefs` (from `Host.room`, set with `PUT /api/me/room`, validated by `sanitizeMemberRoom` in contracts) decides its title, colour, minimum desks, extra depth and furniture. `apps/desktop/src/lib/views.ts: officeWithRooms` builds that list.
 
+### What a window is sent
+On `/ws/client` a window gets the whole state once (`ready`), then every change as it happens. With `?light=1` (every window since 2026-12-22) finished tasks come short in that first state — `light: true`, no conversation (`commentCount`), long texts cut, no file lists or outputs (`apps/server/src/light-state.ts`) — and the ticket reads the whole with `GET /tasks/:id` (whoever may see the task) when it is opened. A later change of a task always carries all of it. Anything new that a list or a figure reads from a finished task must be kept in `lightTask`. Messages over 64 KB go compressed, to windows only. People's steps (`people`, ten a second) go straight to their characters (`reportPlaces`); the window's state is told of them once a second (`people-moves.ts`).
+
+The server is one thread: whatever runs longer than some 50 ms in one go is felt by everybody. Work over the whole record runs in pieces with `setImmediate` between them (`Improver.analyzeInSteps`, `CentralContext.pushInTurn`).
+
 ## People, the door and personal hosts
 
 ```

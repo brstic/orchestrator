@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-22 — A window is sent finished tasks short
+
+The state a window gets when it comes in had grown to 40 MB, 36 of them tasks, nearly all of that the conversations and records of finished ones. Serialising it stops the office's only thread for everybody, at every entry and reconnect. So a DONE task goes with what lists and figures read, marked `light`, and its ticket asks for the whole (`GET /tasks/:id`). Not chosen: leaving old tasks out (the board, search and figures count them) and paging (every list would have to learn it). The window asks for it (`/ws/client?light=1`), because an app that has not updated yet cannot read the rest and would show an empty conversation. Compression is on for windows only, above 64 KB: the machines' agents would otherwise compress every piece of every terminal.
+
 ## 2026-12-22 — One list of exact Claude versions, kept in the code
 
 Owners asked to choose "Opus 5.6" and not only "Opus". Claude Code prints no list of its models without asking a model

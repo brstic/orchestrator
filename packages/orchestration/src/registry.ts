@@ -165,7 +165,7 @@ export class HostRegistry {
 
   /** Every member whose room is closed. */
   closedMembers(): string[] {
-    return Object.entries(this.core.store.kvGet<Record<string, MemberRoomPrefs>>('memberRooms', {}))
+    return Object.entries(this.rooms())
       .filter(([, prefs]) => prefs?.locked === true)
       .map(([id]) => id);
   }
@@ -173,9 +173,9 @@ export class HostRegistry {
   /** A member arranges their room: remembered for them, and shown on every computer of theirs. */
   setMemberRoom(memberId: string, input: unknown, actor: string): MemberRoomPrefs {
     const prefs = sanitizeMemberRoom(input);
-    const all = this.core.store.kvGet<Record<string, MemberRoomPrefs>>('memberRooms', {});
-    all[memberId] = prefs;
+    const all = { ...this.rooms(), [memberId]: prefs };
     this.core.store.kvSet('memberRooms', all);
+    this.roomsRead = all;
     for (const h of this.ofMember(memberId)) {
       h.room = prefs;
       this.core.put('host', h);
@@ -196,7 +196,13 @@ export class HostRegistry {
   }
 
   memberRoom(memberId: string): MemberRoomPrefs | null {
-    return this.core.store.kvGet<Record<string, MemberRoomPrefs>>('memberRooms', {})[memberId] ?? null;
+    return this.rooms()[memberId] ?? null;
+  }
+
+  /** Every member's room, read from the store once: whether a room is closed is asked for every message to every window. Only `setMemberRoom` changes it. */
+  private roomsRead: Record<string, MemberRoomPrefs> | null = null;
+  private rooms(): Record<string, MemberRoomPrefs> {
+    return (this.roomsRead ??= this.core.store.kvGet<Record<string, MemberRoomPrefs>>('memberRooms', {}));
   }
 
   /** The hosts that are a member's own computers. */

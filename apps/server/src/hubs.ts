@@ -1,6 +1,7 @@
 import { ArcadeTables, type ArcadeShelf } from './arcade.ts';
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
+import { lightState } from './light-state.ts';
 import { eventFor, mayCall, mayDrive, mayReadMessage, mayReadQuestion, mayReadRoutine, maySee, shownTo, stateFor } from './access.ts';
 import { VOICE_FRAMES_PER_SECOND, hears, validFrame } from './voice.ts';
 import type { AgentRequest, AgentRpc, AgentToServer, ClientToServer, EntityKind, KnockView, Memorial, Message, Notification, OrchestratorEvent, OutsideAt, PersonPresence, RadioNow, ServerToAgent, ServerToClient } from '@orchestrator/contracts';
@@ -641,7 +642,7 @@ export class ClientHub {
     this.peopleTimer.unref();
   }
 
-  handle(ws: WebSocket, who: Who = { kind: 'owner', id: 'owner', name: 'Owner', role: 'owner' }, loginKey: string | null = null, until: string | null = null): void {
+  handle(ws: WebSocket, who: Who = { kind: 'owner', id: 'owner', name: 'Owner', role: 'owner' }, loginKey: string | null = null, until: string | null = null, light = false): void {
     if (this.closing) return void ws.terminate();
     // A window that came in with a sign-in is over when that sign-in runs out (a timer cannot be set further ahead
     // than about 24 days; a window open for longer than that is closed by the next restart of the office anyway).
@@ -655,7 +656,9 @@ export class ClientHub {
     const conn: ClientConn = { id, ws, who, presence: null, said: [], ...(loginKey ? { loginKey } : {}) };
     this.clients.set(id, conn);
     const gateway = this.engine.core.gateway;
-    this.send(id, { t: 'ready', clientId: id, state: stateFor(this.engine, who, this.engine.state()), me: { kind: who.kind, role: who.role, name: who.name, id: who.id, look: this.characters?.get(who.id) ?? null, hue: hueOf(who.id) }, ...(this.showcase ? { showcase: true } : {}) });
+    const state = stateFor(this.engine, who, this.engine.state());
+    // (A window from before `light` does not know how to read the rest of a finished task: it is sent all of it, as ever.)
+    this.send(id, { t: 'ready', clientId: id, state: light && who.role !== 'visitor' ? lightState(state) : state, me: { kind: who.kind, role: who.role, name: who.name, id: who.id, look: this.characters?.get(who.id) ?? null, hue: hueOf(who.id) }, ...(this.showcase ? { showcase: true } : {}) });
     // Everyone gets the live monitors of what they may see (`send` leaves out the rest: other members' own computers).
     gateway.registerClient(id);
     const actor = who.id === 'owner' ? `owner:${id.slice(0, 8)}` : `member:${who.name}`;

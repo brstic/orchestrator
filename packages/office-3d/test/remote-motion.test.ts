@@ -103,3 +103,38 @@ test('out in the city: a car at speed and a fall are followed evenly, height and
   assert.equal(c.x, 4000);
   assert.equal(c.y, -150);
 });
+
+/** Someone walks at 3.8 m/s for `n` reports; `held` says how late each one arrives (ms). Their drawn speed, every 16 ms. */
+function walk(n: number, held: (i: number) => number, from = 600): number[] {
+  const track = new RemoteTrack();
+  const arrivals: Array<{ at: number; seen: number; x: number }> = [];
+  for (let i = 0; i < n; i++) arrivals.push({ at: 1_000_000 + i * 100, seen: Math.max(5000 + i * 100 + held(i), (arrivals[i - 1]?.seen ?? 0) + 1), x: 0.38 * i });
+  const out: number[] = [];
+  let prev: number | null = null;
+  let next = 0;
+  for (let now = 5000; now <= 5000 + (n - 1) * 100; now += 16) {
+    while (next < arrivals.length && arrivals[next]!.seen <= now) {
+      const r = arrivals[next++]!;
+      track.push({ x: r.x, z: 0, rot: 0, moving: true, at: r.at }, r.seen);
+    }
+    const p = track.sample(now);
+    if (p && prev !== null && now > 5000 + from) out.push((p.x - prev) / 0.016);
+    if (p) prev = p.x;
+  }
+  return out;
+}
+
+test('the way here stands still for a second: whoever is running hurries after it, and is not thrown forward', () => {
+  // (Reports 20 to 31 all come at once, when the office gets its breath back.)
+  const v = walk(70, (i) => (i >= 20 && i < 32 ? (32 - i) * 100 + 40 : 40));
+  assert.ok(Math.max(...v) < 3.8 * 1.8, `no leap (${Math.max(...v).toFixed(1)} m/s at most)`);
+  assert.ok(Math.min(...v) >= 0, 'never backwards');
+  assert.ok(v.slice(-30).every((s) => s > 3 && s < 4.6), 'and walks evenly again afterwards');
+});
+
+test('a line that keeps holding reports up for half a second: drawn a little further back, and evenly', () => {
+  // Every eighth report is 520 ms late, and those behind it come with it.
+  const v = walk(200, (i) => { const k = i % 8; return k < 5 ? 520 - k * 100 : 40; }, 8000);
+  assert.equal(v.filter((s) => s < 2).length, 0, 'they never stand still on the way');
+  assert.ok(Math.max(...v) < 5, `nor leap (${Math.max(...v).toFixed(1)} m/s at most)`);
+});

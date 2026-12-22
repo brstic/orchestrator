@@ -444,9 +444,13 @@ export function distinctiveWords(text: string): Set<string> {
 
 /** Shared distinctive words over all distinctive words (Jaccard). A measure of wording, not of meaning. */
 export function questionSimilarity(a: string, b: string): number {
-  const [x, y] = [distinctiveWords(a), distinctiveWords(b)];
+  return wordSimilarity(distinctiveWords(a), distinctiveWords(b));
+}
+
+function wordSimilarity(x: Set<string>, y: Set<string>): number {
   if (x.size < 3 || y.size < 3) return 0;
-  const shared = [...x].filter((w) => y.has(w)).length;
+  let shared = 0;
+  for (const w of x) if (y.has(w)) shared++;
   return shared / (x.size + y.size - shared);
 }
 
@@ -464,11 +468,18 @@ export function selfMade(eng: Engine, t: Task): boolean {
 function missingContext(eng: Engine, now: number): Proposal[] {
   const out: Proposal[] = [];
   const since = now - DETECT.lookbackDays * DAY;
+  // (Each question's words read once: every question is compared with all the answered ones before it.)
+  const read = new Map<string, Set<string>>();
+  const words = (q: Question): Set<string> => {
+    let w = read.get(q.id);
+    if (!w) read.set(q.id, (w = distinctiveWords(q.text)));
+    return w;
+  };
   for (const project of eng.core.projects.filter((p) => p.status !== 'archived')) {
     const asked = eng.core.questions.filter((q) => q.projectId === project.id && (q.kind === 'question' || q.kind === 'decision')).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-800); // the latest: every one is compared with the ones before it
     const clusters: Array<{ source: Question; repeats: Question[] }> = [];
     for (const q of asked) {
-      const known = clusters.find((c) => at(c.source.answeredAt) < at(q.createdAt) && questionSimilarity(c.source.text, q.text) >= DETECT.questionSimilarity);
+      const known = clusters.find((c) => at(c.source.answeredAt) < at(q.createdAt) && wordSimilarity(words(c.source), words(q)) >= DETECT.questionSimilarity);
       if (known) known.repeats.push(q);
       // (Only what a person answered is "decided": the answers of the foreman — removed 2026-11-27 — in old records were its own.)
       else if (q.answeredAt && answerOf(q) && q.answeredBy?.kind !== 'foreman') clusters.push({ source: q, repeats: [] });
@@ -519,7 +530,7 @@ interface Stall {
 function offlineWindows(eng: Engine, since: number, now: number): Map<string, Array<{ from: number; to: number }>> {
   const out = new Map<string, Array<{ from: number; to: number }>>();
   const open = new Map<string, number>();
-  for (const e of eng.core.store.queryEvents({ types: ['worker.disconnected', 'worker.connected'], since: iso(since), limit: 2000 })) {
+  for (const e of eng.core.store.queryEvents({ types: ['worker.disconnected', 'worker.connected'], since: iso(since), limit: 2000, brief: true })) {
     if (!e.hostId) continue;
     if (e.type === 'worker.disconnected') open.set(e.hostId, open.get(e.hostId) ?? at(e.ts));
     else if (open.has(e.hostId)) {
@@ -551,7 +562,7 @@ const STEP: Record<string, string> = {
   'session.resumed': 'the session was resumed',
 };
 
-function stallIncidents(eng: Engine, now: number): Stall[] {
+function* stallIncidents(eng: Engine, now: number): Generator<void, Stall[]> {
   const core = eng.core;
   const since = now - DETECT.lookbackDays * DAY;
   const out: Stall[] = [];
@@ -560,7 +571,21 @@ function stallIncidents(eng: Engine, now: number): Stall[] {
   const projects = new Map(core.projects.filter((p) => p.status !== 'archived').map((p) => [p.id, p]));
   const tasks = core.tasks.filter((t) => projects.has(t.projectId) && t.kind !== 'review');
   const busy = new Map<string, Stretch[]>();
-  for (const t of core.tasks.all()) if (t.assigneeId) busy.set(t.assigneeId, [...(busy.get(t.assigneeId) ?? []), ...stretches(t, 'IN_PROGRESS', now)]);
+  // (Each task's times read once: they are asked for again for every session that stopped.)
+  const worked = new Map<string, Stretch[]>();
+  const workedOn = (t: Task): Stretch[] => {
+    let list = worked.get(t.id);
+    if (!list) worked.set(t.id, (list = stretches(t, 'IN_PROGRESS', now)));
+    return list;
+  };
+  const theirs = new Map<string, Task[]>();
+  for (const t of core.tasks.all()) {
+    if (!t.assigneeId) continue;
+    const list = busy.get(t.assigneeId) ?? [];
+    list.push(...workedOn(t));
+    busy.set(t.assigneeId, list);
+  }
+  for (const t of tasks) if (t.assigneeId) theirs.set(t.assigneeId, [...(theirs.get(t.assigneeId) ?? []), t]);
   const freeFor = (e: Employee, from: number, to: number): number => to - from - (busy.get(e.id) ?? []).reduce((n, s) => n + overlap(from, to, s.from, s.to), 0);
 
   // (a) Ready tasks that waited although the record shows they need not have.
@@ -609,12 +634,12 @@ function stallIncidents(eng: Engine, now: number): Stall[] {
   }
 
   // (c) Sessions that stopped in the middle of a task and stayed down.
-  const sessions = core.store.queryEvents({ types: ['session.lost', 'session.started', 'session.resumed'], since: iso(since), limit: 2000 });
+  const sessions = core.store.queryEvents({ types: ['session.lost', 'session.started', 'session.resumed'], since: iso(since), limit: 2000, brief: true });
   const downs: Array<{ employeeId: string; from: number; to: number }> = [];
   for (const [i, e] of sessions.entries()) {
     if (e.type !== 'session.lost' || !e.employeeId) continue;
     const lost = at(e.ts);
-    const task = tasks.find((t) => t.assigneeId === e.employeeId && stretches(t, 'IN_PROGRESS', now).some((s) => s.from <= lost && lost <= s.to));
+    const task = theirs.get(e.employeeId)?.find((t) => workedOn(t).some((s) => s.from <= lost && lost <= s.to));
     if (!task) continue;
     const back = sessions.slice(i + 1).find((x) => x.type !== 'session.lost' && x.employeeId === e.employeeId);
     const ms = (back ? at(back.ts) : now) - lost;
@@ -624,19 +649,22 @@ function stallIncidents(eng: Engine, now: number): Stall[] {
   }
 
   // (d) Work in progress that went quiet with nothing on record to explain it, by what happened last.
-  const eventsOf = new Map<string, OrchestratorEvent[]>();
+  const eventsOf = new Map<string, Array<{ e: OrchestratorEvent; ts: number }>>();
   for (const t of tasks) {
     const who = core.employees.get(t.assigneeId);
     if (!who) continue;
-    for (const s of stretches(t, 'IN_PROGRESS', now)) {
+    for (const s of workedOn(t)) {
       if (s.to < since || s.to - s.from < DETECT.stallSilenceMinutes * MIN) continue;
-      if (!eventsOf.has(who.id)) eventsOf.set(who.id, core.store.queryEvents({ employeeId: who.id, since: iso(since), limit: 2000 }));
-      const mine = eventsOf.get(who.id)!.filter((e) => at(e.ts) >= s.from && at(e.ts) <= s.to);
+      if (!eventsOf.has(who.id)) {
+        // (Up to 2000 events are read here for each person: the office gets a word in between two of them.)
+        yield;
+        eventsOf.set(who.id, core.store.queryEvents({ employeeId: who.id, since: iso(since), limit: 2000, brief: true }).map((e) => ({ e, ts: at(e.ts) })));
+      }
+      const mine = eventsOf.get(who.id)!.filter((x) => x.ts >= s.from && x.ts <= s.to);
       // Without hooks a session reports nothing at all; silence then says nothing about the work.
       if (mine.length < 3) continue;
-      for (const [i, e] of mine.entries()) {
-        const from = at(e.ts);
-        const to = i + 1 < mine.length ? at(mine[i + 1]!.ts) : s.to;
+      for (const [i, { e, ts: from }] of mine.entries()) {
+        const to = i + 1 < mine.length ? mine[i + 1]!.ts : s.to;
         const ms = to - from;
         if (ms < DETECT.stallSilenceMinutes * MIN) continue;
         const explained = [...waits, ...downs].some((w) => w.employeeId === who.id && overlap(from, to, w.from, w.to) >= ms / 2) || offlineFor(who.hostId, from, to) >= ms / 2;
@@ -680,10 +708,10 @@ function stallText(cause: StallCause, found: Stall[], project: Project): { title
   }
 }
 
-function stalls(eng: Engine, now: number): Proposal[] {
+function* stalls(eng: Engine, now: number): Generator<void, Proposal[]> {
   const out: Proposal[] = [];
   const groups = new Map<string, Stall[]>();
-  for (const s of stallIncidents(eng, now)) groups.set(`${s.projectId}:${s.cause}`, [...(groups.get(`${s.projectId}:${s.cause}`) ?? []), s]);
+  for (const s of yield* stallIncidents(eng, now)) groups.set(`${s.projectId}:${s.cause}`, [...(groups.get(`${s.projectId}:${s.cause}`) ?? []), s]);
   for (const found of groups.values()) {
     const { projectId, cause } = found[0]!;
     const project = eng.core.projects.get(projectId);
@@ -802,7 +830,7 @@ function machineLoad(eng: Engine, now: number): Proposal[] {
   const since = now - DETECT.lookbackDays * DAY;
   const slack = DETECT.loadSlackMinutes * MIN;
   const warnings = eng.core.store.queryEvents({ types: ['host.resource_warning'], since: iso(since), limit: 1000 });
-  const lost = eng.core.store.queryEvents({ types: ['session.lost'], since: iso(since), limit: 1000 });
+  const lost = eng.core.store.queryEvents({ types: ['session.lost'], since: iso(since), limit: 1000, brief: true });
   const timeouts = eng.core.store.queryEvents({ types: ['task.verification_failed'], since: iso(since), limit: 1000 }).filter((e) => e.data.timedOut === true);
   for (const host of eng.core.hosts.filter((h) => h.status !== 'revoked')) {
     const mine = warnings.filter((e) => e.hostId === host.id);
@@ -853,7 +881,7 @@ function idleCapacity(eng: Engine, now: number): Proposal[] {
     // Nothing assigned that is theirs to do…
     if (core.tasks.find((t) => t.assigneeId === e.id && t.status !== 'DONE' && t.status !== 'BACKLOG')) return false;
     // …and not a single event from them for days.
-    const last = core.store.queryEvents({ employeeId: e.id, limit: 1 })[0];
+    const last = core.store.queryEvents({ employeeId: e.id, limit: 1, brief: true })[0];
     return !last || at(last.ts) < idleSince;
   });
   if (!idle.length) return out;
@@ -880,16 +908,28 @@ function idleCapacity(eng: Engine, now: number): Proposal[] {
 
 // ─────────────────────────────── running ───────────────────────────────
 
-/** Every detector, by name. Each reads the record and returns what it supports; none changes anything. */
-export const detectors: Record<string, (eng: Engine, now: number) => Proposal[]> = { taskSize, dependencies, routing, missingContext, stalls, verificationQuality, machineLoad, idleCapacity };
+/** Runs something that works in steps to its end, in one go. */
+function whole<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
 
-/** Run all detectors and hand what they found to `propose` (which keeps a finding from being proposed twice). */
-export function runDetectors(eng: Engine, propose: (p: Proposal) => Improvement | null, now = Date.now()): Improvement[] {
+/** Every detector, by name. Each reads the record and returns what it supports; none changes anything. */
+export const detectors: Record<string, (eng: Engine, now: number) => Proposal[]> = { taskSize, dependencies, routing, missingContext, stalls: (eng, now) => whole(stalls(eng, now)), verificationQuality, machineLoad, idleCapacity };
+
+/**
+ * Run all detectors and hand what they found to `propose` (which keeps a finding from being proposed twice). In steps:
+ * whoever runs them may let the office do something else between two (`SelfImprovement.analyzeInSteps`).
+ */
+export function* detectInSteps(eng: Engine, propose: (p: Proposal) => Improvement | null, now = Date.now()): Generator<void, Improvement[]> {
   const out: Improvement[] = [];
   for (const [name, detect] of Object.entries(detectors)) {
+    yield;
     let found: Proposal[] = [];
     try {
-      found = detect(eng, now);
+      found = name === 'stalls' ? yield* stalls(eng, now) : detect(eng, now);
     } catch (e) {
       // One detector tripping over an odd record must not silence the others.
       eng.core.log('warn', `learning: detector ${name} failed: ${(e as Error).message}`);

@@ -186,10 +186,11 @@ export class AliveDirector {
 
   /** What it sees (GET /api/alive): on or watching, the visits under way, every possible visit with why it is not free, and the log. */
   inspect(now = Date.now()): { on: boolean; active: Intent[]; candidates: Array<{ actorId: string; targetId: string; causeId: string; score: number; refused: string | null }>; commitments: Commitment[]; log: AliveLogLine[]; answers: Record<string, Record<string, Partial<Record<Answer['choice'], number>>>> } {
+    const facts = this.factsOnce(now);
     const cands = this.candidates(now).map((c) => {
       const a = this.eng.core.employees.get(c.actorId);
       const b = this.eng.core.employees.get(c.targetId);
-      return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: a && b ? visitRefused(this.facts(a, now), this.facts(b, now)) : 'gone' };
+      return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: a && b ? visitRefused(facts(a), facts(b)) : 'gone' };
     });
     const answers: Record<string, Record<string, Partial<Record<Answer['choice'], number>>>> = {};
     for (const [who, list] of this.answers)
@@ -399,12 +400,21 @@ export class AliveDirector {
     // the colleague who reviews it, who was asked already: seen live, 2026-12-19, such news was skipped three times to
     // every once it was taken.)
     const recent = tasks.filter((t) => (t.status === 'DONE' || t.status === 'REVIEW') && t.kind !== 'review' && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
-    const reviews = (t: Task, id: string) => t.reviewerId === id || !!tasks.find((x: Task) => x.kind === 'review' && x.reviewOf === t.id && x.assigneeId === id);
+    // (One walk over the board, not one for every piece of news: it is asked every few seconds, and a board has thousands.)
+    const reviewers = new Set<string>();
+    const lately = new Map<string, Set<string>>();
+    if (recent.length)
+      for (const x of tasks.all()) {
+        if (!x.assigneeId) continue;
+        if (x.kind === 'review' && x.reviewOf) reviewers.add(`${x.reviewOf}|${x.assigneeId}`);
+        if (now - Date.parse(x.updatedAt) < 7 * 86400_000) lately.set(x.projectId, (lately.get(x.projectId) ?? new Set()).add(x.assigneeId));
+      }
+    const reviews = (t: Task, id: string) => t.reviewerId === id || reviewers.has(`${t.id}|${id}`);
     for (const t of recent) {
       const actor = this.eng.core.employees.get(t.assigneeId!);
       if (!actor || actor.archived) continue;
-      const mates = new Set(tasks.filter((x: Task) => x.projectId === t.projectId && !!x.assigneeId && x.assigneeId !== actor.id && now - Date.parse(x.updatedAt) < 7 * 86400_000).map((x) => x.assigneeId!));
-      for (const id of mates) {
+      for (const id of lately.get(t.projectId) ?? []) {
+        if (id === actor.id) continue;
         const target = this.eng.core.employees.get(id);
         if (!target || target.archived) continue;
         const causeId = `${t.id}:${t.status}`;
@@ -438,6 +448,8 @@ export class AliveDirector {
     const week = tasks.filter((t) => !!t.assigneeId && now - Date.parse(t.updatedAt) < 7 * 86400_000);
     const projectsOf = new Map<string, Set<string>>();
     for (const t of week) projectsOf.set(t.assigneeId!, (projectsOf.get(t.assigneeId!) ?? new Set()).add(t.projectId));
+    const newest = new Map<string, Task>();
+    for (const t of week) if (!newest.has(t.assigneeId!) || t.updatedAt > newest.get(t.assigneeId!)!.updatedAt) newest.set(t.assigneeId!, t);
     const teammates = (a: string, b: string) => [...(projectsOf.get(a) ?? [])].some((p) => projectsOf.get(b)?.has(p));
     const live = this.eng.core.employees.filter((e) => !e.archived && !!this.eng.core.runningSessionOf(e.id));
     const first = (e: Employee) => e.name.split(' ')[0] ?? e.name;
@@ -458,7 +470,7 @@ export class AliveDirector {
       if (waited(actor.id) < 20 * 60_000) continue;
       for (const target of live) {
         if (target.id === actor.id || !teammates(actor.id, target.id)) continue;
-        const theirs = week.filter((t) => t.assigneeId === target.id).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt))[0];
+        const theirs = newest.get(target.id);
         if (theirs && theirs.status !== 'DONE') push(actor, target, 'topic', `topic:${theirs.id}:${day}`, `${first(target)}, how is "${theirs.title.slice(0, 70)}" going?`);
         if (waited(target.id) >= 20 * 60_000) push(actor, target, 'pause', `pause:${pairKey(actor.id, target.id)}:${slot}`, `${first(target)}, coffee?`);
       }
@@ -545,7 +557,8 @@ export class AliveDirector {
       this.project(now);
       if (now - this.lastStart >= START_EVERY_MS) {
         this.lastStart = now;
-        for (const c of choose(this.candidates(now).filter((c) => this.free(c, now)))) this.note({ what: 'would-visit', actorId: c.actorId, targetId: c.targetId, reason: c.kind }, now);
+        const facts = this.factsOnce(now);
+        for (const c of choose(this.candidates(now).filter((c) => this.refusal(c, facts) === null))) this.note({ what: 'would-visit', actorId: c.actorId, targetId: c.targetId, reason: c.kind }, now);
       }
       return;
     }
@@ -555,21 +568,29 @@ export class AliveDirector {
     this.project(now);
   }
 
-  private refusal(c: Candidate, now: number): string | null {
+  /**
+   * Everybody's facts for one look at the candidates, each read once: there are hundreds of candidates between a few dozen
+   * people, and reading the facts anew for every pair held the whole office up for 100 ms every two seconds
+   * (2026-12-22). Good only while nothing is changed: never kept past the look it was made for.
+   */
+  private factsOnce(now: number): (e: Employee) => Facts {
+    const read = new Map<string, Facts>();
+    return (e) => {
+      let f = read.get(e.id);
+      if (!f) read.set(e.id, (f = this.facts(e, now)));
+      return f;
+    };
+  }
+
+  private refusal(c: Candidate, facts: (e: Employee) => Facts): string | null {
     const a = this.eng.core.employees.get(c.actorId);
     const b = this.eng.core.employees.get(c.targetId);
-    return a && b ? visitRefused(this.facts(a, now), this.targetFacts(b, c.causeId, now)) : 'gone';
+    return a && b ? visitRefused(facts(a), forCause(facts(b), c.causeId)) : 'gone';
   }
 
   /** The colleague's facts for a visit about `causeId`: somebody stuck waits on an answer — they may still be offered a hand. */
   private targetFacts(b: Employee, causeId: string, now: number): Facts {
-    const f = this.facts(b, now);
-    if (causeId.startsWith('help:')) f.waiting = false;
-    return f;
-  }
-
-  private free(c: Candidate, now: number): boolean {
-    return this.refusal(c, now) === null;
+    return forCause(this.facts(b, now), causeId);
   }
 
   /** Perhaps begin one visit: the best reason in the office that beats silence, the two free, nobody already in one. */
@@ -577,12 +598,13 @@ export class AliveDirector {
     const taken = new Set(this.active().flatMap((i) => [i.actorId, i.targetId]));
     const open = new Set(this.active().map((i) => `${i.causeId}|${i.targetId}`));
     // Who is free is asked before choosing: a busy colleague must not hide a free one (each weighs only its best few).
+    const facts = this.factsOnce(now);
     const cands = this.candidates(now).filter((c) => {
       if (taken.has(c.actorId) || taken.has(c.targetId) || open.has(`${c.causeId}|${c.targetId}`)) return false;
       // (A promise is kept whatever they said lately: it is theirs.)
       if (c.kind !== 'promise' && ((this.rest.get(c.actorId) ?? 0) > now || (this.rest.get(pairKey(c.actorId, c.targetId)) ?? 0) > now)) return false;
       if (c.kind !== 'promise' && this.saysNo(c.actorId, c.kind, now)) return false;
-      const why = this.refusal(c, now);
+      const why = this.refusal(c, facts);
       if (why) this.note({ what: 'refused', actorId: c.actorId, targetId: c.targetId, reason: why }, now);
       return !why;
     });
@@ -677,6 +699,9 @@ export class AliveDirector {
     return -Infinity;
   }
 }
+
+/** The colleague's facts for a visit about `causeId` (a copy: the facts themselves may serve other candidates too). */
+const forCause = (f: Facts, causeId: string): Facts => (causeId.startsWith('help:') ? { ...f, waiting: false } : { ...f });
 
 /** A decision written as the last line of the office's question's turn: `GO: words`, `LATER` or `SKIP` (else none). */
 export function decisionIn(text: string): { action: 'go' | 'later' | 'skip'; line: string } | null {

@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-22
+- **The office no longer stands still for everybody while it thinks or while somebody comes in.** On an office with thousands of tasks: the free-time engine's look round every 2 s took about 100 ms and takes about 9; reading the record for suggestions held everything for over a second and now runs in pieces, with rests between readings; each running employee's context is built in turn, not all at once. A window that comes in is sent finished tasks short (the ticket reads the rest when it is opened) and compressed (`ARCHITECTURE.md`, "What a window is sent"; needs a window of this version).
+- **People who run no longer freeze and jump when the line or the office is slow**: they are drawn as much further back as the lateness needs (up to a second), and after a gap they hurry after their reports. A step somebody takes moves only their character; before, it drew the whole window anew ten times a second.
 - Projects on a phone: the window shows the list, or one project with *All projects* to go back; the list used to stand beside the project and left it about 110 px.
 - Save bars (an employee's Settings and Look, a project's rules, *Who is on what*, Settings → Company): in the theme's own colours — they were dark in the light theme too, with dark text on them. On a phone the note is a short line of its own above the buttons, and after *Apply* the first refusal is brought into view (`UI.md`, "The save bar"; T-1864).
 - *Another model…*: the box stays open while its text is cleared or for a moment equals a listed version.

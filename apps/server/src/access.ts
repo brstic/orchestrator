@@ -100,6 +100,8 @@ const RULES: Rule[] = [
   // Talk's whole conversation, and searching it (talk-history.ts): whoever may read the employee in detail.
   rule('GET', '/employees/:id/talk', 'detail', path('employee')),
   rule('POST', '/employees/:id/talk/search', 'detail', path('employee')),
+  // The whole of a finished task, which a window is sent only the short of (`light-state.ts`): as much as it is sent of any other.
+  rule('GET', '/tasks/:id', 'read', path('task')),
   rule('GET', '/tasks/:id/git', 'detail', path('task')),
   // Files on a task: whoever works here and may see the task may open them; whoever may work with it may add and remove them.
   rule('GET', '/tasks/:id/attachments/:id', 'detail', path('task')),

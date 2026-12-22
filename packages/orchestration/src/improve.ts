@@ -7,7 +7,7 @@ import { DEFAULT_HIGH_RISK_PATTERNS } from './prompts.ts';
 import { Playbook } from './learning/playbook.ts';
 import { Capture, type LessonArgs } from './learning/capture.ts';
 import { Outcomes, routingEvidence } from './learning/outcomes.ts';
-import { applyDetectAction, mayPropose, runDetectors } from './learning/detect.ts';
+import { applyDetectAction, detectInSteps, mayPropose } from './learning/detect.ts';
 
 const MAX_LESSONS_IN_PROMPT = 12;
 /** Approvals of the same command shape before Orchestrator suggests pre-approving it. */
@@ -33,6 +33,13 @@ const APPROVALS_BEFORE_SUGGESTING = 3;
 /** A proposal about a situation is taken back undecided when the record has not shown it again this long after. */
 export const WITHDRAW_AFTER_MS = 3 * 86_400_000;
 
+/**
+ * After the office has read its record, it rests this many times as long as the reading took before it does so again: in
+ * a small office that is nothing, in one with thousands of tasks (half a second to two a reading) some minutes. The findings are about
+ * weeks of work; read after every finished task and every decision, they cost more than anything else the office did.
+ */
+const ANALYZE_REST = 500;
+
 /** Mistakes whose cause and remedy are known: what a failed command shows, and what to do instead. */
 const KNOWN_PITFALLS: Array<{ name: string; matches: (command: string, error: string) => boolean; lesson: string; when: string }> = [
   {
@@ -48,6 +55,9 @@ export class Improver {
   /** Retrospective in progress per employee: lessons they record are tied to that task. */
   private retros = new Map<string, { taskId: string; recorded: number }>();
   private analyzeTimer: NodeJS.Timeout | null = null;
+  /** When the record was last read by the office itself, and how long that took it (`ANALYZE_REST`). */
+  private analyzedAt = 0;
+  private analyzeCost = 0;
   /** Which lessons a task prompt carries, and keeping the lessons free of duplicates (learning/playbook.ts). */
   readonly playbook: Playbook;
   /** What is learned from the record itself: corrections, rejections, repeats, failures (learning/capture.ts). */
@@ -340,13 +350,11 @@ export class Improver {
   scheduleAnalyze(): void {
     if (this.analyzeTimer || !this.on) return;
     this.analyzeTimer = setTimeout(() => {
-      this.analyzeTimer = null;
-      try {
-        this.analyze();
-      } catch (e) {
-        this.core.log('warn', `improvement analysis failed: ${(e as Error).message}`);
-      }
-    }, 400);
+      void this.analyzeInSteps()
+        .catch((e) => this.core.log('warn', `improvement analysis failed: ${(e as Error).message}`))
+        // (Only now may the next one be asked for: two readings of the record never run into each other.)
+        .finally(() => (this.analyzeTimer = null));
+    }, Math.max(400, this.analyzedAt + this.analyzeCost * ANALYZE_REST - Date.now()));
     this.analyzeTimer.unref?.();
   }
 
@@ -414,17 +422,60 @@ export class Improver {
 
   /** Read the record and propose changes it supports. Idempotent: each finding is proposed once. */
   analyze(): Improvement[] {
-    if (!this.on) return [];
-    const found = (this.found = new Set<string>());
-    try {
-      const out = this.analyzeNow();
-      // Only a whole reading tells what no longer holds (one that failed half-way found less than there is).
-      this.withdrawStale(found);
-      this.knownPitfalls();
-      return out;
-    } finally {
-      this.found = null;
+    const steps = this.analysis();
+    for (;;) {
+      const step = steps.next();
+      if (step.done) return step.value;
     }
+  }
+
+  /**
+   * The same reading, a piece at a time: between two pieces the office does everything else it has to. On a board of
+   * thousands of tasks the whole of it takes more than a second, and for that second every window, terminal and walking
+   * person in the office stood still (2026-12-22). This is how the office does it by itself.
+   */
+  async analyzeInSteps(): Promise<Improvement[]> {
+    const steps = this.analysis();
+    let cost = 0;
+    for (;;) {
+      const from = performance.now();
+      const step = steps.next();
+      cost += performance.now() - from;
+      if (step.done) {
+        this.analyzedAt = Date.now();
+        this.analyzeCost = cost;
+        return step.value;
+      }
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      // (The office is closing: what is left is read at the next start.)
+      if (this.core.store.isClosed) return [];
+    }
+  }
+
+  private *analysis(): Generator<void, Improvement[]> {
+    if (!this.on) return [];
+    const found = new Set<string>();
+    const steps = this.analyzeNow();
+    let out: Improvement[];
+    for (;;) {
+      // (Only while a piece runs: what others propose between two pieces is not this reading's.)
+      this.found = found;
+      try {
+        const step = steps.next();
+        if (step.done) {
+          out = step.value;
+          break;
+        }
+      } finally {
+        this.found = null;
+      }
+      yield;
+    }
+    // Only a whole reading tells what no longer holds (one that failed half-way found less than there is).
+    this.withdrawStale(found);
+    yield;
+    this.knownPitfalls();
+    return out;
   }
 
   /**
@@ -493,7 +544,7 @@ export class Improver {
     return out;
   }
 
-  private analyzeNow(): Improvement[] {
+  private *analyzeNow(): Generator<void, Improvement[]> {
     const out: Improvement[] = [];
     const add = (i: Improvement | null) => {
       if (i) out.push(i);
@@ -507,6 +558,7 @@ export class Improver {
       // Tidying the lessons must not stop the rest of the analysis.
       this.core.log('warn', `playbook consolidation failed: ${(e as Error).message}`);
     }
+    yield;
 
     // 1. The owner keeps approving the same kind of command → offer to pre-approve it.
     const shapes = new Map<string, { projectId: string; shape: string; allowed: Question[]; denied: Question[] }>();
@@ -555,8 +607,10 @@ export class Improver {
     }
 
     // (Nothing here offers anybody a higher level: Auto and Unrestricted are a person's to give.)
+    yield;
+    const performance = this.performance();
     for (const e of this.core.employees.filter((x) => !x.archived)) {
-      const perf = this.performance().filter((r) => r.employeeId === e.id);
+      const perf = performance.filter((r) => r.employeeId === e.id);
       const completed = perf.reduce((n, r) => n + r.completed, 0);
       const firstPass = perf.reduce((n, r) => n + r.firstPass, 0);
       // 3. Work that keeps failing first time → suggest a review gate (tightening, but still the owner's call).
@@ -580,6 +634,7 @@ export class Improver {
     }
 
     for (const project of this.core.projects.filter((p) => p.status !== 'archived')) {
+      yield;
       const tasks = this.core.tasks.filter((t) => t.projectId === project.id);
       // 4. Code tasks are being completed with nothing to verify them against.
       const unverified = tasks.filter((t) => t.status === 'DONE' && t.kind !== 'review' && t.kind !== 'research' && t.kind !== 'planning' && t.evidence.commits.length > 0 && (t.evidence.verification?.provenance !== 'measured' || t.evidence.verification.kind === 'syntax'));
@@ -648,11 +703,14 @@ export class Improver {
       }
     }
     // Further findings (learning/detect.ts): task size, dependencies, routing, repeated questions, stalls, weak verification, machine load, idle capacity.
-    for (const i of runDetectors(this.eng, (p) => this.propose(p))) add(i);
+    for (const i of yield* detectInSteps(this.eng, (p) => this.propose(p))) add(i);
+    yield;
     // What the boss lets out themselves, time after time, on a manager's work: offered to the managers.
     for (const i of this.managerReleaseTrust()) add(i);
+    yield;
     // 8. Did what was learned help? Retire lessons the record is against, mark the proven ones, suggest undoing a change that made things worse.
     for (const i of this.outcomes.act()) add(i);
+    yield;
     if (out.length) this.core.broadcast('performance', this.performance());
     // Every open proposal is looked at again, not only the new ones: evidence grows and the daily allowance refills.
     this.autopilot.run();

@@ -134,7 +134,7 @@ export class Connection {
     if (!token) return this.setState('unauthorized');
     const base = serverBase || window.location.origin;
     // The token travels as a subprotocol, not in the address: addresses are written to proxies' access logs.
-    const url = `${base.replace(/^http/, 'ws')}/ws/client`;
+    const url = `${base.replace(/^http/, 'ws')}/ws/client?light=1`;
     this.setState(this.state === 'online' ? 'offline' : 'connecting');
     let ws: WebSocket;
     try {

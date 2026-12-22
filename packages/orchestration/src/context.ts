@@ -17,7 +17,7 @@
  * their project, through a person for the rest.
  */
 import crypto from 'node:crypto';
-import { CONTEXT_HARD_CAP_CHARS, newId, nowIso, roleByKey, truncate, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
+import { CONTEXT_HARD_CAP_CHARS, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 
@@ -520,7 +520,7 @@ export class CentralContext {
     if (this.timer) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      this.pushAll();
+      this.pushInTurn();
     }, 250);
     this.timer.unref?.();
   }
@@ -540,35 +540,53 @@ export class CentralContext {
 
   /** Send each running session's pack to its machine when it differs from what was sent. */
   pushAll(): void {
+    for (const s of this.toTell()) this.push(s);
+  }
+
+  /** The same, one session at a time with the office's other work in between: a pack for everybody in one go held every window up. */
+  private pushInTurn(): void {
+    const waiting = this.toTell();
+    const next = (): void => {
+      const s = waiting.shift();
+      if (!s || this.core.store.isClosed) return;
+      this.push(s);
+      if (waiting.length) setImmediate(next);
+    };
+    next();
+  }
+
+  private toTell(): AgentSession[] {
     const running = this.core.sessions.filter((x) => x.status === 'running' || x.status === 'starting');
     for (const id of this.unable) if (!running.some((s) => s.id === id)) this.unable.delete(id);
-    for (const s of running) {
-      const e = s.employeeId ? this.core.employees.get(s.employeeId) : undefined;
-      if (!e || this.unable.has(s.id) || !this.core.agents.isOnline(s.hostId)) continue;
-      if ((this.resting.get(s.hostId) ?? 0) > Date.now()) continue;
-      const pack = this.packFor(e);
-      const key = CentralContext.key(pack);
-      if (this.sent.get(s.id) === key) continue;
-      this.sent.set(s.id, key);
-      void this.core.agents.rpc(s.hostId, { method: 'session.context', params: { sessionId: s.id, context: pack } }, 8000).catch((err) => {
-        const message = (err as Error).message;
-        if (/unsupported rpc method/.test(message)) {
-          this.unable.add(s.id);
-          this.core.log('warn', `the central context does not reach ${e.name}'s session: their machine runs an older app (it gets the central context once it is updated)`);
-          return;
-        }
-        this.sent.delete(s.id);
-        const rest = this.core.timings.contextRetryMs ?? 60_000;
-        if ((this.resting.get(s.hostId) ?? 0) > Date.now()) return;
-        this.resting.set(s.hostId, Date.now() + rest);
-        const again = setTimeout(() => {
-          this.resting.delete(s.hostId);
-          this.later();
-        }, rest);
-        again.unref?.();
-        this.core.log('warn', `the central context did not reach ${e.name}'s machine: ${message} (tried again in ${Math.round(rest / 1000)} s)`);
-      });
-    }
+    return running;
+  }
+
+  private push(s: AgentSession): void {
+    const e = s.employeeId ? this.core.employees.get(s.employeeId) : undefined;
+    if (!e || this.unable.has(s.id) || !this.core.agents.isOnline(s.hostId)) return;
+    if ((this.resting.get(s.hostId) ?? 0) > Date.now()) return;
+    const pack = this.packFor(e);
+    const key = CentralContext.key(pack);
+    if (this.sent.get(s.id) === key) return;
+    this.sent.set(s.id, key);
+    void this.core.agents.rpc(s.hostId, { method: 'session.context', params: { sessionId: s.id, context: pack } }, 8000).catch((err) => {
+      const message = (err as Error).message;
+      if (/unsupported rpc method/.test(message)) {
+        this.unable.add(s.id);
+        this.core.log('warn', `the central context does not reach ${e.name}'s session: their machine runs an older app (it gets the central context once it is updated)`);
+        return;
+      }
+      this.sent.delete(s.id);
+      const rest = this.core.timings.contextRetryMs ?? 60_000;
+      if ((this.resting.get(s.hostId) ?? 0) > Date.now()) return;
+      this.resting.set(s.hostId, Date.now() + rest);
+      const again = setTimeout(() => {
+        this.resting.delete(s.hostId);
+        this.later();
+      }, rest);
+      again.unref?.();
+      this.core.log('warn', `the central context did not reach ${e.name}'s machine: ${message} (tried again in ${Math.round(rest / 1000)} s)`);
+    });
   }
 
   /** At a start: the pack goes with the launch, and counts as sent. */

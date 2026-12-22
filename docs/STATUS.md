@@ -4,6 +4,8 @@ _Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**The office stuttered for everybody** (2026-12-22, an owner's word): measured on the live server — a stall of 0.1 s every 2 s, 0.65 s at every window's entry (40 MB of state), up to 1.6 s for the suggestions. The causes are in the changelog of that day. Measured on a copy of the live data in memory: the 2 s look 100 → 9 ms, the longest piece of a repeated reading 71 ms (a first one after a start up to 0.65 s). Unit tests; e2e 75 (3/3). Known: the server's system disk was itself close to full load, which this does not change; windows of an older app are still sent the whole state.
+
 **Windows on a phone** (2026-12-22): the save bars (T-1864, live; `UI.md` "The save bar") and Projects, which shows the list or one project (T-1866). Looked at in a browser at 390 px and 1280 px, light and dark. Known: Context and Growth keep their list beside the content at 390 px, which leaves the content 170 px and 60 px.
 
 **Exact Claude versions wherever a model is chosen** (2026-12-22, T-1858; `ACCOUNTS.md` "Which model"): `MODEL_VERSIONS` beside the short names, a typed ID, a refusal in words when the machine's Claude Code is too old, a notice when Claude refuses the model. e2e 19 (6/6) and 55 (3/3) with the scripted worker; not run with a real Claude account, and the words of a real refusal are taken from Claude Code's errors page.

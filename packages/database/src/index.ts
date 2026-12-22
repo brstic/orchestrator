@@ -148,6 +148,8 @@ export interface EventQuery {
   limit?: number;
   /** Only events whose type starts with this, e.g. "learning." */
   typePrefix?: string;
+  /** Without what each event carries (`data` comes back empty): for a caller that reads only what happened and when. What it carries can be large, and reading thousands of them holds the whole office up. */
+  brief?: boolean;
 }
 
 export class Collection<T extends { id: string }> {
@@ -180,7 +182,9 @@ export class Collection<T extends { id: string }> {
   }
 
   filter(fn: (v: T) => boolean): T[] {
-    return this.all().filter(fn);
+    const out: T[] = [];
+    for (const v of this.items.values()) if (fn(v)) out.push(v);
+    return out;
   }
 
   find(fn: (v: T) => boolean): T | undefined {
@@ -375,7 +379,7 @@ export class Store implements Storage {
       correlationId: r.correlation_id,
       summary: r.summary,
       source: JSON.parse(r.source),
-      data: JSON.parse(r.data),
+      data: r.data === '{}' ? {} : JSON.parse(r.data),
     };
   }
 
@@ -398,7 +402,7 @@ export class Store implements Storage {
     if (q.excludeTypes?.length) (where.push(`type NOT IN (${q.excludeTypes.map(() => '?').join(',')})`), args.push(...q.excludeTypes));
     if (q.typePrefix) (where.push('substr(type, 1, ?) = ?'), args.push(q.typePrefix.length, q.typePrefix));
     const limit = Math.max(1, Math.min(2000, q.limit ?? 200));
-    const rows = this.db.prepare(`SELECT * FROM events ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY seq DESC LIMIT ${limit}`).all(...args);
+    const rows = this.db.prepare(`SELECT ${q.brief ? "seq, id, ts, type, host_id, session_id, employee_id, task_id, project_id, correlation_id, summary, source, '{}' AS data" : '*'} FROM events ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY seq DESC LIMIT ${limit}`).all(...args);
     return rows.map((r) => this.rowToEvent(r)).reverse();
   }
 
