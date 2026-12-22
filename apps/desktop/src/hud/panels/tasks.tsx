@@ -239,6 +239,7 @@ function TasksPanel({ onClose }: PanelProps) {
   const [search, setSearch] = useState('');
   const [showReviews, setShowReviews] = useState(false);
   const [onlyMine, setOnlyMine] = useState(false);
+  const [moreFilters, setMoreFilters] = useState(false); // (on a phone: the rest of the filters wait behind one button)
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
   const [status, setStatus] = useState<TaskStatus | ''>('');
@@ -270,6 +271,7 @@ function TasksPanel({ onClose }: PanelProps) {
       (!needle || `${t.key} ${t.title} ${t.description} ${t.kind} ${t.branch ?? ''} ${s.employees[t.assigneeId ?? '']?.name ?? ''} ${t.personName ?? ''}`.toLowerCase().includes(needle)),
   );
   const filtered = !!(projectId || assignee || status || search.trim() || onlyMine);
+  const hidden = [assignee, status, onlyMine, showReviews].filter(Boolean).length;
   const clearFilters = () => {
     s.setFilter({ projectId: null });
     setAssignee('');
@@ -281,7 +283,7 @@ function TasksPanel({ onClose }: PanelProps) {
   return (
     <Window kit title="Tasks" onClose={onClose} width="96vw" flush>
       <div className="pw-frame">
-        <div className="pw-toolbar tl-bar">
+        <div className={`pw-toolbar tl-bar ${moreFilters ? 'tl-bar-all' : ''}`}>
           <div className="tk-seg tl-view" role="radiogroup" aria-label="Show tasks as">
             {(['list', 'board'] as const).map((v) => (
               <button key={v} type="button" role="radio" aria-checked={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)} data-tasks-view={v}>
@@ -291,7 +293,7 @@ function TasksPanel({ onClose }: PanelProps) {
           </div>
           <ScopeSwitch what="tasks" />
           <input type="search" aria-label="Search tasks" placeholder="Search tasks…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 180 }} />
-          <Select aria-label="Project" value={projectId ?? ''} onChange={(e) => s.setFilter({ projectId: e.target.value || null })}>
+          <Select className="tl-project" aria-label="Project" value={projectId ?? ''} onChange={(e) => s.setFilter({ projectId: e.target.value || null })}>
             <option value="">All projects</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
@@ -300,10 +302,13 @@ function TasksPanel({ onClose }: PanelProps) {
               </option>
             ))}
           </Select>
-          <div style={{ width: 190 }}>
+          <button type="button" className={`tk-toggle tl-filters ${moreFilters ? 'tk-toggle-on' : ''}`} aria-expanded={moreFilters} onClick={() => setMoreFilters(!moreFilters)} data-tasks-filters>
+            Filters{hidden > 0 && <span className="tk-toggle-n">{hidden}</span>}
+          </button>
+          <div className="tl-who" style={{ width: 190 }}>
             <AssigneePicker value={assignee} onChange={setAssignee} employees={activeEmployees(s.employees)} none="Everyone" filter label="Person" />
           </div>
-          <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as TaskStatus | '')} data-tasks-status>
+          <Select className="tl-status" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value as TaskStatus | '')} data-tasks-status>
             <option value="">Any status</option>
             {TASK_STATUSES.map((st) => (
               <option key={st} value={st}>

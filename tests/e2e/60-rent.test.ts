@@ -90,7 +90,7 @@ test('a client reaches the portal and nothing else of the office', async () => {
   assert.equal((await raw('GET', '/rent/api/me')).status, 401);
 });
 
-test('on a phone: the client signs in at the portal and uses it; the office itself knows neither their name nor their session', async () => {
+test('on a phone: the client signs in at the portal and uses it; the office itself does not take their session', async () => {
   const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
   const phone = async (method: string, pathname: string, body?: unknown, bearer?: string) => {
     const res = await fetch(`${h.url}${pathname}`, { method, headers: { 'user-agent': PHONE, ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
@@ -117,7 +117,10 @@ test('on a phone: the client signs in at the portal and uses it; the office itse
   assert.deepEqual([manifest.body.start_url, manifest.body.scope, manifest.body.display], ['/rent', '/rent', 'standalone']);
   // The office is open to phones too (docs/PHONE.md), but to its members: a client is nobody there.
   assert.equal((await phone('GET', '/api/state', undefined, signed.body.token)).status, 401);
-  assert.equal((await phone('POST', '/login', { username: 'Ana Client', password: 'a good password 42' })).status, 401);
+  // (Their name at the front door, as at a computer: a client's session, for the portal, and the office does not take it.)
+  const door = await phone('POST', '/login', { username: 'Ana Client', password: 'a good password 42' });
+  assert.equal(door.body.kind, 'client');
+  assert.equal((await phone('GET', '/api/state', undefined, door.body.token)).status, 401);
 });
 
 test('what the client writes reaches the session, and the answer comes back to their conversation — not to the owner', async () => {

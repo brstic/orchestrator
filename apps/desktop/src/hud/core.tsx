@@ -1562,7 +1562,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
       {open && q.kind === 'permission' && (
         <div className="col">
           <input placeholder="Optional note to them if you deny" value={text} onChange={(ev) => setText(ev.target.value)} />
-          <div className="row row-wrap">
+          <div className="row row-wrap ask-decide">
             <Button variant="primary" disabled={busy || !!q.tool?.notShown} title={q.tool?.notShown ? 'Not all of it can be shown here, so it cannot be allowed from here' : undefined} onClick={() => send({ decision: 'allow' })}>
               Allow this once
             </Button>

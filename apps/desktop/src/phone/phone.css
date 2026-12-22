@@ -164,17 +164,69 @@
   border: 0;
   padding: 0;
 }
-/* The tasks' switches and filters: one line that slides under the finger, the board under it. */
+/* The tasks' search has a line of its own; under it list or board, the project, and a button that opens the other filters. */
 .co-phone .tl-bar {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.co-phone .tl-bar > * {
+.co-phone .tl-bar > input[type='search'] {
+  order: -1;
+  width: 100% !important; /* (its width at a desk is written on it) */
+}
+.co-phone .tl-bar > .tl-view {
   flex: none;
 }
-.co-phone .tl-bar > .grow {
+.co-phone .tl-bar > :has(> .tl-project, > .tl-status),
+.co-phone .tl-bar > :is(.tl-project, .tl-status) {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.co-phone .tl-bar :is(.k-select-wrap, .k-select, select) {
+  min-width: 0;
+  width: 100%;
+}
+.co-phone .tl-bar > .tl-filters {
+  flex: none;
+  display: inline-flex;
+}
+.co-phone .tl-bar > .grow,
+.co-phone .tl-bar:not(.tl-bar-all) > :is(.tl-who, .tl-status, :has(> .tl-status), [data-tasks-toggle], .scope-switch, [data-tasks-clear]) {
   display: none;
+}
+.co-phone .tl-bar > .tl-who {
+  flex: 1 1 100px;
+}
+.co-phone .tl-bar > [data-tasks-toggle] {
+  flex: 1 1 40%;
+  justify-content: center;
+}
+/* What a task is and what it waits for: one under the other, so that a title has the whole line. */
+.co-phone .tl-row {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.co-phone .tl-row > .k-main {
+  flex: 1 1 100%;
+}
+.co-phone .tl-row > :is(.tl-state, .tl-check) {
+  min-width: 0;
+  text-align: left;
+}
+/* Allow and Deny: far enough from each other that a thumb does not take the wrong one. */
+.co-phone .ask-decide {
+  gap: 16px 24px;
+}
+/* A scrollbar takes no room from what it scrolls (on the phones themselves it lies over it). */
+.co-phone ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+.co-phone .tl {
+  padding-inline: 16px;
+}
+/* All of what is asked to run stands before the buttons: no box of its own with an end that nobody sees. */
+.co-phone :is([data-run], [data-run-options]) {
+  max-height: none;
 }
 /* A window's tabs: one line too (on a desk's narrow panel they wrap). */
 .co-phone .side .tabs {

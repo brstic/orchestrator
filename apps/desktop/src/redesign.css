@@ -803,6 +803,9 @@
 .tl-bar .tl-view {
   flex: none;
 }
+.tl-filters {
+  display: none; /* (a phone's: phone.css) */
+}
 
 /* ── Phase 2: Verification in a task ── */
 .tv {
