@@ -611,7 +611,7 @@ export class Comms {
         toEmployeeId: manager.id,
         kind: 'system',
         taskId: question.taskId,
-        body: this.managerBrief(question, who, task) + (answeredBefore ? `\n${answeredBefore}` : ''),
+        body: this.managerBrief(question, who, task) + (answeredBefore ? `\n${hideSecrets(answeredBefore)}` : ''),
       });
     } else this.notify({
       kind: isPermission ? 'permission' : q.kind === 'merge_conflict' ? 'merge_conflict' : 'question',
@@ -624,7 +624,14 @@ export class Comms {
       projectId: question.projectId,
       questionId: question.id,
     });
-    if (question.ownerOnly) this.managerWaits(question);
+    // (A courtesy to the manager: the request itself is asked and held, whatever becomes of the notice.)
+    if (question.ownerOnly) {
+      try {
+        this.managerWaits(question);
+      } catch (e) {
+        this.core.log('warn', `the manager was not told of request ${question.id}: ${(e as Error).message}`);
+      }
+    }
     // A question about a task is part of that task's conversation.
     if (!q.onTask) this.eng.talk.questionAsked(question);
     if (!q.quietEvent) {
@@ -921,13 +928,13 @@ export class Comms {
   /** What a manager is told of a question that waits for its answer in the boss's place. */
   private managerBrief(question: Question, who: string, task: Task | undefined, theirs = true): string {
     const about = `${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}${theirs ? ', work you put on the board' : ''}`;
-    const choices = question.options.length && question.kind !== 'permission' ? `\nChoices: ${question.options.map((o) => `${o.label}${o.releases ? ' (opens the release gate for them for an hour)' : ''}`).join(' / ')}` : '';
+    const choices = question.options.length && question.kind !== 'permission' ? `\nChoices: ${question.options.map((o) => `${hideSecrets(o.label)}${o.releases ? ' (opens the release gate for them for an hour)' : ''}`).join(' / ')}` : '';
     if (question.kind === 'permission') {
       const shown = this.requestShown(question);
       const why = question.risks?.length ? `it is on the high-risk list: ${[...new Set(question.risks.map((r) => r.label))].join(', ')}` : question.why;
       return `${who} asks for permission on ${about} — it waits for your decision, in the boss's place. ${shown.whole ? 'The whole request' : 'The beginning of the request'} (credentials masked):\n---\n${shown.text}\n---\n${why ? `Why it needs permission: ${why}\n` : ''}${shown.whole ? `Decide it with answer_team_question (question_id "${question.id}", decision "allow" or "deny"). If it needs the boss, escalate_question with why.` : `It is too long to show you whole, so you cannot allow it: deny it with answer_team_question (question_id "${question.id}", decision "deny") and ask for it in smaller steps, or pass it to the boss with escalate_question.`}`;
     }
-    return `${who} asks about ${about} — it waits for your answer, in the boss's place:\n${truncate(question.text, 1500)}${choices}\nAnswer it with answer_team_question (question_id "${question.id}"). If it needs the boss — the direction of the work, money, anything that cannot be undone, or you are not sure — escalate_question with why: the boss answers it then.`;
+    return `${who} asks about ${about} — it waits for your answer, in the boss's place:\n${truncate(hideSecrets(question.text), 1500)}${choices}\nAnswer it with answer_team_question (question_id "${question.id}"). If it needs the boss — the direction of the work, money, anything that cannot be undone, or you are not sure — escalate_question with why: the boss answers it then.`;
   }
 
   /** What waits for an owner alone, in a line or two for a manager: whose, on what, since when, why. Nothing to answer with. */

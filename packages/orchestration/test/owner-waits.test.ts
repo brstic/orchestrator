@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import type { AgentSession, Employee, Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
+import { hideSecrets } from '../src/vault-detect.ts';
 
 const link: AgentLink = { rpc: async () => ({ ok: true }) as never, isOnline: () => true, respondHook: () => true, disconnect: () => undefined };
 
@@ -100,4 +101,75 @@ test('an owner clicks it instead: the manager is told the same — nobody is whe
   assert.ok(o.told(o.mia).at(-1)!.includes(q.id));
   o.eng.tasks.standIn(o.zed.id, 4, 'The boss');
   assert.equal(o.told(o.zed).length, 0);
+});
+
+test('a question put to the manager hides the credentials in it, however far in: its text, its choices, what was answered before', async () => {
+  const o = await office();
+  const task = o.working(o.alex, 'Set up the payments');
+  const key = 'sk_live_a1B2c3D4e5F6g7H8i9J0k1L2';
+  const ask = (text: string, options: Array<{ label: string }> = []) => o.eng.comms.createQuestion({ kind: 'question', channel: 'mcp_tool', employee: o.alex, session: null, taskId: task.id, text, options } as never);
+  // (The second one is cut in the middle of the key: hidden first, cut after.)
+  const texts = [`Is ${key} still the right key for the shop?`, `${'word '.repeat(296)}${key} is it right?`];
+  for (const t of texts) ask(t);
+  ask('Which key shall the shop use from now on?', [{ label: `The old one, ${key}` }, { label: 'A new one' }]);
+  const heard = o.told(o.mia).join('\n');
+  assert.equal(o.told(o.mia).length, 3);
+  assert.match(heard, /still the right key for the shop/);
+  assert.ok(!heard.includes('a1B2c3'), heard);
+  o.eng.tasks.standIn(o.mia.id, 4, 'The boss');
+  assert.ok(!o.told(o.mia).join('\n').includes('a1B2c3'));
+});
+
+test('a manager who cannot be told of it does not stop the request: it is asked, held and shown as ever', async () => {
+  const o = await office();
+  o.eng.comms.managerWaits = () => {
+    throw new Error('no room');
+  };
+  const q = o.asks(o.alex, PAYS, true);
+  assert.equal(q.status, 'open');
+  assert.equal(o.eng.core.sessions.require('s-Alex').activity, 'needs_approval');
+  assert.ok(o.eng.core.notifications.find((x) => x.questionId === q.id && !x.resolvedAt));
+});
+
+// Made-up keys, as a command may write them. None may reach a manager, whole or in part.
+const BODY = 'a1B2c3D4e5F6g7H8i9J0k1L2';
+for (const [how, command] of [
+  ['as a user name with a colon', `curl https://api.stripe.com/v1/charges -u sk_live_${BODY}:`],
+  ['quoted', `curl https://api.stripe.com/v1/charges -u "sk_live_${BODY}:"`],
+  ['in a Bearer header', `curl https://api.stripe.com/v1/charges -H "Authorization: Bearer sk_live_${BODY}"`],
+  ['in a Basic header', `curl https://api.stripe.com/v1/charges -H 'Authorization: Basic ${Buffer.from(`sk_live_${BODY}:`).toString('base64')}'`],
+  ['restricted key', `STRIPE=rk_live_${BODY} python3 pay.py`],
+  ['test key', `stripe charges create --api-key sk_test_${BODY}`],
+  ['webhook secret', `stripe listen --secret whsec_${BODY}`],
+  ['exported', `export STRIPE_SECRET_KEY=${BODY}; python3 pay.py`],
+  ['in JSON', `curl https://api.example.com -d '{"api_key": "${BODY}", "amount": 100}'`],
+  ['in an address', `curl "https://api.example.com/pay?api_key=${BODY}&amount=100"`],
+  ['as user and password in an address', `curl https://shop:${BODY}@api.example.com/pay`],
+  ['as an option with a space', `pay --token ${BODY} --amount 100`],
+  ['as an option with =', `pay --password=${BODY} --amount 100`],
+  ['as a client secret', `pay login --client-secret ${BODY}`],
+  ['as a quoted api key option', `pay --api-key '${BODY}' --amount 100`],
+  ['as curl\'s user and password', `curl -u shop:${BODY} https://api.example.com/pay`],
+  ['as --user=', `curl --user="shop:${BODY}" https://api.example.com/pay`],
+  ['in JSON within quotes', `curl https://api.example.com -d "{\\"secret\\": \\"${BODY}\\"}"`],
+  ['mail key', `curl https://api.sendgrid.com/v3/mail/send -H "Authorization: Bearer SG.a1B2c3D4e5F6g7H8i9J0k1.a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0u1V"`],
+  ['over two lines', `curl https://api.stripe.com/v1/charges \\\n  -u sk_live_${BODY}: \\\n  -d amount=100`],
+] as const) {
+  test(`a key in a command is hidden: ${how}`, () => {
+    const shown = hideSecrets(command);
+    const secret = command.match(/Basic (\S{12})/)?.[1] ?? 'a1B2c3';
+    assert.ok(!shown.includes(secret), shown);
+  });
+}
+
+test('what is not a credential is left as it is', () => {
+  for (const c of ['pay --token $TOKEN --amount 100', 'curl -u "$USER:$PASS" https://api.example.com', 'docker run -u 1000:1000 shop', 'tool --secret-file ./x.json run', 'pay --password "$(get shop)" now', 'git log --token-count 100000']) assert.equal(hideSecrets(c), c);
+});
+
+test('hiding takes time in step with the length of the text', () => {
+  for (const piece of ['--a-', '-u ', '--secret ', '-u a', 'whsec_', '--token-token-', '\\"token', '\\"token\\": ']) {
+    const from = performance.now();
+    hideSecrets(piece.repeat(Math.ceil(200_000 / piece.length)));
+    assert.ok(performance.now() - from < 3000, piece);
+  }
 });

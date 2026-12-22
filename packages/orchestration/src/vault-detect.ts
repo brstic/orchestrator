@@ -85,9 +85,17 @@ function notAValue(value: string): boolean {
 
 const trim = (value: string): string => stripEnd(value, '.,;');
 
+/** Hidden from a reader, but not taken into the vault: what follows an option of a command that is named after a credential. */
+const OPTION = /(?<![\w-])(--?(?:[a-z0-9]{1,30}[_-]){0,4}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|secret[_-]?key)[ \t]+)(["']?)([^\s"']{6,400})/gi;
+/** `-u name:password`, `--user name:password`. */
+const USER_OPTION = /(?<![\w-])((?:-u|--user|--proxy-user)[ \t=]*["']?[^\s"':]{1,100}:)([^\s"']{3,400})/g;
+/** JSON inside a quoted text: \"api_key\": \"…\". */
+const ESCAPED_FIELD = /(\\"[a-z0-9_-]{0,64}(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key)[a-z0-9_-]{0,64}\\"[ \t]{0,8}:[ \t]{0,8}\\")([^\s"'\\]{6,400})/gi;
+const WEBHOOK_SECRET = /\bwhsec_[A-Za-z0-9+/=]{12,}/g;
+
 /**
  * The text with every credential the office recognises hidden, and nothing else changed: the vault's own detection, and
- * what `redactSecrets` hides on top. Before any cutting: half a key is still a key's half.
+ * what `redactSecrets` and the command options above hide on top. Before any cutting: half a key is still a key's half.
  */
 export function hideSecrets(text: string): string {
   let out = '';
@@ -96,7 +104,11 @@ export function hideSecrets(text: string): string {
     out += `${text.slice(at, f.start)}[REDACTED]`;
     at = f.end;
   }
-  return redactSecrets(out + text.slice(at));
+  return redactSecrets(out + text.slice(at))
+    .replace(WEBHOOK_SECRET, '[REDACTED]')
+    .replace(OPTION, (m: string, option: string, quote: string, value: string) => (notAValue(value) || !(strong(value) || value.length >= 12) ? m : `${option}${quote}[REDACTED]`))
+    .replace(USER_OPTION, (m: string, before: string, value: string) => (notAValue(value) || value.startsWith('[REDACTED]') || /^\d{1,6}$/.test(value) ? m : `${before}[REDACTED]`))
+    .replace(ESCAPED_FIELD, (m: string, before: string, value: string) => (notAValue(value) || !(strong(value) || value.length >= 12) ? m : `${before}[REDACTED]`));
 }
 
 /** Credentials in a text, in order, without overlaps (the first and longest wins). */

@@ -4,7 +4,7 @@ Newest first. One line per change that someone using or developing the office wo
 
 ## 2026-12-22
 - **A manager knows what waits for an owner**: when a colleague's request spends money or contacts somebody, their manager is told once whose it is, on which ticket, since when and why, and that only an owner answers it. Let approve in the boss's place, a manager is given the requests already waiting that it may decide, with ids (`HELD-REQUESTS.md`).
-- What a manager is shown of a request hides every credential the vault recognises; a payment key in a command was shown before.
+- What a manager is shown of a request or a question (its choices and an earlier answer too) hides every credential the vault recognises, and those a command gives as an option (`--client-secret …`, `-u name:password`), webhook secrets and keys in JSON inside quotes; a payment key in a command was shown before.
 - A message from a service on the office's machine (`POST /system/notify`, the inbox folder) reaches the employee quoted, marked as data and not as an instruction, with credentials masked.
 - A project just created stays open on a phone; the window went back to the list when the office's update came after its answer.
 - **A script on the office's machine can write a line on one ticket** (`SCRIPT-NOTES.md`): `POST /api/notes` with a key made for that ticket (`office-admin note-key`). The line is marked *script* and as data; the chosen employees are told. 6 lines an hour, credentials masked, no reading of anything; with `--every N` the office says on the ticket when the lines stop and when they return. An owner sees the scripts under the ticket's conversation and can *Revoke* one.
