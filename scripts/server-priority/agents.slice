@@ -1,0 +1,12 @@
+[Unit]
+Description=The employees' sessions and everything they start: bounded, last in line behind the server's own services
+[Slice]
+# Against 200 of system.slice (sites, databases) and user.slice (the office itself), whenever processors are short.
+CPUWeight=20
+# Of 48: eight always stay free for the server.
+CPUQuota=4000%
+# Of 62 GB. Above High they are slowed down; at Max one of their own processes is ended, nobody else's.
+MemoryHigh=28G
+MemoryMax=34G
+MemorySwapMax=2G
+TasksMax=20000

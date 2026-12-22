@@ -201,6 +201,35 @@ Restore: stop the service, unpack the archive in `~`, start the service. Employe
 ### Moving the office to another server
 Install there (`INSTALL.md` section 0), stop both services, copy `~/.orchestrator-office` across, start the new one with the new `--address`, and re-issue invitations (`reinvite`) so they carry the new address. Shared sessions do not move; they belong to the old machine's tmux.
 
+### The server comes first (2026-12-22)
+
+An owner's rule: whatever the employees do, the server, its sites and databases and the office itself keep working. Until then the sessions ran in the same control group as the office's own service, so nothing could tell them apart when processors or memory ran short. `scripts/server-priority/install.sh <user> <disk>` (as root, once per server; stops nobody's session) sets up:
+
+| | |
+|---|---|
+| `agents.slice` | everything the employees' sessions start, together: a tenth of the weight of the rest when processors are short and never more than 40 of the 48; slowed down above 28 GB of memory, one of their own processes ended at 34 GB; at most 350 MB/s read and 150 MB/s written on the system disk |
+| `agents-fence.service` | every 4 seconds moves whatever runs below the office's tmux servers, or was left behind by a session, into `agents-work.scope` in that slice. It never stops a process. It also says who goes first when memory runs out: what a session started, then sessions, tmux and the office's own programs last |
+| `system.slice`, `user.slice` | ten times the agents' weight, and memory that is taken from them last |
+| test containers | a container without a restart policy counts as somebody's test: low weight, 8 processors, 6 GB unless it has its own limits. Give a container that must keep running a restart policy |
+
+The numbers in `agents.slice` are for a server with 48 processors and 62 GB; change them for another one. Look: `systemd-cgtop`, `journalctl -u agents-fence`. **Never `systemctl stop agents-work.scope`: it ends every session.** Undo as `install.sh` says. Limits: sessions of a separate tmux server that somebody else's service started are not covered; speech recognition runs in the office's own group; a fault of the machine itself (power, disk, kernel) is not something this can prevent.
+
+Measured on the server with 150 endless loops and 4 writers inside the slice: the office answered in 2 ms (1 ms when calm), a site in 41 ms (33 ms); a process that took too much memory was ended alone (tried in a small copy of the slice). Not tried: a real reboot, and the real 34 GB limit.
+
+### tmux and the disk under the office (2026-12-22)
+
+**tmux needs the distribution's fixes, not only a version number.** Ubuntu 22.04's tmux `3.2a-4ubuntu0.2` can crash when a control client connects just as something changes on the server, and the crash ends every session on the machine at once. `3.2a-4ubuntu0.4` has the fix (`dpkg -l tmux`). A running tmux server keeps the old program until its last session is gone, so after the update the sessions have to be closed once:
+
+```
+node scripts/renew-sessions.mjs                                     # says who would be closed and what is in the way; touches nothing
+systemd-run --user --collect --unit=office-renew "$(which node)" "$PWD/scripts/renew-sessions.mjs" --go --first "Name One,Name Two"
+tail -f ~/.orchestrator-office/renew-sessions.json.log
+```
+
+It closes nobody while a deploy, a migration or a backup runs below their session, waits until the old tmux server has ended, then starts the named and whoever has a task in progress, one at a time. "Up" means the session has taken a message; after 3 minutes without that it is started once more, then left and named. The others stay closed and are named too: a message from an owner starts them, one from a colleague does not (`wake_colleague` does). Cut off halfway, the same command goes on from its record; a new run needs the old record moved away.
+
+**A disk that waits makes everything slow.** The office, the employees' tools and tests write small files and force them to the disk. If `/proc/pressure/io` shows a high `some avg300` while the processors are idle, look at the disk's write cache (`cat /sys/class/scsi_disk/*/cache_type`): an SSD on "write through" took over a second for one forced write here, on "write back" under a millisecond. With the cache on, a power cut can only lose what was not yet forced to the disk, as long as the file system's barriers stay on (never `nobarrier`). Turn off crash dumps of whole processes (`apport`) on such a machine: one crash of a large process writes for minutes.
+
 ## When something is wrong
 
 | What you see | Look at |

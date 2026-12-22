@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-22
+- **The server comes before the employees**: on a Linux server `scripts/server-priority/install.sh` puts all their sessions, and what those start, into one bounded group for processors, memory and disk (`OPERATIONS.md`, "The server comes first").
+- `scripts/renew-sessions.mjs` closes all sessions on the office's machine and starts the needed ones again one at a time, for when tmux itself was updated (`OPERATIONS.md`, "tmux and the disk under the office").
 - **Employees' browsers no longer weigh on the whole machine**: one nobody has used for 10 minutes closes by itself (the next call opens a new, empty one), and all of a machine's browsers together get a quarter of its processors, last in line for processor and disk (`ATTACHMENTS.md`, "What the browsers may take").
 - Fixed: a start could be refused with "tmux list-panes failed: server exited unexpectedly" when it came just as the machine's last session had ended. The machine's agent now asks tmux again.
 - **Fixed: a session that started quickly could be shown as starting for good**, and got no task. Its first report came while the machine's agent was still finishing the start, and was turned away as a stranger's; now it waits for the start to finish. Seen in 2 of 7 runs of the recovery tests; old, not from a recent change. Test: `tests/e2e/93-first-hook.test.ts`.

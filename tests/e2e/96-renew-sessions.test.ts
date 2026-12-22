@@ -1,0 +1,112 @@
+/**
+ * `scripts/renew-sessions.mjs`: everybody's session is closed, the tmux server ends, and those who are needed are
+ * started again one at a time — also when a start is lost, and when the script itself was cut off.
+ */
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHarness, waitFor, type Harness } from './harness.ts';
+
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts', 'renew-sessions.mjs');
+let h: Harness;
+let tokenFile = '';
+const people: Record<string, any> = {};
+
+function renew(record: string, extra: string[] = []): { done: Promise<{ code: number | null; out: string }>; text: () => string; kill: () => void } {
+  const args = [SCRIPT, '--url', h.url, '--token-file', tokenFile, '--host-id', h.hostId, '--tmux-socket', h.tmuxSocket, '--record', record, '--up-seconds', '12', '--after-seconds', '0', ...extra];
+  const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = '';
+  child.stdout.on('data', (d) => (out += d));
+  child.stderr.on('data', (d) => (out += d));
+  return { done: new Promise((r) => child.on('exit', (code) => r({ code, out }))), text: () => out, kill: () => child.kill('SIGKILL') };
+}
+const serverPid = () => h.tmux('display-message', '-p', '#{pid}').trim();
+const running = async () => (await h.state()).sessions.filter((s) => s.status === 'running').map((s) => Object.keys(people).find((n) => people[n].id === s.employeeId)).sort();
+/** The machine loses what the next `n` starts of this employee say (nothing they report is ever heard). */
+function loseStarts(name: string, n: number): () => number {
+  const agent = h.agent as any;
+  const real = agent.onHook.bind(agent);
+  const lost = new Set<string>();
+  agent.onHook = async (req: any, res: any) => {
+    const launch = String(req.headers['x-orch-launch'] ?? '');
+    const s = (await h.state()).sessions.find((x) => x.id === req.headers['x-orch-session']);
+    if (s?.employeeId === people[name].id && (lost.has(launch) || lost.size < n)) {
+      lost.add(launch);
+      res.writeHead(403);
+      res.end();
+      return;
+    }
+    return real(req, res);
+  };
+  return () => lost.size;
+}
+
+before(async () => {
+  h = await createHarness();
+  tokenFile = path.join(h.tmp, 'token');
+  fs.writeFileSync(tokenFile, h.token, { mode: 0o600 });
+  for (const name of ['Ana', 'Bo', 'Cy', 'Di']) {
+    people[name] = await h.api('POST', '/employees', { name, roleKey: 'backend', hostId: h.hostId, workingDir: h.makeRepo(name.toLowerCase()), autonomy: 'standard' });
+    await h.api('POST', `/employees/${people[name].id}/start`, {});
+  }
+  await waitFor(async () => (await running()).length === 4, { label: 'all four at work' });
+});
+after(async () => {
+  await h.cleanup();
+});
+
+test('without --go nothing is touched', async () => {
+  const pid = serverPid();
+  const { code, out } = await renew(path.join(h.tmp, 'dry.json')).done;
+  assert.equal(code, 0, out);
+  assert.match(out, /Sessions to close: 4/);
+  assert.equal(serverPid(), pid);
+  assert.equal(fs.existsSync(path.join(h.tmp, 'dry.json')), false);
+});
+
+test('all are closed, tmux is a new one, a lost start is tried again, and only the needed are started', async () => {
+  const pid = serverPid();
+  const lost = loseStarts('Bo', 1);
+  const { code, out } = await renew(path.join(h.tmp, 'one.json'), ['--go', '--first', 'Cy,Bo']).done;
+  assert.equal(code, 0, out);
+  assert.notEqual(serverPid(), pid);
+  assert.equal(lost(), 1, 'the first start of Bo was really lost');
+  assert.match(out, /Bo did not come up in 12 s: closed and started once more/);
+  assert.match(out, /up: Cy\n[\s\S]*up: Bo \(second start\)/);
+  assert.match(out, /failed twice: nobody/);
+  assert.match(out, /not started, had a session: (Ana, Di|Di, Ana)/);
+  assert.deepEqual(await running(), ['Bo', 'Cy']);
+});
+
+test('one who never comes up does not stop the rest', async () => {
+  const lost = loseStarts('Cy', 99);
+  const { code, out } = await renew(path.join(h.tmp, 'two.json'), ['--go', '--first', 'Cy,Bo']).done;
+  assert.equal(code, 0, out);
+  assert.equal(lost(), 2);
+  assert.match(out, /failed twice: Cy/);
+  assert.match(out, /^\S+ up: Bo$/m);
+  delete (h.agent as any).onHook;
+});
+
+test('cut off in the middle and run again: it goes on, and nobody is started twice', async () => {
+  await h.api('POST', `/employees/${people.Cy.id}/stop`);
+  await h.api('POST', `/employees/${people.Cy.id}/start`, {});
+  await waitFor(async () => (await running()).length === 2, { label: 'both at work' });
+  const record = path.join(h.tmp, 'three.json');
+  const first = renew(record, ['--go', '--first', 'Cy,Bo']);
+  await waitFor(() => /up: Cy/.test(first.text()), { label: 'the first one up', timeout: 40000 });
+  first.kill();
+  await first.done;
+  const cy = (await h.session(people.Cy.id))!.startedAt;
+  const { code, out } = await renew(record, ['--go', '--first', 'Cy,Bo']).done;
+  assert.equal(code, 0, out);
+  assert.match(out, /going on from "starting"/);
+  assert.equal((await h.session(people.Cy.id))!.startedAt, cy, 'Cy was left alone');
+  assert.deepEqual(await running(), ['Bo', 'Cy']);
+  const again = await renew(record, ['--go', '--first', 'Cy,Bo']).done;
+  assert.equal(again.code, 1);
+  assert.match(again.out, /finished run/);
+});

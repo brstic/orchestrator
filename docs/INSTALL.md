@@ -5,7 +5,7 @@
 | Where | Needs |
 | --- | --- |
 | Server machine | Node.js **22.18+** |
-| Every machine that runs employees | Node.js 22.18+, **tmux** (3.2+), **git**, **curl** |
+| Every machine that runs employees | Node.js 22.18+, **tmux** (3.2+; on Ubuntu 22.04 at least `3.2a-4ubuntu0.4`, see `OPERATIONS.md`), **git**, **curl** |
 | Interactive Claude Code workers | The **Claude Code CLI** logged in for the host account |
 | Codex-managed workers | The **Codex CLI** and a local login. See [Codex workers](CODEX.md). |
 | SDK-managed workers (optional) | additionally the Claude Agent SDK on that machine: `orchestrator-agent sdk install` |

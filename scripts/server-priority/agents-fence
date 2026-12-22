@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""agents-fence: the server always comes before the employees (docs/OPERATIONS.md, "The server comes first").
+
+Every few seconds: whatever runs below the tmux servers the office started, or was left behind by them, goes into
+agents.slice, which systemd bounds. It moves processes between control groups and changes who is ended first when memory
+runs out. It never stops anything. `--once` does one round and says what it moved; `--dry` only says it.
+"""
+import os
+import subprocess
+import sys
+import time
+
+EVERY = 4
+CONTAINERS_EVERY = 60
+OFFICE = "orchestrator-office.service"
+SLICE = os.environ.get("AGENTS_SLICE", "agents.slice")
+SCOPE = SLICE.replace(".slice", "-work.scope")
+GROUP = f"/sys/fs/cgroup/{SLICE}/{SCOPE}/cgroup.procs"
+DRY = "--dry" in sys.argv
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def processes():
+    out = {}
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        stat = read(f"/proc/{pid}/stat")
+        if not stat:
+            continue
+        end = stat.rfind(")")
+        out[int(pid)] = {"name": stat[stat.find("(") + 1:end], "parent": int(stat[end + 2:].split()[1]),
+                         "group": read(f"/proc/{pid}/cgroup").strip()[3:]}
+    return out
+
+
+def oom(pid, value, only_raise=False):
+    path = f"/proc/{pid}/oom_score_adj"
+    now = read(path).strip()
+    if not now or int(now) == value or (only_raise and int(now) > value) or DRY:
+        return
+    try:
+        with open(path, "w") as f:
+            f.write(str(value))
+    except OSError:
+        pass
+
+
+def scope():
+    """The one group inside the slice that the processes go into (a slice itself takes none). A sleeping process keeps it."""
+    if DRY or os.path.exists(GROUP):
+        return
+    holder = subprocess.Popen(["/usr/bin/sleep", "infinity"], start_new_session=True)
+    subprocess.run(["busctl", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager",
+                    "StartTransientUnit", "ssa(sv)a(sa(sv))", SCOPE, "replace", "2", "PIDs", "au", "1", str(holder.pid),
+                    "Slice", "s", SLICE, "0"], check=True, stdout=subprocess.DEVNULL)
+    for _ in range(50):
+        if os.path.exists(GROUP):
+            return
+        time.sleep(0.1)
+    raise RuntimeError(f"{SCOPE} did not come up")
+
+
+def round_():
+    scope()
+    procs = processes()
+    children = {}
+    for pid, p in procs.items():
+        children.setdefault(p["parent"], []).append(pid)
+
+    def below(pid):
+        out, todo = [], list(children.get(pid, []))
+        while todo:
+            x = todo.pop()
+            out.append(x)
+            todo += children.get(x, [])
+        return out
+
+    main = int(subprocess.run(["systemctl", "--user", "-M", f"{USER}@", "show", OFFICE, "-p", "MainPID", "--value"], capture_output=True, text=True).stdout.strip() or 0)
+    # A tmux server is the office's when it lives in the office's group, or was moved from it before.
+    servers = [pid for pid, p in procs.items() if p["name"] == "tmux: server" and (OFFICE in p["group"] or p["group"].startswith("/" + SLICE))]
+    mine = set(servers)
+    for s in servers:
+        mine.update(below(s))
+    if main in procs:
+        # Left behind by a session that ended: still in the office's group, but no longer below the office.
+        managers = {pid for pid, p in procs.items() if p["name"] == "systemd"}
+        own = {main, *below(main)}
+        for pid, p in procs.items():
+            if OFFICE in p["group"] and pid not in own and p["parent"] in managers:
+                mine.update({pid, *below(pid)})
+        # The office's own programs (the starter, the server, the machine's agent) are among the last to go; what they
+        # start (a check of a task, speech recognition) is not.
+        programs = {main, *children.get(main, [])}
+        for pid in own - mine:
+            oom(pid, -800 if pid in programs else 100)
+    moved = 0
+    for pid in mine:
+        p = procs.get(pid)
+        if not p:
+            continue
+        if not p["group"].startswith(LEAVE):
+            moved += 1
+            if not DRY:
+                try:
+                    with open(GROUP, "w") as f:
+                        f.write(str(pid))
+                except OSError:
+                    moved -= 1  # it ended meanwhile
+        # When memory runs out: what a session started goes first, the session after it, tmux (everybody's) never first.
+        if pid in servers:
+            oom(pid, -500)
+        else:
+            oom(pid, 200 if p["name"] == "claude" else 500, only_raise=True)
+    return moved, len(mine), len(servers)
+
+
+def containers():
+    """Containers nobody asked to be kept running (no restart policy) are somebody's test: they stand behind the sites' too."""
+    ids = subprocess.run(["docker", "ps", "-q", "--no-trunc"], capture_output=True, text=True).stdout.split()
+    if not ids:
+        return
+    fmt = "{{.Id}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.CpuShares}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.CpuQuota}} {{.Name}}"
+    for line in subprocess.run(["docker", "inspect", "-f", fmt, *ids], capture_output=True, text=True).stdout.splitlines():
+        cid, policy, shares, memory, cpus, quota, name = line.split()
+        if policy not in ("no", "") or shares != "0":
+            continue
+        args = ["--cpu-shares", "128"]
+        if cpus == "0" and quota == "0":
+            args += ["--cpus", "8"]
+        if memory == "0":
+            args += ["--memory", "6g", "--memory-swap", "6g"]
+        print(f"container {name}: {' '.join(args)}", flush=True)
+        if not DRY:
+            subprocess.run(["docker", "update", *args, cid], stdout=subprocess.DEVNULL)
+
+
+CONF = dict(line.split("=", 1) for line in read("/etc/default/agents-fence").splitlines() if "=" in line)
+USER = CONF.get("USER", "").strip()
+# LEAVE: other groups on this server, by name, that already have limits of their own.
+LEAVE = ("/system.slice", "/" + SLICE, *(f"/{name}" for name in CONF.get("LEAVE", "").split()))
+if not USER:
+    sys.exit("agents-fence: /etc/default/agents-fence must say USER=<who runs the office>")
+if DRY or "--once" in sys.argv:
+    moved, all_, servers = round_()
+    print(f"{moved} of {all_} processes below {servers} tmux server(s) {'would be ' if DRY else ''}moved into agents.slice")
+    containers()
+    sys.exit(0)
+last = 0.0
+while True:
+    try:
+        moved, all_, _ = round_()
+        if moved > 20:
+            print(f"moved {moved} of {all_}", flush=True)
+        if time.monotonic() - last > CONTAINERS_EVERY:
+            last = time.monotonic()
+            containers()
+    except Exception as e:  # noqa: BLE001 - it has to go on
+        print(f"round failed: {e!r}", file=sys.stderr, flush=True)
+    time.sleep(EVERY)
