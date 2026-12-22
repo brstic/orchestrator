@@ -82,6 +82,10 @@ test('an @name in the line tags nobody', async () => {
   assert.equal(o.eng.core.questions.size ?? 0, 0);
 });
 
+test('a credential found by both ways of looking is masked once, and the line stays readable', () => {
+  assert.equal(noteLine('refused: PASSWORD=abcd1234efgh for the shop'), 'refused: PASSWORD=[REDACTED] for the shop');
+});
+
 test('one line, credentials masked before it is cut, and cut at the limit', async () => {
   const o = await office();
   const { key } = o.key();

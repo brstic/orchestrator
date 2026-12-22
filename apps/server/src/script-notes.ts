@@ -63,7 +63,7 @@ export function noteLine(text: string): string {
   let out = '';
   let at = 0;
   for (const f of detectSecrets(line)) {
-    out += `${line.slice(at, f.start)}[credential hidden]`;
+    out += `${line.slice(at, f.start)}[REDACTED]`;
     at = f.end;
   }
   return truncate(redactSecrets(out + line.slice(at)), NOTE_MAX);
