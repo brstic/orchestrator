@@ -878,9 +878,16 @@ function ProjectsPanel({ arg, onClose }: PanelProps) {
     // The list was not on the screen: bring back the place in it, for the eye and for the keys.
     requestAnimationFrame(() => frame.current?.querySelector<HTMLElement>(`[data-project="${CSS.escape(to)}"]`)?.focus());
   };
+  // Made here a moment ago: the office's answer can come before the project itself does. It is new, not deleted.
+  const fresh = useRef<string | null>(null);
   // The selected project was deleted (here or by someone else): show the next one, not an empty form.
   useEffect(() => {
-    if (selected === NEW || s.projects[selected]) return;
+    if (selected === NEW) return;
+    if (s.projects[selected]) {
+      if (fresh.current === selected) fresh.current = null;
+      return;
+    }
+    if (fresh.current === selected) return;
     setSelected(projects[0]?.id ?? NEW);
     setOne(projects.length === 0);
   }, [selected, s.projects]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -942,7 +949,12 @@ function ProjectsPanel({ arg, onClose }: PanelProps) {
                   </div>
                   <div className="k-text">A project is a folder your employees work in — usually a git repository — with what they are told about it and the rules they keep there.</div>
                 </div>
-                <ProjectCreate onCreated={open} />
+                <ProjectCreate
+                  onCreated={(id) => {
+                    fresh.current = id;
+                    open(id);
+                  }}
+                />
               </div>
             </div>
           )}
