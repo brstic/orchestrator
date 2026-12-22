@@ -82,6 +82,44 @@ container so that it runs on that machine's older C library), put it at `~/.loca
 agent runs as, and restart nothing: the agent reports it at its next start (`HostInfo.men`; shown under Machines), and
 each session gets it at its own next start. Settings of the store: `MEN_HOME=<agent home>/men men settings …`.
 
+## Updating it
+
+**A newer MEN may change the store's format** (its version 9 did, 2026-12-22): the first command of the new program
+upgrades the store, and the old program then refuses it. So the program and its stores are changed together, and a
+machine may have two stores: the office's (`<agent home>/men`) and the one the user's own sessions use
+(`~/.local/share/men`). The order that was used:
+
+1. Build from MEN's source at a named commit, note the checksum, and try it on **copies** of the stores: how long the
+   upgrade takes, the counts before and after, and that the old program opens the way back. The stores can hold
+   passwords: copies are readable by that user only (700/600), never in a project folder, and deleted afterwards.
+2. `men backup <folder>` of each store with the old program, and a copy of the old program.
+3. Upgrade each store by running the **new** program from its build folder, first of all with `men feature judge off`
+   and `men feature questions off` (next section). Compare the counts. Only then put the new file at `~/.local/bin/men`
+   (written beside it and renamed over it, so that no hook meets half a program). `men ui`, if it runs, is started again.
+4. `men doctor`, then `men verify`: it reads every object and took a few minutes on a large store.
+
+The way back: the old program, and the copy the upgrade itself leaves in `<store>/backups/pre-migration/`. What was
+recorded after the upgrade is not in that copy.
+
+**Sessions already open** keep the MEN tools they started with. After a change of format those answer with an error at
+once, without writing, until the session is started again. The hooks are started for every event, so they are the new
+version immediately. The office needs no restart.
+
+`men doctor` in a session's own shell reports the vault's key as missing: the office sets `MEN_VAULT_KEYSTORE=off` for
+its sessions. "scan unfinished" names a project folder whose first reading was cut off, not a damaged store.
+
+**Two parts call Claude and are off on the office's server**: `judge` (a model reads the titles of all records at every
+request) and `questions` (a model writes which questions a record answers). They use the account's allowance, and the
+first one can hold a message up; switching them on is the owner's choice.
+
+## Account folders and the machine's own hooks
+
+An employee gets MEN from the office at its start, whatever account folder it runs in, so **an account added in the
+office needs nothing for it**. `men integrate` is something else: it writes MEN's hooks and tools into one Claude Code
+folder's own settings, for sessions started outside the office. A new account folder does not get that by itself, and an
+employee who runs in a folder that has it uses it too. That matters for a **rented** employee: the office gives it no MEN,
+but hooks in its folder's own settings still run, with the user's own store.
+
 ## Tests
 
 - `packages/orchestration/test/men.test.ts` — who gets it (a machine without it, a member's computer, SDK and Codex
