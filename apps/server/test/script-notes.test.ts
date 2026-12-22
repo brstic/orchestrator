@@ -180,16 +180,53 @@ test('a line that could not be told to somebody is counted all the same', async 
   for (let i = 0; i < NOTE_LINES_AN_HOUR; i++) assert.throws(() => o.notes.post(key, `line ${i}`));
   o.eng.talk.byScript = tell;
   assert.equal((o.notes.post(key, 'one more') as { status: number }).status, 429);
-  // Nor is the silence told of again and again.
-  const office_ = o.eng.talk.byOffice;
-  let times = 0;
-  o.eng.talk.byOffice = () => {
-    times++;
-    throw new Error('nobody can be told');
+});
+
+test('an alarm that fails takes no other with it, is tried again, and stands on the ticket once', async () => {
+  const o = await office();
+  const a = o.notes.create({ name: 'Backup', task: o.one.key, tell: ['ana', 'bo'], everyHours: 1 }, 'owner');
+  assert.ok(a.ok && o.notes.create({ name: 'Site check', task: o.two.key, tell: [], everyHours: 1 }, 'owner').ok);
+  const on = (t: { id: string }, what: RegExp) => o.said(t).filter((c) => what.test(c.body)).length;
+  const real = o.eng.talk.byOffice.bind(o.eng.talk);
+  // Two silent scripts, and the first one's alarm cannot be written.
+  o.eng.talk.byOffice = (task, ...rest) => {
+    if (task.id === o.one.id) throw new Error('not now');
+    return real(task, ...rest);
   };
   o.clock.on(61 * 60_000);
-  assert.throws(() => o.notes.check());
   o.notes.check();
-  assert.equal(times, 1);
-  o.eng.talk.byOffice = office_;
+  assert.deepEqual([on(o.one, /^No line/), on(o.two, /^No line/)], [0, 1]);
+  // At the next look it is written, and then not again; the other one neither.
+  o.eng.talk.byOffice = real;
+  o.clock.on(60_000);
+  o.notes.check();
+  o.notes.check();
+  assert.deepEqual([on(o.one, /^No line/), on(o.two, /^No line/)], [1, 1]);
+  assert.equal(o.told(o.ana).length, 1);
+
+  // The word that the lines are back is not lost either, nor the line that brought it.
+  o.eng.talk.byOffice = () => {
+    throw new Error('not now');
+  };
+  assert.deepEqual(o.notes.post(a.key, 'backup done'), { ok: true });
+  o.eng.talk.byOffice = real;
+  assert.deepEqual([on(o.one, /^backup done/), on(o.one, /coming again/)], [1, 0]);
+  o.notes.post(a.key, 'ok');
+  o.notes.post(a.key, 'ok');
+  assert.equal(on(o.one, /coming again/), 1);
+
+  // Written, and one colleague could not be told: the next one is, and the ticket does not get it a second time.
+  const send = o.eng.comms.sendMessage.bind(o.eng.comms);
+  o.eng.comms.sendMessage = (m) => {
+    if (m.toEmployeeId === o.ana.id) throw new Error('not now');
+    return send(m);
+  };
+  const before = o.told(o.bo).length;
+  // (Minute by minute, as the office looks: a jump would be its own absence.)
+  for (let i = 0; i < 65; i++) {
+    o.clock.on(60_000);
+    o.notes.check();
+  }
+  assert.equal(on(o.one, /^No line/), 2);
+  assert.equal(o.told(o.bo).length, before + 1);
 });

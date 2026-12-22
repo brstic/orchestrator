@@ -192,7 +192,13 @@ export class TaskTalk {
   private tellAll(ids: string[], task: Task, comment: TaskComment, text: string): void {
     for (const id of ids) {
       const to = this.core.employees.get(id);
-      if (to && !this.cannotTag(null, to, task)) this.tell(to, task, comment.from, text);
+      if (!to || this.cannotTag(null, to, task)) continue;
+      try {
+        this.tell(to, task, comment.from, text);
+      } catch (e) {
+        // (It stands on the ticket; one who cannot be told must not keep it from the next.)
+        console.error(`${task.key}: ${to.name} could not be told: ${(e as Error).message}`);
+      }
     }
   }
 

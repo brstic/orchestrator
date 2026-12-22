@@ -46,6 +46,17 @@ With `--every N` (1 to 168 hours) the office writes on the ticket once when noth
 it comes again, and tells the same employees. Choose N longer than the script's own interval: for an hourly job, 3. Time
 in which the office itself was not running does not count. The office checks once a minute.
 
+Each alarm is told on its own. One that could not be written on its ticket is tried again a minute later; one that is
+written is not written again, and a colleague who could not be told does not keep it from the others (the office's log
+says who).
+
+## Going back to a version without this
+
+Tried once on a test office's data (2026-12-22): the version before starts, and shows the lines on the ticket under the
+script's name. Its address answers 404, so scripts fail and no alarm is raised. Two things are weaker there for lines
+already written: links in them can be clicked, and an employee who reads the ticket is not told that they are data. The
+keys stay in the office's data and work again when this version is back; revoke first where they must not.
+
 ## What a key cannot do
 
 - Read anything, or write on another ticket: the ticket is the key's, and one named in the request is not looked at.

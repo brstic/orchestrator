@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { detectSecrets, type Engine } from '@orchestrator/orchestration';
-import { newId, nowIso, redactSecrets, truncate } from '@orchestrator/contracts';
+import { newId, nowIso, redactSecrets, truncate, type Task } from '@orchestrator/contracts';
 
 /**
  * A script's lines on a ticket (docs/SCRIPT-NOTES.md): a cron job on the office's own machine posts one line of text
@@ -161,14 +161,14 @@ export class ScriptNotes {
     const say: Array<() => void> = [];
     if (k.silent) {
       k.silent = false;
-      say.push(() => this.engine.talk.byOffice(task, `Lines from the script "${k.name}" are coming again.`, k.tell));
+      say.push(() => this.alarm(keys, task, `Lines from the script "${k.name}" are coming again.`, k, () => (k.silent = true)));
     }
     let result: { ok: true } | Refused = { ok: true };
     if (!/^ok[.!]?$/i.test(line)) {
       k.shown = k.shown.filter((t) => now - t < HOUR);
       if (k.shown.length >= NOTE_LINES_AN_HOUR) {
         if (k.refusedAt === null || now - k.refusedAt >= HOUR) {
-          say.push(() => this.engine.talk.byOffice(task, `The script "${k.name}" wrote more than ${NOTE_LINES_AN_HOUR} lines in an hour. The rest are refused until the hour has passed, and are not shown here.`, k.tell));
+          say.push(() => this.alarm(keys, task, `The script "${k.name}" wrote more than ${NOTE_LINES_AN_HOUR} lines in an hour. The rest are refused until the hour has passed, and are not shown here.`, k, () => (k.refusedAt = null)));
         }
         k.refusedAt = now;
         result = { ok: false, status: 429, error: `at most ${NOTE_LINES_AN_HOUR} lines an hour` };
@@ -180,6 +180,22 @@ export class ScriptNotes {
     this.save(keys);
     for (const s of say) s();
     return result;
+  }
+
+  /**
+   * One word of the office's own on the ticket. Where it could not be written, `undo` takes back that it was said, so
+   * the next look (or line) says it; the other alarms go on. Already on the ticket: it is not written a second time.
+   */
+  private alarm(keys: NoteKey[], task: Task, text: string, k: NoteKey, undo: () => void): void {
+    const before = task.comments?.at(-1)?.id;
+    try {
+      this.engine.talk.byOffice(task, text, k.tell);
+    } catch (e) {
+      console.error(`script notes: ${task.key}: ${(e as Error).message}`);
+      if (task.comments?.at(-1)?.id !== before) return;
+      undo();
+      this.save(keys);
+    }
   }
 
   /** Say on the ticket, once, where the lines have stopped. */
@@ -205,7 +221,7 @@ export class ScriptNotes {
       changed = true;
       const last = k.lastAt ? `The last one came ${k.lastAt.slice(0, 16).replace('T', ' ')} UTC.` : 'None has come since its key was made.';
       const text = `No line from the script "${k.name}" for ${hours(k.everyHours)}. ${last} It has stopped running, or it cannot reach the office.`;
-      say.push(() => this.engine.talk.byOffice(task, text, k.tell));
+      say.push(() => this.alarm(keys, task, text, k, () => (k.silent = false)));
     }
     if (changed) this.save(keys);
     for (const s of say) s();
