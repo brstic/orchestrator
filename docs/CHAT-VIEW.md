@@ -37,10 +37,8 @@ doors), and the door lets `/chat` through (`door.ts`, `ALLOWED`).
 - **Not a second set of rules.** Every request is the office's own (`/api`, `/ws/client`) with this person's own
   credential; roles, the high-risk gate, what a member sees of the others — all as in the office. Nothing was added on
   the server but the page's address.
-- **Not for a phone**, like the office itself: the server answers a phone at `/chat` with the "opens on a computer"
-  page, and the office's API and live connection stay closed to a phone (`server.ts`, the phone hook). The Rent portal
-  stays the only part of the office made for a phone. Open question for the owner: a phone version would need the
-  office's API opened to phones.
+- **On a phone it is laid out differently**, at `/` and at `/chat`: one thing at a time, a row at the bottom
+  ([PHONE.md](PHONE.md)).
 - **Not the room**: no walking, office chat out loud, whip, radio from where one stands, city — those are of the 3D
   room. The Hi-fi and TV windows are there; the office's sound plays only in the 3D office.
 
@@ -48,7 +46,7 @@ doors), and the door lets `/chat` through (`door.ts`, `ALLOWED`).
 
 - `apps/desktop/test/chat-team.test.ts` — who is listed, and finding by words without accents.
 - `tests/e2e/80-chat-page.test.ts` — `/chat` (and `/chat/`) is the office's page with `<base href="/">`, at the office's
-  own address and through the door; a phone is turned away.
+  own address and through the door; a phone gets the same page.
 - Looked at in a browser on a development office (2026-12-17): the owner's side bar, Talk with an employee (a message
   sent and the answer shown), Settings, the Tasks board, an employee's terminal; a colleague's side bar (the windows a
   colleague may open); signing in at `/chat` with a member's name and password, staying at `/chat`.

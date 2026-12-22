@@ -23,7 +23,7 @@ So the download is always what was deployed last. `ORCH_DEPLOY_NO_APP=1 pnpm dep
 - `GET /download` → `{ mac: { file, version, build, arch, bytes, sha256, url } | null }`
 - `GET /download/<file>` → the image, as an attachment — **only** the file `latest.json` names, and only a name of the shape `Orchestrator-<version>-(arm64|x64).dmg` in that folder. Nothing else in the data folder can be reached this way.
 
-Both are open to anybody who reaches the address, through the door too (`door.ts`, `ALLOWED`): the app is the same program as the public repository. A phone is turned away from them, as from everything but the Rent portal (the app is for a Mac).
+Both are open to anybody who reaches the address, through the door too (`door.ts`, `ALLOWED`): the app is the same program as the public repository. A phone may open them too, though the app is not for one ([PHONE.md](PHONE.md)).
 
 ## Windows
 

@@ -15,7 +15,12 @@ A password belongs to a **member** (`guests.ts`) — there are no separate accou
 | An owner | **Access → the member's row → Password…** | gives a member a password, or a new one, or takes it away |
 | Whoever has a shell on the server | `printf '%s' 'the password' \| office-admin password "Name"` (`--remove` takes it away) | the same; the password is read from standard input, never an argument (`OPERATIONS.md`) |
 | A member | `https://<the office's address>` → the door → **Member** | name (any spelling of capitals) and password; the browser stays signed in for 30 days |
+| An owner | **Access → the member's row → signed in on a phone** (or ··· → *Where they are signed in*) | signs one browser out, such as a lost phone |
 | A member, once in | **Settings → Sign-in** | sets a first password or changes it (knowing the current one); **Sign out** in a browser that was signed in this way |
+
+### Where a member is signed in
+
+Each sign-in with a password is listed with the device in the office's words ("iPhone · Safari"), since when, and when it was last opened. *Sign out* asks once, ends that one, and closes the pages open with it at once; the password and the other sign-ins stay. A member has the same list for themselves in **Settings → Sign-in**. The device is what the browser says of itself: a help for recognising it, not proof.
 
 A password has 8 to 200 characters and is not the member's name. There is no "forgot my password": an owner sets a new one.
 
@@ -42,19 +47,20 @@ browser ── POST /login {username, password} ──▶ door (4610, TLS) ─�
 
 | | |
 | --- | --- |
-| Hashing, limits, sessions | `apps/server/src/logins.ts` — `Logins` (`set`, `clear`, `signIn`, `check`, `signOut`, `isSession`, `onEnded`, `keyOf`), `LOGIN_LIMITS`, `SESSION_DAYS` |
-| Routes | `apps/server/src/server.ts` — `POST /login` (public, at the door), `POST`/`DELETE /api/guests/:id/password` (owners), `POST /api/me/password`, `POST /api/logout`, `GET /api/me` (`hasPassword`, `passwordSession`); rules for the last three in `access.ts`; `/login` in the door's `ALLOWED` |
+| Hashing, limits, sessions | `apps/server/src/logins.ts` — `Logins` (`set`, `clear`, `signIn`, `check`, `signOut`, `isSession`, `onEnded`, `keyOf`, `signIns`, `endSignIn`), `LOGIN_LIMITS`, `SESSION_DAYS` |
+| Routes | `apps/server/src/server.ts` — `POST /login` (public, at the door), `POST`/`DELETE /api/guests/:id/password` (owners), `POST /api/me/password`, `POST /api/logout`, `GET /api/me` (`hasPassword`, `passwordSession`); `GET /api/me/sign-ins`, `DELETE /api/me/sign-ins/:id`, `GET /api/guests/:id/sign-ins`, `DELETE /api/guests/:id/sign-ins/:key` (owners); rules for the `/me` ones in `access.ts`; `/login` in the door's `ALLOWED` |
 | Ending sessions of a member by label | `revokeCredentialsWhere` in `packages/database/src/index.ts` and `postgres.ts` |
 | Closing open windows | `ClientHub.dropLogins` and the `loginKey` of a connection in `apps/server/src/hubs.ts` |
 | The form | what it does: `useSignIn` in `apps/desktop/src/Knock.tsx` (the request; the name is remembered in `localStorage` as `orch.login-name`, the session token as `orch.token`). How it looks: the **Member** side of the door, `apps/desktop/src/entrance/Door.tsx`, on the entrance page (`ENTRANCE-PAGE.md`) |
 | One's own password, Sign out | `AccountSection` in `apps/desktop/src/hud/panels/settings.tsx`; `forgetToken` in `lib/api.ts` |
 | An owner's button | the member row in `apps/desktop/src/hud/panels/people.tsx` |
+| Where one is signed in | `apps/desktop/src/hud/panels/sign-ins.tsx`; the device's name: `deviceOf` in `apps/server/src/phone.ts` |
 | The server's shell | `password` in `scripts/office-admin.mjs` |
 
 ## Testing it
 
 - `apps/server/test/logins.test.ts` — the module on a stand-in store with its own clock: hashes, the one answer for every refusal, the lock of a name and its doubling, the address limit, the flood limits, a password changed mid-check, which sessions end when.
-- `tests/e2e/36-password-sign-in.test.ts` — a real office with its door open: who the session is and what it may do per role, who may set whose password, changing one's own, sign-out, open windows closed when a session ends, the locks, a restart, nothing but hashes on disk or in the audit log, the root token still refused from outside, a phone still turned away.
+- `tests/e2e/36-password-sign-in.test.ts` — a real office with its door open: who the session is and what it may do per role, who may set whose password, changing one's own, sign-out, open windows closed when a session ends, the locks, a restart, nothing but hashes on disk or in the audit log, the root token still refused from outside, one browser signed out while the others stay.
 - `tests/ui/entrance.mjs` — the form itself in a browser window at the door of a made-up office: a wrong password refused where it was typed, the right one in as that member, the name and the session kept.
 - By hand: `node scripts/entrance-office.ts` (a made-up office with its door open and two members with passwords; it prints the address and the passwords) and a browser window: the door's page, a wrong password, in, Settings → Sign-in, Sign out.
 
@@ -67,7 +73,7 @@ The same door signs in a **client** (`docs/RENT.md`): a name that belongs to a c
 - **No second factor.** For an owner the password is as strong a key as their invitation was.
 - **A name can be kept closed by somebody who knows it** and guesses wrongly on purpose. The member's desktop app and invitation are not affected; an owner setting a new password opens the name at once.
 - **Locks do not survive a restart** of the office (every deploy).
-- **The session token is kept by the browser** (`localStorage`) for 30 days; anybody with that browser profile is that member until *Sign out*.
+- **The session token is kept by the browser** (`localStorage`) for 30 days; anybody with that browser profile is that member until *Sign out*, there or in the list of sign-ins.
 - The desktop app does not sign in with a password; it keeps coming in with its invitation.
 
 ## Not verified

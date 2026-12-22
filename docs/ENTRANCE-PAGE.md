@@ -10,7 +10,7 @@ The page **is the floor of a little office at night**. The text and the pictures
 
 ## Who sees it
 
-`Entrance` in `apps/desktop/src/App.tsx`: the connection is `unauthorized`, this is not the desktop app, and `GET /knock` answered — which it does only through the office's door (`apps/server/src/door.ts`). On the office's own computer, and in the desktop app, the owner-token form is shown as before. A phone is still turned away before any of this (server and `main.tsx`); nothing about that rule changed.
+`Entrance` in `apps/desktop/src/App.tsx`: the connection is `unauthorized`, this is not the desktop app, and `GET /knock` answered — which it does only through the office's door (`apps/server/src/door.ts`). On the office's own computer, and in the desktop app, the owner-token form is shown as before. A phone sees it too ([PHONE.md](PHONE.md)).
 
 **In the public demo office** (`DEMO.md`) the page is the same, but the door has one way in — *Walk in* — instead of knocking and signing in, and the page's end says what the demo is (`showcase` from `GET /knock`; `DemoDoor` in `Door.tsx`).
 
@@ -144,7 +144,7 @@ Measured by hand on 2026-11-11 (Apple-silicon Mac, Electron 33, 1500 × 940):
 
 ## Limits, plainly
 
-- **Not for phones.** The office turns a phone away before the page is sent, and the page was not made for one: the scene is off under 860 px and the narrow layout is a fallback for a small desktop window, not a designed phone page. To show it on phones: let the door serve the page (and only the page) to a phone — today `phone.ts` answers 403 for everything — keep the office itself refused after sign-in, and design the narrow layout properly (touch targets, the door as a sheet, the pictures cropped for a tall screen; a small scene along the bottom would be possible). That is the owner's decision; see `DECISIONS.md` on phones.
+- **On a phone it is the narrow layout**, not a page designed for one: the scene is off under 860 px. Signing in works there ([PHONE.md](PHONE.md)).
 - **Hover opens the door.** On a touch screen without hover the button does; nothing depends on hover.
 - **The scene costs a GPU.** It stops when the tab is hidden and after a minute of nothing, but while somebody scrolls it draws every frame.
 - **Fonts are the system's.** The headline is a rounded face where the system has one (macOS), and the plain interface face elsewhere; the neon sign uses whatever script face the system has. No font file is shipped.

@@ -1,3 +1,4 @@
+import { mayOpenPanel } from '../lib/visitor-panels.ts';
 import type { Appearance } from '@orchestrator/contracts';
 
 /**
@@ -27,3 +28,9 @@ export function matchesWords(text: string, typed: string): boolean {
   const hay = fold(text);
   return words.every((w) => hay.includes(w));
 }
+
+/**
+ * What a colleague's name opens: the conversation, or — for a visitor, who may not talk to anybody — who they are,
+ * instead of a conversation that never comes.
+ */
+export const opensOnTap = (role: string | null | undefined): 'talk' | 'person' => (mayOpenPanel(role, 'talk') ? 'talk' : 'person');

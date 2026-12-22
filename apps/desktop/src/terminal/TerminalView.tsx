@@ -5,6 +5,7 @@ import '@xterm/xterm/css/xterm.css';
 import { connection } from '../lib/api.ts';
 import { onTerminal, useOffice } from '../lib/store.ts';
 import { copyText, selectionText } from './clipboard.ts';
+import { linesUnderFinger } from './finger.ts';
 import { FIRST_GUESS, MIN_FONT, cellRatios, fontToFit, type CellRatios } from './scale.ts';
 
 interface Props {
@@ -270,12 +271,10 @@ export function TerminalView({ sessionId, interactive = true, fitPane = false, w
       e.stopPropagation();
       const y = e.type !== 'touchend' && e.touches.length === 1 ? e.touches[0]!.clientY : null;
       if (e.type === 'touchmove' && y !== null && fingerY !== null) {
-        const line = (drawn()?.height ?? 0) / term.rows;
-        const lines = line > 0 ? Math.trunc((fingerY - y) / line) : 0;
-        if (!lines) return;
-        const scrolled = term.buffer.active.viewportY < term.buffer.active.baseY;
-        if (lines < 0 ? host.scrollTop <= 0 : scrolled) term.scrollLines(lines);
-        fingerY -= lines * line;
+        const { viewportY, baseY } = term.buffer.active;
+        const next = linesUnderFinger({ from: fingerY, to: y, lineHeight: (drawn()?.height ?? 0) / term.rows, panelTop: host.scrollTop, older: viewportY < baseY });
+        if (next.lines) term.scrollLines(next.lines);
+        fingerY = next.from;
         return;
       }
       fingerY = y;

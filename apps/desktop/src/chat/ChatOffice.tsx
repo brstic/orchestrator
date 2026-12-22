@@ -9,7 +9,7 @@ import { needsYou } from '../lib/attention.ts';
 import { employeeState, byAttention } from '../lib/my-work.ts';
 import { mayOpenPanel } from '../lib/visitor-panels.ts';
 import { GROUPS, LABEL, VIEWS } from '../lib/menu.ts';
-import { chatTeam, matchesWords } from './chat-team.ts';
+import { chatTeam, matchesWords, opensOnTap } from './chat-team.ts';
 import { CommandBar, ConfirmDialog, DoorBell, Toasts, Workstation } from '../hud/core.tsx';
 import { Icon } from '../hud/menu.tsx';
 import { arcadeStands } from '../arcade/stands.ts';
@@ -91,8 +91,7 @@ function Sidebar({ phone }: { phone?: PhoneView }) {
   const [menu, setMenu] = useState(false);
   const windows = useWindows(!!phone);
   const visitor = s.me?.role === 'visitor';
-  // A visitor may not talk to anybody: a colleague's name opens who they are, not a conversation that never comes.
-  const opens: PanelId = visitor ? 'person' : 'talk';
+  const opens: PanelId = opensOnTap(s.me?.role);
   const open = s.panel === opens ? s.panelArg : null;
   const team = useMemo(
     () =>

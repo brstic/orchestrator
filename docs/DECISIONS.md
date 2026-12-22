@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-22 — The office opens on a phone, in 2D
+_(Built, not live: it waits for a security review and an owner's yes.)_
+- **The chat view in a layout of its own, not a separate app or a second page.** An owner wants to run everything from a phone and does not need the 3D. The same component, API and roles mean that a window added to the office is on the phone too. Rejected: a native app (a store, an account that costs money, a second program to keep up); the 3D made lighter (not asked for, and heavy on a battery).
+- **The refusal at the server is gone altogether**, not replaced by a list of what a phone may ask: it was a courtesy by User-Agent, and a half-open API would look like a protection it is not.
+- **One sign-in can be ended alone.** Phones get lost; until now only a new password ended a session, and it ended all of them.
+- **A phone is told by its User-Agent, or by a small screen with touch only**; tablets keep the full office.
+
 ## 2026-12-22 — The browsers are bounded, the number of sessions is not
 The server was slow with many employees at work, and an owner asked for a limit on sessions and browsers. The measurement said the disk was what everybody waited for (its write cache was off); with that fixed the same sessions are cheap, and a cap would only make people wait. What did take processors without being used were the browsers, so those close when idle and share a quarter of the machine, last in line. If sessions turn out to be too many after all, a cap is the next step.
 
@@ -768,6 +775,7 @@ What the live office's records showed (sixteen employees, all on Auto, eleven of
 - Not done, noted for later: lessons made from the owner's one-off answers ("Push as is") go into the playbook with the whole question quoted, and are then carried in later prompts — they should be kept only when they state a rule; no project has a verification command, so "done" is the employee's word; a second Claude account is still not logged in.
 
 ## 2026-11-11 — A phone is turned away at the door
+_(Replaced on 2026-12-22 by "The office opens on a phone, in 2D".)_
 - **Refused by the server, before anything is looked at** (`apps/server/src/phone.ts`, one `onRequest` hook): a phone asking for a page gets a page that says the office is for a computer; asking for anything else it gets a 403 that says the same. Before the routes, so an invitation code opened on a phone is not exchanged — it still works on a computer. The page itself checks too (`main.tsx`), for a phone whose browser says it is a desktop one.
 - **Told by the User-Agent ("Mobi", iPhone, …), which is a courtesy and not a lock.** Who may enter is decided by invitations and tokens; this only keeps people out of something that cannot work on their device. Anyone can make a browser claim otherwise, and that is fine.
 - **Phones only.** A tablet has the screen for it and is let in (an iPad says it is a Mac anyway). Machines are never judged by this: host agents (`/ws/agent`), employees' sessions (`/mcp`) and health checks pass.
@@ -1203,6 +1211,7 @@ What the live office's records showed (sixteen employees, all on Auto, eleven of
 - Not done, noted for later: lessons made from the owner's one-off answers ("Push as is") go into the playbook with the whole question quoted, and are then carried in later prompts — they should be kept only when they state a rule; no project has a verification command, so "done" is the employee's word; a second Claude account is still not logged in.
 
 ## 2026-11-11 — A phone is turned away at the door
+_(Replaced on 2026-12-22 by "The office opens on a phone, in 2D".)_
 - **Refused by the server, before anything is looked at** (`apps/server/src/phone.ts`, one `onRequest` hook): a phone asking for a page gets a page that says the office is for a computer; asking for anything else it gets a 403 that says the same. Before the routes, so an invitation code opened on a phone is not exchanged — it still works on a computer. The page itself checks too (`main.tsx`), for a phone whose browser says it is a desktop one.
 - **Told by the User-Agent ("Mobi", iPhone, …), which is a courtesy and not a lock.** Who may enter is decided by invitations and tokens; this only keeps people out of something that cannot work on their device. Anyone can make a browser claim otherwise, and that is fine.
 - **Phones only.** A tablet has the screen for it and is let in (an iPad says it is a Mac anyway). Machines are never judged by this: host agents (`/ws/agent`), employees' sessions (`/mcp`) and health checks pass.
