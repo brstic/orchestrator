@@ -44,6 +44,9 @@ interface ServersBridge {
 }
 const bridge = (): ServersBridge | null => (window as unknown as { orchestrator?: { servers?: ServersBridge } }).orchestrator?.servers ?? null;
 
+/** The agent on the machine is from before agents said which hooks they write: it lacks fixes sessions need to start. */
+const oldAgent = (h: Host) => h.status === 'online' && !!h.info && typeof h.info.hooksVersion !== 'number';
+
 /**
  * Servers of my own in the office: machines only I can reach, brought in with the SSH keys on my computer. They are
  * mine like my computer — my employees on them sit in my room — until I share one: then it is a machine of the
@@ -149,6 +152,14 @@ export function MyServers({ memberId }: { memberId: string }) {
     await act(() => api('PATCH', `/me/servers/${h.id}`, { shared }), shared ? `${h.name} is shared with the office` : `${h.name} is yours alone again`);
   };
 
+  const reconnect = async (h: Host, id: string) => {
+    const wasOnline = h.status === 'online';
+    const res: Awaited<ReturnType<ServersBridge['reconnect']>> = await nativeCall(() => native!.reconnect(id));
+    if (res.error) useOffice.getState().toast(res.error, 'error');
+    else if (res.ok === false) useOffice.getState().toast(`The agent on ${h.name} was started, but the server is not in the office yet`, 'error');
+    else if (wasOnline) useOffice.getState().toast(`${h.name} runs this app’s agent`, 'success');
+  };
+
   const remove = async (h: Host) => {
     const rec = recordOf(h);
     if (rec && native) {
@@ -197,7 +208,7 @@ export function MyServers({ memberId }: { memberId: string }) {
                   <span className="k-title-note">{rec?.target ?? h.info?.hostname ?? ''}</span>
                 </div>
                 <div className="k-sub" style={{ whiteSpace: 'normal' }}>
-                  {h.status === 'online' ? 'in the office' : 'not connected'} · {staff(h)} {staff(h) === 1 ? 'employee' : 'employees'} · {shared ? 'shared: a machine of the office, colleagues work on it' : 'yours alone, in your room'}
+                  {h.status === 'online' ? 'in the office' : 'not connected'}{oldAgent(h) ? ' · its agent is old: update it, or employees may not start here' : ''} · {staff(h)} {staff(h) === 1 ? 'employee' : 'employees'} · {shared ? 'shared: a machine of the office, colleagues work on it' : 'yours alone, in your room'}
                   {rec?.step ? ` · ${rec.step}…` : ''}
                   {rec ? ` · folders: ${rec.roots.length ? rec.roots.join(', ') : 'the home folder'}` : ''}
                 </div>
@@ -274,9 +285,10 @@ export function MyServers({ memberId }: { memberId: string }) {
                   </div>
                 )}
               </div>
-              {h.status !== 'online' && rec && native && (
-                <Button small onClick={() => void nativeCall(() => native.reconnect(rec.id)).then((r) => 'error' in r && r.error && useOffice.getState().toast(r.error, 'error'))} title="Start the agent on the server again (after the server was restarted)">
-                  Reconnect
+              {/* Online too: this is also the only way a server gets a newer agent (the app copies its own there). */}
+              {rec && native && (
+                <Button small variant={oldAgent(h) ? 'primary' : undefined} disabled={!!rec.step} onClick={() => void reconnect(h, rec.id)} title={h.status === 'online' ? 'Copy this app’s agent to the server and start it again. Sessions on the server go on.' : 'Start the agent on the server again (after the server was restarted)'}>
+                  {h.status === 'online' ? 'Update the agent' : 'Reconnect'}
                 </Button>
               )}
               {rec && native?.setRoots && editing?.id !== rec.id && (

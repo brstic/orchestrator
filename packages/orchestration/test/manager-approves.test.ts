@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { Employee, Host, Task } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
+import { oldAgentSays } from '../src/registry.ts';
 
 const link: AgentLink = { rpc: () => Promise.reject(new Error('this test host runs nothing')), isOnline: () => true, respondHook: () => false, disconnect: () => undefined };
 
@@ -322,4 +323,32 @@ test("a permission request with no ticket of a manager's goes to the manager of 
   await assert.rejects(o.eng.tasks.submitReview(o.zed, t.key, 'approve', 'ok', undefined, { checked: 'looked' }), /waits for the boss/);
   await o.eng.tasks.submitReview(o.mia, t.key, 'approve', 'Checked it.', undefined, { checked: 'Ran it: works.' });
   assert.equal(o.eng.core.tasks.require(t.id).status, 'DONE');
+});
+
+test('a manager asked for permission reads the whole command, credentials masked, and why it is asked; what cannot be shown whole it cannot allow', async () => {
+  const o = await office();
+  const t = o.eng.tasks.createTask({ projectId: o.shop, title: 'Tidy the exports', description: 'x', assigneeId: o.alex.id, released: false }, 'employee:Mia');
+  const ask = (command: string, extra: object = {}) =>
+    o.eng.comms.createQuestion({ kind: 'permission', channel: 'permission_hook', employee: o.alex, session: null, taskId: t.id, text: `Alex wants to run: $ ${command.slice(0, 119)}…`, why: 'The rules do not pre-approve it.', tool: { name: 'Bash', input: { command, description: 'Tidy up' } }, ...extra } as never);
+  const long = `cd /srv/shop && export API_TOKEN=abcdef1234567890abcdef && ${'php tidy.php --dry-run && '.repeat(20)}rm -rf ./old-exports`;
+  const q = ask(long);
+  const said = o.toldMia().at(-1)!;
+  assert.match(said, /rm -rf \.\/old-exports/, 'the end of the command is there');
+  assert.match(said, /description: Tidy up/);
+  assert.doesNotMatch(said, /abcdef1234567890abcdef/);
+  assert.match(said, /Why it needs permission: The rules do not pre-approve it\./);
+  assert.equal((await o.eng.comms.answerAsManager(o.mia, q.id, { decision: 'allow' })).decision, 'allow');
+
+  ask('rm -rf build', { risks: [{ pattern: 'rm -rf', label: 'deletes a folder' }] });
+  assert.match(o.toldMia().at(-1)!, /Why it needs permission: it is on the high-risk list: deletes a folder/);
+
+  const huge = ask(`echo ${'x'.repeat(20_000)}; rm -rf ./old-exports`);
+  assert.match(o.toldMia().at(-1)!, /more characters are not shown[\s\S]*you cannot allow it/);
+  await assert.rejects(o.eng.comms.answerAsManager(o.mia, huge.id, { decision: 'allow' }), /too long to show you whole/);
+  assert.equal((await o.eng.comms.answerAsManager(o.mia, huge.id, { decision: 'deny' })).decision, 'deny');
+});
+
+test('a machine whose agent is too old to start a long command is named with what to do', () => {
+  assert.match(oldAgentSays('tmux new-session failed: command too long', 'box'), /agent on box is too old[\s\S]*Update the agent/);
+  assert.equal(oldAgentSays('claude is not installed', 'box'), '');
 });

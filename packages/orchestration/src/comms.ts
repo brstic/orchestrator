@@ -1,10 +1,13 @@
 import type { AgentSession, ChatLang, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchestrator/contracts';
-import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, truncate } from '@orchestrator/contracts';
+import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, redactDeep, truncate } from '@orchestrator/contracts';
 import { xpForAssist } from '@orchestrator/game-systems';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { answerPrompt, messagePrompt } from './prompts.ts';
 import { BOSS_ANSWERS, MANAGER_ANSWERS } from './tasks.ts';
+
+/** How much of a permission request a manager is shown in the message that asks them, in characters. */
+const REQUEST_MAX = 16_000;
 
 /**
  * Keys that select the affirmative option of Claude Code's workspace-trust
@@ -894,6 +897,20 @@ export class Comms {
   }
 
   /**
+   * What a permission request would run, whole, as the manager who decides it reads it: every field of the tool's
+   * input, credentials masked. `question.text` has only its beginning (`describeTool`), and nobody can approve what
+   * they cannot read. Past `REQUEST_MAX` it is cut and `whole` is false: the manager may then only deny it or pass it on.
+   */
+  private requestShown(question: Question): { text: string; whole: boolean } {
+    const input = question.tool?.input;
+    if (!question.tool || !input || typeof input !== 'object') return { text: truncate(question.text, 1500), whole: true };
+    const fields = Object.entries(redactDeep(input) as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+    const all = fields.join('\n');
+    const left = Math.max(0, all.length - REQUEST_MAX) + (question.tool.notShown ?? 0);
+    return { text: `${question.tool.name}\n${all.slice(0, REQUEST_MAX)}${left ? `\n[${left} more characters are not shown]` : ''}`, whole: !left };
+  }
+
+  /**
    * The owner's reply to a question or approval — or a project manager's reply on the owner's behalf (`by`,
    * `answerAsManager`). A permission request is never decided by anyone but the owner.
    */
@@ -901,8 +918,11 @@ export class Comms {
   private managerBrief(question: Question, who: string, task: Task | undefined): string {
     const about = `${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}, work you put on the board`;
     const choices = question.options.length && question.kind !== 'permission' ? `\nChoices: ${question.options.map((o) => `${o.label}${o.releases ? ' (opens the release gate for them for an hour)' : ''}`).join(' / ')}` : '';
-    if (question.kind === 'permission')
-      return `${who} asks for permission on ${about} — it waits for your decision, in the boss's place:\n${truncate(question.text, 1500)}\nDecide it with answer_team_question (question_id "${question.id}", decision "allow" or "deny"). If it needs the boss, escalate_question with why.`;
+    if (question.kind === 'permission') {
+      const shown = this.requestShown(question);
+      const why = question.risks?.length ? `it is on the high-risk list: ${[...new Set(question.risks.map((r) => r.label))].join(', ')}` : question.why;
+      return `${who} asks for permission on ${about} — it waits for your decision, in the boss's place. ${shown.whole ? 'The whole request' : 'The beginning of the request'} (credentials masked):\n---\n${shown.text}\n---\n${why ? `Why it needs permission: ${why}\n` : ''}${shown.whole ? `Decide it with answer_team_question (question_id "${question.id}", decision "allow" or "deny"). If it needs the boss, escalate_question with why.` : `It is too long to show you whole, so you cannot allow it: deny it with answer_team_question (question_id "${question.id}", decision "deny") and ask for it in smaller steps, or pass it to the boss with escalate_question.`}`;
+    }
     return `${who} asks about ${about} — it waits for your answer, in the boss's place:\n${truncate(question.text, 1500)}${choices}\nAnswer it with answer_team_question (question_id "${question.id}"). If it needs the boss — the direction of the work, money, anything that cannot be undone, or you are not sure — escalate_question with why: the boss answers it then.`;
   }
 
@@ -933,6 +953,7 @@ export class Comms {
     const asBoss = !!q && q.status === 'open' && !q.escalated && !q.ownerOnly && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
     if (q?.ownerOnly) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only the boss decides it.');
     if (!q || (q.managerId !== manager.id && !asBoss)) throw new EngineError(mine ? 'That is your own question to the boss: they answer it.' : 'That question is not waiting for your answer.');
+    if (q.kind === 'permission' && input.decision === 'allow' && !this.requestShown(q).whole) throw new EngineError('This request was too long to show you whole, so you cannot allow it. Deny it and ask for it in smaller steps, or pass it to the boss with escalate_question.');
     if (asBoss) q.managerId = manager.id;
     return this.answer(q.id, q.kind === 'permission' ? { decision: input.decision ?? null } : input, `employee:${manager.name}`, { kind: 'manager', id: manager.id, name: manager.name });
   }

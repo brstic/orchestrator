@@ -179,7 +179,7 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   `managersApprove`). On work a Project Manager put on the board (the same `managerForQuestion` as above):
   **deployment questions** and **permission requests** go to the manager too (`BOSS_ANSWERS`), its choice that releases
   opens the release gate for the asker for an hour as an owner's would ("<manager> (the manager, in the boss's place)"),
-  a permission is decided with `answer_team_question` `decision: allow|deny`; **any release** is its verdict, whatever
+  a permission is decided with `answer_team_question` `decision: allow|deny` — the message shows the whole request, credentials masked, and why it is asked; one over 16,000 characters is cut and cannot be allowed by the manager; **any release** is its verdict, whatever
   it touches (`releaseRisksOf` is empty); on the boss's **plain yes** to it ("može", "ok", "samo napred" — the boss's
   latest word in its conversation, or any word that says approve) `approve_for_boss` also opens the release gate for the
   manager itself for 4 hours. Switching it on hands the questions that wait for the boss and are now a manager's to it

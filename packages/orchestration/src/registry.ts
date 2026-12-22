@@ -997,6 +997,14 @@ const TRUST_PROMPT = /(do you trust the files in this folder|trust this folder|i
 /** Which of the start's trust questions this is: one session can be asked about its folder and then about an added one. */
 const trustKind = (text: string): string => /adding a new directory/i.test(text) ? `dir:${/adding a new directory:\s*(\S+)/i.exec(text)?.[1] ?? ''}` : 'folder';
 
+/**
+ * Agents since 2026-11-12 run a session's command from a file, so its length does not matter; an older one still gives
+ * it to tmux whole. Only updating that agent helps, so the error says so and where.
+ */
+export function oldAgentSays(message: string, machine: string): string {
+  return /command too long/i.test(message) ? `. The office's agent on ${machine} is too old for this and has to be updated: whoever brought the machine in does it in the desktop app (a server: Menu → My room → My servers → Update the agent; their own computer: update the app)` : '';
+}
+
 export class SessionRegistry {
   private eng: Engine;
   private trustAsked = new Set<string>();
@@ -3387,7 +3395,7 @@ export class SessionRegistry {
       session.activityDetail = session.exitReason;
       session.endedAt = nowIso();
       this.core.put('session', session);
-      throw new EngineError(`could not start ${employee.name}'s session on ${host.name}: ${(e as Error).message}`, 502);
+      throw new EngineError(`could not start ${employee.name}'s session on ${host.name}: ${(e as Error).message}${oldAgentSays((e as Error).message, host.name)}`, 502);
     }
   }
 
