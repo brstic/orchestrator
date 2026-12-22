@@ -50,11 +50,17 @@ export function phonePage(p: PhonePage): () => void {
   const vv = window.visualViewport;
   if (!vv) return () => undefined;
   const root = document.documentElement;
+  let covered = false;
   const fit = () => {
     root.style.setProperty(`--${p.vars}-vvh`, `${Math.round(vv.height)}px`);
     root.style.setProperty(`--${p.vars}-vvtop`, `${Math.round(vv.offsetTop)}px`);
     // (iOS leaves the page's own height as it was, Android shrinks it: measured against the screen, both show.)
-    p.onKeyboard?.(vv.scale < 1.05 && screen.height - vv.height > 260 && !!document.activeElement?.matches('input, textarea, [contenteditable]'));
+    const typing = document.activeElement?.matches('input, textarea, [contenteditable]') ? document.activeElement : null;
+    const keyboard = vv.scale < 1.05 && screen.height - vv.height > 260 && !!typing;
+    p.onKeyboard?.(keyboard);
+    // The page has just become shorter: the field that brought the keyboard up may have been left under it.
+    if (keyboard && !covered) requestAnimationFrame(() => void typing!.scrollIntoView({ block: 'nearest' }));
+    covered = keyboard;
   };
   fit();
   vv.addEventListener('resize', fit);

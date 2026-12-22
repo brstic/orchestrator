@@ -357,3 +357,8 @@
     --co-side: 240px;
   }
 }
+
+/* Locate turns the camera of the room: here there is no room to look at. */
+.co [data-person-action='locate'] {
+  display: none;
+}

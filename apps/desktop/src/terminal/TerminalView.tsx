@@ -260,6 +260,28 @@ export function TerminalView({ sessionId, interactive = true, fitPane = false, w
     };
     host.addEventListener('contextmenu', onMenu);
 
+    // ── under a finger (`letters`: a pane wider than the phone) ──
+    // xterm takes every touch for itself and lets none of them slide the panel, so sideways nothing moved and half of
+    // each line could not be read. Its handlers are kept from the touches: the browser slides the panel both ways, and
+    // where the panel has no more to give, the lines that left the pane follow the finger.
+    let fingerY: number | null = null;
+    const onTouch = (e: TouchEvent) => {
+      if (!letters) return;
+      e.stopPropagation();
+      const y = e.type !== 'touchend' && e.touches.length === 1 ? e.touches[0]!.clientY : null;
+      if (e.type === 'touchmove' && y !== null && fingerY !== null) {
+        const line = (drawn()?.height ?? 0) / term.rows;
+        const lines = line > 0 ? Math.trunc((fingerY - y) / line) : 0;
+        if (!lines) return;
+        const scrolled = term.buffer.active.viewportY < term.buffer.active.baseY;
+        if (lines < 0 ? host.scrollTop <= 0 : scrolled) term.scrollLines(lines);
+        fingerY -= lines * line;
+        return;
+      }
+      fingerY = y;
+    };
+    for (const t of ['touchstart', 'touchmove', 'touchend'] as const) host.addEventListener(t, onTouch, { capture: true, passive: true });
+
     const dataSub = term.onData((data) => {
       // Observers never send input. (The server would drop it anyway.)
       if (interactive && controllingRef.current) connection.send({ t: 'term.input', sessionId, data });
@@ -276,6 +298,7 @@ export function TerminalView({ sessionId, interactive = true, fitPane = false, w
       ro.disconnect();
       window.removeEventListener('keydown', onKey, true);
       host.removeEventListener('contextmenu', onMenu);
+      for (const t of ['touchstart', 'touchmove', 'touchend'] as const) host.removeEventListener(t, onTouch, { capture: true });
       selectionSub.dispose();
       dataSub.dispose();
       off();

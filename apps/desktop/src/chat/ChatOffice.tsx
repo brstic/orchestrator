@@ -91,7 +91,9 @@ function Sidebar({ phone }: { phone?: PhoneView }) {
   const [menu, setMenu] = useState(false);
   const windows = useWindows(!!phone);
   const visitor = s.me?.role === 'visitor';
-  const open = s.panel === 'talk' ? s.panelArg : null;
+  // A visitor may not talk to anybody: a colleague's name opens who they are, not a conversation that never comes.
+  const opens: PanelId = visitor ? 'person' : 'talk';
+  const open = s.panel === opens ? s.panelArg : null;
   const team = useMemo(
     () =>
       byAttention(
@@ -154,7 +156,7 @@ function Sidebar({ phone }: { phone?: PhoneView }) {
           {shown.map((p) => {
             const reply = s.replies[p.id];
             return (
-              <button key={p.id} type="button" className={`co-person ${open === p.id ? 'co-on' : ''}`} onClick={() => go('talk', p.id)} data-employee={p.id}>
+              <button key={p.id} type="button" className={`co-person ${open === p.id ? 'co-on' : ''}`} onClick={() => go(opens, p.id)} data-employee={p.id}>
                 <span className="co-face">
                   <Avatar appearance={p.appearance} size={34} offline={p.state.dot === 'off'} />
                   <i className={`co-dot co-dot-${p.state.dot}`} aria-hidden />

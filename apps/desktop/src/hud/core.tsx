@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { mayOpenPanel } from '../lib/visitor-panels.ts';
 import type { AgentSession, CommandPlan, CommandResult, OrchestratorEvent, Question, Task } from '@orchestrator/contracts';
 import { ACTIVITY_LABEL, standsStill } from '@orchestrator/contracts';
@@ -492,8 +492,15 @@ export function ConfirmDialog() {
 
 export function Toasts() {
   const toasts = useOffice((s) => s.toasts);
+  const box = useRef<HTMLDivElement>(null);
+  // On a phone they stand right under the header that is on the screen, however high it is: over it they would cover the way back.
+  useLayoutEffect(() => {
+    if (!toasts.length || !onAPhone()) return;
+    const heads = [...document.querySelectorAll<HTMLElement>('.co-layer .win .win-head, .co-brand')].filter((e) => e.offsetHeight > 0);
+    if (heads.length) box.current?.style.setProperty('--ph-under-head', `${Math.round(heads[0]!.getBoundingClientRect().bottom)}px`);
+  }, [toasts]);
   return (
-    <div className="toasts">
+    <div className="toasts" ref={box}>
       {toasts.map((t) => (
         <div key={t.id} className={`toast toast-${t.kind}`}>
           {t.text}

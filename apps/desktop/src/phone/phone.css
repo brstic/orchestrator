@@ -546,10 +546,10 @@
 :root.co-phone .ent .ent-door {
   background: linear-gradient(180deg, #181e2d, #0d111b);
 }
-/* A message of the office's comes down from the top: at the foot are the five places and the send box. */
+/* A message of the office's stands under the header (`Toasts` measures it): at the foot are the five places and the send box. */
 :root.co-phone .toasts {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  top: calc(var(--ph-under-head, calc(env(safe-area-inset-top, 0px) + 64px)) + 8px);
   bottom: auto;
   width: calc(100% - 32px);
   flex-direction: column;
@@ -558,4 +558,34 @@
 }
 :root.co-phone .toast {
   max-width: 100%;
+}
+/* Small marks that stay small to the eye: the finger's target around them is 44 px. */
+.co-phone :is(.said-x, .seat-x, input[type='checkbox'].k-switch) {
+  position: relative;
+}
+.co-phone :is(.said-x, .seat-x, input[type='checkbox'].k-switch)::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+.co-phone .seat-x {
+  opacity: 1;
+}
+.co-phone input[type='checkbox'].k-switch {
+  min-width: 36px;
+  min-height: 20px;
+}
+
+.co-phone .btn-sm {
+  min-width: 44px;
+}
+.co-phone .icon-btn {
+  min-height: 44px;
+}
+.co-phone input[type='range'] {
+  height: 44px;
 }

@@ -14,6 +14,7 @@ import { checkWord, failureReason } from '../../lib/verification.ts';
 import { AssigneeLabel, AssigneePicker, patchOf, useAssignablePeople, valueOfTask } from './assignee-picker.tsx';
 import { Select } from '../select.tsx';
 import { Glyph } from '../glyph.tsx';
+import { onAPhone } from '../../phone/on-a-phone.ts';
 
 export type TicketTab = 'talk' | 'work' | 'changes' | 'history';
 
@@ -324,7 +325,7 @@ function Composer({ task }: { task: Task }) {
   } else if (task.status === 'REVIEW') {
     // Here one only talks it over; the verdict is given at the side, so that it is never pressed by accident.
     placeholder = `Ask ${who} about it, or say what you think — @ to tag somebody else`;
-    hint = `${who} reads it and answers here. Approve or send back at the side, once it is settled.`;
+    hint = `${who} reads it and answers here. Approve or send back ${onAPhone() ? 'below' : 'at the side'}, once it is settled.`;
   }
   // What whoever asks proposed as answers (also for a question asked with `ask_boss` before comments carried them).
   const options = answering ? (question!.options?.length ? question!.options : ((question!.questionId && s.questions[question!.questionId]?.status === 'open' && s.questions[question!.questionId]?.options) || [])) : [];
