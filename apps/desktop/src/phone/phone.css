@@ -589,3 +589,8 @@
 .co-phone input[type='range'] {
   height: 44px;
 }
+
+/* The rows of a task’s ··· menu. */
+.co-phone .tk-pop-item {
+  min-height: 44px;
+}
