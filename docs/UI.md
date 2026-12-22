@@ -57,6 +57,7 @@ What must **not** be lost when a window is moved: anything a person could do the
 | `.k-figures` › `.k-figure` | Figures: a number and what it counts, three to a row |
 | `.k-x` | A small cross at the end of a row: put this away |
 | `.k-split` › `.k-split-side` (`.k-split-tools`, `.k-split-list`), `.k-split-main` | A window that is a library: what there is on the left, one thing of it on the right; one size |
+| `.pj-frame` › `.pj-side`, `.pj-main` | Projects: the same, with its own list. Up to 640 px it shows one of the two (`data-view`: `list` or `one`), and `.pj-back` (*All projects*) leads back to the list; opened for a given project it starts at that project. `.k-split` has no such step yet: in Context and Growth the list still stands beside the content on a phone |
 | `.k-filters` › `button` (`.k-filter-on`) | What narrows a list: a few words to choose among, each with how many there are |
 | `.k-bar` (`-thin`) › `i.k-bar-done / -review / -doing / -blocked / -waiting`, `.k-legend` | How far something is: one bar in parts, and what the parts are |
 | `.k-note`, `.k-notice`, `.k-warn`, `.k-bad` | A warning in a sentence; a list that wants a decision; text in the warning and the error colour |

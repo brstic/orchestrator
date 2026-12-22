@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { gatherSecOf, reviewDefaultOf, reviewUsualOf, type Project, type ReviewBy, type Task, type TaskStatus } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Field, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
@@ -864,9 +864,25 @@ function ProjectsPanel({ arg, onClose }: PanelProps) {
   );
   const [selected, setSelected] = useState(() => (arg && s.projects[arg] ? arg : (projects[0]?.id ?? NEW)));
   const project = s.projects[selected];
+  // A phone has room for the list or for one project, not both (kit.css); a desktop shows both and does not read this.
+  const [one, setOne] = useState(() => selected === NEW || selected === arg);
+  const frame = useRef<HTMLDivElement>(null);
+  const open = (id: string) => {
+    setSelected(id);
+    setOne(true);
+  };
+  const back = () => {
+    const to = selected === NEW ? (projects[0]?.id ?? NEW) : selected;
+    setSelected(to);
+    setOne(false);
+    // The list was not on the screen: bring back the place in it, for the eye and for the keys.
+    requestAnimationFrame(() => frame.current?.querySelector<HTMLElement>(`[data-project="${CSS.escape(to)}"]`)?.focus());
+  };
   // The selected project was deleted (here or by someone else): show the next one, not an empty form.
   useEffect(() => {
-    if (selected !== NEW && !s.projects[selected]) setSelected(projects[0]?.id ?? NEW);
+    if (selected === NEW || s.projects[selected]) return;
+    setSelected(projects[0]?.id ?? NEW);
+    setOne(projects.length === 0);
   }, [selected, s.projects]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Window
@@ -878,18 +894,18 @@ function ProjectsPanel({ arg, onClose }: PanelProps) {
       flush
       actions={
         // (Not blue: what is done most in this window is inside a project — saving, asking for a plan, promoting.)
-        <Button disabled={selected === NEW} onClick={() => setSelected(NEW)}>
+        <Button disabled={selected === NEW && one} onClick={() => open(NEW)}>
           <Glyph name="plus" size={14} /> New project
         </Button>
       }
     >
-      <div className="pj-frame">
+      <div className="pj-frame" data-view={one ? 'one' : 'list'} ref={frame}>
         <aside className="pj-side">
           <ScopeSwitch what="projects" />
           {projects.map((p) => {
             const progress = progressOf(workTasks(s.tasks, p.id));
             return (
-              <button key={p.id} type="button" className={`pj-item pw-list-btn ${selected === p.id ? 'pj-item-on' : ''} ${p.status === 'archived' ? 'k-dim' : ''}`} onClick={() => setSelected(p.id)} data-project={p.id}>
+              <button key={p.id} type="button" className={`pj-item pw-list-btn ${selected === p.id ? 'pj-item-on' : ''} ${p.status === 'archived' ? 'k-dim' : ''}`} onClick={() => open(p.id)} data-project={p.id}>
                 <span className="k-dot" style={{ background: p.color, boxShadow: 'none' }} aria-hidden />
                 <span className="k-main">
                   <span className="k-title k-title-sm" style={{ fontWeight: 600 }}>
@@ -912,6 +928,9 @@ function ProjectsPanel({ arg, onClose }: PanelProps) {
           {projects.length === 0 && <div className="k-sub">No projects yet.</div>}
         </aside>
         <div className="pj-main">
+          <button type="button" className="pj-back" onClick={back} data-projects-back>
+            <Glyph name="back" size={14} /> All projects
+          </button>
           {project ? (
             <ProjectDetail key={project.id} project={project} />
           ) : (
@@ -923,7 +942,7 @@ function ProjectsPanel({ arg, onClose }: PanelProps) {
                   </div>
                   <div className="k-text">A project is a folder your employees work in — usually a git repository — with what they are told about it and the rules they keep there.</div>
                 </div>
-                <ProjectCreate onCreated={setSelected} />
+                <ProjectCreate onCreated={open} />
               </div>
             </div>
           )}

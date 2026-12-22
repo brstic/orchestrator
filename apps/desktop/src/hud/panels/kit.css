@@ -1346,6 +1346,47 @@ button.k-row:focus-visible {
   padding: 20px 14px 24px 24px;
   scrollbar-gutter: stable;
 }
+.pj-back {
+  display: none;
+}
+/* A phone: the list, or the project with a way back to the list (`data-view`). */
+@media (max-width: 640px) {
+  .pj-frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pj-frame[data-view='one'] > .pj-side,
+  .pj-frame[data-view='list'] > .pj-main {
+    display: none;
+  }
+  .pj-side {
+    border-right: 0;
+  }
+  .pj-head .k-sub {
+    white-space: normal;
+  }
+  .pj-back {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+    min-height: 40px;
+    margin: 6px 0 -8px 14px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .pj-back:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}
 
 /* ───────────── a list on the left, one thing of it on the right (a window that is a library) ───────────── */
 .k-split {

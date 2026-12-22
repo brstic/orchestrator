@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
  */
 const P: Record<string, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
+  back: <path d="M14.5 6L8.5 12l6 6" />,
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />
