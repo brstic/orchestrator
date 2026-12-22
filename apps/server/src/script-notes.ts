@@ -59,14 +59,18 @@ const hours = (n: number) => `${n} hour${n === 1 ? '' : 's'}`;
 
 /** One line, with nothing in it that hides or breaks it, and with credentials masked (before it is cut: half a key is still one). */
 export function noteLine(text: string): string {
-  const line = text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim();
+  return truncate(maskSecrets(text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim()), NOTE_MAX);
+}
+
+/** The text with every credential the office recognises hidden. Before any cutting: half a key is still a key's half. */
+export function maskSecrets(text: string): string {
   let out = '';
   let at = 0;
-  for (const f of detectSecrets(line)) {
-    out += `${line.slice(at, f.start)}[REDACTED]`;
+  for (const f of detectSecrets(text)) {
+    out += `${text.slice(at, f.start)}[REDACTED]`;
     at = f.end;
   }
-  return truncate(redactSecrets(out + line.slice(at)), NOTE_MAX);
+  return redactSecrets(out + text.slice(at));
 }
 
 export class ScriptNotes {

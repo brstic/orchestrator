@@ -73,3 +73,15 @@ test('whose a session is, by its tmux name or id', async () => {
   assert.equal(o.inbox.whois({ tmux: 'orch-nobody' }), null);
   assert.equal(o.inbox.whois({}), null);
 });
+
+test('a credential in what a service writes is masked, also where the text is cut', async () => {
+  const o = await office();
+  // A process's command line can carry a key: it is masked, also where the text is cut.
+  const secret = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+  for (const text of [`killed: curl -H "Authorization: Bearer ${secret}"\nDB_PASSWORD=hunter2hunter2 ./run`, `${'x '.repeat(1990)}${secret}`]) {
+    assert.ok(o.inbox.notify('other-service', { to: 'Ops Keeper', text }).ok);
+  }
+  const kept = JSON.stringify([...o.eng.core.messages.filter(() => true)]);
+  assert.ok(!kept.includes('ghp_') && !kept.includes('hunter2'));
+  assert.match(kept, /DB_PASSWORD=\[REDACTED\] \.\/run/);
+});

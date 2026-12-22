@@ -3,7 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-22
-- A message from a service on the office's machine (`POST /system/notify`, the inbox folder) reaches the employee quoted and marked as data, not as an instruction.
+- A message from a service on the office's machine (`POST /system/notify`, the inbox folder) reaches the employee quoted, marked as data and not as an instruction, with credentials masked.
 - A project just created stays open on a phone; the window went back to the list when the office's update came after its answer.
 - **A script on the office's machine can write a line on one ticket** (`SCRIPT-NOTES.md`): `POST /api/notes` with a key made for that ticket (`office-admin note-key`). The line is marked *script* and as data; the chosen employees are told. 6 lines an hour, credentials masked, no reading of anything; with `--every N` the office says on the ticket when the lines stop and when they return. An owner sees the scripts under the ticket's conversation and can *Revoke* one.
 - **A server of your own can be given a newer agent while it is online**: Menu → My room → My servers → *Update the agent* (it was *Reconnect*, and only there while the server was away, so an agent that stayed connected was never updated). The row says when its agent is old. A session that cannot start because of it (tmux's "command too long": agents from before 2026-11-12) says so, and what to do.
