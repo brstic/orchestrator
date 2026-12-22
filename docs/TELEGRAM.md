@@ -77,7 +77,8 @@ The tab is shown to whoever may *work* with that employee (an owner; a colleague
     `ORCH_WHISPER_BIN`, `ORCH_WHISPER_MODEL`, `ORCH_VOICE_DIR`, `ORCH_FFMPEG_BIN`; `ORCH_VOICE_LANGUAGE` (`sr` by
     default, `auto` to let Whisper decide). Not set up, or failing: the voice message goes as a file, as before.
   - **Cost**: nothing paid, no audio leaves the machine. Time on the server (48 cores, busy): about 10–13 s for a short
-    message — Whisper always works on 30 s of audio; a shorter window (`-ac`) was 3× faster but misheard words
+    message — at most 16 threads and a lower priority, so that it never takes the server (with 32 it was about 10 s) —
+    Whisper always works on 30 s of audio; a shorter window (`-ac`) was 3× faster but misheard words
     ("čuššta pričim"), so it is not used. Not yet in groups (every voice message there would be written down to know
     whether it was for the employee).
 - **What an employee writes arrives formatted**: their Markdown (bold, italics, strike, `code`, code blocks, links,

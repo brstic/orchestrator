@@ -212,7 +212,7 @@ An owner's rule: whatever the employees do, the server, its sites and databases 
 | `system.slice`, `user.slice` | ten times the agents' weight, and memory that is taken from them last |
 | test containers | a container without a restart policy counts as somebody's test: low weight, 8 processors, 6 GB unless it has its own limits. Give a container that must keep running a restart policy |
 
-The numbers in `agents.slice` are for a server with 48 processors and 62 GB; change them for another one. Look: `systemd-cgtop`, `journalctl -u agents-fence`. **Never `systemctl stop agents-work.scope`: it ends every session.** Undo as `install.sh` says. Limits: sessions of a separate tmux server that somebody else's service started are not covered; speech recognition runs in the office's own group; a fault of the machine itself (power, disk, kernel) is not something this can prevent.
+The numbers in `agents.slice` are for a server with 48 processors and 62 GB; change them for another one. Look: `systemd-cgtop`, `journalctl -u agents-fence`. **Never `systemctl stop agents-work.scope`: it ends every session.** Undo as `install.sh` says. Limits: sessions of a separate tmux server that somebody else's service started are not covered; speech recognition runs in the office's own group (at most 16 threads, at a lower priority); a fault of the machine itself (power, disk, kernel) is not something this can prevent.
 
 Measured on the server with 150 endless loops and 4 writers inside the slice: the office answered in 2 ms (1 ms when calm), a site in 41 ms (33 ms); a process that took too much memory was ended alone (tried in a small copy of the slice). Not tried: a real reboot, and the real 34 GB limit.
 

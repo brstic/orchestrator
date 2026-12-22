@@ -21,6 +21,18 @@ export interface VoiceConfig {
 }
 
 /**
+ * One voice message must not take the machine: measured on 48 processors, 32 threads wrote it down in 10 s with 27 of
+ * them, 16 threads in 14 s with 15.
+ */
+const MOST_THREADS = 16;
+/** Below the office's own programs, and below everything else at normal priority (0). */
+const PRIORITY = 10;
+
+export function speechThreads(cpus: number): number {
+  return Math.max(1, Math.min(MOST_THREADS, Math.floor((cpus * 2) / 3) || 1));
+}
+
+/**
  * Where the office finds speech-to-text: `ORCH_WHISPER_BIN` / `ORCH_WHISPER_MODEL`, or the voice folder beside its
  * data (`<data dir>/voice/whisper-cli`, `…/model.bin`, where `setup-voice.sh` puts them). Null while either is missing.
  * Looked at for each message, so setting it up needs no restart.
@@ -31,7 +43,7 @@ export function voiceConfig(dataDir: string, env: NodeJS.ProcessEnv = process.en
   const model = env.ORCH_WHISPER_MODEL || path.join(dir, 'model.bin');
   if (!isFile(bin) || !isFile(model)) return null;
   const language = /^(auto|[a-z]{2,3})$/.test(env.ORCH_VOICE_LANGUAGE ?? '') ? env.ORCH_VOICE_LANGUAGE! : 'sr';
-  const threads = Math.max(1, Math.min(32, Math.floor((os.cpus().length * 2) / 3) || 1));
+  const threads = speechThreads(os.cpus().length);
   return { bin, model, ffmpeg: env.ORCH_FFMPEG_BIN || 'ffmpeg', language, threads };
 }
 
@@ -44,12 +56,17 @@ function isFile(p: string): boolean {
 }
 
 function run(cmd: string, args: string[], timeoutMs: number): Promise<string> {
-  return new Promise((resolve, reject) =>
-    execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (err, stdout, stderr) => {
+  return new Promise((resolve, reject) => {
+    const child = execFile(cmd, args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, encoding: 'utf8' }, (err, stdout, stderr) => {
       if (err) reject(new Error(`${path.basename(cmd)}: ${String(stderr || err.message).trim().split('\n').slice(-1)[0]?.slice(0, 200)}`));
       else resolve(stdout);
-    }),
-  );
+    });
+    try {
+      if (child.pid && os.getPriority() < PRIORITY) os.setPriority(child.pid, PRIORITY);
+    } catch {
+      // Already over, or the system does not allow it: it runs as it is.
+    }
+  });
 }
 
 /** What was said in this audio (any format ffmpeg reads), in Latin script for Serbian. Empty when nothing was heard. */

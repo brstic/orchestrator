@@ -4,6 +4,8 @@ _Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. Not tried: a reboot, the real memory limit. Not live yet: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 6/6, four times; not yet used on the live office).
+
 **Browsers bounded** (2026-12-22, not live yet; `ATTACHMENTS.md` "What the browsers may take"): closed after 10 idle minutes, a quarter of the processors for all of them together. Applies to sessions started after the update. Unit tests, e2e 28 and a real Chrome on the server; not tried on a Mac or on a member's Windows computer.
 
 **A manager knows what waits for an owner** (2026-12-22, T-1916, parts 1 and 2; `HELD-REQUESTS.md`): told once of a colleague's *Money or contact* request; given what already waits when let approve in the boss's place. Who decides is unchanged. Unit tests; not seen live yet. Part 3 is built, not live: **a session goes on after 15 minutes without an owner's answer**, the request stays, and a late yes lets exactly that call through once within an hour, and only while the files it names are unchanged (marked by the machine's agent). Terminal employees only; SDK and Codex workers wait as before. Unit tests, e2e 91 and a look in the browser; not tried with a real `claude` session. On members' computers it needs a desktop app that carries this agent.
