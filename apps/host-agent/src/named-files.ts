@@ -197,7 +197,7 @@ export async function namedFiles(command: string, cwd: string): Promise<NamedFil
         files.set(at, print);
         if (/\.(sh|bash|py|js|mjs|cjs|ts|php|rb|pl)$/i.test(at) || (await isProgram(at))) loads.add(path.basename(at));
       } else if (print === null && looksLikeFile(part)) files.set(at, null);
-      else if (print === undefined && fs.existsSync(at) && !at.startsWith('/dev/') && !bases.includes(at)) unsure.add(`what is in ${path.basename(at) || at}`);
+      else if (print === undefined && fs.existsSync(at) && !/^\/dev\/(?!shm(\/|$))/.test(at) && !bases.includes(at)) unsure.add(`what is in ${path.basename(at) || at}`);
     }
   }
   const named = [...loads];
