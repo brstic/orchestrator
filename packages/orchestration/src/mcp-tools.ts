@@ -1,5 +1,5 @@
 import type { AgentSession, Employee, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, FOR_OWNERS, reviewByOf, truncate } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, FOR_OWNERS, MODEL_CHOICES, MODEL_VERSIONS, modelIdOf, modelLabel, reviewByOf, truncate } from '@orchestrator/contracts';
 import type { McpServerOptions, McpToolHandler } from '@orchestrator/integrations';
 import { BOARD_TOOLS, FILE_TOOLS, LEAD_TOOLS, MEMORY_TOOLS, ORCHESTRATOR_TOOLS, VAULT_TOOLS } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
@@ -540,12 +540,13 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (closed) return err(closed);
       const reason = String(a.reason ?? '').trim();
       if (reason.length < 8) return err('Say in "reason" why — what the work needs. It is on the record, and they read it.');
-      const MODELS = codex ? offered.map((m) => m.id.toLowerCase()) : ['fable', 'opus', 'sonnet', 'haiku'];
-      const modelNow = (): string | null => (a.model !== undefined && String(a.model).trim() && String(a.model).trim().toLowerCase() !== 'default' ? String(a.model).trim().toLowerCase() : (to.model ?? null));
+      const MODELS = codex ? offered.map((m) => m.id.toLowerCase()) : [...MODEL_CHOICES, ...(eng.sessions.serviceOf(to.hostId, to.claudeConfigDir) === 'anthropic' ? MODEL_VERSIONS : [])].map((m) => m.value);
+      const asked = (codex ? String(a.model ?? '').trim() : modelIdOf(String(a.model ?? ''))).toLowerCase();
+      const modelNow = (): string | null => (asked && asked !== 'default' ? asked : (to.model ?? null));
       const EFFORTS = codex ? ((offered.find((m) => m.id.toLowerCase() === (modelNow() ?? '')) ?? offered.find((m) => m.isDefault) ?? offered[0])?.efforts.map((x) => x.value) ?? []) : ['low', 'medium', 'high', 'xhigh', 'max'];
       const patch: { model?: string | null; effort?: string | null } = {};
-      if (a.model !== undefined && String(a.model).trim()) {
-        const m = String(a.model).trim().toLowerCase();
+      if (asked) {
+        const m = asked;
         if (m !== 'default' && !MODELS.includes(m)) return err(`"${a.model}" is not a model to choose: ${MODELS.join(', ')}, or default.`);
         patch.model = m === 'default' ? null : m;
       }
@@ -557,7 +558,14 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (!('model' in patch) && !('effort' in patch)) return err('Say the model, the effort, or both.');
       const changes = Object.fromEntries(Object.entries(patch).filter(([k, v]) => (to as any)[k] !== v));
       if (!Object.keys(changes).length) return `${self ? 'You are' : `${to.name} is`} already on that.`;
-      const words = (m: string | null | undefined, x: string | null | undefined) => `${m ? m.charAt(0).toUpperCase() + m.slice(1) : "the account's default model"}, ${x ? `${x} effort` : 'the default effort'}`;
+      if (changes.model && !codex) {
+        try {
+          await eng.sessions.assertModelRuns(changes.model, to.hostId, to.claudeConfigDir);
+        } catch (e) {
+          return err((e as Error).message);
+        }
+      }
+      const words = (m: string | null | undefined, x: string | null | undefined) => `${m ? (codex ? m.charAt(0).toUpperCase() + m.slice(1) : modelLabel(m)) : "the account's default model"}, ${x ? `${x} effort` : 'the default effort'}`;
       const before = words(to.model, to.effort);
       const after = eng.employees.update(to.id, changes, by(employee));
       const now = words(after.model, after.effort);

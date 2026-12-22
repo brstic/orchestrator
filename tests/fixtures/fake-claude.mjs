@@ -31,7 +31,7 @@ import path from 'node:path';
 
 const argv = process.argv.slice(2);
 if (argv.includes('--version')) {
-  console.log('2.1.321 (Claude Code)');
+  console.log(`${process.env.FAKE_CLAUDE_VERSION ?? '2.1.321'} (Claude Code)`);
   process.exit(0);
 }
 // `claude auth …`: the sign-in by itself, the way the real CLI has it — it prints the address of the sign-in page and
@@ -488,6 +488,14 @@ async function runDirectives(text) {
           say(`\x1b[31m  ⎿  ${words}\x1b[0m`);
           await fireHook('StopFailure', { error: 'rate_limit', error_details: '429 usage limit reached', last_assistant_message: words });
           limitMenuDue = words;
+          return words;
+        }
+        case 'no-model': {
+          // Claude refuses the turn for the model itself: unknown, or not for this account.
+          turnFailed = true;
+          const words = `There's an issue with the selected model (${flag('--model') ?? 'default'}). It may not exist or you may not have access to it.`;
+          say(`\x1b[31m  ⎿  ${words}\x1b[0m`);
+          await fireHook('StopFailure', { error: 'model_not_found', last_assistant_message: words });
           return words;
         }
         case 'complete': {

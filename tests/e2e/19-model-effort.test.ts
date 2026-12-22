@@ -86,3 +86,41 @@ test('a model or an effort that is not one is refused in words', async () => {
   }
   assert.equal((await h.apiRaw('PATCH', `/employees/${alex}`, { model: 'claude-sonnet-5-5' })).status, 200);
 });
+
+test('an exact version: refused in words while the machine\'s Claude Code is too old for it, then started with exactly that — and a short name stays a name', async () => {
+  const old = await h.apiRaw('PATCH', `/employees/${alex}`, { model: 'claude-opus-5-6' });
+  assert.equal(old.status, 400);
+  assert.match(old.body.error, /Opus 5\.6 needs Claude Code 2\.1\.354 or newer, and test-host has 2\.1\.321: run "claude update" there, or choose another model/);
+  assert.equal((await h.state()).employees.find((e) => e.id === alex)!.model, 'claude-sonnet-5-5', 'nothing was changed');
+  const hire = await h.apiRaw('POST', '/employees', { name: 'Noor', roleKey: 'backend', hostId: h.hostId, model: 'claude-opus-5-6' });
+  assert.equal(hire.status, 400);
+  assert.match(hire.body.error, /Opus 5\.6 needs Claude Code/);
+  // Claude Code updated itself while the agent runs: the machine is asked again, not held to what it said at the start.
+  process.env.FAKE_CLAUDE_VERSION = '2.1.354';
+  try {
+    assert.equal((await h.api<any>('PATCH', `/employees/${alex}`, { model: 'Opus 5.6' })).model, 'claude-opus-5-6', 'its name is taken for it');
+    assert.equal((await h.state()).hosts.find((x) => x.id === h.hostId)!.info!.claudeVersion, '2.1.354');
+  } finally {
+    delete process.env.FAKE_CLAUDE_VERSION;
+  }
+  assert.equal((await restart()).model, 'claude-opus-5-6');
+  assert.match(await pane(), /model: claude-opus-5-6/, 'what the worker itself was started with');
+  // Another setting of somebody on an exact version is not a choice of model: nothing is asked or refused.
+  assert.equal((await h.apiRaw('PATCH', `/employees/${alex}`, { title: 'Backend' })).status, 200);
+  assert.equal((await h.api<any>('PATCH', `/employees/${alex}`, { model: 'opus' })).model, 'opus');
+});
+
+test('a turn Claude refuses for the model itself: its people are told which model and what was said, once; the choice stays', async () => {
+  await h.api('PATCH', `/employees/${alex}`, { model: 'claude-opus-9-9' });
+  await restart();
+  const told = async () => (await h.state()).notifications.filter((n: any) => n.employeeId === alex && /cannot work with claude-opus-9-9/.test(n.title));
+  for (let i = 0; i < 2; i++) {
+    await h.api('POST', `/employees/${alex}/message`, { body: '@@fake: no-model@@' });
+    await waitFor(async () => ((await told()).some((n: any) => !n.resolvedAt) ? true : null), { label: 'the owner is told', timeout: 30000 });
+    await atPrompt('the turn is over');
+  }
+  const all = await told();
+  assert.equal(all.length, 1);
+  assert.match(all[0]!.body, /issue with the selected model.*Choose another model in their Settings/s);
+  assert.equal((await h.state()).employees.find((e) => e.id === alex)!.model, 'claude-opus-9-9', 'nobody is moved to another model');
+});

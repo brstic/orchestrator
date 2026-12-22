@@ -142,6 +142,21 @@ Claude Code keeps conversations in `<config folder>/projects/<folder name>/<sess
 - `tests/e2e/51-account-sign-in.test.ts` — the name known as soon as the machine is in the office; a new account signed in to from the office (the folder, the whole address in one line, a refused code, the right one, nothing left running, nothing typed or shown on the record); the default login signed in to again; owners only; a Z.AI account (the file, its mode, the key nowhere in the office, models added later with the rest of the settings kept, refusals); nobody moved to Z.AI by the office, and an employee put there by hand started with that folder. The scripted worker has `auth --help` and `auth login` (the "code" is the name the account gets).
 - The scripted worker (`tests/fixtures/fake-claude.mjs`): an account's figures are `fake-limits.json` in its config folder; the step `limit` ends a turn the way a refused turn ends (`StopFailure`, error `rate_limit`, no `Stop`).
 
+## Which model: a name or an exact version
+
+Wherever a Claude model is chosen — **Hire** (*More options* → Model), an employee's **Settings → Model**, and **Company → AI Providers → Who is on what** (one line, or many in the bar above) — the list has:
+
+- **Default** — whatever the employee's Claude account uses.
+- **By name** — Fable, Opus, Sonnet, Haiku: the version that machine's Claude Code picks for the name *now*. It changes by itself when a newer one comes out.
+- **Exact version** — Opus 5.6, Opus 5.5, Sonnet 5.6, Haiku 5.5, Fable 5.2 and others: stays on that version until somebody changes it.
+- **Another model…** — any full model ID, typed (a model newer than the office's list, say).
+
+An account of another service (Z.AI, DeepSeek…) is offered the names and the typed one only. An employee does the same with `set_model` (`claude-opus-5-6` or "Opus 5.6"; an ID not on the list is refused with the list); `get_team` and the employee's card show what was chosen.
+
+**When it cannot run.** Some versions need a recent Claude Code (Opus 5.6 and Sonnet 5.6: 2.1.354). The list says so beside the version, and choosing it — or moving somebody who has it to such a machine in Settings — is refused: "Opus 5.6 needs Claude Code 2.1.354 or newer, and … has 2.1.353: run "claude update" there, or choose another model". The machine is asked again at that moment (`claude.version`), because Claude Code updates itself. Whether an *account* may use a model only Claude knows: when it refuses a turn for the model, the employee's people get "Alex cannot work with …" in the Inbox with Claude's own words, once, and nobody is moved to another model.
+
+`MODEL_VERSIONS`, `modelNeeds` (`packages/contracts/src/util.ts` — a new model is a line there), `assertModelRuns`, `onModelRefused` (`registry.ts`), `hud/model-select.tsx`. Tests: `packages/contracts/test/models.test.ts`, `tests/e2e/19-model-effort.test.ts`, `55-set-model.test.ts`. The words of a refusal come from Claude Code's errors page; not seen live.
+
 ## The limit of one model (Fable's)
 
 A subscription limits its strongest model apart from the limit for all models. An account can have room and still refuse every turn of an employee who thinks with Fable. What Claude Code shows then (seen on the owner's server, 2026-11-13):

@@ -310,7 +310,7 @@ export class AgentHub implements AgentLink {
             employee = await eng.hire({ name: req.params.name, roleKey: role?.key ?? null, hostId: c.hostId, workingDir: req.params.project, model: req.params.model ?? null, ...(req.params.autonomy ? { autonomy: req.params.autonomy as any } : {}) }, actor);
           } else if (!eng.core.runningSessionOf(employee.id)) {
             const project = eng.core.projects.find((p) => p.hostId === c.hostId && p.repoPath === req.params.project);
-            eng.employees.update(employee.id, { hostId: c.hostId, ...(project ? { projectId: project.id } : { workingDir: req.params.project }), ...(req.params.model ? { model: req.params.model } : {}), ...(req.params.autonomy ? { autonomy: req.params.autonomy as any } : {}) }, actor);
+            await eng.updateEmployee(employee.id, { hostId: c.hostId, ...(project ? { projectId: project.id } : { workingDir: req.params.project }), ...(req.params.model ? { model: req.params.model } : {}), ...(req.params.autonomy ? { autonomy: req.params.autonomy as any } : {}) }, actor);
           }
           const session = await eng.sessions.start(employee.id, { actor });
           result = { employee: { id: employee.id, name: employee.name, title: employee.title }, session: { id: session.id, tmuxSession: session.tmuxSession, cwd: session.cwd } };

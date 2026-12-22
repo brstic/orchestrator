@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-22 — One list of exact Claude versions, kept in the code
+
+Owners asked to choose "Opus 5.6" and not only "Opus". Claude Code prints no list of its models without asking a model
+(which spends usage), so the list is ours, in one place (`MODEL_VERSIONS`), and a full ID can be typed until a new model
+is on it. Short names stay the first choice and keep following Claude Code. A version too new for the machine is refused
+when it is chosen, after asking the machine again; whether an *account* may use a model only Claude knows, so that is
+said when a turn is refused. Rejected: trying the model with a real call when it is chosen (spends usage), and moving
+somebody to another model by ourselves when theirs is refused (the choice is a person's).
+
 ## 2026-12-21 — Conversations are summarised at 250,000, and a lesson may be judged by cost
 
 The owner asked for employees that spend less and remember more. Measured (`EFFICIENCY.md`): the cache works; the cost is

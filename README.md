@@ -181,7 +181,7 @@ flowchart LR
 
 | | |
 | --- | --- |
-| 🧑‍💻 **Hire** | A name, a role, a folder, a desk — and the **Claude account**, **model** (Fable, Opus, Sonnet, Haiku) and **effort** for each; change them for one or a dozen at once |
+| 🧑‍💻 **Hire** | A name, a role, a folder, a desk — and the **Claude account**, **model** (Fable, Opus, Sonnet, Haiku, or an exact version such as Opus 5.6) and **effort** for each; change them for one or a dozen at once |
 | ✋ **Answer** | A raised hand is a real question or permission request, held open until you decide |
 | 📋 **Quests** | Tasks with worktrees and branches; each a conversation (questions with answers to click, pictures, send back). Done = tested, reviewed, merged |
 | 🤝 **Teamwork** | Agents ask, wait for, hand over to, review, unblock and wake each other |

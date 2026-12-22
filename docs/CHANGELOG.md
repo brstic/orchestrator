@@ -2,6 +2,10 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-22
+- Models: **exact Claude versions** can be chosen next to the short names — Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2 and earlier ones — in Hire, Settings and *Who is on what* (one or many), and with `set_model`; any other full ID can be typed. A machine whose Claude Code is too old for a version is named, with the version it needs, and the choice refused; a turn Claude refuses for the model itself tells the employee's people. Nobody's present choice changed (`ACCOUNTS.md`, "Which model"; T-1858).
+- *Who is on what* on a phone: the account and the effort of each person have the width of the line; they were squeezed into the column of the tick box.
+
 ## 2026-12-21
 - **Fixed: two changes of an employee's model or effort within a few seconds could leave them in a new conversation.** The second restart stopped the session before its first sign of life, which was read as a conversation Claude Code could not continue. A session stopped on purpose no longer counts as that (`sessionDied`; `restart-twice.test.ts`).
 - Growth: a lesson the finished tasks speak against, but not yet enough to retire it, is given less often meanwhile (`Lesson.doubted`: half rank, no place kept for it); cleared when the record changes. Never the owner's own words.

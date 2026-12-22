@@ -3,7 +3,7 @@ import { PermissionSwitches } from './permissions.tsx';
 import { BulkHire } from './bulk-hire.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AgentSession, Appearance, AutonomyLevel, CommunicationStyle, DeliveryStatus, Employee, ExecutionMode, Host, OrchestratorEvent, Project, XpEntry } from '@orchestrator/contracts';
-import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, ROLE_CATALOGUE, memberSeatOf, personalityOf, PERSONALITY_KEYS, roleByKey } from '@orchestrator/contracts';
+import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, MODEL_VERSIONS, modelLabel, modelNeeds, ROLE_CATALOGUE, memberSeatOf, personalityOf, PERSONALITY_KEYS, roleByKey } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Field, Progress, Provenance, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
 import { api, connection } from '../../lib/api.ts';
 import { autonomySentence } from '../../lib/autonomy.ts';
@@ -18,6 +18,7 @@ import { byDay, oneLine } from '../../lib/inbox.ts';
 import { EmptyArt, More, PickMany, State } from './kit.tsx';
 import { Glyph } from '../glyph.tsx';
 import { accountChoices } from '../../lib/accounts.ts';
+import { ModelSelect, useIsClaude } from '../model-select.tsx';
 import { TelegramTab } from './telegram.tsx';
 import { RoutinesOf } from './routines.tsx';
 import { GoalRow } from './goal.tsx';
@@ -157,32 +158,28 @@ function LevelCell({ e }: { e: Employee }) {
  * Which model an employee's sessions run on, and how hard it works on each turn. Both start on "Default": what
  * Claude Code on their machine would use by itself. The levels offered are the ones that machine's Claude Code has.
  */
-function ModelEffortFields({ model, effort, onModel, onEffort, host }: { model: string; effort: string; onModel: (v: string) => void; onEffort: (v: string) => void; host: Host | undefined }) {
-  const [other, setOther] = useState(() => !!model && !MODEL_CHOICES.some((c) => c.value === model));
+function ModelEffortFields({ model, effort, onModel, onEffort, host, configDir }: { configDir: string; model: string; effort: string; onModel: (v: string) => void; onEffort: (v: string) => void; host: Host | undefined }) {
+  const claude = useIsClaude(host?.id, configDir);
+  const exact = MODEL_VERSIONS.find((m) => m.value === model);
+  const named = MODEL_CHOICES.find((c) => c.value === model);
+  const needs = claude ? modelNeeds(model, host?.info?.claudeVersion) : null;
+  const about = needs
+    ? `Needs Claude Code ${needs} or newer; ${host!.name} has ${host!.info!.claudeVersion}. Run "claude update" there first.`
+    : exact
+      ? `Stays on ${exact.label}, also when a newer one comes out.`
+      : named && claude
+        ? `The ${named.label} that Claude Code on their machine picks now; it changes when a newer one comes out.`
+        : !model || named
+          ? undefined
+          : "A model's full ID, as Claude Code takes it.";
   // What that machine can do: its agent reports the levels of its Claude Code. No report: an agent from before this existed.
   const levels = host?.info ? (host.info.claudeEffortLevels ?? null) : undefined;
   const none = levels === null || (Array.isArray(levels) && levels.length === 0);
   const whyNone = levels === null ? `The Orchestrator app on ${host?.name ?? 'that machine'} is older and cannot set an effort yet; update it there.` : `Claude Code on ${host?.name ?? 'that machine'} has no effort setting yet; update it there to use this.`;
   return (
     <>
-      <Field label="Model" hint={other ? "A model's full name, as Claude Code takes it." : undefined}>
-        <Select
-          value={other ? 'other' : model}
-          aria-label="Model"
-          onChange={(ev) => {
-            setOther(ev.target.value === 'other');
-            onModel(ev.target.value === 'other' ? '' : ev.target.value);
-          }}
-        >
-          <option value="">Default — what their Claude account uses</option>
-          {MODEL_CHOICES.map((c) => (
-            <option key={c.value} value={c.value}>
-              {c.label} — {c.what}
-            </option>
-          ))}
-          <option value="other">Another model…</option>
-        </Select>
-        {other && <input value={model} onChange={(ev) => onModel(ev.target.value)} className="mono" placeholder="the model's full name" spellCheck={false} aria-label="Model name" style={{ marginTop: 6 }} />}
+      <Field label="Model" hint={about}>
+        <ModelSelect label="Model" value={model} onChange={onModel} host={host} claude={claude} />
       </Field>
       <Field label="Effort" hint={none ? whyNone : 'How hard it thinks on each turn. More is slower and uses more of the account.'}>
         <Select value={effort} disabled={none} aria-label="Effort" onChange={(ev) => onEffort(ev.target.value)}>
@@ -460,7 +457,7 @@ function HireForm({ onDone, place, desk, self, first = 1, runtime, codexAccount 
           {!codex && (
             <div className="grid3" data-hire-claude>
               <AccountField hostId={hostId} host={host} value={claudeConfigDir} onChange={setClaudeConfigDir} />
-              <ModelEffortFields model={model} effort={effort} onModel={setModel} onEffort={setEffort} host={host} />
+              <ModelEffortFields configDir={claudeConfigDir} model={model} effort={effort} onModel={setModel} onEffort={setEffort} host={host} />
             </div>
           )}
           {!self && (
@@ -1278,7 +1275,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
         <div className="k-label">Claude</div>
         <div className="grid3">
           <AccountField hostId={d.hostId} host={host} value={d.claudeConfigDir} onChange={(v) => set('claudeConfigDir', v)} />
-          <ModelEffortFields model={d.model} effort={d.effort} onModel={(v) => set('model', v)} onEffort={(v) => set('effort', v)} host={host} />
+          <ModelEffortFields configDir={d.claudeConfigDir} model={d.model} effort={d.effort} onModel={(v) => set('model', v)} onEffort={(v) => set('effort', v)} host={host} />
         </div>
       </div>}
 
@@ -1690,7 +1687,7 @@ function SessionTab({ e }: { e: Employee }) {
             <div>
               <dt>Thinks with</dt>
               <dd>
-                {session.model ?? (codex ? "Codex's default model" : 'the default model')}
+                {session.model ? (codex ? session.model : modelLabel(session.model)) : codex ? "Codex's default model" : 'the default model'}
                 {session.effort ? ` · ${session.effort} effort` : ''}
               </dd>
             </div>
@@ -2220,11 +2217,11 @@ function OverviewTab({ e, onTab }: { e: Employee; onTab: (tab: TabId) => void })
             </div>
             <div>
               <dt>Thinks with</dt>
-              <dd data-thinks-with>
-                {codex ? `ChatGPT · ${e.model ?? "Codex's default model"}${e.effort ? ` · ${e.effort}` : ''}` : e.model ?? 'the default model'}
+              <dd data-thinks-with title={(!codex && e.model) || undefined}>
+                {codex ? `ChatGPT · ${e.model ?? "Codex's default model"}${e.effort ? ` · ${e.effort}` : ''}` : e.model ? modelLabel(e.model) : 'the default model'}
                 {!codex && e.effort ? ` · ${e.effort} effort` : ''}
                 {/* Their own model's limit is reached on their account: the office runs them on the next one until it lifts. */}
-                {!codex && live && session?.model && e.model && session.model !== e.model && <span className="k-warn"> · now on {session.model} (a limit of {e.model})</span>}
+                {!codex && live && session?.model && e.model && session.model !== e.model && <span className="k-warn"> · now on {modelLabel(session.model)} (a limit of {modelLabel(e.model)})</span>}
               </dd>
             </div>
             <div title={codex ? undefined : `${autonomy.text}\n${autonomy.maps}`}>

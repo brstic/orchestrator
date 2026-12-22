@@ -185,6 +185,8 @@ export type AgentRpc =
   | { method: 'tmux.discover'; params: Record<string, never> }
   | { method: 'proc.claude'; params: Record<string, never> }
   | { method: 'fs.inspect'; params: { path: string } }
+  /** Which Claude Code this machine has now: it updates itself while the agent runs. Answers with `{ claudeVersion, claudeEffortLevels }`. */
+  | { method: 'claude.version'; params: Record<string, never> }
   /** Claude accounts of this machine's user: for each config folder, is anybody logged in there, and who. `prepare`: make the folder (and let it share the conversations of the default one) so that it only needs a login. */
   | { method: 'claude.accounts'; params: { dirs: Array<string | null>; prepare?: boolean } }
   /**

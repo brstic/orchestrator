@@ -874,6 +874,19 @@ fieldset.pc-plain {
   padding: 0 26px 0 8px;
   font-size: 12.5px;
 }
+.model-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.use-bulk .model-select {
+  flex-direction: row;
+}
+.use-bulk .model-select input {
+  width: 190px;
+  height: 30px;
+}
 .use-row .use-select.use-changed {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.35);
@@ -916,7 +929,8 @@ fieldset.pc-plain {
   .use-row {
     grid-template-columns: 18px 1fr;
   }
-  .use-row .use-select {
+  .use-row > .k-select-wrap,
+  .use-row > .model-select {
     grid-column: 2;
   }
   .use-row.use-head > span.faint {

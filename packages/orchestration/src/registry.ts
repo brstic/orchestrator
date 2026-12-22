@@ -21,7 +21,7 @@ import type {
   ActivityState,
 } from '@orchestrator/contracts';
 import type { LentAccount, ServiceProvider } from '@orchestrator/contracts';
-import { AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
+import { AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, modelIdOf, modelLabel, modelNeeds, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
 import { generateToken } from '@orchestrator/database';
 import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, dialogOnScreen, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
@@ -512,7 +512,7 @@ export class HostRegistry {
 
 /** A model as the owner chose it: an alias or a full model name — never something that could be read as another option of the CLI. */
 function cleanModel(model: string | null | undefined): string | null {
-  const m = String(model ?? '').trim();
+  const m = modelIdOf(String(model ?? ''));
   if (!m) return null;
   if (!/^[A-Za-z0-9][A-Za-z0-9._:\[\]@/-]{0,99}$/.test(m)) throw new EngineError('a model is an alias such as "opus" or a model\'s full name');
   return m;
@@ -1529,6 +1529,46 @@ export class SessionRegistry {
     // An account that has just run out — or a model's week on it: its people go to another one, if the machine has one with room.
     for (const [family, w] of Object.entries(weeks)) if (w.from === 'reported' && weekFull(w) && !(had?.modelWeeks?.[family] && weekFull(had.modelWeeks[family]!))) this.switchModels(key, family, w.resetsAt);
     if (exhausted({ fiveHour: msg.fiveHour, sevenDay: msg.sevenDay }) || Object.values(weeks).some(weekFull)) void this.failover();
+  }
+
+  /** The service an account talks to: 'anthropic', or another one (Z.AI…) whose models stand behind Claude's names. */
+  serviceOf(hostId: string | null | undefined, configDir: string | null | undefined): string {
+    this.loadAccounts();
+    return this.accounts.get(`${hostId}|${configDir ?? 'default'}`)?.provider ?? 'anthropic';
+  }
+
+  /**
+   * A model just chosen for somebody on that machine must be one its Claude Code can run: said now, in words, not by
+   * a session whose every turn is refused. Claude Code updates itself while the agent runs, so a version that looks
+   * too old is asked for again first; a machine that cannot say (offline, an older app) is taken at its last word.
+   * An account of another service (Z.AI…) is not asked: what its models are called is between it and its settings.
+   */
+  async assertModelRuns(model: string | null | undefined, hostId: string | null | undefined, configDir: string | null | undefined): Promise<void> {
+    const id = modelIdOf(String(model ?? ''));
+    const host = this.core.hosts.get(hostId ?? '');
+    if (!id || !host || !modelNeeds(id, host.info?.claudeVersion) || this.serviceOf(host.id, configDir) !== 'anthropic') return;
+    const now = await this.core.agents.rpc<Pick<HostInfo, 'claudeVersion' | 'claudeEffortLevels'>>(host.id, { method: 'claude.version', params: {} }, 35_000).catch(() => null);
+    const h = this.core.hosts.get(host.id);
+    if (now?.claudeVersion && h?.info && h.info.claudeVersion !== now.claudeVersion) this.core.put('host', { ...h, info: { ...h.info, ...now } });
+    const has = now?.claudeVersion ?? host.info?.claudeVersion;
+    const needs = modelNeeds(id, has);
+    if (needs) throw new EngineError(`${modelLabel(id)} needs Claude Code ${needs} or newer, and ${host.name} ${now?.claudeVersion ? 'has' : 'had'} ${has}${now?.claudeVersion ? '' : ' when it last connected'}: run "claude update" there, or choose another model`);
+  }
+
+  /**
+   * A turn ended because the model itself cannot be used — not known, not on this account's plan, or newer than the
+   * machine's Claude Code. Its people are told which model, where, and what Claude Code said; nobody is moved to
+   * another model by it.
+   */
+  onModelRefused(session: AgentSession, said: string): void {
+    const e = this.core.employees.get(session.employeeId ?? '');
+    if (!e) return;
+    const title = `${e.name} cannot work with ${session.model ? modelLabel(session.model) : "their account's default model"}`;
+    // Said once: a new prompt to them ends it (hook-receiver), and when that is refused too the same one stands again.
+    const same = this.core.notifications.find((n) => n.employeeId === e.id && n.title === title && Date.now() - Date.parse(n.createdAt) < 6 * 3600_000);
+    if (same) return void (same.resolvedAt && this.core.put('notification', { ...same, resolvedAt: null }));
+    const host = this.core.hosts.get(session.hostId);
+    this.eng.comms.notify({ kind: 'blocked', severity: 'warning', employeeId: e.id, sessionId: session.id, hostId: session.hostId, title, body: `Claude Code${host ? ` on ${host.name}` : ''} refused it: "${truncate(said, 300)}". Choose another model in their Settings, or update Claude Code there, or put them on an account that has this model.` });
   }
 
   /** When each session's last refused turn was taken in (a refusal comes by the hook and again on the screen: once is enough). */

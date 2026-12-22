@@ -164,6 +164,44 @@ export const MODEL_CHOICES: Array<{ value: string; label: string; what: string }
   { value: 'haiku', label: 'Haiku', what: 'the fastest and lightest' },
 ];
 
+/**
+ * Exact versions, next to the names above: a name follows what Claude Code picks for it, a version stays where it is.
+ * The one list of them (Claude Code has no way to print its own without asking a model): a new model is a line here —
+ * and until it is, its full ID can be typed in every window where a model is chosen. IDs from Anthropic's model pages; `needs` is
+ * the Claude Code its documentation asks for with that model, where it names one (checked 2026-12-21).
+ */
+export const MODEL_VERSIONS: Array<{ value: string; label: string; needs?: string }> = [
+  { value: 'claude-fable-5-2', label: 'Fable 5.2', needs: '2.1.321' },
+  { value: 'claude-fable-5-1', label: 'Fable 5.1', needs: '2.1.257' },
+  { value: 'claude-opus-5-6', label: 'Opus 5.6', needs: '2.1.354' },
+  { value: 'claude-opus-5-5', label: 'Opus 5.5' },
+  { value: 'claude-opus-5', label: 'Opus 5' },
+  { value: 'claude-opus-4-8', label: 'Opus 4.8' },
+  { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6', needs: '2.1.354' },
+  { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
+  { value: 'claude-sonnet-5', label: 'Sonnet 5' },
+  { value: 'claude-haiku-5-5', label: 'Haiku 5.5' },
+];
+
+/** "Opus 5.6" → "claude-opus-5-6"; anything else as it was typed. */
+export function modelIdOf(typed: string): string {
+  const said = typed.trim();
+  const words = said.toLowerCase().replace(/^claude[\s-]+/, '').replace(/[\s.-]+/g, ' ');
+  return MODEL_VERSIONS.find((m) => m.label.toLowerCase().replace(/[\s.-]+/g, ' ') === words)?.value ?? said;
+}
+
+/** How a model is called for people: "Opus", "Opus 5.6"; one the office does not know by its own name. */
+export const modelLabel = (model: string): string => [...MODEL_CHOICES, ...MODEL_VERSIONS].find((m) => m.value === model.toLowerCase())?.label ?? model;
+
+/** The Claude Code a model needs, when the one given is known to be older. Null: it is new enough, or nothing is known. */
+export function modelNeeds(model: string | null | undefined, claudeVersion: string | null | undefined): string | null {
+  const needs = MODEL_VERSIONS.find((m) => m.value === model)?.needs;
+  if (!needs || !claudeVersion) return null;
+  const [a, b] = [claudeVersion, needs].map((v) => v.split('.').map((n) => parseInt(n, 10) || 0));
+  for (let i = 0; i < 3; i++) if ((a![i] ?? 0) !== (b![i] ?? 0)) return (a![i] ?? 0) < (b![i] ?? 0) ? needs : null;
+  return null;
+}
+
 /** `claude --effort`: how hard the model works on each turn. More effort is slower and uses more of the account. */
 export const EFFORT_CHOICES: Array<{ value: 'low' | 'medium' | 'high' | 'xhigh' | 'max'; label: string }> = [
   { value: 'low', label: 'Low' },

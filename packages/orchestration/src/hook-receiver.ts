@@ -7,6 +7,9 @@ import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
 import { nextHelpers, sameHelpers, type HelperState } from './helpers.ts';
 
+/** What Claude Code says when a turn is refused for the model itself (its errors page), next to the error `model_not_found`. */
+const MODEL_REFUSED = /issue with the selected model|is not a recognized model|does not support this model|model\b.{0,80}\bnot found|is not available with the .{0,40}\bplan|restricted by your organization/i;
+
 interface SessionRuntime {
   /** A test run failed and none has passed since. */
   debugging: boolean;
@@ -681,6 +684,8 @@ export class HookReceiver {
       // 1pm (UTC)"): which limit it was (one model's, or the account's) and until when are read from them.
       const said = [payload.last_assistant_message, payload.error_details, payload.message].filter((x) => typeof x === 'string' && x).join(' — ');
       if (payload.error === 'rate_limit' || payload.error === 'billing_error' || /rate.?limit|usage.?limit|weekly.?limit|hit\s+your\b.*limit|billing/i.test(said)) this.eng.sessions.onLimitHit(session, said || String(payload.error ?? 'rate_limit'));
+      // Refused for the model itself: one that does not exist for this account, or that this Claude Code is too old for.
+      else if (payload.error === 'model_not_found' || MODEL_REFUSED.test(said)) this.eng.sessions.onModelRefused(session, said || 'model not found');
     }
     // A Stop that arrived through the non-blocking path (host had no server link at the time).
     // (A turn that Claude refused ends there too: StopFailure comes instead of Stop — and nothing else will say it ended.)

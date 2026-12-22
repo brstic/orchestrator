@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { EFFORT_CHOICES, MODEL_CHOICES, type Employee, type Host } from '@orchestrator/contracts';
+import { EFFORT_CHOICES, type Employee, type Host } from '@orchestrator/contracts';
 import { Avatar, Button } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { accountChoices, usageNote } from '../../lib/accounts.ts';
 import { useAccess } from '../../lib/access.ts';
 import { loadAccounts, useOffice } from '../../lib/store.ts';
 import { pending, pendingWords, setForMany, useOf, type Use } from '../../lib/who-uses.ts';
+import { ModelSelect } from '../model-select.tsx';
 import { Select } from '../select.tsx';
 
 /**
@@ -16,12 +17,6 @@ import { Select } from '../select.tsx';
  */
 
 const KEEP = '\u0000keep';
-
-function modelOptions(now: string): Array<{ value: string; label: string }> {
-  const known = MODEL_CHOICES.map((c) => ({ value: c.value, label: c.label }));
-  // A model named in full in their settings is offered as it is.
-  return [{ value: '', label: 'Default' }, ...known, ...(now && !known.some((k) => k.value === now) ? [{ value: now, label: now }] : [])];
-}
 
 function effortOptions(host: Host | undefined, now: string): Array<{ value: string; label: string }> {
   const levels = host?.info ? (host.info.claudeEffortLevels ?? null) : undefined;
@@ -37,6 +32,7 @@ export function WhoUsesWhat() {
     const note = usageNote(accounts.find((a) => a.hostId === hostId && (a.configDir ?? '') === c.value));
     return note ? `${c.label} — ${note}` : c.label;
   };
+  const isClaude = (hostId: string, dir: string) => (accounts.find((a) => a.hostId === hostId && (a.configDir ?? '') === dir)?.provider ?? 'anthropic') === 'anthropic';
   const [drafts, setDrafts] = useState<Record<string, Use>>({});
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [find, setFind] = useState('');
@@ -125,10 +121,7 @@ export function WhoUsesWhat() {
             <option value={KEEP}>{oneHost ? 'Account…' : 'Account (one machine at a time)'}</option>
             {oneHost && accountChoices(accounts, oneHost.id, oneHost).map((c) => <option key={c.value || 'default'} value={c.value}>{withUse(c, oneHost.id)}</option>)}
           </Select>
-          <Select aria-label="Model for the chosen" value={KEEP} onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { model: ev.target.value })}>
-            <option value={KEEP}>Model…</option>
-            {modelOptions('').map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-          </Select>
+          <ModelSelect many brief label="Model for the chosen" value="" host={oneHost} claude={picked.every((e) => isClaude(e.hostId!, (drafts[e.id] ?? useOf(e)).account))} onChange={(model) => set([...chosen], { model })} />
           <Select aria-label="Effort for the chosen" value={KEEP} onChange={(ev) => ev.target.value !== KEEP && set([...chosen], { effort: ev.target.value })}>
             <option value={KEEP}>Effort…</option>
             {effortOptions(undefined, '').map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
@@ -183,9 +176,15 @@ export function WhoUsesWhat() {
                   <Select className={`use-select${changed('account')}`} aria-label={`${e.name}'s account`} value={d.account} onChange={(ev) => set([e.id], { account: ev.target.value })}>
                     {mine.map((c) => <option key={c.value || 'default'} value={c.value}>{withUse(c, host.id)}</option>)}
                   </Select>
-                  <Select className={`use-select${changed('model')}`} aria-label={`${e.name}'s model`} value={d.model} onChange={(ev) => set([e.id], { model: ev.target.value })}>
-                    {modelOptions(d.model).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
-                  </Select>
+                  <ModelSelect
+                    brief
+                    className={`use-select${changed('model')}`}
+                    label={`${e.name}'s model`}
+                    value={d.model}
+                    host={host}
+                    claude={isClaude(host.id, d.account)}
+                    onChange={(model) => set([e.id], { model })}
+                  />
                   <Select className={`use-select${changed('effort')}`} aria-label={`${e.name}'s effort`} value={d.effort} onChange={(ev) => set([e.id], { effort: ev.target.value })}>
                     {effortOptions(host, d.effort).map((c) => <option key={c.value || 'default'} value={c.value}>{c.label}</option>)}
                   </Select>

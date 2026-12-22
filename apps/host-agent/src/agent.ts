@@ -1406,6 +1406,11 @@ export class HostAgent {
         return this.putFile(rpc.params);
       case 'files.get':
         return this.getFile(rpc.params);
+      case 'claude.version': {
+        const now = { claudeVersion: await claudeVersion(this.cfg.claudeBin), claudeEffortLevels: await claudeEffortLevels(this.cfg.claudeBin) };
+        if (this.info && now.claudeVersion) this.info = { ...this.info, ...now };
+        return now;
+      }
       case 'claude.accounts':
         return { accounts: (rpc.params.dirs ?? []).map((raw: string | null) => this.describeAccount(raw, rpc.params.prepare === true)) };
       case 'claude.login':

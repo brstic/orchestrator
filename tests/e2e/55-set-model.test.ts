@@ -48,6 +48,24 @@ test('the project manager puts a colleague on a lighter model and less effort; i
   assert.deepEqual([(await emp('Alex')).model, (await emp('Alex')).effort], [null, null]);
 });
 
+test('an exact version: by its ID or its name, shown in get_team — and refused in words when the machine is too old for it', async () => {
+  const old = await tool('Pat', 'set_model', { employee: 'Alex', model: 'claude-opus-5-6', reason: 'The hard migration comes next.' });
+  assert.equal(old.isError, true);
+  assert.match(old.text, /Opus 5\.6 needs Claude Code 2\.1\.354 or newer, and test-host has 2\.1\.321/);
+  process.env.FAKE_CLAUDE_VERSION = '2.1.354';
+  try {
+    const res = await tool('Pat', 'set_model', { employee: 'Alex', model: 'claude-opus-5-6', reason: 'The hard migration comes next.' });
+    assert.equal(res.isError, false, res.text);
+    assert.match(res.text, /Alex is on Opus 5\.6, /);
+  } finally {
+    delete process.env.FAKE_CLAUDE_VERSION;
+  }
+  assert.match((await tool('Pat', 'get_team')).text, /- Alex — .* thinks with claude-opus-5-6/);
+  const unknown = await tool('Pat', 'set_model', { employee: 'Alex', model: 'claude-opus-9-9', reason: 'The hard migration comes next.' });
+  assert.match(unknown.text, /is not a model to choose: fable, opus, sonnet, haiku, .*claude-opus-5-6/);
+  await tool('Pat', 'set_model', { employee: 'Alex', model: 'default', reason: 'Back to the ordinary work.' });
+});
+
 test('what is refused: not a model of the list, no reason, nothing to change — and not at all when the owner says so', async () => {
   for (const [args, said] of [
     [{ employee: 'Alex', model: 'gpt-5', reason: 'Because it is cheaper.' }, /is not a model to choose/],

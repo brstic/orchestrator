@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-21. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**Exact Claude versions wherever a model is chosen** (2026-12-22, T-1858; `ACCOUNTS.md` "Which model"): `MODEL_VERSIONS` beside the short names, a typed ID, a refusal in words when the machine's Claude Code is too old, a notice when Claude refuses the model. e2e 19 (6/6) and 55 (3/3) with the scripted worker; not run with a real Claude account, and the words of a real refusal are taken from Claude Code's errors page.
 
 **Employees spend less and keep their task over a summary** (2026-12-21, the owner's goal; `EFFICIENCY.md`): measured first — 73% of the usage is the conversation read again at every step, 224k tokens on average. Conversations are summarised at a window of 250,000 (Settings → Employees; estimated 12–18% less, not yet measured live), the task in hand is given again after a summary, instructions ask for fewer and fuller steps, and each task carries what it cost, which lessons are now judged by too. Unit tests, e2e 61 8/8. Reaches a session at its next start; the hand-over after a summary needs the machine's agent updated.
 

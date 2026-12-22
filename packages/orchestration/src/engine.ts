@@ -332,6 +332,7 @@ export class Engine {
    * project in the folder they live in". Orchestrator still manages them all.
    */
   async hire(input: EmployeeInput & { ownFolderProject?: boolean; verifyCommand?: string | null }, actor = 'owner', by: { hiredBy?: string | null } = {}): Promise<Employee> {
+    if (input.model && input.executionMode !== 'codex_managed') await this.sessions.assertModelRuns(input.model, input.hostId ?? this.core.hosts.find((h) => h.local && h.status !== 'revoked')?.id, input.claudeConfigDir);
     const folder = input.workingDir?.trim();
     // (A lead's folder is only where its session runs: it is not a project, and a refused hire must leave nothing behind.)
     const lead = !!input.roleKey && directsOthers((roleByKey(input.roleKey) ?? matchRole(input.roleKey))?.key);
@@ -376,6 +377,10 @@ export class Engine {
    */
   async updateEmployee(id: string, patch: Record<string, unknown>, actor = 'owner'): Promise<Employee> {
     const { folder: named, ...rest } = patch;
+    const had = this.core.employees.require(id);
+    // Asked only when the model or the machine is being changed: what somebody has already is never questioned here.
+    const [model, hostNow] = [rest.model === undefined ? had.model : rest.model, (rest.hostId as string | null | undefined) ?? had.hostId];
+    if (typeof model === 'string' && (model !== had.model || hostNow !== had.hostId) && (rest.executionMode ?? had.executionMode) !== 'codex_managed') await this.sessions.assertModelRuns(model, hostNow, rest.claudeConfigDir === undefined ? had.claudeConfigDir : (rest.claudeConfigDir as string | null));
     if (typeof named !== 'string' || !named.trim()) return this.employees.update(id, rest as any, actor);
     const e = this.core.employees.require(id);
     const folder = named.trim();
