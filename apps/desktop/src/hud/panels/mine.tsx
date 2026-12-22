@@ -102,7 +102,7 @@ function MinePanel({ onClose }: { arg: string | null; onClose: () => void }) {
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [s.notifications, mineIds, machines],
   );
-  const stateOf = (e: Employee) => employeeState(activityOf(sessionOfEmployee(s.sessions, e.id)), openQuestionsOf(s.questions, e.id).length > 0, machineOffline(s.hosts, e));
+  const stateOf = (e: Employee) => employeeState(activityOf(sessionOfEmployee(s.sessions, e.id)), openQuestionsOf(s.questions, e.id), machineOffline(s.hosts, e));
   const people = byAttention(employees.map((e) => ({ name: e.name, e, state: stateOf(e) })));
   const working = employees.filter((e) => isWorking(activityOf(sessionOfEmployee(s.sessions, e.id)))).length;
   const waiting = questions.length + stuck.length;

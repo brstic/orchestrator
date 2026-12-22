@@ -4,6 +4,7 @@ import type { McpServerOptions } from '@orchestrator/integrations';
 import { TerminalGateway, type GatewayDeps } from '@orchestrator/terminal';
 import { CommandCenter } from './commands.ts';
 import { Comms } from './comms.ts';
+import { OwnerLater } from './owner-later.ts';
 import { Core, EngineError, type EngineOptions } from './core.ts';
 import { Lead } from './lead.ts';
 import { SaidFiles } from './said-files.ts';
@@ -53,6 +54,7 @@ export class Engine {
   readonly sessions: SessionRegistry;
   readonly hooks: HookReceiver;
   readonly comms: Comms;
+  ownerLater: OwnerLater;
   readonly tasks: TaskManager;
   /** The conversation on a task: comments, questions the work waits for, sending back, parts (`docs/TASKS.md`). */
   readonly talk: TaskTalk;
@@ -106,6 +108,7 @@ export class Engine {
     this.sessions = new SessionRegistry(this);
     this.hooks = new HookReceiver(this);
     this.comms = new Comms(this);
+    this.ownerLater = new OwnerLater(this);
     this.tasks = new TaskManager(this);
     this.talk = new TaskTalk(this);
     this.meetings = new MeetingManager(this);
@@ -277,6 +280,7 @@ export class Engine {
     void this.employees.retireForemen();
     this.routines.start();
     this.sleeper.start();
+    this.ownerLater.start();
     // (A move that went half way before failed moves were taken back: put right, once, at start — `Moves.heal`.)
     this.moves.heal();
     this.work.start();
@@ -289,6 +293,7 @@ export class Engine {
     if (this.startLooks) clearInterval(this.startLooks);
     this.routines.stop();
     this.sleeper.stop();
+    this.ownerLater.stop();
     this.work.stop();
   }
 

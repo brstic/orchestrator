@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { AgentSession, ControlState, Employee, Host, Notification, OfficeLayout, OrchestratorEvent, Question, RoomDef, SessionCapabilities, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, LEVEL_THRESHOLDS, unlockedUpgrades } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, LEVEL_THRESHOLDS, standsStill, unlockedUpgrades } from '@orchestrator/contracts';
 import { Badge, Button, type Tone } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
@@ -89,7 +89,7 @@ export function ActivityBadge({ activity, needsYou }: { activity: string; needsY
 /** Whether an employee is waiting on the owner or stuck, from questions, tasks and session activity. */
 export function attentionOf(employeeId: string, activity: string, questions: Record<string, Question>, tasks: Record<string, Task>): 'needs' | 'blocked' | null {
   if (activity === 'waiting_answer' || activity === 'needs_approval') return 'needs';
-  for (const q of Object.values(questions)) if (q.employeeId === employeeId && q.status === 'open') return 'needs';
+  for (const q of Object.values(questions)) if (q.employeeId === employeeId && standsStill(q)) return 'needs';
   if (activity === 'blocked') return 'blocked';
   for (const t of Object.values(tasks)) if (t.assigneeId === employeeId && t.status === 'BLOCKED' && !t.waitingFor) return 'blocked';
   return null;

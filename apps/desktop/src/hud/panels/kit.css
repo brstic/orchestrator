@@ -308,6 +308,25 @@ button.k-row:focus-visible {
   color: var(--muted);
   white-space: nowrap;
 }
+.k-waits {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--warn-text);
+}
+/* In a row on a phone there is no room for the words beside the name: a ring (the words stay for a screen reader). */
+@media (max-width: 640px) {
+  .k-row .k-waits {
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border-width: 2px;
+    overflow: hidden;
+    font-size: 0;
+  }
+}
 .k-state-warn {
   color: var(--warn-text);
 }

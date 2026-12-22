@@ -625,7 +625,7 @@ function* stallIncidents(eng: Engine, now: number): Generator<void, Stall[]> {
   // (b) Questions and approvals that waited for an answer while the work stood still.
   const waits: Array<{ employeeId: string | null; from: number; to: number }> = [];
   for (const q of core.questions.filter((x) => !!x.projectId && projects.has(x.projectId) && x.kind !== 'merge_conflict' && x.kind !== 'trust_prompt' && at(x.createdAt) >= since)) {
-    const until = q.answeredAt ? at(q.answeredAt) : q.status === 'open' ? now : NaN;
+    const until = q.goneOn ? at(q.goneOn.at) : q.answeredAt ? at(q.answeredAt) : q.status === 'open' ? now : NaN;
     const ms = until - at(q.createdAt);
     if (!(ms >= DETECT.stallAnswerMinutes * MIN)) continue;
     waits.push({ employeeId: q.employeeId, from: at(q.createdAt), to: until });

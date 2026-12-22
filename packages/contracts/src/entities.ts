@@ -1256,6 +1256,15 @@ export interface Question {
   risks?: Array<{ pattern: string; label: string }>;
   /** It spends money or credits, or contacts somebody outside: the owner's alone to decide (no manager, client or "always"). */
   ownerOnly?: boolean;
+  /**
+   * Not decided in time: the session was told to go on without it, and the request still waits (`OwnerLater`). `mark`
+   * is the call it is about, to compare by. An open question without this is one its session stands still at (`standsStill`).
+   */
+  goneOn?: { at: ISODate; cwd: string | null; hostId: ID; mark: string } | null;
+  /** Allowed after the session had gone on: until when exactly that call is let through, once; and when, and as which hook event, it was. */
+  allowedUntil?: ISODate | null;
+  usedAt?: ISODate | null;
+  usedBy?: string | null;
   /** Allowed with "Always allow": its risks are always allowed for the employee from then on. */
   always?: boolean;
   /** For multi-part questions (Claude Code's AskUserQuestion): every part needs an answer. */
@@ -1302,6 +1311,9 @@ export interface Question {
   /** autopilot: who decided a permission request, as the audit log names them ('owner', 'member:<name>'). Absent on older records. */
   autopilotDecidedBy?: string | null;
 }
+
+/** Whether somebody stands still until this is answered: it is open, and its session was not told to go on without it. */
+export const standsStill = (q: Pick<Question, 'status' | 'goneOn'>): boolean => q.status === 'open' && !q.goneOn;
 
 // ─────────────────────────── Messaging ───────────────────────────
 

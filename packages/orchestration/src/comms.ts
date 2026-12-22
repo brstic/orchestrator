@@ -1,5 +1,5 @@
 import type { AgentSession, ChatLang, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchestrator/contracts';
-import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, redactDeep, truncate } from '@orchestrator/contracts';
+import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, redactDeep, standsStill, truncate } from '@orchestrator/contracts';
 import { xpForAssist } from '@orchestrator/game-systems';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
@@ -255,12 +255,21 @@ const STOPPED_FOR = (who: string) => `(You were stopped in the middle of your wo
 /** How long "the person who last talked to it" counts. */
 const PEOPLE_OF_DAYS = 7;
 
+/** An answer to a held call, in the shape its hook reads. */
+export function heldOutput(kind: 'permission' | 'pretool', a: { allow: boolean; reason: string }): Record<string, unknown> {
+  return kind === 'pretool'
+    ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: a.allow ? 'allow' : 'deny', permissionDecisionReason: a.reason } }
+    : { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: a.allow ? { behavior: 'allow' } : { behavior: 'deny', message: a.reason } } };
+}
+
 interface HookPending {
   hostId: string;
   requestId: string;
   /** `pretool`: a high-risk call held before it runs (bypass mode), answered in the shape of a PreToolUse hook. */
   kind: 'permission' | 'ask_user' | 'pretool';
   toolInput: any;
+  /** The folder the call was made in. */
+  cwd?: string;
   /** The hook event's own id: the same when the machine sends the held request again. */
   eventId?: string;
 }
@@ -354,7 +363,7 @@ export class Comms {
     // half) and sends it again when it is back — see `rejoinHook`. Until then it stays as it is. One that does not
     // come back is given up (`giveUpHeld`): Claude Code then shows its own prompt in the terminal, which is noticed
     // on the session's screen and asked anew (SessionRegistry.onScreen).
-    for (const q of this.core.questions.filter((x) => x.status === 'open' && (x.channel === 'permission_hook' || x.channel === 'ask_user_question_hook'))) {
+    for (const q of this.core.questions.filter((x) => standsStill(x) && (x.channel === 'permission_hook' || x.channel === 'ask_user_question_hook'))) {
       if (q.hookEventId) this.awaitingRejoin.add(q.id);
       else this.supersede(q.id, 'Orchestrator restarted while this request was pending; Claude Code falls back to its own prompt in the terminal.');
     }
@@ -678,15 +687,20 @@ export class Comms {
    * lost. If the question it belongs to is still waiting here, it is taken up again as it stands (and an answer given
    * meanwhile is delivered now). False: this is not such a request.
    */
-  rejoinHook(hostId: string, requestId: string, raw: { id: string; payload?: { hook_event_name?: string; tool_input?: unknown } }): boolean {
+  rejoinHook(hostId: string, requestId: string, raw: { id: string; payload?: { hook_event_name?: string; tool_input?: unknown; cwd?: string } }): boolean {
     const q = this.core.questions.find((x) => !!x.hookEventId && x.hookEventId === raw.id && (x.status === 'open' || x.status === 'answered') && (x.channel === 'permission_hook' || x.channel === 'ask_user_question_hook'));
     if (!q || this.core.sessions.get(q.sessionId)?.hostId !== hostId) return false;
+    // Its session was told to go on, and that did not arrive: told again. (The request itself waits on without the hook.)
+    if (q.goneOn) {
+      this.core.agents.respondHook(hostId, requestId, heldOutput(raw.payload?.hook_event_name === 'PreToolUse' ? 'pretool' : 'permission', { allow: false, reason: this.eng.ownerLater.toldAgain(q) }));
+      return true;
+    }
     // Held under another name before (the machine's agent was restarted and the hook came to it anew): that one is over.
     const before = this.hookPending.get(q.id);
     if (before) this.requestToQuestion.delete(before.requestId);
     this.awaitingRejoin.delete(q.id);
     const kind: HookPending['kind'] = q.channel === 'ask_user_question_hook' ? 'ask_user' : raw.payload?.hook_event_name === 'PreToolUse' ? 'pretool' : 'permission';
-    this.holdHook(q, { hostId, requestId, kind, toolInput: raw.payload?.tool_input, eventId: raw.id });
+    this.holdHook(q, { hostId, requestId, kind, toolInput: raw.payload?.tool_input, cwd: raw.payload?.cwd, eventId: raw.id });
     // What the session is doing is not kept across a restart of the office: it is waiting for this.
     const session = this.core.sessions.get(q.sessionId);
     if (session && q.status === 'open' && q.kind === 'permission' && session.activity !== 'paused' && session.activity !== 'needs_approval') this.eng.sessions.setActivity(session, 'needs_approval', truncate(q.text.replace(/^.*? wants to run: /, ''), 200));
@@ -695,6 +709,26 @@ export class Comms {
       this.answerHook(q);
     }
     return true;
+  }
+
+  /** The call held right now for this question (`OwnerLater`). */
+  heldCall(questionId: string): Readonly<HookPending> | undefined {
+    return this.hookPending.get(questionId);
+  }
+
+  /** Answer the held call and hold it no longer; the question is left as it is. False: it could not be sent, or none is held. */
+  releaseHeld(questionId: string, answer: { allow: boolean; reason: string }): boolean {
+    const pending = this.hookPending.get(questionId);
+    if (!pending || pending.kind === 'ask_user') return false;
+    if (!this.core.agents.respondHook(pending.hostId, pending.requestId, heldOutput(pending.kind, answer))) return false;
+    this.hookPending.delete(questionId);
+    this.requestToQuestion.delete(pending.requestId);
+    return true;
+  }
+
+  /** What became of an answer to a request whose session had gone on (`OwnerLater`). */
+  settleLater(q: Question, status: 'delivered' | 'confirmed' | 'failed', detail: string): void {
+    this.setStatus(q, status, detail);
   }
 
   /** A machine's connection is gone. What it was holding for us it may still hold: those questions wait for it. */
@@ -1083,6 +1117,7 @@ export class Comms {
     if (client && (q.kind !== 'permission' || q.rentClientId !== client.id || input.always)) throw new EngineError('That is not yours to decide.', 403);
     if (q.ownerOnly && (by || client || !caller.owner)) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only an owner decides it.', 403);
     if (by && !(this.eng.tasks.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) throw new EngineError('Only the owner can decide this.', 403);
+    if (q.status === 'open') this.eng.ownerLater.stillWanted(q);
     if (q.status !== 'open') throw new EngineError(`this ${q.kind === 'permission' ? 'request' : 'question'} is no longer open (${q.status})`, 409);
     const employee = this.core.employees.get(q.employeeId);
     if (q.kind === 'permission') {
@@ -1164,7 +1199,8 @@ export class Comms {
     switch (q.channel) {
       case 'permission_hook':
       case 'ask_user_question_hook':
-        this.answerHook(q);
+        if (q.goneOn) this.eng.ownerLater.answered(q);
+        else this.answerHook(q);
         break;
       case 'mcp_tool': {
         // Written on the task it was asked on; a task that was parked on it goes back to its employee with it.
@@ -1317,7 +1353,7 @@ export class Comms {
 
   /** Real evidence that the runtime acted on our answer (e.g. the approved tool actually ran). */
   confirmBySignal(sessionId: string, signal: { tool?: string | null; orchestratorTool?: string | null; sessionStarted?: boolean; ran?: boolean }): void {
-    for (const q of this.core.questions.filter((x) => x.sessionId === sessionId && x.status === 'delivered')) {
+    for (const q of this.core.questions.filter((x) => x.sessionId === sessionId && x.status === 'delivered' && !x.goneOn)) {
       if (q.channel === 'permission_hook' && signal.tool && q.tool?.name === signal.tool) this.setStatus(q, 'confirmed', q.decision === 'deny' ? 'Claude Code reported the denial to the agent' : 'The approved tool ran');
       else if (q.channel === 'ask_user_question_hook' && signal.tool === 'AskUserQuestion') this.setStatus(q, 'confirmed', 'AskUserQuestion completed with the supplied answer');
       else if (q.channel === 'mcp_tool' && (signal.orchestratorTool === 'ask_boss' || signal.orchestratorTool === 'wait_for_answer')) this.setStatus(q, 'confirmed', 'The tool result reached the agent');
@@ -1337,7 +1373,7 @@ export class Comms {
 
   /** A session ended: nothing can be delivered to it any more. */
   sessionEnded(sessionId: string): void {
-    for (const q of this.core.questions.filter((x) => x.sessionId === sessionId && (x.status === 'open' || x.status === 'answered') && x.channel !== 'mcp_tool' && x.channel !== 'system')) {
+    for (const q of this.core.questions.filter((x) => x.sessionId === sessionId && !x.goneOn && (x.status === 'open' || x.status === 'answered') && x.channel !== 'mcp_tool' && x.channel !== 'system')) {
       this.supersede(q.id, 'The session ended before this was resolved.');
     }
   }
@@ -1964,7 +2000,7 @@ export class Comms {
     if (!waiting.length || !session || session.status !== 'running' || session.inTurn !== true || session.mode !== 'interactive_cli') return;
     if (this.turnPartyOf(employeeId)?.startsWith('rent:')) return;
     // (Waiting at a question or a permission prompt is not a long step: it is waiting for a person already.)
-    if (this.core.questions.find((q) => q.sessionId === sessionId && q.status === 'open')) return;
+    if (this.core.questions.find((q) => q.sessionId === sessionId && standsStill(q))) return;
     await this.core.agents.rpc(session.hostId, { method: 'session.interrupt', params: { sessionId } }, 8000);
     session.inTurn = false;
     this.core.put('session', session);

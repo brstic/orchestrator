@@ -1,4 +1,4 @@
-import { ACTIVITY_LABEL, formatDuration, memberSeatOf, roleByKey, type Host } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, formatDuration, memberSeatOf, roleByKey, standsStill, type Host } from '@orchestrator/contracts';
 import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type BoardView, type BuildersBoardView, type CeoView, type HostView, type UsageClockView, type PersonView, type WalkRequest, type WallView, type WhiteboardView, type ZoneView } from '@orchestrator/office-3d';
 import { activityOf, currentTaskOf, sessionOfEmployee, type OfficeState, machineOffline } from './store.ts';
 import { chatOf } from './office-chat.ts';
@@ -91,7 +91,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
     const live = !!session && (session.status === 'running' || session.status === 'starting');
     const activity = activityOf(session);
     const task = currentTaskOf(s.tasks, e.id);
-    const questions = Object.values(s.questions).filter((q) => q.employeeId === e.id && q.status === 'open');
+    const questions = Object.values(s.questions).filter((q) => q.employeeId === e.id && standsStill(q));
     const blockedTask = Object.values(s.tasks).some((t) => t.assigneeId === e.id && t.status === 'BLOCKED' && !t.waitingFor);
     let attention: PersonView['attention'] = null;
     if (questions.some((q) => q.kind === 'permission' || q.kind === 'trust_prompt') || activity === 'needs_approval') attention = 'approval';
@@ -135,6 +135,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       // Planning work, live, and not at the keyboard right now: they stand at the project board until they type again or the task ends.
       atBoard: live && task?.kind === 'planning' && AWAY_FROM_KEYBOARD.has(activity) && !meetingSeats.has(e.id),
       background: live && session?.background?.length ? { count: session.background.length, what: session.background[0]!.what } : null,
+      waitsForOwner: Object.values(s.questions).some((q) => q.employeeId === e.id && q.status === 'open' && !!q.goneOn),
       goal: e.goal?.status === 'active' ? e.goal.condition : null,
       moving: e.moving ? { percent: movePercent(e.moving) ?? 0, phase: e.moving.phase } : null,
       ...chatOf(s.chat, e.id, s.clientId),

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@orchestrator/ui';
 import { api, connection, forgetToken, serverBase, setToken } from '../lib/api.ts';
-import { activityOf, loadAccounts, machineOffline, sessionOfEmployee, startConnection, useOffice, type PanelId } from '../lib/store.ts';
+import { activityOf, loadAccounts, machineOffline, openQuestionsOf, sessionOfEmployee, startConnection, useOffice, type PanelId } from '../lib/store.ts';
 import { loadPrefs, usePrefs } from '../lib/prefs.ts';
 import { useTheme } from '../lib/theme.ts';
 import { startHere } from '../lib/here.ts';
@@ -92,7 +92,7 @@ function Sidebar() {
       byAttention(
         chatTeam(Object.values(s.employees), (e) => {
           const session = sessionOfEmployee(s.sessions, e.id);
-          const asks = Object.values(s.questions).some((x) => x.employeeId === e.id && x.status === 'open');
+          const asks = openQuestionsOf(s.questions, e.id);
           return employeeState(activityOf(session), asks, machineOffline(s.hosts, e));
         }),
       ),
@@ -157,7 +157,7 @@ function Sidebar() {
                     <b className="truncate">{p.name}</b>
                     {reply && <i className="co-new" title="A new answer" aria-label="new answer" />}
                   </span>
-                  <span className={`co-line truncate ${p.state.tone === 'calm' ? '' : `co-${p.state.tone}`}`}>{reply ? reply.text.replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').slice(0, 90) || 'answered' : `${p.state.word} · ${p.title}`}</span>
+                  <span className={`co-line truncate ${p.state.tone === 'calm' ? '' : `co-${p.state.tone}`}`}>{reply ? reply.text.replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').slice(0, 90) || 'answered' : `${p.state.word}${p.state.waits ? ' · waits for an owner' : ''} · ${p.title}`}</span>
                 </span>
               </button>
             );

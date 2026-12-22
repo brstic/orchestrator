@@ -21,7 +21,7 @@ import type {
   ActivityState,
 } from '@orchestrator/contracts';
 import type { LentAccount, ServiceProvider } from '@orchestrator/contracts';
-import { AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, modelIdOf, modelLabel, modelNeeds, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
+import { standsStill, AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, modelIdOf, modelLabel, modelNeeds, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
 import { generateToken } from '@orchestrator/database';
 import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, dialogOnScreen, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
@@ -341,7 +341,7 @@ export class HostRegistry {
       if (!employee || employee.archived || this.eng.background.busy(s.id)) continue;
       const task = this.eng.tasks.currentTask(employee.id);
       if (!task || task.status !== 'IN_PROGRESS' || task.delivery.status !== 'confirmed') continue;
-      if (this.core.questions.find((q) => q.employeeId === employee.id && q.status === 'open' && q.channel !== 'system')) continue;
+      if (this.core.questions.find((q) => q.employeeId === employee.id && standsStill(q) && q.channel !== 'system')) continue;
       // (Machines connect again often: told at most once in half an hour.)
       const lately = new Date(Date.now() - 30 * 60_000).toISOString();
       if (this.core.messages.find((m) => m.toEmployeeId === employee.id && m.createdAt > lately && m.body.startsWith('The office is back'))) continue;
@@ -1075,7 +1075,7 @@ export class SessionRegistry {
   promptOnScreen(sessionId: string, now = false, screen: TerminalScreen | undefined = this.core.gateway.screens.get(sessionId)): boolean {
     const s = this.core.sessions.get(sessionId);
     if (!s || s.status !== 'running' || s.origin !== 'managed' || s.mode !== 'interactive_cli') return false;
-    const open = this.core.questions.find((q) => q.sessionId === s.id && q.status === 'open' && q.kind === 'permission');
+    const open = this.core.questions.find((q) => q.sessionId === s.id && standsStill(q) && q.kind === 'permission');
     const prompt = screen ? permissionPrompt(screen.lines) : null;
     const clear = () => {
       const t = this.promptTimers.get(s.id);

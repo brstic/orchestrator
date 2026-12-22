@@ -432,7 +432,7 @@ function TalkPanel({ arg, onClose }: { arg: string | null; onClose: () => void }
       // Under the name: how they are — the same word as in their window and every list — then their folder.
       subtitle={
         <span className="k-line talk-sub" data-talk-state>
-          <State {...employeeState(activity, questions.length > 0, machineOffline(s.hosts, e))} />
+          <State {...employeeState(activity, questions, machineOffline(s.hosts, e))} />
           {folder ? <span className="mono truncate">{folder}</span> : <span>No folder yet — give them a project or a working directory in their profile.</span>}
         </span>
       }

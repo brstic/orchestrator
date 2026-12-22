@@ -1,5 +1,5 @@
 import type { Employee, Routine, RoutineOutcome } from '@orchestrator/contracts';
-import { ROUTINE_LIMITS, newId, nowIso, truncate } from '@orchestrator/contracts';
+import { ROUTINE_LIMITS, newId, nowIso, standsStill, truncate } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 
@@ -199,7 +199,7 @@ export class Routines {
     const session = this.core.runningSessionOf(employee.id)!;
     if (session.status === 'starting') return `${employee.name}'s session is still starting`;
     if (this.core.gateway.isHumanControlled(session.id)) return `someone is at ${employee.name}'s terminal`;
-    const open = this.core.questions.find((q) => q.employeeId === employee.id && q.status === 'open' && q.channel !== 'system');
+    const open = this.core.questions.find((q) => q.employeeId === employee.id && standsStill(q) && q.channel !== 'system');
     if (open) return `${employee.name} is waiting for ${open.kind === 'permission' ? 'an approval' : 'an answer'} from you`;
     // Waiting for a colleague (in a held tool call, or at the prompt until the answer comes) is not the moment either.
     if (session.waitingOn) return `${employee.name} is waiting for ${this.eng.waits.words(session.waitingOn)}`;

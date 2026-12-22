@@ -1,7 +1,8 @@
 import type { AgentSession, Employee, HookPayload, Question, QuestionOption, RawHookEvent, Task } from '@orchestrator/contracts';
-import { containsKnownSecret, redactSecrets, truncate } from '@orchestrator/contracts';
+import { containsKnownSecret, redactSecrets, standsStill, truncate } from '@orchestrator/contracts';
 import { describeTool, interpretHook } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
+import { heldOutput } from './comms.ts';
 import { asksHighRisk, nudgePrompt, ownerOnlyRisks } from './prompts.ts';
 import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
@@ -75,7 +76,11 @@ export class HookReceiver {
     // Sent again by a machine that kept holding it through a restart of the office or a lost connection: the
     // question it belongs to is still here, and goes on waiting as if nothing had happened.
     if (this.eng.comms.rejoinHook(hostId, requestId, raw)) return;
-    if (!this.core.store.markProcessed(`hook:${raw.id}`)) return void respond(null);
+    if (!this.core.store.markProcessed(`hook:${raw.id}`)) {
+      // (A held call whose answer was lost on the way, with no request of its own: `OwnerLater`.)
+      if (this.eng.ownerLater.sentAgain(hostId, requestId, raw)) return;
+      return void respond(null);
+    }
     let ctx: ReturnType<HookReceiver['process']>;
     try {
       ctx = this.process(hostId, raw);
@@ -288,6 +293,9 @@ export class HookReceiver {
    * put to the owner alone and held until they answer — no Project Manager, client, switch or "always allow" lets it through.
    */
   private askOwnerOnly(employee: Employee | null | undefined, session: AgentSession, tool: string, payload: HookPayload, risks: Array<{ pattern: string; label: string }>, hold: { hostId: string; requestId: string; kind: 'pretool' | 'permission'; eventId: string }): void {
+    // Asked before and not decided in time: joined to that request, or — allowed since, exactly this call — let through once.
+    const call = { tool, input: payload.tool_input, cwd: payload.cwd, hostId: hold.hostId };
+    if (this.eng.ownerLater.known(employee?.id, call, hold.eventId, (a) => this.core.agents.respondHook(hold.hostId, hold.requestId, heldOutput(hold.kind, a)))) return;
     const labels = [...new Set(risks.map((r) => r.label))];
     const q = this.eng.comms.createQuestion({
       kind: 'permission',
@@ -308,7 +316,7 @@ export class HookReceiver {
     });
     if (employee) this.core.audit('office', 'owner_only.asked', employee.id, { employee: employee.name, tool, risks: labels, what: truncate(redactSecrets(describeTool(tool, payload.tool_input, payload.cwd)), 300) });
     if (session.activity !== 'paused') this.eng.sessions.setActivity(session, 'needs_approval', describeTool(tool, payload.tool_input, payload.cwd));
-    this.eng.comms.holdHook(q, { hostId: hold.hostId, requestId: hold.requestId, kind: hold.kind, toolInput: payload.tool_input, eventId: hold.eventId });
+    this.eng.comms.holdHook(q, { hostId: hold.hostId, requestId: hold.requestId, kind: hold.kind, toolInput: payload.tool_input, cwd: payload.cwd, eventId: hold.eventId });
   }
 
   private toolShown(name: string, input: any): { name: string; input: unknown; notShown?: number } {
@@ -383,7 +391,9 @@ export class HookReceiver {
     if (session.waitingOn) return null;
     // Stopped to wait for a command of its own that runs in the background: Claude Code tells it when that ends.
     if (this.eng.background.busy(session.id)) return null;
-    if (this.core.questions.find((q) => q.employeeId === employee.id && (q.status === 'open' || q.status === 'answered') && q.channel !== 'system')) return null;
+    // (One it was told to go on without counts only while it is on that ticket: then it may have stopped to wait for it.)
+    const inHand = this.eng.tasks.currentTask(employee.id)?.id ?? null;
+    if (this.core.questions.find((q) => q.employeeId === employee.id && (q.status === 'open' || q.status === 'answered') && q.channel !== 'system' && (!q.goneOn || q.taskId === inHand))) return null;
     // A goal: sent on toward it until it holds (and not nudged about a task as well).
     const goal = this.eng.goals.onStop(employee, session, didSomething, String(payload.last_assistant_message ?? ''));
     if (goal) return { decision: 'block', reason: goal };
@@ -420,7 +430,7 @@ export class HookReceiver {
     const task: Task | undefined = this.eng.tasks.currentTask(employee.id);
     // Only questions this session itself is waiting on; Orchestrator's own questions to the owner
     // (merge conflicts, priorities) do not make the employee "waiting".
-    const openQuestion = this.core.questions.find((q) => q.employeeId === employee.id && q.status === 'open' && q.channel !== 'system');
+    const openQuestion = this.core.questions.find((q) => q.employeeId === employee.id && standsStill(q) && q.channel !== 'system');
     if (session.activity === 'task_complete' || session.activity === 'blocked' || session.activity === 'paused') {
       // Keep the more specific state that a real report put there.
     } else if (openQuestion) {

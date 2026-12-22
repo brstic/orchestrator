@@ -38,7 +38,7 @@ function PersonPanel({ arg, onClose }: { arg: string | null; onClose: () => void
   const activity = activityOf(session);
   const questions = openQuestionsOf(s.questions, e.id);
   const offline = machineOffline(s.hosts, e);
-  const state = employeeState(activity, questions.length > 0, offline);
+  const state = employeeState(activity, questions, offline);
   const task = currentTaskOf(s.tasks, e.id);
   const live = !!session && session.status === 'running';
   const host = e.hostId ? s.hosts[e.hostId] : undefined;

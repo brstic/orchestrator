@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mayOpenPanel } from '../lib/visitor-panels.ts';
-import type { AgentSession, CommandPlan, CommandResult, OrchestratorEvent, Question } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL } from '@orchestrator/contracts';
+import type { AgentSession, CommandPlan, CommandResult, OrchestratorEvent, Question, Task } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, standsStill } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Markdown, Progress, clock, timeAgo } from '@orchestrator/ui';
 import { api, connection } from '../lib/api.ts';
 import { setPrefs, usePrefs } from '../lib/prefs.ts';
@@ -961,7 +961,7 @@ export function CommandCenter() {
       const questions = openQuestionsOf(s.questions, e.id);
       const live = !!session && (session.status === 'running' || session.status === 'starting');
       // Needs you → blocked → working → at the desk → not here.
-      const rank = questions.length ? 0 : activity === 'blocked' ? 1 : live && !NOT_WORKING_STATES.has(activity) ? 2 : live ? 3 : 4;
+      const rank = questions.some(standsStill) ? 0 : activity === 'blocked' ? 1 : live && !NOT_WORKING_STATES.has(activity) ? 2 : live ? 3 : 4;
       return { e, session, activity, questions, live, task: currentTaskOf(s.tasks, e.id), rank };
     })
     .sort((a, b) => a.rank - b.rank || a.e.name.localeCompare(b.e.name));
@@ -1028,7 +1028,7 @@ export function CommandCenter() {
                 <span className="small strong truncate">{e.name}</span>
                 <span className="small muted truncate">{task ? `${task.key} ${task.title}` : live ? (session?.activityDetail ?? e.title) : e.title}</span>
               </span>
-              <Badge tone={questions.length ? 'warn' : activity === 'blocked' ? 'bad' : live ? (NOT_WORKING_STATES.has(activity) ? 'neutral' : 'info') : 'muted'}>{questions.length ? 'NEEDS YOU' : (ACTIVITY_LABEL[activity] ?? activity)}</Badge>
+              <Badge tone={questions.some(standsStill) ? 'warn' : activity === 'blocked' ? 'bad' : live ? (NOT_WORKING_STATES.has(activity) ? 'neutral' : 'info') : 'muted'}>{questions.some(standsStill) ? 'NEEDS YOU' : (ACTIVITY_LABEL[activity] ?? activity)}</Badge>
             </button>
           ))}
         </div>
@@ -1429,6 +1429,9 @@ function WhatWouldRun({ input, notShown }: { input: Record<string, unknown>; not
   );
 }
 
+/** What has become of a request's ticket since it was asked, when it is no longer simply being worked on. */
+const movedOn = (t: Task): string | null => (t.cancelled ? 'cancelled since' : t.status === 'DONE' ? 'done since' : t.release?.releasedAt ? 'released since' : t.status === 'REVIEW' ? 'handed in since' : null);
+
 export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }) {
   const s = useOffice();
   const e = q.employeeId ? s.employees[q.employeeId] : undefined;
@@ -1445,7 +1448,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
     setBusy(false);
     if (res) {
       // Sent is not Confirmed: the Inbox's "Your answers" says when it is.
-      s.toast(`Sent to ${e?.name ?? 'the session'}. ${res.kind === 'permission' ? 'Confirmed once Claude Code acts on it.' : 'Confirmed once the session receives it.'}`, 'info');
+      s.toast(`Sent to ${e?.name ?? 'the session'}. ${res.goneOn ? 'They are told now.' : res.kind === 'permission' ? 'Confirmed once Claude Code acts on it.' : 'Confirmed once the session receives it.'}`, 'info');
       onDone?.();
     }
   };
@@ -1484,10 +1487,17 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
               <dt>Task</dt>
               <dd>
                 {task.key} · {task.title}
+                {open && movedOn(task) && <span className="warn-text" data-question-moved-on> · {movedOn(task)}</span>}
               </dd>
             </>
           )}
         </dl>
+      )}
+      {open && q.goneOn && (
+        <div className="q-settled" role="status" data-question-gone-on>
+          <b>Asked {timeAgo(q.createdAt)}, still waiting.</b> {e?.name ?? 'The session'} was told to go on with other work.
+          <div className="small muted">If you allow it, exactly this may be run once, within an hour. They are asked to check first that it is still right.</div>
+        </div>
       )}
       {!open && (
         <div className="q-settled" role="status" data-question-settled>
@@ -1703,7 +1713,7 @@ export function Workstation() {
         <div>
           <div className="section-title">Status</div>
           <div className="row">
-            <Badge tone={questions.length ? 'warn' : activity === 'blocked' ? 'bad' : live ? 'info' : 'muted'}>{ACTIVITY_LABEL[activity] ?? activity}</Badge>
+            <Badge tone={questions.some(standsStill) ? 'warn' : activity === 'blocked' ? 'bad' : live ? 'info' : 'muted'}>{ACTIVITY_LABEL[activity] ?? activity}</Badge>
             {session && <span className="small muted">for {timeAgo(session.activitySince).replace(' ago', '')}</span>}
           </div>
           {session?.activityDetail && activity !== 'waiting_command' && <div className="small mono muted pre" style={{ marginTop: 4 }}>{session.activityDetail}</div>}

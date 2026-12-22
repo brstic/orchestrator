@@ -80,3 +80,10 @@ test('how a task stands, and the small lines', () => {
   assert.equal(projectLine(3, 8), '3 of 8 done');
   assert.equal(projectLine(0, 0), 'no tasks yet');
 });
+
+test('a request that waits for an owner while they go on is a mark, not "needs you"', () => {
+  const gone = { at: '', cwd: null, hostId: 'h', mark: 'm' };
+  assert.deepEqual(employeeState('coding', [{ status: 'open', goneOn: gone }]), { word: 'coding', dot: 'on', tone: 'calm', waits: true });
+  assert.equal(employeeState('coding', [{ status: 'open' }]).word, 'needs you');
+  assert.equal(employeeState('coding', [{ status: 'delivered', goneOn: gone }]).waits, undefined);
+});

@@ -1545,6 +1545,12 @@ table.tbl {
   flex-direction: column;
   gap: 6px;
 }
+/* A request of theirs waits for an owner while they go on: small, under their state. */
+.tag-asked {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #f2c879;
+}
 /* Between turns, a command of theirs running on (⏳ COMMAND RUNNING) — and the line naming it, under any state. */
 .tag-cmd .tag-state,
 .tag-bg {

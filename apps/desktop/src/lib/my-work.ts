@@ -1,4 +1,4 @@
-import { ACTIVITY_LABEL, type Task } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, standsStill, type Question, type Task } from '@orchestrator/contracts';
 
 /**
  * The words of the My work window (docs/UI.md): how an employee is, in one word and one dot; the phrase under their
@@ -13,10 +13,16 @@ export interface StateWord {
   word: string;
   dot: StateDot;
   tone: StateTone;
+  /** Something of theirs waits for an owner while they go on (`Question.goneOn`): a small mark beside the word. */
+  waits?: true;
 }
 
 /** How an employee is: the office's own word for it, in lower case and without the marks made for the name tags. */
-export function employeeState(activity: string, needsYou = false, machineOffline = false): StateWord {
+export function employeeState(activity: string, needsYou: boolean | ReadonlyArray<Pick<Question, 'status' | 'goneOn'>> = false, machineOffline = false): StateWord {
+  if (typeof needsYou !== 'boolean') {
+    const state = employeeState(activity, needsYou.some(standsStill), machineOffline);
+    return needsYou.some((q) => q.status === 'open' && !!q.goneOn) ? { ...state, waits: true } : state;
+  }
   if (needsYou && activity !== 'needs_approval' && activity !== 'waiting_answer') return { word: 'needs you', dot: 'busy', tone: 'warn' };
   // Their machine is not connected: whatever was last heard is not known to hold (asleep, working) — said as it is.
   if (machineOffline) return { word: 'machine offline', dot: 'off', tone: 'calm' };

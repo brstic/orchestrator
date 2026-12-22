@@ -1,4 +1,4 @@
-import type { AgentSession, Employee } from '@orchestrator/contracts';
+import { standsStill, type AgentSession, type Employee } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 
 /** What a session may be doing and still be put to sleep: between turns with nothing going on. */
@@ -83,7 +83,7 @@ export class Sleeper {
     // they have an active routine, the session is not paused or stopped"): each run lands in a conversation that is
     // already there instead of waking a session every few minutes. A paused routine keeps nobody.
     if (core.routines.filter((r) => r.employeeId === employee.id && r.enabled).length) return 'a routine of theirs is on';
-    if (core.questions.find((q) => q.employeeId === employee.id && (q.status === 'open' || q.status === 'answered') && q.channel !== 'system')) return 'a question of theirs is open';
+    if (core.questions.find((q) => q.employeeId === employee.id && (standsStill(q) || q.status === 'answered') && q.channel !== 'system')) return 'a question of theirs is open';
     if (s.waitingOn) return 'they are waiting for a colleague';
     if (this.eng.comms.pending(employee.id)) return 'something is on its way to them';
     if (this.eng.meetings.isBusy(employee.id) || this.eng.meetings.activeFor(employee.id)) return 'they are in a meeting';

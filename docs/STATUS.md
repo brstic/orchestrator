@@ -4,7 +4,7 @@ _Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**A manager knows what waits for an owner** (2026-12-22, T-1916, parts 1 and 2; `HELD-REQUESTS.md`): told once of a colleague's *Money or contact* request; given what already waits when let approve in the boss's place. Who decides is unchanged. Unit tests; not seen live yet. Part 3 (the session goes on after 15 minutes without an answer) is not built.
+**A manager knows what waits for an owner** (2026-12-22, T-1916, parts 1 and 2; `HELD-REQUESTS.md`): told once of a colleague's *Money or contact* request; given what already waits when let approve in the boss's place. Who decides is unchanged. Unit tests; not seen live yet. Part 3 is built, not live: **a session goes on after 15 minutes without an owner's answer**, the request stays, and a late yes lets exactly that call through once within an hour. Unit tests and a look in the browser; not tried with a real `claude` session.
 
 **A script writes a line on its ticket** (2026-12-22, T-1909; `SCRIPT-NOTES.md`): `POST /api/notes`, one key for one ticket, local only; an alarm when expected lines stop. Unit tests 13, e2e 90 (5/5). Going back to the version before was tried on a copy of test data. Read by a second reader; what they found is fixed. Not live: it waits for the boss's OK; no real cron job uses it yet. Looked at in a browser at 1280 and 390 px in the light theme. With it: a service's message (`SYSTEM-NOTIFY.md`) is marked as data.
 

@@ -619,7 +619,7 @@ function TeamPanel({ arg, onClose }: PanelProps) {
 
   const working = active.filter((e) => isWorking(activityOf(sessionOfEmployee(sessions, e.id)))).length;
   // Under their projects; within one, whoever wants somebody first.
-  const groups = byProject(byAttention(shown.map((e) => ({ name: e.name, projectId: e.projectId, e, state: employeeState(activityOf(sessionOfEmployee(sessions, e.id)), openQuestionsOf(questions, e.id).length > 0, machineOffline(hosts, e)) }))), projects);
+  const groups = byProject(byAttention(shown.map((e) => ({ name: e.name, projectId: e.projectId, e, state: employeeState(activityOf(sessionOfEmployee(sessions, e.id)), openQuestionsOf(questions, e.id), machineOffline(hosts, e)) }))), projects);
 
   /** One of the team, as a row: who, what they are on, how they are. A click opens them at the side; Message is beside it. */
   const card = (e: Employee, state: ReturnType<typeof employeeState>) => {
@@ -2347,7 +2347,7 @@ function EmployeePanel({ arg, onClose }: PanelProps) {
   }
   const session = sessionOfEmployee(sessions, e.id);
   const open = openQuestionsOf(questions, e.id);
-  const state = employeeState(activityOf(session), open.length > 0, machineOffline(useOffice.getState().hosts, e));
+  const state = employeeState(activityOf(session), open, machineOffline(useOffice.getState().hosts, e));
   const task = currentTaskOf(tasks, e.id);
   const st = useOffice.getState();
   // The head: who it is, and in the line under the name how they are and on what — the same line as in every list.

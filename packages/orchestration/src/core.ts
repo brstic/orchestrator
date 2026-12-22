@@ -95,6 +95,10 @@ export interface Timings {
   routineMinuteMs: number;
   /** How often the office looks for sessions that have sat idle long enough to be put to sleep. */
   sleepTickMs: number;
+  /** How long a call held for an owner alone waits before its session is told to go on (`OwnerLater`; default 15 min)… */
+  ownerWaitMs?: number;
+  /** …and how long a yes that comes after that holds, from the click (default 1 h). */
+  ownerYesMs?: number;
   /** How often the time each employee works is added up (`WorkLog`). */
   workTickMs: number;
   /** Overrides the owner's "asleep after … minutes" setting (tests run on faster clocks). */

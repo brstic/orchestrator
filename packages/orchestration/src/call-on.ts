@@ -1,4 +1,4 @@
-import type { Employee } from '@orchestrator/contracts';
+import { standsStill, type Employee } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 
 /**
@@ -119,7 +119,7 @@ export class CallOn {
     }
     if (!this.on) return;
     // Questions that wait for the boss while an owner is in the office: their employee goes over (once a question).
-    for (const q of this.eng.core.questions.filter((x) => x.status === 'open' && !x.managerId && (x.kind === 'question' || x.kind === 'decision' || x.kind === 'permission'))) {
+    for (const q of this.eng.core.questions.filter((x) => standsStill(x) && !x.managerId && (x.kind === 'question' || x.kind === 'decision' || x.kind === 'permission'))) {
       if (this.came.has(q.id) || now - Date.parse(q.createdAt) < QUESTION_COME_AFTER_MS) continue;
       const e = this.eng.core.employees.get(q.employeeId);
       if (!e || e.archived || e.callingOn || !this.eng.core.runningSessionOf(e.id)) continue;

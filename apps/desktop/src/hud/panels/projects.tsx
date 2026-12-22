@@ -56,7 +56,7 @@ function ProjectOverview({ project, onTab }: { project: Project; onTab: (tab: Pr
   const open = tasks.filter((t) => OPEN_ORDER.includes(t.status)).sort((x, y) => OPEN_ORDER.indexOf(x.status) - OPEN_ORDER.indexOf(y.status) || y.updatedAt.localeCompare(x.updatedAt));
   const done = tasks.filter((t) => t.status === 'DONE').sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
   const team = activeEmployees(s.employees).filter((e) => e.projectId === project.id || !!e.alsoProjectIds?.includes(project.id));
-  const people = byAttention(team.map((e) => ({ name: e.name, e, state: employeeState(activityOf(sessionOfEmployee(s.sessions, e.id)), openQuestionsOf(s.questions, e.id).length > 0, machineOffline(s.hosts, e)) })));
+  const people = byAttention(team.map((e) => ({ name: e.name, e, state: employeeState(activityOf(sessionOfEmployee(s.sessions, e.id)), openQuestionsOf(s.questions, e.id), machineOffline(s.hosts, e)) })));
   const filtered = s.filter.projectId === project.id;
   const row = (t: Task, finished = false) => {
     const who = t.assigneeId ? s.employees[t.assigneeId] : undefined;

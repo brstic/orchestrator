@@ -152,11 +152,21 @@ export function Meter({ label, meter, title }: { label: string; meter: MeterValu
  * How somebody or something is: a dot and a word (`dot`: lit, a ring, orange, red). Without a dot it is the word
  * alone, at the end of a row. The colour is for when somebody is wanted.
  */
-export function State({ word, dot, tone = 'calm', title, width }: { word: string; dot?: 'on' | 'off' | 'busy' | 'bad'; tone?: 'calm' | 'warn' | 'bad'; title?: string; width?: number }) {
+export function State({ word, dot, tone = 'calm', title, width, waits }: { word: string; waits?: boolean; dot?: 'on' | 'off' | 'busy' | 'bad'; tone?: 'calm' | 'warn' | 'bad'; title?: string; width?: number }) {
   return (
     <span className={`k-state ${tone === 'calm' ? '' : `k-state-${tone}`}`} title={title} style={width ? { width, justifyContent: dot ? undefined : 'flex-end' } : undefined}>
       {dot && <i className={`k-dot ${dot === 'on' ? '' : `k-dot-${dot}`}`} aria-hidden />}
       {word}
+      {waits && <WaitsForOwner />}
+    </span>
+  );
+}
+
+/** A request of theirs waits for an owner while they go on with other work (docs/HELD-REQUESTS.md): a mark, not an alarm. */
+export function WaitsForOwner() {
+  return (
+    <span className="k-waits" title="A request of theirs waits for an owner. They go on with other work meanwhile." data-waits-for-owner>
+      asked an owner
     </span>
   );
 }

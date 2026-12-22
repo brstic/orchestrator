@@ -192,7 +192,7 @@ export class Lead {
     const theirs = core.tasks.filter((t) => t.assigneeId === target.id && t.id !== task?.id && (t.status === 'READY' || t.status === 'BLOCKED' || t.status === 'REVIEW'));
     if (theirs.length) lines.push(`Also theirs: ${theirs.map((t) => `${t.key} [${t.status}] ${truncate(t.title, 50)}`).join('; ')}`);
     const q = core.questions.find((x) => x.employeeId === target.id && x.status === 'open' && x.channel !== 'system');
-    if (q) lines.push(`Open ${q.kind === 'question' ? 'question' : 'request for the boss'}: "${truncate(oneLine(q.text), 300)}"`);
+    if (q) lines.push(`Open ${q.kind === 'question' ? 'question' : 'request for the boss'}${q.goneOn ? ' (they go on without it meanwhile)' : ''}: "${truncate(oneLine(q.text), 300)}"`);
     // What they were told and what they answered lately: how one knows what somebody is in the middle of.
     const events = core.store.queryEvents({ employeeId: target.id, limit: 8, excludeTypes: ['session.activity', 'terminal.output'] });
     if (events.length) lines.push('Lately:', ...events.map((e) => `- ${e.ts.slice(11, 16)} ${truncate(oneLine(e.summary), 140)}`));

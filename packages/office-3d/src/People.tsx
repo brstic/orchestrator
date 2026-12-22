@@ -814,6 +814,7 @@ const Person = memo(function Person({
                 🎯 {v.goal}
               </div>
             )}
+            {v.waitsForOwner && <div className="tag-asked">asked an owner</div>}
             {v.background && (
               <div className="tag-bg" title={v.background.what}>
                 ⏳ {v.background.count > 1 ? `${v.background.count} commands running` : v.background.what}
