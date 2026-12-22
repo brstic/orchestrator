@@ -59,11 +59,14 @@ const hours = (n: number) => `${n} hour${n === 1 ? '' : 's'}`;
 
 /** One line, with nothing in it that hides or breaks it, and with credentials masked (before it is cut: half a key is still one). */
 export function noteLine(text: string): string {
-  return truncate(maskSecrets(text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim()), NOTE_MAX);
+  // (Masked as it came, where a line of its own gives a credential away, and again as the one line it becomes.)
+  return truncate(maskSecrets(maskSecrets(text).replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim()), NOTE_MAX);
 }
 
 /** The text with every credential the office recognises hidden. Before any cutting: half a key is still a key's half. */
-export function maskSecrets(text: string): string {
+export function maskSecrets(given: string): string {
+  // Every kind of line break is one, and characters nobody sees go: one inside a key would hide it from the search.
+  const text = given.replace(/\r\n|[\v\f\u0085\u2028\u2029]/g, '\n').replace(/(?![\n\r\t])[\p{Cc}\p{Cf}]/gu, '');
   let out = '';
   let at = 0;
   for (const f of detectSecrets(text)) {
@@ -154,25 +157,28 @@ export class ScriptNotes {
     // Whatever it says, the script runs: that is what is waited for.
     k.lastAt = new Date(now).toISOString();
     k.since = now;
+    // What is to be said is said once everything is counted: a failure there must not open the limit.
+    const say: Array<() => void> = [];
     if (k.silent) {
       k.silent = false;
-      this.engine.talk.byOffice(task, `Lines from the script "${k.name}" are coming again.`, k.tell);
+      say.push(() => this.engine.talk.byOffice(task, `Lines from the script "${k.name}" are coming again.`, k.tell));
     }
     let result: { ok: true } | Refused = { ok: true };
     if (!/^ok[.!]?$/i.test(line)) {
       k.shown = k.shown.filter((t) => now - t < HOUR);
       if (k.shown.length >= NOTE_LINES_AN_HOUR) {
         if (k.refusedAt === null || now - k.refusedAt >= HOUR) {
-          this.engine.talk.byOffice(task, `The script "${k.name}" wrote more than ${NOTE_LINES_AN_HOUR} lines in an hour. The rest are refused until the hour has passed, and are not shown here.`, k.tell);
+          say.push(() => this.engine.talk.byOffice(task, `The script "${k.name}" wrote more than ${NOTE_LINES_AN_HOUR} lines in an hour. The rest are refused until the hour has passed, and are not shown here.`, k.tell));
         }
         k.refusedAt = now;
         result = { ok: false, status: 429, error: `at most ${NOTE_LINES_AN_HOUR} lines an hour` };
       } else {
         k.shown.push(now);
-        this.engine.talk.byScript(task, { id: k.id, name: k.name }, line, k.tell, NOTES_KEPT);
+        say.push(() => this.engine.talk.byScript(task, { id: k.id, name: k.name }, line, k.tell, NOTES_KEPT));
       }
     }
     this.save(keys);
+    for (const s of say) s();
     return result;
   }
 
@@ -186,6 +192,7 @@ export class ScriptNotes {
     const away = now - alive > 5 * 60_000 ? now - alive : 0;
     this.engine.core.store.kvSet(ALIVE, now);
     let changed = false;
+    const say: Array<() => void> = [];
     for (const k of keys) {
       if (k.revokedAt || !k.everyHours) continue;
       if (away) {
@@ -197,14 +204,22 @@ export class ScriptNotes {
       k.silent = true;
       changed = true;
       const last = k.lastAt ? `The last one came ${k.lastAt.slice(0, 16).replace('T', ' ')} UTC.` : 'None has come since its key was made.';
-      this.engine.talk.byOffice(task, `No line from the script "${k.name}" for ${hours(k.everyHours)}. ${last} It has stopped running, or it cannot reach the office.`, k.tell);
+      const text = `No line from the script "${k.name}" for ${hours(k.everyHours)}. ${last} It has stopped running, or it cannot reach the office.`;
+      say.push(() => this.engine.talk.byOffice(task, text, k.tell));
     }
     if (changed) this.save(keys);
+    for (const s of say) s();
   }
 
   start(everyMs = 60_000): void {
     this.check();
-    this.timer = setInterval(() => this.check(), everyMs);
+    this.timer = setInterval(() => {
+      try {
+        this.check();
+      } catch (e) {
+        console.error(`script notes: ${(e as Error).message}`); // (the office goes on)
+      }
+    }, everyMs);
     this.timer.unref();
   }
 

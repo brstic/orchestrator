@@ -34,11 +34,11 @@ printf 'Authorization: Bearer %s' "$(cat <the key file>)" |
 `{"ok":true}` or an error, and nothing of the office.
 
 - **`ok`** on its own is not shown. It only says that the script ran.
-- **One line, 500 characters.** Line breaks become spaces, a longer text is cut, credentials in it are masked.
+- **One line, 500 characters.** Line breaks become spaces, a longer text is cut, credentials in it are masked, also on a line of their own.
 - **6 shown lines an hour** per key. More are refused (429) and the office says so once on the ticket. A refused line
   still counts as a sign that the script runs; `ok` is never refused for the limit.
 - A ticket keeps the last 50 lines of one script, so that it does not push out what people wrote.
-- 401: no such key, or revoked. 400: no text. 410: the ticket is gone. 404: not from this machine.
+- 401: no such key, or revoked. 400: no text. 410: the ticket is gone. 404: not reached over the office's local port.
 
 ## A line expected
 
@@ -52,8 +52,10 @@ in which the office itself was not running does not count. The office checks onc
 - Tag anybody: an `@name` in the text is only text. Who is told was chosen when the key was made.
 - Give an instruction: whoever is told, or reads the ticket later, reads that it is a script's line and data. The window
   shows it as plain text, without links or pictures.
-- Be used from elsewhere: the address answers only on this machine and does not exist through the door. Keys are made
-  only on this machine too.
+- Be used from the internet: the address answers only where the office's local port is reached and does not exist through
+  the door. That is this machine **and every server linked over SSH** (the link's tunnel leads to that port, for the
+  agent there). A process on a linked server that has a key can use it, which is one more reason for the one copy of the
+  key to stay on the office's machine. Keys are made only there too, with an owner's token.
 
 What it does not protect from: another program of the same user on this machine can read the file, as it can the
 office's other files. The most it can do with it is six lines an hour on that ticket, and "ok" in the script's name.

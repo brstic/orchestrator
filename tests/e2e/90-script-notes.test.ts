@@ -86,8 +86,12 @@ test('through the door the address does not exist, and no key can be made', asyn
 
 test('revoked: the key is refused at once and its file is gone', async () => {
   assert.match((await office('note-keys')).stdout, new RegExp(`Site check → ${ticket.key}, tells Bo, expected every 3 h, last heard from 20`));
-  await office('note-revoke', 'Site check');
+  // By the spelling of its file too: it is the key that is revoked, not only the file taken away.
+  assert.match((await office('note-revoke', 'site-check')).stdout, /The key of "Site check" is revoked, and its file is removed/);
   assert.equal((await call('POST', '/api/notes', key, 'x')).status, 401);
   assert.ok(!fs.existsSync(file));
+  // Only a file left behind: that is all that is said to be removed.
+  fs.writeFileSync(file, 'x', { mode: 0o600 });
+  assert.match((await office('note-revoke', 'Site check')).stdout, /^No key called "Site check" is in use; the file it left is removed\./);
   assert.match((await office('note-keys')).stdout, /No script may write/);
 });

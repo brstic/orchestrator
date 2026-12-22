@@ -20,7 +20,7 @@ where it is, or keep its own copy (e.g. `/etc/srv-watchdog/orch-token`, 0600).
 
 ## Calls
 
-Both from this machine only (`127.0.0.1`, the office's local port, 4600 by default), with `Authorization: Bearer <token>`.
+Both over the office's local port only (`127.0.0.1`, 4600 by default; a server linked over SSH reaches it through the link's tunnel, so a token works there too: keep it on the office's machine), with `Authorization: Bearer <token>`.
 Through the door they do not exist (404); without a service token, 401. An owner's or a member's token is not one.
 
 ```sh

@@ -236,14 +236,16 @@ WantedBy=default.target
   case 'note-revoke': {
     const name = positional.join(' ');
     if (!name) die('Which script? pnpm office note-revoke "<name>"');
-    const k = (await api('GET', '/notes/keys')).find((x) => !x.revokedAt && x.name.toLowerCase() === name.toLowerCase());
-    if (k) await api('DELETE', `/notes/keys/${encodeURIComponent(k.id)}`);
+    // By the file's spelling as well ("disk-watch" for "Disk watch"): the file must never go while its key still works.
+    const keys = (await api('GET', '/notes/keys')).filter((x) => !x.revokedAt && noteFile(x.name) === noteFile(name));
+    for (const k of keys) await api('DELETE', `/notes/keys/${encodeURIComponent(k.id)}`);
     // (Revoked in the office's window earlier: only the file is left to take away.)
     const file = noteFile(name);
     const left = fs.existsSync(file);
     if (left) fs.rmSync(file);
-    if (!k && !left) die(`There is no key called "${name}". See: pnpm office note-keys`);
-    console.log(`The key of "${k?.name ?? name}" is revoked${left ? ', and its file is removed' : ''}.`);
+    if (!keys.length && !left) die(`There is no key called "${name}". See: pnpm office note-keys`);
+    if (!keys.length) console.log(`No key called "${name}" is in use; the file it left is removed.`);
+    for (const k of keys) console.log(`The key of "${k.name}" is revoked${left ? ', and its file is removed' : ''}.`);
     break;
   }
   default:

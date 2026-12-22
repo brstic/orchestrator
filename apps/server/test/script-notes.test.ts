@@ -156,3 +156,40 @@ test('a key is made only for a ticket and employees that are there', async () =>
   o.key();
   assert.equal(status({ name: 'site CHECK' }), 400);
 });
+
+test('a credential is found on a line of its own, and with a character in it that nobody sees', () => {
+  const value = 'ab;Zx9Qw7Er5Ty3Ui1Op';
+  for (const br of ['\n', '\r\n', '\u2028', '\u0085', '\v']) {
+    const line = noteLine(`failed${br}DB_PASSWORD=${value}${br}after it`);
+    assert.ok(!line.includes('Zx9Qw7'), JSON.stringify(br));
+    assert.match(line, /^failed DB_PASSWORD=\[REDACTED\] after it$/);
+  }
+  const key = `ghp_${'a1B2c3D4e5'.repeat(4)}`;
+  for (const unseen of ['\u200b', '\u2060', '\u00ad', '\u0000', '\u001b']) {
+    assert.equal(noteLine(`with ${key.slice(0, 12)}${unseen}${key.slice(12)} in it`), 'with [REDACTED] in it', JSON.stringify(unseen));
+  }
+});
+
+test('a line that could not be told to somebody is counted all the same', async () => {
+  const o = await office();
+  const { key } = o.key({ everyHours: 1 });
+  const tell = o.eng.talk.byScript;
+  o.eng.talk.byScript = () => {
+    throw new Error('nobody can be told');
+  };
+  for (let i = 0; i < NOTE_LINES_AN_HOUR; i++) assert.throws(() => o.notes.post(key, `line ${i}`));
+  o.eng.talk.byScript = tell;
+  assert.equal((o.notes.post(key, 'one more') as { status: number }).status, 429);
+  // Nor is the silence told of again and again.
+  const office_ = o.eng.talk.byOffice;
+  let times = 0;
+  o.eng.talk.byOffice = () => {
+    times++;
+    throw new Error('nobody can be told');
+  };
+  o.clock.on(61 * 60_000);
+  assert.throws(() => o.notes.check());
+  o.notes.check();
+  assert.equal(times, 1);
+  o.eng.talk.byOffice = office_;
+});
