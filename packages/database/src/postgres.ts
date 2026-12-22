@@ -356,11 +356,20 @@ export class PgStore implements Storage {
     this.write('UPDATE orch_credentials SET revoked_at = $1 WHERE kind = $2 AND ref_id = $3 AND revoked_at IS NULL AND left(label, $4) = $5', [now, kind, refId, labelPrefix.length, labelPrefix]);
   }
 
-  listCredentials(kind: CredentialKind): Array<CredentialRecord & { hashPrefix: string }> {
+  revokeCredentialByKey(kind: CredentialKind, refId: string, key: string): boolean {
+    if (this.closed || !/^[0-9a-f]{24}$/.test(key)) return false;
+    const r = [...this.creds.values()].find((c) => c.kind === kind && c.refId === refId && !c.revokedAt && c.hash.startsWith(key));
+    if (!r) return false;
+    r.revokedAt = nowIso();
+    this.write('UPDATE orch_credentials SET revoked_at = $1 WHERE hash = $2', [r.revokedAt, r.hash]);
+    return true;
+  }
+
+  listCredentials(kind: CredentialKind): Array<CredentialRecord & { hashPrefix: string; key: string }> {
     return [...this.creds.values()]
       .filter((r) => r.kind === kind)
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-      .map(({ hash, ...r }) => ({ ...r, hashPrefix: hash.slice(0, 10) }));
+      .map(({ hash, ...r }) => ({ ...r, hashPrefix: hash.slice(0, 10), key: hash.slice(0, 24) }));
   }
 
   // ───────────── audit ─────────────

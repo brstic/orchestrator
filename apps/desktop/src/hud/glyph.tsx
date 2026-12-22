@@ -70,6 +70,12 @@ const P: Record<string, ReactNode> = {
       <path d="M7.5 7.8h.01M7.5 16.3h.01" />
     </>
   ),
+  phone: (
+    <>
+      <rect x="7" y="3.5" width="10" height="17" rx="2.2" />
+      <path d="M11 17.8h2" />
+    </>
+  ),
   monitor: (
     <>
       <rect x="3.5" y="4.5" width="17" height="11.5" rx="2" />

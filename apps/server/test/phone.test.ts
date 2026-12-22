@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isPhone, phonePage } from '../src/phone.ts';
+import { deviceOf, isPhone } from '../src/phone.ts';
 
 const PHONES = [
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
@@ -31,11 +31,14 @@ test('a phone is told from a computer by what its browser says it is', () => {
   for (const odd of [undefined, null, 42, ['Mobile']]) assert.equal(isPhone(odd), false);
 });
 
-test('the page a phone gets names the office, says what to do, and cannot be made to carry markup', () => {
-  const page = phonePage('Acme <script>alert(1)</script> & Sons');
-  assert.match(page, /opens on a computer/);
-  assert.match(page, /desktop or laptop computer/);
-  assert.match(page, /has <strong>not<\/strong> been used up/);
-  assert.doesNotMatch(page, /<script>alert/);
-  assert.match(page, /Acme &#60;script&#62;/);
+test('a sign-in is called by a name its owner knows, and nothing the browser sent is in it', () => {
+  assert.equal(deviceOf(PHONES[0]), 'iPhone · Safari');
+  assert.equal(deviceOf(PHONES[0]!.replace(/ Version.*/, ' Mobile/15E148')), 'iPhone · Home Screen');
+  assert.equal(deviceOf(PHONES[1]), 'Android phone · Chrome');
+  assert.equal(deviceOf(PHONES[2]), 'Android phone · Samsung Internet');
+  assert.equal(deviceOf(NOT_PHONES[0]), 'Mac · Chrome');
+  assert.equal(deviceOf(NOT_PHONES[1]), 'Windows computer · Firefox');
+  assert.equal(deviceOf(NOT_PHONES[8]), 'Android tablet · Chrome');
+  for (const odd of ['', undefined, 42, 'curl/8']) assert.equal(deviceOf(odd), 'Unknown device');
+  assert.equal(deviceOf('iPhone <script>\tlogin\t Safari/1'), 'iPhone · Safari');
 });

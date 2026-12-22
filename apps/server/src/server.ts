@@ -8,8 +8,8 @@ import { Guests, whoIs, type Who } from './guests.ts';
 import { Invites, inviteLink, invitePage } from './invites.ts';
 import { downloadPath, latest } from './downloads.ts';
 import { cannotRelease, liveVersion, releaseStatus, startRelease } from './release.ts';
-import { PHONE_MESSAGE, isPhone, phonePage } from './phone.ts';
 import { Logins, SESSION_DAYS } from './logins.ts';
+import { deviceOf } from './phone.ts';
 import { Knocks, type Admission } from './knocks.ts';
 import { allowed, closedTo, eventFor, mayCall, mayReadMessage, mayReadRoutine, memberOf, outcomesScopeFor, shownTo, stateFor } from './access.ts';
 import { talkPage, talkSearch, type TalkDeps } from './talk-history.ts';
@@ -307,7 +307,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   };
   const logins = new Logins(engine, guests);
   // A sign-in that has ended (signed out, the password changed) is over for the windows that are open with it, too.
-  logins.onEnded = (guestId, token) => clients.dropLogins(guestId, token ? Logins.keyOf(token) : undefined);
+  logins.onEnded = (guestId, key) => clients.dropLogins(guestId, key);
   const invites = new Invites(store);
   // ── the Rent portal: clients who talk to the employees they rent, at the office's address (docs/RENT.md) ──
   // (`rentDoor` is made once `addressOf` exists, below.)
@@ -348,7 +348,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const embedDoor = new EmbedDoor({ engine, addressOf, page: pageAt(opts.uiDir ?? null) });
   embedDoor.register(app);
   // The office as a chat (docs/CHAT-VIEW.md): the office's own page at /chat, which opens as the chat — the same sign-in, the
-  // same API and windows; only the 3D room is left out. Like the office itself, not for a phone.
+  // same API and windows; only the 3D room is left out. A phone gets the same page at `/` too (docs/PHONE.md).
   {
     const chatPage = pageAt(opts.uiDir ?? null);
     const chat = async (_req: FastifyRequest, reply: FastifyReply) => {
@@ -356,6 +356,24 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       void reply.header('cache-control', 'no-store');
       return html ? reply.type('text/html; charset=utf-8').send(html) : reply.type('text/plain').send('The office UI is not built on this server.');
     };
+    // On a phone's home screen as an app of its own: what it is called there, where it opens, its icons (`public/office/`).
+    app.get('/office.webmanifest', async (_req, reply) => {
+      const office = engine.core.settings.companyName || 'Orchestrator';
+      void reply.header('cache-control', 'no-cache');
+      return reply.type('application/manifest+json').send(
+        JSON.stringify({
+          name: office,
+          short_name: office.length > 12 ? 'Office' : office,
+          id: '/',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          background_color: '#0b0f17',
+          theme_color: '#0b0f17',
+          icons: [192, 512].map((n) => ({ src: `/office/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })),
+        }),
+      );
+    });
     app.get('/chat', chat);
     app.get('/chat/', chat);
     // A one-time link to a vault value an owner asked an employee for (docs/VAULT.md): the ticket is in the address's
@@ -480,12 +498,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const b = (req.body ?? {}) as Record<string, unknown>;
     // The name of a client of the Rent portal: their session, for the portal (they never come into the office).
     if (rentDoor.isClient(b.username)) return rentDoor.signIn(b.username, b.password, addressOf(req));
-    const { guest, token, expiresAt } = await logins.signIn(b.username, b.password, addressOf(req));
+    const { guest, token, expiresAt } = await logins.signIn(b.username, b.password, addressOf(req), deviceOf(req.headers['user-agent']));
     return { token, name: guest.name, role: guest.role, office: engine.core.settings.companyName, expiresAt, days: SESSION_DAYS };
   });
 
-  // The Rent portal's own sign-in: clients only (a member's name is not known here), and open to a phone like the rest
-  // of the portal — the front door's `/login` is the office's, and a phone is turned away there.
+  // The Rent portal's own sign-in: clients only (a member's name is not known here);
+  // the front door's `/login` is the office's.
   app.post('/rent/login', { bodyLimit: 2048 }, async (req, reply) => {
     void reply.header('cache-control', 'no-store');
     const b = (req.body ?? {}) as Record<string, unknown>;
@@ -523,23 +541,6 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       if (key === 'POST /tasks' && st.tasks.filter((t) => t.status !== 'DONE').length >= SHOWCASE_LIMITS.openTasks) return reply.code(429).send({ error: 'The board is full right now. Wait for the team to finish some work.' });
     });
   }
-
-  // ───────────── a phone is told that the office is for a computer ─────────────
-  // Before anything else is looked at: the page, an invitation link (which is then not used up), the door, the API.
-  // Machines are not people: host agents, employees' sessions (`/mcp`) and health checks are let through.
-  app.addHook('onRequest', async (req, reply) => {
-    if (!isPhone(req.headers['user-agent'])) return;
-    const route = (req.raw.url ?? '/').split('?')[0]!;
-    if (route === '/healthz' || route === '/mcp' || route === '/ws/agent') return;
-    // The Rent portal is made for a phone as much as for a computer: its page, its files and its API.
-    if (route === '/rent' || route.startsWith('/rent/') || route.startsWith('/r/') || route.startsWith('/assets/') || route.startsWith('/favicon')) return;
-    // So is a website's chat (docs/EMBED.md): its visitors come on phones too.
-    if (route === '/embed.js' || route.startsWith('/embed/')) return;
-    const wantsPage = req.method === 'GET' && !route.startsWith('/api/') && !route.startsWith('/ws/') && !/\.[a-z0-9]{2,5}$/i.test(route);
-    void reply.header('cache-control', 'no-store');
-    if (wantsPage) return reply.code(403).type('text/html; charset=utf-8').send(phonePage(engine.core.settings.companyName));
-    return reply.code(403).send({ error: PHONE_MESSAGE, phone: true });
-  });
 
   // ───────────── services on this machine tell an employee something (docs/SYSTEM-NOTIFY.md) ─────────────
   // From this machine only, never through the door, with a service's lasting token (`<data dir>/system-tokens/`).
@@ -584,11 +585,6 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   // ───────────── WebSockets ─────────────
   app.get('/ws/agent', { websocket: true }, (socket, req) => agents.handle(socket as any, isLoopbackAddress(req.socket.remoteAddress), viaDoor(req)));
   app.get('/ws/client', { websocket: true }, (socket, req) => {
-    // (The hook above answers a phone before the connection is made; this is for a socket that got here anyway.)
-    if (isPhone(req.headers['user-agent'])) {
-      (socket as any).close(4008, 'desktop only');
-      return;
-    }
     const who = identify(req);
     if (!who) {
       (socket as any).close(4003, 'unauthorized');
@@ -596,6 +592,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     }
     const token = tokenOf(req);
     const session = token && logins.isSession(token) ? store.checkCredential('guest', token) : null;
+    if (session) store.markCredentialUsed(token!); // ("last here" in the list of sign-ins)
     clients.handle(socket as any, who, session ? Logins.keyOf(token!) : null, session?.expiresAt ?? null, (req.query as { light?: string } | undefined)?.light === '1');
   });
 
@@ -743,7 +740,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
     // ── guests and the door they come in through (owner only: not in any guest's allowed routes) ──
     // `inviteExpiresAt`: until when the member's invitation link can still be used (null: it was used, or there is none).
-    const sharing = () => ({ door: door?.status() ?? { open: false, port: null, addresses: [], fingerprint: null, error: 'the server is still starting' }, wanted: store.kvGet<{ open: boolean; port: number; address: string | null }>('sharing', { open: false, port: 4610, address: null }), guests: guests.list().map((g) => ({ ...g, hasPassword: logins.has(g.id) })).map((g) => ({ ...g, inviteExpiresAt: g.revokedAt ? null : invites.expiresAtOf(g.id) })), present: clients.people() });
+    const sharing = () => ({ door: door?.status() ?? { open: false, port: null, addresses: [], fingerprint: null, error: 'the server is still starting' }, wanted: store.kvGet<{ open: boolean; port: number; address: string | null }>('sharing', { open: false, port: 4610, address: null }), guests: guests.list().map((g) => ({ ...g, hasPassword: logins.has(g.id), phones: g.revokedAt ? 0 : logins.signIns(g.id).filter((s) => s.phone).length })).map((g) => ({ ...g, inviteExpiresAt: g.revokedAt ? null : invites.expiresAtOf(g.id) })), present: clients.people() });
     const invitation = connectionOf;
     /** The address people come to, as the owner set it; with it an invitation is a short link. */
     const officeAddress = () => store.kvGet<{ address: string | null }>('sharing', { address: null }).address;
@@ -887,6 +884,20 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       logins.set(who.id, b.password, `member:${guest.name}`);
       return { ok: true };
     });
+    // Where a member is signed in with their password, and ending one of those — a lost phone — while the rest stays
+    // (docs/SIGN-IN.md). A member their own; anybody's for an owner (no rule in access.ts for `/guests/…`).
+    const mine = (req: FastifyRequest) => {
+      const key = Logins.keyOf(tokenOf(req) ?? '');
+      return logins.signIns(whoOf(req).id).map((s) => ({ ...s, here: s.key === key }));
+    };
+    api.get('/me/sign-ins', async (req) => mine(req));
+    api.delete('/me/sign-ins/:id', async (req) => (logins.endSignIn(whoOf(req).id, param(req, 'id'), actorOf(req)), { ok: true }));
+    api.get('/guests/:id/sign-ins', async (req) => {
+      if (!guests.get(param(req, 'id'))) throw new EngineError('unknown member', 404);
+      const key = Logins.keyOf(tokenOf(req) ?? '');
+      return logins.signIns(param(req, 'id')).map((s) => ({ ...s, here: s.key === key }));
+    });
+    api.delete('/guests/:id/sign-ins/:key', async (req) => (logins.endSignIn(param(req, 'id'), param(req, 'key'), actorOf(req)), { ok: true }));
     api.post('/logout', async (req) => ({ ok: logins.signOut(tokenOf(req)) }));
     api.delete('/guests/:id', async (req) => {
       ownerStatusIsTheirs(req, param(req, 'id'), true);

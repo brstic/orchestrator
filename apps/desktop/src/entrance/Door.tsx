@@ -1,3 +1,4 @@
+import { onAPhone } from '../phone/on-a-phone.ts';
 import { useEffect, useId, useRef, useState } from 'react';
 import { signedInBefore, useKnock, useSignIn, useWalkIn } from '../Knock.tsx';
 
@@ -72,7 +73,7 @@ function DemoDoor({ office, folded }: { office: string; folded: boolean }) {
 /** A working office's door: sign in as a member, or knock as a visitor. */
 function OfficeDoor({ office, onOwnToken, folded, onWaiting }: { office: string; onOwnToken: () => void; folded: boolean; onWaiting?: (waiting: boolean) => void }) {
   // Somebody who has signed in here before is shown the sign-in first.
-  const [member, setMember] = useState(signedInBefore);
+  const [member, setMember] = useState(() => signedInBefore() || onAPhone());
   const signIn = useSignIn();
   const knock = useKnock();
   const ids = useId();

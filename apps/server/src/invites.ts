@@ -171,6 +171,7 @@ export function invitePage(office: string): string {
     <li>Open <b>Orchestrator</b> on your computer.</li>
     <li>Under <b>Connect to an office</b>, paste this link and press <b>Connect</b>.</li>
   </ol>
+  <p>On a phone the app is not needed: ask whoever invited you for a password, open the office’s address and sign in with your name.</p>
   <div class="link"><input id="link" readonly aria-label="Your invitation link"><button id="copy" type="button">Copy link</button></div>
   <small>Opening this page did not use the link up.</small>
 </main>

@@ -43,7 +43,7 @@ import { api, connection, type ConnState } from './api.ts';
 import { controlOnConn } from './control.ts';
 import { SETTLE_MS, UNACKNOWLEDGED_MS, answerAmong, askState, type AskState } from './asks.ts';
 import { playKnock, playOuch, playReply, playWhip } from './sfx.ts';
-import { crackFalloff, ownerOutside, ownerPosition, reportPlaces } from '@orchestrator/office-3d';
+import { crackFalloff, ownerOutside, ownerPosition, reportPlaces } from '@orchestrator/office-3d/room';
 import { onlyMoved } from './people-moves.ts';
 import { apart, type OutsideAt } from '@orchestrator/contracts';
 

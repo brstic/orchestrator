@@ -16,6 +16,7 @@ import { arcadeStands } from '../arcade/stands.ts';
 import { PanelHost } from '../hud/panels/index.tsx';
 import '../hud/panels/all.ts';
 import '../redesign.css';
+import { PhoneTabs, usePhoneOffice, type PhoneView } from '../phone/PhoneOffice.tsx';
 import './chat.css';
 
 /**
@@ -66,25 +67,29 @@ function ChatEntrance() {
   );
 }
 
+/** What draws in 3D or is played with keys, and the TV (a layer of the 3D office): the 3D is never loaded on a phone (docs/PHONE.md). */
+const NOT_ON_A_PHONE = new Set<PanelId>(['character', 'arcade', 'tv']);
+
 /** The windows of the office, in the menu's groups, as this person may open them. */
-function useWindows(): Array<{ title: string; items: Array<{ id: PanelId; label: string }> }> {
+function useWindows(phone = false): Array<{ title: string; items: Array<{ id: PanelId; label: string }> }> {
   const role = useOffice((s) => s.me?.role);
   const me = useOffice((s) => s.me);
   const arcade = useOffice((s) => arcadeStands(s.layout, s.milestones));
   const visitor = role === 'visitor';
   const hasRoom = !!me && !visitor && !!me.id && me.id !== 'owner';
-  const there = (id: PanelId) => mayOpenPanel(role, id) && (id === 'mine' || id === 'myroom' ? hasRoom : id === 'arcade' ? arcade : true);
+  const there = (id: PanelId) => mayOpenPanel(role, id) && !(phone && NOT_ON_A_PHONE.has(id)) && (id === 'mine' || id === 'myroom' ? hasRoom : id === 'arcade' ? arcade : true);
   const work: PanelId[] = [...VIEWS, ...(visitor ? [] : (['notifications'] as PanelId[]))];
   return [{ title: 'Work', ids: work }, ...GROUPS.map((g) => ({ title: g.title, ids: g.ids }))]
     .map((g) => ({ title: g.title, items: g.ids.filter(there).map((id) => ({ id, label: id === 'notifications' ? 'Inbox' : (LABEL[id] ?? id) })) }))
     .filter((g) => g.items.length);
 }
 
-function Sidebar() {
+/** `phone`: the page itself there, and which of its two halves — the people, or everything else (docs/PHONE.md). */
+function Sidebar({ phone }: { phone?: PhoneView }) {
   const s = useOffice();
   const [q, setQ] = useState('');
   const [menu, setMenu] = useState(false);
-  const windows = useWindows();
+  const windows = useWindows(!!phone);
   const visitor = s.me?.role === 'visitor';
   const open = s.panel === 'talk' ? s.panelArg : null;
   const team = useMemo(
@@ -111,13 +116,15 @@ function Sidebar() {
       <header className="co-brand">
         <div className="co-brand-text">
           <b className="truncate">{office}</b>
-          <span>Chat view</span>
+          <span>{phone === 'more' ? 'Everything else' : phone ? 'Your team' : 'Chat view'}</span>
         </div>
-        <a className="co-3d" href="/" title="Open the office in 3D">
-          3D
-        </a>
+        {!phone && (
+          <a className="co-3d" href="/" title="Open the office in 3D">
+            3D
+          </a>
+        )}
       </header>
-      {!visitor && (
+      {!visitor && !phone && (
         <div className="co-quick">
           <button type="button" className="co-btn co-btn-primary" onClick={() => go('task', 'new')}>
             New task
@@ -142,7 +149,7 @@ function Sidebar() {
             ))}
           </section>
         )}
-        <section className="co-group" aria-label="Your team">
+        {phone !== 'more' && (<section className="co-group" aria-label="Your team">
           <h3>Team · {team.length}</h3>
           {shown.map((p) => {
             const reply = s.replies[p.id];
@@ -162,9 +169,9 @@ function Sidebar() {
               </button>
             );
           })}
-          {!shown.length && <p className="co-empty">Nobody matches.</p>}
-        </section>
-        {!q.trim() &&
+          {!shown.length && <p className="co-empty">{q.trim() ? 'Nobody matches.' : 'Nobody works here yet.'}</p>}
+        </section>)}
+        {!q.trim() && phone !== 'team' &&
           windows.map((g) => (
             <section className="co-group" key={g.title}>
               <h3>{g.title}</h3>
@@ -178,7 +185,7 @@ function Sidebar() {
             </section>
           ))}
       </div>
-      <footer className="co-me">
+      {phone !== 'team' && (<footer className="co-me">
         <button type="button" className="co-me-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu}>
           <span className="co-me-face" aria-hidden>{(s.me?.name ?? '?').slice(0, 1).toUpperCase()}</span>
           <span className="co-who">
@@ -191,9 +198,11 @@ function Sidebar() {
             <button type="button" role="menuitem" onClick={() => (setMenu(false), go('settings'))}>
               Settings
             </button>
-            <a role="menuitem" href="/">
-              Open the office in 3D
-            </a>
+            {!phone && (
+              <a role="menuitem" href="/">
+                Open the office in 3D
+              </a>
+            )}
             {s.me?.id !== 'owner' && (
               <button
                 type="button"
@@ -209,7 +218,7 @@ function Sidebar() {
             )}
           </div>
         )}
-      </footer>
+      </footer>)}
     </aside>
   );
 }
@@ -224,7 +233,8 @@ function Empty() {
   );
 }
 
-export function ChatOffice() {
+export function ChatOffice({ phone = false }: { phone?: boolean } = {}) {
+  const hand = usePhoneOffice(phone);
   const conn = useOffice((s) => s.conn);
   const ready = useOffice((s) => s.ready && !!s.settings);
   const panel = useOffice((s) => s.panel);
@@ -273,13 +283,13 @@ export function ChatOffice() {
     );
   return (
     <div className="co" data-chat-office>
-      <Sidebar />
+      <Sidebar phone={phone ? hand.view : undefined} />
       <main className="co-main">
         {conn !== 'online' && <div className="co-banner">Connection to the office lost — reconnecting…</div>}
-        {!panel && !workstation && <Empty />}
+        {!panel && !workstation && !phone && <Empty />}
       </main>
       <div className="co-layer">
-        <PanelHost />
+        <PanelHost rootBack={phone ? hand.back : undefined} />
         {workstation && <Workstation />}
         <div className="notice-stack">
           <DoorBell />
@@ -288,6 +298,7 @@ export function ChatOffice() {
         <Toasts />
         <ConfirmDialog />
       </div>
+      {phone && <PhoneTabs view={hand.view} onView={hand.setView} />}
     </div>
   );
 }

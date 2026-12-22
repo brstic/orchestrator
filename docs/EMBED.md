@@ -114,7 +114,7 @@ there — with no sign-in.
 - **A visitor is a token, not an account**: `ov1.<visitor id>.<signature>` — signed by the office (HMAC-SHA256 with a secret kept in kv `rent.embed.secret`) for that website **and its key of now**: another site's token, a made-up one, or one from before a new key is refused (401) and the chat starts anew. The loader keeps it in the site's own `localStorage` (`orch-chat:<key>`) — a browser may keep nothing for a frame of another site — and hands it to the chat's frame; at its own address the page keeps it itself.
 - **Counted** (`Counter`, in memory): messages per visitor per hour (owner's number, 30), messages per site per day (owner's number, 500 — past it the owner gets one notice a day), new visitors per address per hour (30). The office keeps the last 2000 visitors of a site (the oldest go with what they said) and 3000 lines per conversation.
 - **What passes between the page and the frame** (`embed/protocol.ts`): the loader speaks only to the frame it made, at the office's origin; the frame answers its parent (`postMessage` to `*` — the parent can only be a site allowed to frame it). The frame takes only the loader's words (`init`, `open`, `close`, `send`, `name`).
-- **The door and phones**: `/embed.js`, `/embed/<key>` and `/embed/v1/<key>/(config|visitors|chat|visitor)` pass the guest door (`door.ts`) and are not turned away from a phone (visitors come on phones).
+- **The door and phones**: `/embed.js`, `/embed/<key>` and `/embed/v1/<key>/(config|visitors|chat|visitor)` pass the guest door (`door.ts`), on a phone as on a computer (visitors come on phones).
 
 ## Where the code is
 

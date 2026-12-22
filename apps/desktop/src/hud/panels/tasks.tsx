@@ -1,3 +1,4 @@
+import { onAPhone } from '../../phone/on-a-phone.ts';
 import { useEffect, useState } from 'react';
 import { tasksViewFrom, type TasksView } from '../../lib/tasks-view.ts';
 import { reviewFound } from '../../lib/reviews.ts';
@@ -135,7 +136,9 @@ function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) =>
 const VIEW_KEY = 'orch.tasksView';
 function readView(): TasksView {
   try {
-    return tasksViewFrom(localStorage.getItem(VIEW_KEY));
+    const kept = localStorage.getItem(VIEW_KEY);
+    // (A phone is as wide as one column of the board: the list first, until the person picks the board.)
+    return kept ? tasksViewFrom(kept) : onAPhone() ? 'list' : tasksViewFrom(null);
   } catch {
     return 'board';
   }

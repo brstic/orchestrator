@@ -54,11 +54,11 @@ test('the owner puts an employee on a website: a key, locked-down terms, and the
   assert.equal(page.headers.get('content-security-policy'), `frame-ancestors 'self' ${SHOP}`);
   assert.equal(page.headers.get('x-frame-options'), null);
   assert.equal((await fetch(`${h.url}/`)).headers.get('x-frame-options'), 'DENY', 'the office itself is never framed');
-  // Visitors come on phones: the office turns a phone away, the chat does not.
+  // Visitors come on phones: the chat is theirs without a name; the office asks a phone who it is, like everybody.
   const phone = { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' };
   assert.equal((await fetch(`${h.url}/embed/v1/${key()}/config`, { headers: { ...phone, origin: SHOP } })).status, 200);
   assert.equal((await fetch(`${h.url}/embed/${key()}`, { headers: phone })).status, 200);
-  assert.equal((await fetch(`${h.url}/api/state`, { headers: phone })).status, 403);
+  assert.equal((await fetch(`${h.url}/api/state`, { headers: phone })).status, 401);
   // The owner's list knows it as a website, not a client of the portal.
   const view = await h.api<any>('GET', '/rent');
   assert.equal(view.clients.find((c: any) => c.id === site.id).site.key, key());

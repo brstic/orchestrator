@@ -1,0 +1,471 @@
+/* The office on a phone (docs/PHONE.md): one thing at a time, over the whole screen; a bar at the bottom in thumb's
+   reach. Everything here holds only under `co-phone`, which only a phone gets: a computer's /chat is not touched. */
+:root.co-phone {
+  --co-side: 0px;
+  --ph-top: env(safe-area-inset-top, 0px);
+  --ph-bottom: env(safe-area-inset-bottom, 0px);
+  --ph-left: env(safe-area-inset-left, 0px);
+  --ph-right: env(safe-area-inset-right, 0px);
+  /* The bar at the bottom, where it is shown. */
+  --ph-tabs: 0px;
+  -webkit-text-size-adjust: 100%;
+}
+:root.co-phone.co-tabs-on {
+  --ph-tabs: calc(56px + var(--ph-bottom));
+}
+/* (Typing: the keyboard has the bottom of the screen, and there is no home indicator to stay clear of.) */
+:root.co-phone.co-typing {
+  --ph-tabs: 0px;
+  --ph-bottom: 0px;
+}
+:root.co-phone,
+:root.co-phone body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+}
+/* A field with letters under 16 px makes iOS zoom the page in when it is tapped. */
+:root.co-phone :is(input, textarea, select):not([type='checkbox'], [type='radio'], [type='range']) {
+  font-size: 16px;
+}
+
+/* ───────────── the page, sized to what can be seen above the keyboard ───────────── */
+.co-phone .co,
+.co-phone .co-layer,
+.co-phone .co .side,
+.co-phone .co .side-wide,
+.co-phone .co .side-narrow {
+  top: var(--co-vvtop, 0px);
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: none;
+  height: var(--co-vvh, 100%);
+  transform: none;
+}
+.co-phone .co .side,
+.co-phone .co .side-wide,
+.co-phone .co .side-narrow {
+  height: calc(var(--co-vvh, 100%) - var(--ph-tabs));
+}
+.co-phone .co-side {
+  width: 100%;
+  border-right: 0;
+  padding: var(--ph-top) var(--ph-right) var(--ph-tabs) var(--ph-left);
+}
+.co-phone .co-main {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+}
+.co-phone .co-banner {
+  top: calc(8px + var(--ph-top));
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
+.co-phone .co-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.co-phone .co-person,
+.co-phone .co-win,
+.co-phone .co-menu > * {
+  min-height: 52px;
+  font-size: 16px;
+  line-height: 21px;
+}
+.co-phone .co-person {
+  padding: 8px;
+}
+.co-phone .co-line {
+  font-size: 13px;
+  line-height: 18px;
+}
+.co-phone .co-brand-text b {
+  font-size: 20px;
+  line-height: 26px;
+}
+.co-phone .co-search input {
+  height: 44px;
+}
+.co-phone .co-me-btn {
+  min-height: 48px;
+}
+
+/* ───────────── a window: the whole screen, Back first, no second way out beside it ───────────── */
+.co-phone .co .win-side > .win-head {
+  padding: calc(6px + var(--ph-top)) calc(8px + var(--ph-right)) 6px calc(4px + var(--ph-left));
+  gap: 4px;
+  min-height: 0;
+}
+.co-phone .co .win-side > .win-body {
+  padding-bottom: var(--ph-bottom);
+}
+.co-phone.co-tabs-on .co .win-side > .win-body {
+  padding-bottom: 0;
+}
+.co-phone .co .win-side > .win-head .win-actions > .btn-icon[aria-label='Close'] {
+  display: none;
+}
+/* (Under the bar at the bottom these are places, not something opened: the bar is the way out.) */
+.co-phone.co-tabs-on .co .win-side > .win-head .win-back {
+  display: none;
+}
+.co-phone.co-tabs-on .co .win-side > .win-head {
+  padding-left: calc(16px + var(--ph-left));
+}
+.co-phone .win-titles {
+  min-width: 0;
+  flex: 1 1 0;
+}
+.co-phone .win-titles h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A window over a window (a question before something is deleted, a new employee): as wide as the screen allows. */
+.co-phone .win-backdrop {
+  padding: calc(8px + var(--ph-top)) 8px calc(8px + var(--ph-bottom));
+}
+.co-phone .win-backdrop > .win {
+  max-width: 100% !important;
+  max-height: 100%;
+}
+
+/* ───────────── a thumb needs 44 px ───────────── */
+.co-phone :is(button, .btn, summary, [role='button'], [role='menuitem'], [role='option']) {
+  min-height: 44px;
+}
+.co-phone :is(.btn-icon, .icon-btn, .k-x, .talk-tool, .talk-send, .talk-mode-x, .att-x) {
+  min-width: 44px;
+}
+.co-phone .talk-send {
+  width: 44px;
+  height: 44px;
+}
+/* A conversation's head: the name in one line, what they are under it. */
+.co-phone .talk-who {
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.co-phone .talk-who > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.co-phone .talk-sub .mono,
+.co-phone [data-talk-profile] {
+  display: none; /* (their name opens the profile) */
+}
+.co-phone .talk-head-tools {
+  border: 0;
+  padding: 0;
+}
+/* The tasks' switches and filters: one line that slides under the finger, the board under it. */
+.co-phone .tl-bar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.co-phone .tl-bar > * {
+  flex: none;
+}
+.co-phone .tl-bar > .grow {
+  display: none;
+}
+.co-phone :is(input:not([type='checkbox'], [type='radio'], [type='range']), select) {
+  min-height: 44px;
+}
+.co-phone :is(input[type='checkbox'], input[type='radio']) {
+  min-width: 22px;
+  min-height: 22px;
+}
+
+/* ───────────── the bar at the bottom ───────────── */
+.ph-tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  display: flex;
+  padding: 0 var(--ph-right) var(--ph-bottom) var(--ph-left);
+  background: var(--r-surface);
+  border-top: 1px solid var(--r-line);
+}
+.co-typing .ph-tabs {
+  display: none;
+}
+.ph-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 0;
+  background: none;
+  color: var(--r-text-2);
+  font: 600 11px/14px var(--sans);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ph-on {
+  color: var(--r-text);
+}
+.ph-on .ph-ico {
+  color: var(--r-primary);
+}
+.ph-ico {
+  position: relative;
+  display: inline-flex;
+}
+.ph-count {
+  position: absolute;
+  left: 13px;
+  top: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--r-attn);
+  color: var(--r-on-attn);
+  font: 700 11px/18px var(--sans);
+  text-align: center;
+}
+
+/* The windows' small switches. (Written with `r-ui` to stand above that sheet's own 32 px.) */
+:root.co-phone.r-ui :is(.tk-seg, .seg, .k-seg) button {
+  min-height: 44px;
+}
+
+/* ───────────── an employee's terminal: letters one can read, sliding under the finger; a line to type below it ───────────── */
+.co-phone .ws {
+  inset: auto 0 auto 0;
+  top: var(--co-vvtop, 0px);
+  height: var(--co-vvh, 100%);
+  display: block;
+  background: var(--r-bg);
+  z-index: 44;
+}
+.co-phone .ws > * {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 0;
+}
+.co-phone .ws-bar {
+  gap: 6px;
+  padding: calc(6px + var(--ph-top)) calc(8px + var(--ph-right)) 6px calc(4px + var(--ph-left));
+}
+.co-phone .ws-bar > .strong {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.co-phone .ws-bar > :is(.ws-machine, .grow, .ws-state-AGENT_CONTROLLED, .ws-state-HUMAN_OBSERVING, .ws-state-HUMAN_CONTROLLED, .avatar) {
+  display: none;
+}
+.co-phone .ws-side {
+  display: none;
+  top: calc(57px + var(--ph-top));
+  padding: 16px calc(16px + var(--ph-right)) calc(16px + var(--ph-bottom)) calc(16px + var(--ph-left));
+}
+.co-phone .ws-beside .ws-side {
+  display: flex;
+}
+/* (A terminal's colours are made for a dark ground, in every theme.) */
+.co-phone .term {
+  border-radius: 0;
+  background: #0b0f17;
+}
+.co-phone .term-slides .term-host {
+  display: block;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ph-keys {
+  flex: none;
+  padding: 6px calc(8px + var(--ph-right)) calc(8px + var(--ph-bottom)) calc(8px + var(--ph-left));
+  border-top: 1px solid var(--r-line);
+  background: var(--r-surface);
+}
+.ph-keys-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.ph-key {
+  flex: 1 1 0;
+  min-width: 44px;
+  border: 1px solid var(--r-line);
+  border-radius: 8px;
+  background: none;
+  color: var(--r-text);
+  font: 600 15px/20px var(--sans);
+}
+.ph-line {
+  display: flex;
+  gap: 8px;
+}
+.ph-line input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ───────────── the door (the sign-in page) ───────────── */
+:root.co-phone .ent .ent-form input {
+  height: 48px;
+}
+:root.co-phone .ent-seg button {
+  display: grid;
+  place-items: center;
+}
+
+/* ───────────── a list beside what is chosen in it ───────────── */
+/* Settings: its sections are a line of names that slides under the finger, what is chosen stands under it. */
+.co-phone .split {
+  display: flex !important;
+  flex-direction: column;
+}
+.co-phone .split > .split-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+}
+.co-phone .split > nav.split-side {
+  flex: none;
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  padding: 6px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-right: 0;
+  border-bottom: 1px solid var(--r-line);
+}
+.co-phone nav.split-side .pc-navgroup {
+  display: flex;
+  gap: 4px;
+}
+.co-phone nav.split-side .pc-navgroup > :is(.section-title, .pc-navhint) {
+  display: none;
+}
+.co-phone nav.split-side button {
+  width: auto;
+  white-space: nowrap;
+}
+/* Meetings: the list first, a third of the height at most; the meeting under it. */
+.co-phone .split > div.split-side {
+  flex: none;
+  max-height: 34%;
+  border-right: 0;
+  border-bottom: 1px solid var(--r-line);
+}
+
+/* A window's content is as high as the window, whatever height it takes on a desk, and keeps no room for a scrollbar. */
+.co-phone .co-layer .win.win-side > .win-body-flush > :is(.pc-tabbody, .pw-frame, .tk-frame, .pj-frame, .k-split, .pc-wall, .pc-fixed, .split, .k-body, form) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+.co-phone .co-layer :is(.win-body, .k-body, .tl) {
+  scrollbar-gutter: auto;
+}
+.co-phone .co-layer .k-body {
+  padding: 16px 16px 24px;
+}
+/* Context, Growth: the shelves are a line of names too, what is on the chosen one stands under it. */
+.co-phone .k-split {
+  display: flex;
+  flex-direction: column;
+}
+.co-phone .k-split > .k-split-main {
+  flex: 1 1 auto;
+}
+.co-phone .k-split-main > .k-body {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+.co-phone .k-split > .k-split-side {
+  flex: none;
+  max-height: 38%;
+  border-right: 0;
+  border-bottom: 1px solid var(--r-line);
+}
+.co-phone .k-split > .lib-side {
+  flex-direction: row;
+  gap: 4px;
+  padding: 6px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.co-phone .lib-side > .lib-label {
+  display: none;
+}
+.co-phone .lib-side > .lib-shelf {
+  width: auto;
+}
+.co-phone .lib-side .lib-shelf-name {
+  overflow: visible;
+}
+/* Team: the name keeps the line; how they are stands under it. */
+.co-phone .tm-row {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.co-phone .tm-row > .k-main {
+  flex: 1 1 0;
+  min-width: 45%;
+}
+.co-phone .tm-row > .tm-state {
+  order: 9;
+  flex: 1 0 100%;
+  justify-content: flex-start;
+  padding-left: 40px;
+}
+/* Terminals: one under the other, each high enough to read. */
+.co-phone .pc-wall-grid {
+  overflow-y: auto;
+}
+.co-phone .pc-wall-grid > .wall {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-template-rows: none !important;
+  grid-auto-rows: 260px;
+}
+.co-phone .pc-wall-bar > label:first-of-type,
+.co-phone .pc-wall-foot > .grow {
+  display: none;
+}
+.co-phone .pc-wall-host {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+
+.co-phone nav.split-side.list {
+  padding: 6px 12px;
+}
+.co-phone nav.split-side .pc-navgroup {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.co-phone .ctx-import {
+  flex-wrap: wrap;
+}
+.co-phone .ctx-import .k-sub {
+  flex: 1 1 100%;
+}
+.co-phone .k-dots {
+  min-width: 44px;
+}

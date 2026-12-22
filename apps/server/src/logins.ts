@@ -52,6 +52,16 @@ const ALL_WINDOW_MS = 60_000;
 const SESSION = 'login\t';
 export const LOGIN_LIMITS = { nameTries: NAME_TRIES, nameLockMs: NAME_LOCK_MS, ipTries: IP_TRIES, ipWindowMs: IP_WINDOW_MS, min: MIN, busy: BUSY, allTries: ALL_TRIES, allWindowMs: ALL_WINDOW_MS };
 
+/** One browser a person is signed in with, as it is shown to them and to an owner. */
+export interface SignIn {
+  key: string;
+  device: string;
+  phone: boolean;
+  since: string;
+  lastUsedAt: string | null;
+  until: string | null;
+}
+
 interface Stored {
   salt: string;
   hash: string;
@@ -80,8 +90,8 @@ export class Logins<P extends Person = Guest> {
 
   private now: () => number;
 
-  /** Told when sign-in sessions of a member have ended: all of them, or the one this token was. */
-  onEnded: (guestId: string, token?: string) => void = () => undefined;
+  /** Told when sign-in sessions of a member have ended: all of them, or the one with this key (`keyOf`). */
+  onEnded: (guestId: string, key?: string) => void = () => undefined;
 
   /** A name for a session that can be kept with an open connection without keeping the token itself. */
   static keyOf(token: string): string {
@@ -138,17 +148,20 @@ export class Logins<P extends Person = Guest> {
    * A name and a password at the door. The member's session credential, or an error that says no more than it must:
    * the same words for a wrong name and a wrong password.
    */
-  async signIn(username: unknown, password: unknown, ip: string): Promise<{ guest: P; token: string; expiresAt: string }> {
+  async signIn(username: unknown, password: unknown, ip: string, device = ''): Promise<{ guest: P; token: string; expiresAt: string }> {
     const guest = await this.check(username, password, ip);
-    return { guest, ...this.session(guest, ip) };
+    return { guest, ...this.session(guest, ip, device) };
   }
 
-  /** A new sign-in session for this person (signing in, or setting their first password with an invitation). */
-  session(guest: P, ip: string): { token: string; expiresAt: string } {
+  /**
+   * A new sign-in session for this person (signing in, or setting their first password with an invitation). `device`:
+   * what they signed in on, in the office's own words (`deviceOf`), kept in the label after a second tab.
+   */
+  session(guest: P, ip: string, device = ''): { token: string; expiresAt: string } {
     const ttlMs = SESSION_DAYS * 24 * 60 * 60_000;
     const token = generateToken(this.opts.kind === 'guest' ? 'orch_guest' : `orch_${this.opts.kind}`);
-    this.engine.core.store.addCredential(this.opts.kind, token, { refId: guest.id, label: `${SESSION}${guest.name}`, ttlMs });
-    this.engine.core.audit(`${this.opts.label}:${guest.name}`, 'login.signed_in', guest.id, { name: guest.name, ...('role' in guest ? { role: (guest as unknown as Guest).role } : {}), ip });
+    this.engine.core.store.addCredential(this.opts.kind, token, { refId: guest.id, label: `${SESSION}${guest.name}${device ? `\t${device}` : ''}`, ttlMs });
+    this.engine.core.audit(`${this.opts.label}:${guest.name}`, 'login.signed_in', guest.id, { name: guest.name, ...('role' in guest ? { role: (guest as unknown as Guest).role } : {}), ip, ...(device ? { device } : {}) });
     return { token, expiresAt: new Date(this.now() + ttlMs).toISOString() };
   }
 
@@ -212,7 +225,27 @@ export class Logins<P extends Person = Guest> {
     if (!token || !this.isSession(token)) return false;
     const guestId = this.engine.core.store.checkCredential(this.opts.kind, token)?.refId;
     this.engine.core.store.revokeCredential(token);
-    if (guestId) this.onEnded(guestId, token);
+    if (guestId) this.onEnded(guestId, Logins.keyOf(token));
     return true;
+  }
+
+  /** Where this person is signed in with their password now, the newest first. The key names a sign-in; it opens nothing. */
+  signIns(guestId: string): SignIn[] {
+    const now = this.now();
+    return this.engine.core.store
+      .listCredentials(this.opts.kind)
+      .filter((c) => c.refId === guestId && !c.revokedAt && !!c.label?.startsWith(SESSION) && !(c.expiresAt && Date.parse(c.expiresAt) <= now))
+      .map((c) => {
+        const device = c.label!.split('\t')[2] ?? '';
+        return { key: c.key, device: device || 'Unknown device', phone: /phone/i.test(device), since: c.createdAt, lastUsedAt: c.usedAt, until: c.expiresAt };
+      });
+  }
+
+  /** End one of them: a phone that was lost. Its open pages close at once; the password and the other sign-ins stay. */
+  endSignIn(guestId: string, key: string, actor: string): void {
+    const was = this.signIns(guestId).find((s) => s.key === key);
+    if (!was || !this.engine.core.store.revokeCredentialByKey(this.opts.kind, guestId, key)) throw new EngineError('that sign-in has already ended', 404);
+    this.onEnded(guestId, key);
+    this.engine.core.audit(actor, 'login.ended', guestId, { name: this.guests.get(guestId)?.name, device: was.device });
   }
 }

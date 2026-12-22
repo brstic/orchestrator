@@ -171,6 +171,35 @@ export class Connection {
     ws.onerror = () => undefined;
   }
 
+  /**
+   * The page is looked at again after it was put away (a phone locked, another app in front): a phone ends the link
+   * without telling the page, or leaves the page waiting for its next try. Asked at once; no word in 3 s is a dead link.
+   */
+  wake(): void {
+    if (this.closedByUs || !token) return;
+    this.retry = 500;
+    const ws = this.ws;
+    if (ws?.readyState === WebSocket.CONNECTING) return;
+    if (ws?.readyState !== WebSocket.OPEN) {
+      if (this.timer) window.clearTimeout(this.timer);
+      this.timer = null;
+      return this.connect();
+    }
+    let heard = false;
+    const hear = () => (heard = true);
+    ws.addEventListener('message', hear, { once: true });
+    ws.send(JSON.stringify({ t: 'ping' }));
+    window.setTimeout(() => {
+      ws.removeEventListener('message', hear);
+      if (heard || this.ws !== ws) return;
+      if (this.pingTimer) window.clearInterval(this.pingTimer);
+      this.ws = null;
+      ws.close();
+      this.setState('offline');
+      this.connect();
+    }, 3000);
+  }
+
   private schedule(): void {
     if (this.timer) return;
     this.timer = window.setTimeout(() => {

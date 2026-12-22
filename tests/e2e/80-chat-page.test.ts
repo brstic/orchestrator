@@ -56,8 +56,8 @@ test('/chat is the office’s page, at its own address and through the door; its
   }
 });
 
-test('like the office itself, /chat is not for a phone', async () => {
+test('a phone gets the same page: what it is shown there is the page’s to decide', async () => {
   const r = await fetch(`${server.url}/chat`, { headers: { 'user-agent': PHONE } });
-  await r.text();
-  assert.equal(r.status, 403);
+  assert.match(await r.text(), /id="root"/);
+  assert.equal(r.status, 200);
 });

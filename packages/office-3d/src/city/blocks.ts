@@ -8,7 +8,7 @@
  *
  * Nothing is drawn here (only `rng` and `fbm2` come from the surroundings' kit).
  */
-import { fbm2, rng } from '../surroundings/kit.ts';
+import { fbm2, rng } from '../surroundings/chance.ts';
 
 /** How far the street is under the office floor. */
 export const DROP = 150;

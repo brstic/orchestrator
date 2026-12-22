@@ -1,5 +1,5 @@
 import type { PersonPresence } from '@orchestrator/contracts';
-import { ownerOutside, ownerPosition, voiceFalloff } from '@orchestrator/office-3d';
+import { ownerOutside, ownerPosition, voiceFalloff } from '@orchestrator/office-3d/room';
 import { apart } from '@orchestrator/contracts';
 import { connection } from './api.ts';
 import { routeOutput } from './sound-devices.ts';

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { isWarm, paceView, powerSaving } from '@orchestrator/office-3d';
+import { isWarm, paceView, powerSaving } from '@orchestrator/office-3d/room';
 import type { ClientPrefs } from './prefs.ts';
 
 /** What the computer says about its power: on its battery, and how warm it runs (null where it does not say). */

@@ -1,7 +1,6 @@
 /**
- * The office is entered from a computer. A phone — told by what its browser says it is — gets a page that says so,
- * whatever it asks for: the office itself, an invitation link (which is not used up), the door, the API, the live link.
- * Machines are not people: a host agent, an employee's session and a health check are never turned away for it.
+ * A phone is let in as any browser is (docs/PHONE.md): the office's page, the door, an invitation, the API and the live
+ * link answer it by the same rules — a token, a role — and none of them because it is a phone.
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,58 +20,43 @@ after(async () => {
   await h?.cleanup();
 });
 
-test('a phone asking for the office, or for an invitation, gets a page that says: on a computer', async () => {
-  for (const route of ['/', '/join/ABCD-EFGH-JKLM', '/join/ABCD-EFGH-JKLM.0123456789abcdef0123']) {
-    const res = await get(route, PHONE);
-    assert.equal(res.status, 403, route);
-    assert.match(res.headers.get('content-type') ?? '', /text\/html/);
-    assert.equal(res.headers.get('cache-control'), 'no-store');
-    const page = await res.text();
-    assert.match(page, /opens on a computer/);
-    assert.match(page, /cannot be entered from a phone/);
-  }
-});
-
-test('a phone gets nothing else either: not the API with a valid token, not the door, not an invitation\'s exchange, not the live link', async () => {
+test('what a phone asks for is answered exactly as a computer is', async () => {
   const auth = { authorization: `Bearer ${h.token}` };
-  assert.equal((await get('/api/state', DESKTOP, auth)).status, 200, 'the same token on a computer is fine');
-  const api = await get('/api/state', PHONE, auth);
-  assert.equal(api.status, 403);
-  const told = (await api.json()) as { phone: boolean; error: string };
-  assert.equal(told.phone, true);
-  assert.match(told.error, /desktop computer only/);
-  // Refused before the code is even looked at — so an invitation opened on a phone by mistake still works on a computer.
-  const join = await get('/join', PHONE, {}, 'POST', { code: 'ABCD-EFGH-JKLM' });
-  assert.deepEqual([join.status, ((await join.json()) as { phone: boolean }).phone], [403, true]);
-  const knock = await get('/knock', PHONE, {}, 'POST', { name: 'Someone' });
-  assert.deepEqual([knock.status, ((await knock.json()) as { phone: boolean }).phone], [403, true]);
-  // The live link: the connection is not made.
-  const opened = await new Promise<string>((resolve) => {
-    const ws = new WebSocket(`${h.url.replace(/^http/, 'ws')}/ws/client`, { headers: { 'user-agent': PHONE }, protocols: ['orch.v1', `orch.token.${h.token}`] } as any);
-    const done = (what: string) => {
-      try {
-        ws.close();
-      } catch {
-        /* never opened */
-      }
-      resolve(what);
-    };
-    ws.addEventListener('open', () => setTimeout(() => done('open'), 300));
-    ws.addEventListener('message', () => done('message'));
-    ws.addEventListener('error', () => done('refused'));
-    ws.addEventListener('close', () => done('closed'));
-  });
-  assert.notEqual(opened, 'message', 'nothing of the office reaches a phone');
-  assert.notEqual(opened, 'open');
+  const asks: Array<[string, string, Record<string, string>?, unknown?]> = [
+    ['GET', '/healthz'],
+    ['GET', '/api/me', auth],
+    ['GET', '/api/me'],
+    ['GET', '/api/me', { authorization: 'Bearer orch_guest_nobody' }],
+    ['GET', '/office.webmanifest'],
+    ['GET', '/join/ABCD-EFGH-JKLM'],
+    ['POST', '/join', {}, { code: 'ABCD-EFGH-JKLM' }],
+    ['POST', '/login', {}, { username: 'Nobody', password: 'not a password here' }],
+    ['POST', '/mcp', {}, { jsonrpc: '2.0', id: 1, method: 'tools/list' }],
+  ];
+  for (const [method, route, extra, body] of asks) {
+    const [phone, desk] = [await get(route, PHONE, extra, method, body), await get(route, DESKTOP, extra, method, body)];
+    assert.equal(phone.status, desk.status, `${method} ${route}`);
+    assert.equal(await phone.text(), await desk.text(), `${method} ${route}`);
+  }
+  assert.equal((await get('/api/me', PHONE)).status, 401, 'without a token it is nobody');
 });
 
-test('what is not a person is never turned away for a phone\'s name: health checks, host agents, employees\' sessions', async () => {
-  assert.equal((await get('/healthz', PHONE)).status, 200);
-  // An employee's session calling the office's tools: judged by its token, as always (here: none, so 401 — not 403).
-  const mcp = await get('/mcp', PHONE, {}, 'POST', { jsonrpc: '2.0', id: 1, method: 'tools/list' });
-  assert.equal(mcp.status, 401);
-  // A computer is let through to everything as before.
-  assert.equal((await get('/healthz', DESKTOP)).status, 200);
-  const page = await get('/', DESKTOP);
-  assert.notEqual(page.status, 403);
+test('the live link opens for a phone with a token, and not without one', async () => {
+  const link = (token: string) =>
+    new Promise<string>((resolve) => {
+      const ws = new WebSocket(`${h.url.replace(/^http/, 'ws')}/ws/client`, { headers: { 'user-agent': PHONE }, protocols: ['orch.v1', `orch.token.${token}`] } as any);
+      ws.addEventListener('message', () => (resolve('in'), ws.close()));
+      ws.addEventListener('close', (ev) => resolve(`closed ${ev.code}`));
+      ws.addEventListener('error', () => undefined);
+    });
+  assert.equal(await link(h.token), 'in');
+  assert.equal(await link('orch_guest_nobody'), 'closed 4003');
+});
+
+test('installed on a Home Screen it is an app of its own, under the office’s name', async () => {
+  const r = await get('/office.webmanifest', PHONE);
+  assert.match(r.headers.get('content-type') ?? '', /manifest\+json/);
+  const m = (await r.json()) as any;
+  assert.deepEqual([m.display, m.start_url, m.scope], ['standalone', '/', '/']);
+  assert.ok(m.name && m.short_name.length <= 12 && m.icons.some((i: any) => i.sizes === '512x512'));
 });

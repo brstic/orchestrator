@@ -15,6 +15,11 @@ interface Props {
   fitPane?: boolean;
   /** Watching in a window wider than the pane: ask the office to make the pane as wide (the workstation view; not the small tiles of the wall). */
   widen?: boolean;
+  /**
+   * Letters of this size, whatever fits: a pane of 120 columns is wider than a phone and slides under the finger
+   * (docs/PHONE.md). The pane itself is left as it is.
+   */
+  letters?: number;
   className?: string;
   onClosed?: (reason: string) => void;
 }
@@ -55,7 +60,7 @@ const THEME = {
 /** The size of letter a watched terminal is widened for: what one reads comfortably for hours. */
 const WATCH_FONT = 15;
 
-export function TerminalView({ sessionId, interactive = true, fitPane = false, widen = false, className, onClosed }: Props) {
+export function TerminalView({ sessionId, interactive = true, fitPane = false, widen = false, letters, className, onClosed }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
@@ -117,6 +122,13 @@ export function TerminalView({ sessionId, interactive = true, fitPane = false, w
       const panel = { width: host.clientWidth - 8, height: host.clientHeight - 4 };
       if (panel.width <= 0 || panel.height <= 0) return;
       if (term.cols !== cols || term.rows !== rows) term.resize(cols, rows);
+      if (letters) {
+        if (term.options.fontSize !== letters) term.options.fontSize = letters;
+        // What is happening is at the bottom of a pane: that is what one sees first.
+        const round = ++settling;
+        window.setTimeout(() => round === settling && termRef.current === term && (host.scrollTop = host.scrollHeight), 120);
+        return;
+      }
       const size = fontToFit(panel, cols, rows, ratios);
       if (term.options.fontSize !== size) term.options.fontSize = size;
       // Cells are whole pixels and differ from font to font, so what was worked out is checked against what was drawn:
@@ -275,7 +287,7 @@ export function TerminalView({ sessionId, interactive = true, fitPane = false, w
       term.write('', () => requestAnimationFrame(() => requestAnimationFrame(() => window.setTimeout(() => term.dispose(), 50))));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, interactive]);
+  }, [sessionId, interactive, letters]);
 
   useEffect(() => {
     const term = termRef.current;
@@ -286,7 +298,7 @@ export function TerminalView({ sessionId, interactive = true, fitPane = false, w
   }, [controlling, interactive]);
 
   return (
-    <div className={`term ${controlling ? 'term-controlled' : ''} ${className ?? ''}`}>
+    <div className={`term ${controlling ? 'term-controlled' : ''} ${letters ? 'term-slides' : ''} ${className ?? ''}`}>
       <div ref={hostRef} className="term-host" />
       {selected && !closed && (
         // The mouse button must not take the selection (or the keyboard) away before the click arrives.

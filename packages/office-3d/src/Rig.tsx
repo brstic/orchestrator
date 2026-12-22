@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Appearance } from '@orchestrator/contracts';
 import { Character, type Motion } from './Character.tsx';
+import { ownerPosition } from './places.ts';
 import { useActs } from './character/acts.ts';
 import { JUMP_HEIGHT, JUMP_SECONDS, JUMP_TOUCH, jumpSink, jumpY } from './character/motion.ts';
 import { sceneProbe } from './Environment.tsx';
@@ -72,14 +73,8 @@ function trail(cur: number, from: number, to: number, rate: number, dt: number):
 
 const wrapPi = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 
-/**
- * Where the owner's avatar stands, updated every frame. Read by the HUD when something is
- * placed "where I am standing" (the office editor); never written from outside the scene.
- */
 /** The spots that mean a whole room: standing right at a seat inside one means the seat. */
 const ROOM_SPOTS = new Set(['board', 'meeting', 'server', 'ops', 'ceo', 'break', 'reception']);
-
-export const ownerPosition = { x: 0, z: 0, rot: 0, sit: false };
 
 /** Once the feet are back on the floor for this long (s), the next jump may begin: it grows out of the landing. */
 const JUMP_AGAIN = 0.06;

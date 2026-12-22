@@ -11,10 +11,6 @@ import { deskSeat, type World } from './world.ts';
 import { MoveBox, PACKED, Thing } from './MoveBox.tsx';
 import { CHAT_WORDS, breakPlan, markInUse, plantAt, takesABreak, waterAt, type BreakAct } from './break-room.ts';
 
-/** Where they are right now: the places People gave them and where they stand (for `employeesAwayNear`). */
-const awayNow: { positions: Map<string, THREE.Vector3> | null; places: Map<string, string>; speeds: Map<string, number>; talking: Set<string>; works: Map<string, { id: string; outcome: WorkOutcome; at: number }> } = { positions: null, places: new Map(), speeds: new Map(), talking: new Set(), works: new Map() };
-/** Places away from a desk where somebody passing by may talk to an employee (docs/OFFICE-CHAT.md). */
-const AWAY = new Set(['break', 'lobby', 'callon', 'visit']);
 /** A gesture somebody made (the wheel), where they stood, and when (ms). */
 export interface Gesture {
   name: string;
@@ -30,28 +26,7 @@ const FACE_REACH = 8;
 /** The activity states of a session at work (as `WORKING_STATES` in contracts). */
 const WORKING = new Set(['thinking', 'reading', 'coding', 'testing', 'debugging', 'running_command', 'researching', 'planning', 'reviewing', 'delegating', 'meeting']);
 
-/**
- * The employees within `reach` metres of (x, z) who are away from their desks — on a break, or with no desk — nearest
- * first: they hear what is said there (docs/OFFICE-CHAT.md).
- */
-export function employeesAwayNear(x: number, z: number, reach = 4): string[] {
-  const at = awayNow.positions;
-  if (!at) return [];
-  return [...awayNow.places]
-    .filter(([id, place]) => AWAY.has(place) && at.has(id))
-    .map(([id]) => ({ id, d: Math.hypot(at.get(id)!.x - x, at.get(id)!.z - z) }))
-    .filter((p) => p.d <= reach)
-    .sort((a, b) => a.d - b.d)
-    .map((p) => p.id);
-}
-/** Of the employees away from their desks near (x, z), the one the person facing `rot` looks at, or null (`addressee.ts`). */
-export function employeeLookedAt(x: number, z: number, rot: number, reach = 4): string | null {
-  const at = awayNow.positions;
-  if (!at) return null;
-  const near = employeesAwayNear(x, z, reach).map((id) => ({ id, x: at.get(id)!.x, z: at.get(id)!.z }));
-  return lookedAt({ x, z, rot }, near);
-}
-import { lookedAt } from './addressee.ts';
+import { awayNow } from './places.ts';
 import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
 import { personalityOf } from '@orchestrator/contracts';

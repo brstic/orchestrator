@@ -73,6 +73,11 @@ test('PostgreSQL store: same contract as SQLite, durable across reopen', async (
   assert.equal(store.checkCredential('host', token)?.refId, 'h1');
   assert.equal(store.checkCredential('owner', token), null);
   assert.equal(store.checkCredential('enrollment', expired), null, 'expired tokens are refused');
+  const second = generateToken('orch_host');
+  store.addCredential('host', second, { refId: 'h1' });
+  const key = hashToken(second).slice(0, 24);
+  assert.deepEqual([store.revokeCredentialByKey('host', 'h2', key), store.revokeCredentialByKey('host', 'h1', key), store.revokeCredentialByKey('host', 'h1', key)], [false, true, false]);
+  assert.deepEqual([store.checkCredential('host', second), !!store.checkCredential('host', token)], [null, true]);
   store.revokeCredentialsFor('host', 'h1');
   assert.equal(store.checkCredential('host', token), null, 'revocation is immediate');
   assert.deepEqual(store.recentAudit()[0]!.detail, { password: '[REDACTED]', note: 'ok' });

@@ -53,3 +53,22 @@ test('documents, events, credentials and audit persist across reopen', () => {
   assert.equal(store.appendEvent({ ...ev, id: 'late' }), null, 'writes after close are ignored, not thrown');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('one credential is revoked by its key, only for the one it belongs to', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-db-'));
+  const store = new Store(path.join(dir, 'test.db'));
+  const [a, b] = [generateToken('orch_guest'), generateToken('orch_guest')];
+  store.addCredential('guest', a, { refId: 'g1', label: 'x' });
+  store.addCredential('guest', b, { refId: 'g1', label: 'x' });
+  const key = hashToken(a).slice(0, 24);
+  assert.ok(store.listCredentials('guest').some((c) => c.key === key));
+  assert.equal(store.revokeCredentialByKey('guest', 'g2', key), false);
+  assert.equal(store.revokeCredentialByKey('host', 'g1', key), false);
+  for (const odd of ['', '%', key.slice(0, 10), key.toUpperCase() + 'x']) assert.equal(store.revokeCredentialByKey('guest', 'g1', odd), false);
+  assert.ok(store.checkCredential('guest', a));
+  assert.equal(store.revokeCredentialByKey('guest', 'g1', key), true);
+  assert.equal(store.revokeCredentialByKey('guest', 'g1', key), false);
+  assert.deepEqual([store.checkCredential('guest', a), !!store.checkCredential('guest', b)], [null, true]);
+  store.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});

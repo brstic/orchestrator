@@ -128,7 +128,10 @@ export interface Storage {
   revokeCredentialsFor(kind: CredentialKind, refId: string): void;
   /** Revoke the credentials of one owner whose label starts with a prefix (a member's sign-in sessions, not their app's own). */
   revokeCredentialsWhere(kind: CredentialKind, refId: string, labelPrefix: string): void;
-  listCredentials(kind: CredentialKind): Array<CredentialRecord & { hashPrefix: string }>;
+  /** Revoke one credential of this owner by its `key` (as `listCredentials` gives it). Was there one still valid? */
+  revokeCredentialByKey(kind: CredentialKind, refId: string, key: string): boolean;
+  /** `key`: names a credential without being it (the beginning of its hash). */
+  listCredentials(kind: CredentialKind): Array<CredentialRecord & { hashPrefix: string; key: string }>;
   audit(actor: string, action: string, target: string, detail?: Record<string, unknown>): AuditEntry;
   recentAudit(limit?: number): AuditEntry[];
   close(): void | Promise<void>;
@@ -449,9 +452,14 @@ export class Store implements Storage {
     this.db.prepare("UPDATE credentials SET revoked_at = ? WHERE kind = ? AND ref_id = ? AND revoked_at IS NULL AND substr(label, 1, ?) = ?").run(nowIso(), kind, refId, labelPrefix.length, labelPrefix);
   }
 
-  listCredentials(kind: CredentialKind): Array<CredentialRecord & { hashPrefix: string }> {
+  revokeCredentialByKey(kind: CredentialKind, refId: string, key: string): boolean {
+    if (!/^[0-9a-f]{24}$/.test(key)) return false;
+    return Number(this.db.prepare('UPDATE credentials SET revoked_at = ? WHERE kind = ? AND ref_id = ? AND revoked_at IS NULL AND substr(hash, 1, 24) = ?').run(nowIso(), kind, refId, key).changes) > 0;
+  }
+
+  listCredentials(kind: CredentialKind): Array<CredentialRecord & { hashPrefix: string; key: string }> {
     const rows = this.db.prepare('SELECT * FROM credentials WHERE kind = ? ORDER BY created_at DESC').all(kind) as any[];
-    return rows.map((r) => ({ kind: r.kind, refId: r.ref_id, label: r.label, createdAt: r.created_at, expiresAt: r.expires_at, usedAt: r.used_at, revokedAt: r.revoked_at, hashPrefix: String(r.hash).slice(0, 10) }));
+    return rows.map((r) => ({ kind: r.kind, refId: r.ref_id, label: r.label, createdAt: r.created_at, expiresAt: r.expires_at, usedAt: r.used_at, revokedAt: r.revoked_at, hashPrefix: String(r.hash).slice(0, 10), key: String(r.hash).slice(0, 24) }));
   }
 
   // ───────────── audit ─────────────

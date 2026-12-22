@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OfficeLayout } from '@orchestrator/contracts';
 import { DESK_SIZE, decorationBox, decorationKind, deskSeat, unlockedUpgrades } from '@orchestrator/contracts';
-import { addDecoration, deskPods, movableEdges, moveDecoration, moveDesks, ownerPosition, placeableDecorations, removeDecoration, renameRoom, resizeRoom, type EditResult } from '@orchestrator/office-3d';
+import { addDecoration, deskPods, movableEdges, moveDecoration, moveDesks, ownerPosition, placeableDecorations, removeDecoration, renameRoom, resizeRoom, type EditResult } from '@orchestrator/office-3d/room';
 import { Badge, Button, Tabs, Window } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';

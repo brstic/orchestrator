@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./parts": "./src/parts.ts"
+    "./parts": "./src/parts.ts",
+    "./room": "./src/room.ts"
   },
   "dependencies": {
     "@orchestrator/contracts": "workspace:*"

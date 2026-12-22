@@ -141,8 +141,10 @@ function PanelEntryView({ panel, arg, active, onBack }: { panel: PanelId; arg: s
  * The side panel (docs/UI-REDESIGN.md): what is open in front, and under it — mounted, hidden — what Back returns to,
  * so a list comes back with its filter and scroll. Focus goes to the panel's title when something new comes to the
  * front, and back to whatever opened the panel when it closes.
+ *
+ * `rootBack`: where nothing is beside the window — on a phone — the first one has a Back too.
  */
-export function PanelHost() {
+export function PanelHost({ rootBack }: { rootBack?: () => void } = {}) {
   const panel = useOffice((s) => s.panel);
   const arg = useOffice((s) => s.panelArg);
   const back = useOffice((s) => s.panelBack);
@@ -174,7 +176,7 @@ export function PanelHost() {
       {entries.map((en, i) => {
         const top = i === entries.length - 1;
         // Keyed by what it shows: the same entry stays mounted as the stack changes above it.
-        return <PanelEntryView key={entryKey(en, formSeq)} panel={en.panel} arg={en.arg} active={top} onBack={top && back.length ? backPanel : undefined} />;
+        return <PanelEntryView key={entryKey(en, formSeq)} panel={en.panel} arg={en.arg} active={top} onBack={top ? (back.length ? backPanel : rootBack) : undefined} />;
       })}
     </>
   );

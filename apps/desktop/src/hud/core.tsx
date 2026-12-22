@@ -3,12 +3,14 @@ import { mayOpenPanel } from '../lib/visitor-panels.ts';
 import type { AgentSession, CommandPlan, CommandResult, OrchestratorEvent, Question, Task } from '@orchestrator/contracts';
 import { ACTIVITY_LABEL, standsStill } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Markdown, Progress, clock, timeAgo } from '@orchestrator/ui';
+import { onAPhone } from '../phone/on-a-phone.ts';
+import { TerminalKeys } from '../phone/TerminalKeys.tsx';
 import { api, connection } from '../lib/api.ts';
 import { setPrefs, usePrefs } from '../lib/prefs.ts';
 import { Icon } from './menu.tsx';
 import { ABOUT, GROUPS, LABEL, VIEWS, search, type Command, type Found, type SearchIn } from '../lib/menu.ts';
 import { RadioPillButtons } from './radio-bits.tsx';
-import { employeeLookedAt, employeesAwayNear } from '@orchestrator/office-3d';
+import { employeeLookedAt, employeesAwayNear } from '@orchestrator/office-3d/room';
 import { myPlace } from './people-acts.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId, machineOffline } from '../lib/store.ts';
 import { may, memberOfEmployee, whyNot } from '../lib/access.ts';
@@ -1646,6 +1648,9 @@ const CONTROL_TIP: Record<string, string> = {
  */
 export function Workstation() {
   const s = useOffice();
+  const phone = onAPhone();
+  /** On a phone the terminal and what stands beside it elsewhere are two pages of the same place. */
+  const [beside, setBeside] = useState(false);
   const [fit, setFit] = useState(false);
   const [msg, setMsg] = useState('');
   const e = s.workstationId ? s.employees[s.workstationId] : undefined;
@@ -1673,9 +1678,14 @@ export function Workstation() {
     s.leaveWorkstation();
   };
   return (
-    <div className="ws">
+    <div className={`ws ${beside ? 'ws-beside' : ''}`}>
       <div className="glass ws-term">
         <div className="ws-bar">
+          {phone && (
+            <button type="button" className="icon-btn" onClick={beside ? () => setBeside(false) : leave} aria-label="Back">
+              <Glyph name="back" size={18} />
+            </button>
+          )}
           <Avatar appearance={e.appearance} size={28} offline={!live} />
           <div className="strong">{e.name}</div>
           {/* Where it runs: the machine, then the session's folder and branch. */}
@@ -1692,20 +1702,24 @@ export function Workstation() {
           )}
           {mine && (
             <>
-              <label className="check small" title="Resize their terminal to fill this window">
+              {!phone && <label className="check small" title="Resize their terminal to fill this window">
                 <input type="checkbox" checked={fit} onChange={(ev) => setFit(ev.target.checked)} /> Fill the window
-              </label>
+              </label>}
               <Button variant="success" small onClick={() => connection.send({ t: 'control.release', sessionId: session!.id })} title="Hand the terminal back to them">
                 Give it back
               </Button>
             </>
           )}
-          <Button variant="ghost" small onClick={leave} title="Stand up (Esc)">
-            Leave
-          </Button>
+          {phone ? (
+            !beside && <Button variant="ghost" small onClick={() => setBeside(true)}>Details</Button>
+          ) : (
+            <Button variant="ghost" small onClick={leave} title="Stand up (Esc)">
+              Leave
+            </Button>
+          )}
         </div>
         {session ? (
-          <TerminalView key={session.id} sessionId={session.id} interactive={!codex} fitPane={!codex && fit} widen={!codex} />
+          <TerminalView key={session.id} sessionId={session.id} interactive={!codex && !phone} fitPane={!codex && !phone && fit} widen={!codex && !phone} letters={phone ? 12 : undefined} />
         ) : (
           <div className="term">
             <div className="term-overlay">
@@ -1715,6 +1729,7 @@ export function Workstation() {
             </div>
           </div>
         )}
+        {phone && mine && live && session && <TerminalKeys sessionId={session.id} name={e.name} />}
       </div>
       <div className="glass ws-side">
         <div>

@@ -5,6 +5,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
 import type { Appearance, OutsideAt } from '@orchestrator/contracts';
 import { Character, type Motion } from './Character.tsx';
+import { reportPlaces, reports } from './places.ts';
 import { RemoteTrack } from './remote-motion.ts';
 import { useActs } from './character/acts.ts';
 import { JUMP_AIR, JUMP_HEIGHT, JUMP_OFF, JUMP_SECONDS, jumpY } from './character/motion.ts';
@@ -48,13 +49,6 @@ export interface HumanView {
 
 /** Farther than this from the camera (m) a name tag is not shown: somebody far down in the city is no label over the office. */
 const TAG_FAR = 320;
-
-/**
- * The newest report of each person, by id, and when it was seen here. Written whenever the list arrives (about ten
- * times a second while anybody moves) and read by each character every frame — so a report moves a character
- * without redrawing it.
- */
-const reports = new Map<string, { x: number; z: number; rot: number; moving: boolean; at?: number; out?: OutsideAt; seen: number }>();
 
 /** Faster than this over the floor (m/s) is a run: between the pace a person walks at (3.8) and the pace they run at (7.4). */
 const RUNS_ABOVE = 5.6;
@@ -199,15 +193,6 @@ function sameButForPlace(a: { h: HumanView }, b: { h: HumanView }): boolean {
   const x = a.h;
   const y = b.h;
   return x.id === y.id && x.look === y.look && x.memberId === y.memberId && x.name === y.name && x.role === y.role && x.hue === y.hue && x.saying === y.saying && !!x.sit === !!y.sit && x.jumpAt === y.jumpAt && x.whipAt === y.whipAt && x.ouchAt === y.ouchAt && x.emote?.at === y.emote?.at && x.emote?.name === y.emote?.name && !!x.speaking === !!y.speaking && !!x.out === !!y.out;
-}
-
-/** Where people are now, straight from the office's report: their characters go there without anything being drawn anew. */
-export function reportPlaces(people: Array<Pick<HumanView, 'id' | 'x' | 'z' | 'rot' | 'moving' | 'at' | 'out'>>): void {
-  const now = performance.now();
-  for (const h of people) {
-    const r = reports.get(h.id);
-    if (!r || r.x !== h.x || r.z !== h.z || r.rot !== h.rot || r.moving !== h.moving || r.at !== h.at || r.out !== h.out) reports.set(h.id, { x: h.x, z: h.z, rot: h.rot, moving: h.moving, at: h.at, out: h.out, seen: now });
-  }
 }
 
 /** The other people in the office: real persons at their own computers, drawn where they say they are. */

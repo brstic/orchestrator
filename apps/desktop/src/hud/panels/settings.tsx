@@ -10,6 +10,7 @@ import { micLevel } from '../../lib/voice.ts';
 import { GATE_MAX, GATE_MIN } from '../../lib/voice-gate.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
+import { SignIns } from './sign-ins.tsx';
 import { registerPanel } from './index.tsx';
 import { LoadState, fmtDateTime, humanize, keyLabel, useLoad, type PanelProps } from './company-shared.tsx';
 import { AutopilotDial } from './growth.tsx';
@@ -934,6 +935,13 @@ function AccountSection() {
         </div>
         <div className="small faint">Changing it signs out every browser that was signed in with the old one. The desktop app stays in.</div>
       </form>
+      {data.hasPassword && (
+        <div className="col" style={{ gap: 8 }}>
+          <div className="section-title">Where you are signed in</div>
+          <div className="small muted">Each browser you signed in to with your password. Lost a phone? Sign it out here: it is out at once.</div>
+          <SignIns />
+        </div>
+      )}
       {data.passwordSession && !window.orchestrator && (
         <div className="col" style={{ gap: 8 }}>
           <div className="section-title">This browser</div>
@@ -960,6 +968,9 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
   const [picked, setSection] = useState<SectionId>(sections.some((s) => s.id === arg) ? (arg as SectionId) : owner ? 'company' : 'graphics');
   const section = sections.some((s) => s.id === picked) ? picked : 'graphics';
   const [capturing, setCapturing] = useState<string | null>(null);
+  // On a phone the sections are a line that slides (docs/PHONE.md): the chosen one is on the screen.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => nav.current?.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }), [section, !settings]);
   if (!settings) return null;
   const pick = (id: SectionId) => {
     setCapturing(null);
@@ -971,7 +982,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
     // While a key is being captured the window must not react to Escape: it may be the key being bound.
     <Window kit title="Settings" subtitle={`${GROUPS.find((g) => g.id === current.group)!.label} · ${current.label}`} onClose={capturing ? undefined : onClose} width={940} flush>
       <div className="split pc-fixed" style={{ gridTemplateColumns: '190px 1fr' }}>
-        <nav className="split-side list" aria-label="Settings sections">
+        <nav className="split-side list" aria-label="Settings sections" ref={nav}>
           {GROUPS.map((g) => (
             <div key={g.id} className="pc-navgroup" role="group" aria-label={g.label}>
               <div className="section-title">{g.label}</div>

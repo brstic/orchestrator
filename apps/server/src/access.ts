@@ -63,6 +63,9 @@ const RULES: Rule[] = [
   rule('PUT', '/me/character', 'read'),
   rule('DELETE', '/me/character', 'read'),
   rule('POST', '/logout', 'read'),
+  // Where one is signed in, and signing one of those browsers out: one's own only.
+  rule('GET', '/me/sign-ins', 'read'),
+  rule('DELETE', '/me/sign-ins/:id', 'read'),
   rule('GET', '/state', 'read'),
   rule('GET', '/people', 'read'),
   rule('GET', '/people/assignable', 'work'),

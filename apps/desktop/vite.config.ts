@@ -57,6 +57,21 @@ function arcadeFrame(): Plugin {
   };
 }
 
+/**
+ * React and what every page needs (Vite's own helper for loading a part later among it) apart from the 3D: otherwise the
+ * bundler leaves them in the 3D's chunk, and a page without the 3D room — a phone's, the portal's — downloads three.js.
+ */
+function chunkOf(id: string): string | undefined {
+  if (id.includes('vite/preload-helper') || id.includes('commonjsHelpers')) return 'react';
+  const pkg = id.split('/node_modules/').at(-1)!;
+  if (!id.includes('/node_modules/')) return undefined;
+  if (/^(react|react-dom|scheduler|zustand|use-sync-external-store)\//.test(pkg)) return 'react';
+  if (/^three\//.test(pkg)) return 'three';
+  if (/^@react-three\/(fiber|drei)\//.test(pkg)) return 'r3f';
+  if (/^@xterm\//.test(pkg)) return 'xterm';
+  return undefined;
+}
+
 export default defineConfig({
   plugins: [react(), arcadeFrame()],
   base: './',
@@ -75,6 +90,6 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 2500,
-    rollupOptions: { output: { manualChunks: { three: ['three'], r3f: ['@react-three/fiber', '@react-three/drei'], xterm: ['@xterm/xterm', '@xterm/addon-fit'] } } },
+    rollupOptions: { output: { manualChunks: chunkOf } },
   },
 });

@@ -1,5 +1,5 @@
 import { ACTIVITY_LABEL, formatDuration, memberSeatOf, roleByKey, standsStill, type Host } from '@orchestrator/contracts';
-import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type BoardView, type BuildersBoardView, type CeoView, type HostView, type UsageClockView, type PersonView, type WalkRequest, type WallView, type WhiteboardView, type ZoneView } from '@orchestrator/office-3d';
+import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type BoardView, type BuildersBoardView, type CeoView, type HostView, type UsageClockView, type PersonView, type WalkRequest, type WallView, type WhiteboardView, type ZoneView } from '@orchestrator/office-3d/room';
 import { activityOf, currentTaskOf, sessionOfEmployee, type OfficeState, machineOffline } from './store.ts';
 import { chatOf } from './office-chat.ts';
 import { movePercent } from './move.ts';

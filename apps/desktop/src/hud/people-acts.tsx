@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { EMOTES, type EmoteName } from '@orchestrator/contracts';
-import { ownerPosition } from '@orchestrator/office-3d';
+import { ownerPosition } from '@orchestrator/office-3d/room';
 import { usePrefs } from '../lib/prefs.ts';
 import { keyTaken } from '../lib/keys-taken.ts';
 import { useOffice, voiceOff } from '../lib/store.ts';

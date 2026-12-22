@@ -6,7 +6,7 @@ import { LOGIN_LIMITS, Logins, SESSION_DAYS } from '../src/logins.ts';
 function office() {
   let now = Date.parse('2026-11-11T10:00:00Z');
   const kv = new Map<string, unknown>();
-  const creds = new Map<string, { kind: string; refId: string; label: string; revoked: boolean }>();
+  const creds = new Map<string, { kind: string; refId: string; label: string; revoked: boolean; at: string; until: string | null }>();
   const audits: Array<{ actor: string; action: string; target: string; detail: any }> = [];
   const notes: Array<{ kind: string; title: string; body: string }> = [];
   const members = [
@@ -18,12 +18,18 @@ function office() {
   const store = {
     kvGet: <T>(k: string, d: T): T => (kv.has(k) ? (JSON.parse(JSON.stringify(kv.get(k))) as T) : d),
     kvSet: (k: string, v: unknown) => void kv.set(k, JSON.parse(JSON.stringify(v))),
-    addCredential: (kind: string, token: string, o: { refId: string; label: string }) => void creds.set(token, { kind, refId: o.refId, label: o.label, revoked: false }),
+    addCredential: (kind: string, token: string, o: { refId: string; label: string; ttlMs?: number }) => void creds.set(token, { kind, refId: o.refId, label: o.label, revoked: false, at: new Date(now).toISOString(), until: o.ttlMs ? new Date(now + o.ttlMs).toISOString() : null }),
     checkCredential: (kind: string, token: string | null) => {
       const c = token ? creds.get(token) : undefined;
       return c && c.kind === kind && !c.revoked ? c : null;
     },
     revokeCredential: (token: string) => void (creds.get(token)!.revoked = true),
+    listCredentials: (kind: string) => [...creds].filter(([, c]) => c.kind === kind).map(([t, c]) => ({ kind, refId: c.refId, label: c.label, key: Logins.keyOf(t), createdAt: c.at, usedAt: null, expiresAt: c.until, revokedAt: c.revoked ? 'x' : null })),
+    revokeCredentialByKey: (kind: string, refId: string, key: string) => {
+      const c = [...creds].find(([t, x]) => x.kind === kind && x.refId === refId && !x.revoked && Logins.keyOf(t) === key)?.[1];
+      if (c) c.revoked = true;
+      return !!c;
+    },
     revokeCredentialsWhere: (kind: string, refId: string, prefix: string) => {
       for (const c of creds.values()) if (c.kind === kind && c.refId === refId && c.label.startsWith(prefix)) c.revoked = true;
     },
@@ -170,4 +176,27 @@ test('a password changed while a check is being computed: the old one does not g
   o.logins.set('m1', 'another good password', 'owner');
   await fails(() => pending, 401);
   assert.equal(o.creds.size, 0);
+});
+
+test('where somebody is signed in: each browser by its name, one of them ended alone, the ones that ran out not shown', async () => {
+  const o = office();
+  o.store.addCredential('guest', 'the-app-token', { refId: 'm1', label: 'Vera' });
+  o.logins.set('m1', 'correct horse battery', 'owner');
+  const old = (await o.logins.signIn('Vera', 'correct horse battery', '1.1.1.1')).token;
+  o.tick((SESSION_DAYS - 1) * 86_400_000);
+  const phone = (await o.logins.signIn('Vera', 'correct horse battery', '1.1.1.1', 'iPhone · Safari')).token;
+  assert.deepEqual(o.logins.signIns('m1').map((s) => [s.device, s.phone]).sort(), [['Unknown device', false], ['iPhone · Safari', true]]);
+  o.tick(2 * 86_400_000);
+  assert.deepEqual(o.logins.signIns('m1').map((s) => s.key), [Logins.keyOf(phone)], 'the old one ran out; the app is not a sign-in');
+  const ended: unknown[] = [];
+  o.logins.onEnded = (...a) => void ended.push(a);
+  await fails(() => o.logins.endSignIn('m2', Logins.keyOf(phone), 'owner'), 404);
+  await fails(() => o.logins.endSignIn('m1', Logins.keyOf(old), 'owner'), 404);
+  await fails(() => o.logins.endSignIn('m1', Logins.keyOf('the-app-token'), 'owner'), 404);
+  assert.deepEqual(ended, []);
+  o.logins.endSignIn('m1', Logins.keyOf(phone), 'member:Vera');
+  assert.deepEqual(ended, [['m1', Logins.keyOf(phone)]]);
+  assert.equal(o.store.checkCredential('guest', phone), null);
+  assert.ok(o.store.checkCredential('guest', 'the-app-token'));
+  assert.deepEqual([o.audits.at(-1)!.action, o.audits.at(-1)!.detail.device], ['login.ended', 'iPhone · Safari']);
 });

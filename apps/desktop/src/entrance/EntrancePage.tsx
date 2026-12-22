@@ -1,4 +1,5 @@
 import AppDownload from './AppDownload.tsx';
+import { onAPhone } from '../phone/on-a-phone.ts';
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Door } from './Door.tsx';
 import { SIN, laneOf, overscanOf, type Geo, type Slot } from './geometry.ts';
@@ -109,7 +110,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
   const [calm, systemCalm, setCalm] = useCalm();
   const [size, setSize] = useState(() => ({ vw: window.innerWidth, vh: window.innerHeight }));
   const [layout, setLayout] = useState<{ geo: Geo; slots: Slot[] } | null>(null);
-  const [drawable, setDrawable] = useState(canDraw);
+  const [drawable, setDrawable] = useState(() => !onAPhone() && canDraw());
   const [staged, setStaged] = useState(false);
   // Under this width there is no room beside the text for the little office: the page is the text, the pictures and the door.
   const wide = size.vw >= 860;
