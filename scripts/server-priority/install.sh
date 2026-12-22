@@ -5,8 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 id -u "$1" >/dev/null
-# (A line LEAVE=<other groups with limits of their own> in that file stays.)
-{ echo "USER=$1"; grep '^LEAVE=' /etc/default/agents-fence 2>/dev/null || true; } > /etc/default/agents-fence.new
+# (Lines LEAVE=<other groups with limits of their own> and TMUX=<path> in that file stay.)
+{ echo "USER=$1"; grep -E '^(LEAVE|TMUX)=' /etc/default/agents-fence 2>/dev/null || true; } > /etc/default/agents-fence.new
 mv /etc/default/agents-fence.new /etc/default/agents-fence
 install -m 755 agents-fence /usr/local/sbin/agents-fence
 install -m 644 agents.slice agents-fence.service /etc/systemd/system/

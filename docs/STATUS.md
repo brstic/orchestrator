@@ -4,7 +4,7 @@ _Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. Not tried: a reboot, the real memory limit. Not live yet: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 6/6, four times; not yet used on the live office).
+**The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. Not tried: a reboot, the real memory limit. Not live yet: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 9/9, twice; not yet used on the live office).
 
 **Browsers bounded** (2026-12-22, not live yet; `ATTACHMENTS.md` "What the browsers may take"): closed after 10 idle minutes, a quarter of the processors for all of them together. Applies to sessions started after the update. Unit tests, e2e 28 and a real Chrome on the server; not tried on a Mac or on a member's Windows computer.
 

@@ -39,6 +39,14 @@ def processes():
     return out
 
 
+def is_tmux(pid, p):
+    """The real tmux, not somebody's program that took its name. (After an update the running one's file is "deleted".)"""
+    try:
+        return p["name"] == "tmux: server" and os.readlink(f"/proc/{pid}/exe").removesuffix(" (deleted)") == TMUX
+    except OSError:
+        return False
+
+
 def oom(pid, value, only_raise=False):
     path = f"/proc/{pid}/oom_score_adj"
     now = read(path).strip()
@@ -83,7 +91,7 @@ def round_():
 
     main = int(subprocess.run(["systemctl", "--user", "-M", f"{USER}@", "show", OFFICE, "-p", "MainPID", "--value"], capture_output=True, text=True).stdout.strip() or 0)
     # A tmux server is the office's when it lives in the office's group, or was moved from it before.
-    servers = [pid for pid, p in procs.items() if p["name"] == "tmux: server" and (OFFICE in p["group"] or p["group"].startswith("/" + SLICE))]
+    servers = [pid for pid, p in procs.items() if is_tmux(pid, p) and (OFFICE in p["group"] or p["group"].startswith("/" + SLICE))]
     mine = set(servers)
     for s in servers:
         mine.update(below(s))
@@ -142,6 +150,8 @@ def containers():
 
 CONF = dict(line.split("=", 1) for line in read("/etc/default/agents-fence").splitlines() if "=" in line)
 USER = CONF.get("USER", "").strip()
+# TMUX: where the office's tmux is, when it is not the system's.
+TMUX = CONF.get("TMUX", "").strip() or "/usr/bin/tmux"
 # LEAVE: other groups on this server, by name, that already have limits of their own.
 LEAVE = ("/system.slice", "/" + SLICE, *(f"/{name}" for name in CONF.get("LEAVE", "").split()))
 if not USER:

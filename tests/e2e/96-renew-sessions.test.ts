@@ -6,6 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHarness, waitFor, type Harness } from './harness.ts';
@@ -15,8 +16,8 @@ let h: Harness;
 let tokenFile = '';
 const people: Record<string, any> = {};
 
-function renew(record: string, extra: string[] = []): { done: Promise<{ code: number | null; out: string }>; text: () => string; kill: () => void } {
-  const args = [SCRIPT, '--url', h.url, '--token-file', tokenFile, '--host-id', h.hostId, '--tmux-socket', h.tmuxSocket, '--record', record, '--up-seconds', '12', '--after-seconds', '0', ...extra];
+function renew(record: string, extra: string[] = [], url = h.url): { done: Promise<{ code: number | null; out: string }>; text: () => string; kill: () => void } {
+  const args = [SCRIPT, '--url', url, '--token-file', tokenFile, '--host-id', h.hostId, '--tmux-socket', h.tmuxSocket, '--record', record, '--up-seconds', '12', '--after-seconds', '0', ...extra];
   const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => (out += d));
@@ -42,6 +43,20 @@ function loseStarts(name: string, n: number): () => number {
     return real(req, res);
   };
   return () => lost.size;
+}
+/** The office, seen through something that answers 502 whenever `broken` says so. */
+async function through(broken: (method: string, url: string) => boolean): Promise<{ url: string; close: () => void }> {
+  const server = http.createServer((req, res) => {
+    if (broken(req.method!, req.url!)) return void res.writeHead(502).end('bad gateway');
+    const to = http.request(new URL(req.url!, h.url), { method: req.method, headers: req.headers }, (r) => {
+      res.writeHead(r.statusCode!, r.headers);
+      r.pipe(res);
+    });
+    to.on('error', () => res.destroy());
+    req.pipe(to);
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${(server.address() as any).port}`, close: () => server.closeAllConnections() ?? server.close() };
 }
 
 before(async () => {
@@ -138,4 +153,54 @@ test('cut off in the middle and run again: it goes on, and nobody is started twi
   const again = await renew(record, ['--go', '--first', 'Cy,Bo']).done;
   assert.equal(again.code, 1);
   assert.match(again.out, /finished run/);
+});
+
+test('the office does not answer for a moment while people are being closed: it asks again, and all goes on', async () => {
+  let stops = 0;
+  let missed = 0;
+  // The second stop fails, and so do the next three looks at the office.
+  const p = await through((method, url) => {
+    if (method === 'POST' && url.endsWith('/stop') && ++stops === 2) return !!(missed = 3);
+    return method === 'GET' && missed > 0 && missed-- > 0;
+  });
+  const { code, out } = await renew(path.join(h.tmp, 'four.json'), ['--go', '--first', 'Cy,Bo'], p.url).done;
+  p.close();
+  assert.equal(code, 0, out);
+  assert.match(out, /could not close (Bo|Cy)/);
+  assert.match(out, /never closed: nobody/);
+  assert.match(out, /failed twice: nobody/);
+  assert.deepEqual(await running(), ['Bo', 'Cy']);
+});
+
+test('the office is gone for good after some were closed: who is closed is said by name, with the command to go on', async () => {
+  let gone = false;
+  const p = await through((method, url) => {
+    const now = gone;
+    if (method === 'POST' && url.endsWith('/stop')) gone = true; // the first one goes through, nothing after it
+    return now;
+  });
+  const record = path.join(h.tmp, 'five.json');
+  const { code, out } = await renew(record, ['--go', '--first', 'Cy,Bo', '--retry-seconds', '3'], p.url).done;
+  p.close();
+  assert.equal(code, 1, out);
+  const closed = /CLOSED RIGHT NOW: (\w+)$/m.exec(out)?.[1] ?? '';
+  const [left] = await running();
+  assert.deepEqual([closed, left].sort(), ['Bo', 'Cy'], out);
+  assert.match(out, new RegExp(`go on with: systemd-run .*renew-sessions\\.mjs.*${record}.*--go`));
+  assert.match(out, new RegExp(`perhaps closed \\(the office did not confirm it\\): ${left}`));
+  // And that command, with the office back, starts them again.
+  const again = await renew(record, ['--go', '--first', 'Cy,Bo']).done;
+  assert.equal(again.code, 0, again.out);
+  assert.deepEqual(await running(), ['Bo', 'Cy']);
+});
+
+test('one who cannot be closed is not counted as closed', async () => {
+  const cy = (await h.session(people.Cy.id))!.startedAt;
+  const p = await through((method, url) => method === 'POST' && url.endsWith(`/${people.Cy.id}/stop`));
+  const { code, out } = await renew(path.join(h.tmp, 'six.json'), ['--go', '--first', 'Bo', '--busy-rounds', '2'], p.url).done;
+  p.close();
+  assert.equal(code, 0, out);
+  assert.match(out, /never closed: Cy/);
+  assert.equal((await h.session(people.Cy.id))!.startedAt, cy);
+  assert.deepEqual(await running(), ['Bo', 'Cy']);
 });

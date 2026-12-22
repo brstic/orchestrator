@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { busyWith } from './renew-sessions-busy.mjs';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -32,8 +33,8 @@ const UP_S = Number(arg('up-seconds', 180));
 const AFTER_S = Number(arg('after-seconds', 300));
 /** How often it looks again at somebody who became busy while the others were being closed (every 10 s after the first five). */
 const BUSY_ROUNDS = Number(arg('busy-rounds', 30));
-/** What nobody is cut off in the middle of. */
-const HANDS_OFF = /\b(deploy\S*|migrat\S*|backup\S*|restore\S*|rsync|mysqldump|pg_dump|mysql|wp db|git push|put_live|self-update)\b/i;
+/** How long the office may be away (a restart of its own, a gateway's 502) before this gives up. */
+const RETRY_S = Number(arg('retry-seconds', 300));
 
 const nap = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const say = (...words) => {
@@ -62,23 +63,18 @@ const tmux = (...a) => {
 /** Which tmux server runs: its process and when it began. Empty: none. */
 const tmuxServer = () => tmux('display-message', '-p', '#{pid} #{start_time}');
 
-/** The commands running below a pane, without Claude Code itself and its tool servers (their arguments are prose). */
-function commandsBelow(pid) {
-  const all = execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter(Boolean);
-  const out = [];
-  const walk = (parent) => {
-    for (const [, p, up, args] of all) {
-      if (Number(up) !== parent) continue;
-      if (!/--append-system-prompt|--mcp-config|mcp/i.test(args)) out.push(args.slice(0, 400));
-      walk(Number(p));
-    }
-  };
-  walk(pid);
-  return out;
-}
-
 async function look() {
-  const st = await api('GET', '/state');
+  let st;
+  for (const until = Date.now() + RETRY_S * 1000; ; ) {
+    try {
+      st = await api('GET', '/state');
+      break;
+    } catch (e) {
+      if (Date.now() >= until) throw e;
+      say(`the office does not answer (${e.message}): asked again`);
+      await nap(2);
+    }
+  }
   const here = st.sessions
     .filter((s) => s.hostId === HOST && s.origin === 'managed' && (s.status === 'running' || s.status === 'starting'))
     .map((s) => ({ session: s, employee: st.employees.find((e) => e.id === s.employeeId) }))
@@ -91,7 +87,7 @@ async function look() {
 function inTheWay(session) {
   const pane = Number(tmux('display-message', '-p', '-t', `=${session.tmuxSession}:`, '#{pane_pid}'));
   const said = [session.activityDetail ?? '', ...(session.background ?? []).map((b) => JSON.stringify(b))];
-  return [...(pane ? commandsBelow(pane) : []), ...said].map((c) => c.match(HANDS_OFF)?.[0]).find(Boolean) ?? null;
+  return busyWith(pane ? execFileSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }) : '', pane, said);
 }
 
 let rec = null;
@@ -140,8 +136,14 @@ async function close() {
         save();
         continue;
       }
-      await api('POST', `/employees/${p.id}/stop`).then(() => say(`closed ${p.name}`), (e) => say(`could not close ${p.name}: ${e.message}`));
-      p.state = 'closed';
+      try {
+        await api('POST', `/employees/${p.id}/stop`);
+        say(`closed ${p.name}`);
+        p.state = 'closed';
+      } catch (e) {
+        say(`could not close ${p.name}: ${e.message}`);
+        p.state = round < BUSY_ROUNDS ? 'not known' : 'never closed';
+      }
       save();
     }
     if (tmuxServer() !== rec.oldServer || rec.people.some((p) => p.state === 'never closed')) break;
@@ -152,6 +154,9 @@ async function close() {
     }
     await nap(round < 5 ? 1 : 10);
   }
+  // (A stop whose answer was lost may have worked: what counts is who has a session.)
+  const { here } = await look();
+  for (const p of rec.people) if (p.state === 'to close' || p.state === 'not known') p.state = here.some((x) => x.employee.id === p.id) ? 'never closed' : 'closed';
   say(`tmux server now: ${tmuxServer() || 'none'}`);
   rec.phase = 'starting';
   save();
@@ -208,7 +213,8 @@ async function open() {
   const rank = (p) => (FIRST.includes(p.name) ? FIRST.indexOf(p.name) : p.work.length ? FIRST.length : Infinity);
   for (const p of [...rec.people].sort((a, b) => rank(a) - rank(b))) {
     if (['up', 'failed', 'never closed'].includes(p.state)) continue;
-    if (rank(p) === Infinity) p.state = 'left closed';
+    // (Somebody the office opened meanwhile by itself, for a message, is not closed.)
+    if (rank(p) === Infinity) p.state = (await look()).here.some((x) => x.employee.id === p.id) ? 'up' : 'left closed';
     // (Cut off while this one was being started: the same start is looked at again, not counted as a new one.)
     else {
       if (p.state === 'starting') p.tries = Math.max(0, p.tries - 1);
@@ -236,6 +242,21 @@ async function report() {
   say(`up before and gone now: ${gone.join(', ') || 'nobody'}`);
 }
 
+/** Whatever ends this early: nobody stays closed without being named, and how to go on is said. */
+function stopped(why) {
+  say(`stopped: ${why}`);
+  if (rec && rec.phase !== 'done') {
+    const names = (is) => rec.people.filter(is).map((p) => p.name).join(', ');
+    say(`CLOSED RIGHT NOW: ${names((p) => !['to close', 'not known', 'never closed', 'up'].includes(p.state)) || 'nobody'}`);
+    const unsure = names((p) => p.state === 'not known');
+    if (unsure) say(`perhaps closed (the office did not confirm it): ${unsure}`);
+    const words = [process.execPath, path.resolve(process.argv[1]), ...process.argv.slice(2)].map((w) => (/^[\w./:=,@-]+$/.test(w) ? w : `'${w.replaceAll("'", "'\\''")}'`));
+    say(`go on with: systemd-run --user --collect --unit=office-renew ${words.join(' ')}`);
+  }
+  process.exitCode = 1;
+}
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => (stopped(signal), process.exit(1)));
+
 try {
   if (GO && fs.existsSync(RECORD)) rec = JSON.parse(fs.readFileSync(RECORD, 'utf8'));
   if (rec?.phase === 'done') throw new Error(`${RECORD} is of a finished run; move it away to begin a new one`);
@@ -245,6 +266,5 @@ try {
   if (rec?.phase === 'starting') await open();
   if (rec) await report();
 } catch (e) {
-  say(`stopped: ${e.message}`);
-  process.exitCode = 1;
+  stopped(e.message);
 }
