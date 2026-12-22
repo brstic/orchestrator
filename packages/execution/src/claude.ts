@@ -439,7 +439,7 @@ export function planClaudeLaunch(opts: {
           mcpServers: {
             orchestrator: { type: 'http', url: spec.mcp.url, headers: { Authorization: `Bearer ${spec.mcp.token}` } },
             // A browser of this session's own: headless, with a profile that is gone when the session ends.
-            ...(browser ? { browser: { type: 'stdio', command: browser.command, args: [...browser.args, '--output-dir', path.join(opts.sessionDir, 'browser')] } } : {}),
+            ...(browser ? { browser: { type: 'stdio', ...browserShare({ command: browser.command, args: [...browser.args, '--output-dir', path.join(opts.sessionDir, 'browser')] }, os.availableParallelism()) } } : {}),
             // MEN's tools (memory, handoff, checkpoints), with the same store as its hooks.
             ...(men ? { men: { type: 'stdio', command: men.command, args: ['mcp', '--men-managed'], env: { MEN_HOME: men.home, MEN_VAULT_KEYSTORE: 'off' } } } : {}),
           },
@@ -482,6 +482,34 @@ export function findMen(env: NodeJS.ProcessEnv = process.env, home: string = os.
   return null;
 }
 
+/** How long an employee's browser stays open with nobody using it; the next call opens a new, empty one. */
+const BROWSER_IDLE_MS = 10 * 60_000;
+
+/** Whether this installed tool knows `--idle-timeout` (its README lists its options): one that does not would refuse to start with it. */
+function closesWhenIdle(cli: string): boolean {
+  try {
+    return fs.readFileSync(path.join(path.dirname(cli), 'README.md'), 'utf8').includes('--idle-timeout');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The same command, held to the browsers' share of the machine: the last quarter of its processors for all of them
+ * together, and last in line for processor and disk. A page that never rests (an animation, 3D drawn without a
+ * graphics card) keeps processors busy for as long as it is open, and every session may have one. The browser
+ * inherits all of it. A machine with fewer than 8 processors is not cut up; one without these tools (a Mac has only
+ * `nice`) uses what it has.
+ */
+export function browserShare(run: { command: string; args: string[] }, cpus: number, has: (file: string) => boolean = fs.existsSync): { command: string; args: string[] } {
+  const front: string[] = [];
+  if (cpus >= 8 && has('/usr/bin/taskset')) front.push('/usr/bin/taskset', '-c', `${cpus - Math.floor(cpus / 4)}-${cpus - 1}`);
+  if (has('/usr/bin/nice')) front.push('/usr/bin/nice', '-n', '19');
+  if (has('/usr/bin/ionice')) front.push('/usr/bin/ionice', '-c3');
+  const [command, ...args] = [...front, run.command, ...run.args];
+  return { command: command!, args };
+}
+
 /**
  * A browser the employees on this machine can drive: Playwright's MCP server, if it is installed where the office
  * looks for it. Never downloaded by the office itself — somebody installs it once (docs/ATTACHMENTS.md, "A browser").
@@ -502,7 +530,8 @@ export function findBrowserMcp(dirs: string[], env: NodeJS.ProcessEnv = process.
         /* a cli on its own (a test's stand-in): no version to tell */
       }
       const chrome = env.ORCH_BROWSER_CHROME ?? ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/opt/google/chrome/chrome', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => fs.existsSync(p)) ?? null;
-      const args = [cli, '--headless', '--isolated', '--file-paths', 'absolute', ...(chrome && chrome !== 'none' ? ['--browser', 'chrome'] : [])];
+      const idle = closesWhenIdle(cli) ? ['--idle-timeout', String(BROWSER_IDLE_MS)] : [];
+      const args = [cli, '--headless', '--isolated', '--file-paths', 'absolute', ...idle, ...(chrome && chrome !== 'none' ? ['--browser', 'chrome'] : [])];
       return { command: process.execPath, args, version, engine: chrome && chrome !== 'none' ? 'chrome' : 'chromium' };
     } catch {
       /* not there: the next place */

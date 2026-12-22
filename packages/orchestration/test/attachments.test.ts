@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isImage, mimeOf, safeName } from '../src/attachments.ts';
-import { findBrowserMcp } from '../../execution/src/claude.ts';
+import { browserShare, findBrowserMcp } from '../../execution/src/claude.ts';
 
 test('a file name from outside is made safe to stand in a folder', () => {
   assert.equal(safeName('../../etc/passwd'), 'passwd');
@@ -57,4 +57,31 @@ test('a browser for employees is found where somebody installed it, and nowhere 
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a browser nobody uses closes by itself, where the installed tool can do that', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-browser-'));
+  try {
+    const pkg = path.join(dir, 'browser', 'node_modules', '@playwright', 'mcp');
+    fs.mkdirSync(pkg, { recursive: true });
+    fs.writeFileSync(path.join(pkg, 'cli.js'), '');
+    fs.writeFileSync(path.join(pkg, 'README.md'), '| --headless | run headless |\n');
+    const args = () => findBrowserMcp([dir], { ORCH_BROWSER_CHROME: 'none' })!.args;
+    assert.equal(args().includes('--idle-timeout'), false, 'an older tool would refuse to start with an option it does not know');
+    fs.appendFileSync(path.join(pkg, 'README.md'), '| --idle-timeout <timeout> | close the browser after this many milliseconds |\n');
+    assert.equal(args()[args().indexOf('--idle-timeout') + 1], '600000');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('all browsers of a machine together get a part of its processors, and come last for them', () => {
+  const has = (...tools: string[]) => (f: string) => tools.includes(f);
+  const all = has('/usr/bin/nice', '/usr/bin/taskset', '/usr/bin/ionice');
+  const run = { command: '/n/node', args: ['cli.js', '--headless'] };
+  assert.deepEqual(browserShare(run, 48, all), { command: '/usr/bin/taskset', args: ['-c', '36-47', '/usr/bin/nice', '-n', '19', '/usr/bin/ionice', '-c3', '/n/node', 'cli.js', '--headless'] });
+  assert.equal(browserShare(run, 8, all).args[1], '6-7');
+  assert.equal(browserShare(run, 4, all).command, '/usr/bin/nice', 'a small machine is not cut up');
+  assert.equal(browserShare(run, 48, has('/usr/bin/nice')).command, '/usr/bin/nice', 'no taskset (a Mac)');
+  assert.deepEqual(browserShare(run, 48, has()), run);
 });

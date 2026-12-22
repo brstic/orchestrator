@@ -316,7 +316,8 @@ test('where a browser for employees is installed, a session is started with it â
   const cfg = JSON.parse(fs.readFileSync(path.join(h.agentHome, 'sessions', alex.id, 'mcp.json'), 'utf8')).mcpServers;
   assert.deepEqual(Object.keys(cfg).sort(), ['browser', 'orchestrator']);
   assert.equal(cfg.browser.type, 'stdio');
-  assert.deepEqual(cfg.browser.args, [browserCli, '--headless', '--isolated', '--file-paths', 'absolute', '--output-dir', path.join(h.agentHome, 'sessions', alex.id, 'browser')]);
+  // (In front of it: the browsers' share of the machine, `browserShare`.)
+  assert.deepEqual(cfg.browser.args.slice(cfg.browser.args.indexOf(browserCli)), [browserCli, '--headless', '--isolated', '--file-paths', 'absolute', '--output-dir', path.join(h.agentHome, 'sessions', alex.id, 'browser')]);
   const settings = JSON.parse(fs.readFileSync(path.join(h.agentHome, 'sessions', alex.id, 'settings.json'), 'utf8'));
   assert.ok(settings.permissions.allow.includes('mcp__browser') && settings.permissions.allow.includes('mcp__orchestrator'));
   // Switched off: the next start of a session has only the office's own tools.

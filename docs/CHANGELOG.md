@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-22
+- **Employees' browsers no longer weigh on the whole machine**: one nobody has used for 10 minutes closes by itself (the next call opens a new, empty one), and all of a machine's browsers together get a quarter of its processors, last in line for processor and disk (`ATTACHMENTS.md`, "What the browsers may take").
 - Fixed: a start could be refused with "tmux list-panes failed: server exited unexpectedly" when it came just as the machine's last session had ended. The machine's agent now asks tmux again.
 - **Fixed: a session that started quickly could be shown as starting for good**, and got no task. Its first report came while the machine's agent was still finishing the start, and was turned away as a stranger's; now it waits for the start to finish. Seen in 2 of 7 runs of the recovery tests; old, not from a recent change. Test: `tests/e2e/93-first-hook.test.ts`.
 - **A session no longer stands still for an owner's answer**: after 15 minutes without one on a *Money or contact* request, the employee goes on with work that does not need it. The request stays in the Inbox with its age; a later yes lets exactly that call run once, within an hour, and only while the files it names are what they were; a file that changed meanwhile is shown to the owner. Employees in the terminal only. The mark *asked an owner* shows it meanwhile (`HELD-REQUESTS.md`).
