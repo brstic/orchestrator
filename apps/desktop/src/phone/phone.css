@@ -176,6 +176,15 @@
 .co-phone .tl-bar > .grow {
   display: none;
 }
+/* A window's tabs: one line too (on a desk's narrow panel they wrap). */
+.co-phone .side .tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.co-phone .tabs > .tab {
+  flex: none;
+}
 .co-phone :is(input:not([type='checkbox'], [type='radio'], [type='range']), select) {
   min-height: 44px;
 }

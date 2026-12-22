@@ -29,6 +29,15 @@ export function usePhoneOffice(on: boolean): { view: PhoneView; setView: (v: Pho
       root.classList.remove('co-phone', 'co-typing');
     };
   }, [on, office]);
+  // A tab half past the edge comes into sight when it is chosen.
+  useEffect(() => {
+    if (!on) return;
+    const chosen = (e: MouseEvent) => {
+      if (e.target instanceof Element) e.target.closest('.tabs > .tab')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    };
+    document.addEventListener('click', chosen);
+    return () => document.removeEventListener('click', chosen);
+  }, [on]);
   // Unlocked, or back from another app: live again at once.
   useEffect(() => {
     if (!on) return;

@@ -1035,6 +1035,17 @@
 :root.r-ui[data-theme='light'] .badge-accent {
   background: rgba(var(--accent-rgb), 0.1);
 }
+/* What was dark under dark words in light: a plain button under the pointer (on a phone: just tapped), and a window's own "are you sure". */
+:root.r-ui[data-theme='light'] .btn:not(.btn-primary, .btn-success, .btn-danger, .btn-ghost):hover:not(:disabled) {
+  background: var(--r-surface-2);
+}
+:root.r-ui[data-theme='light'] .pc-confirm {
+  background: rgba(var(--bad-rgb), 0.07);
+}
+/* A conversation's notes: their pale words were made for a dark ground. The kind stays in the colour of its label. */
+:root.r-ui[data-theme='light'] :is(.talk-note-good, .talk-note-bad, .talk-note-ask) {
+  color: var(--text);
+}
 :root.r-ui[data-theme='light'] .badge-good {
   background: rgba(var(--good-rgb), 0.1);
 }
