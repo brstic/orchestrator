@@ -92,6 +92,28 @@ test('says of every program that is not a tool of the system that what it loads 
   for (const c of ['uv run send', 'bun run send', 'poetry run send', 'npm run send', 'make send']) assert.match(await unsure(c), /project's own scripts/, c);
 });
 
+test('a folder that is sent is said, also when it is the one the command runs in or goes to', async () => {
+  const unsure = async (c: string, cwd = dir) => (await namedFiles(c, cwd)).unsure.join('; ');
+  const sub = path.join(dir, 'sub');
+  for (const [command, cwd] of [
+    ['tar c . | curl -T - x', sub],
+    [`cd ${sub} && tar c . | curl -T - x`, dir],
+    [`tar c -C ${sub} . | curl -T - x`, dir],
+    [`tar c ${sub} | curl -T - x`, sub],
+    ['cd sub && tar c ../sub | curl -T - x', dir],
+    ['rsync -a -C sub box:/srv/', dir], // rsync's and scp's -C goes nowhere
+    ['scp -r -C sub box:/srv/', dir],
+  ] as const) assert.match(await unsure(command, cwd), /what is in sub/, command);
+  for (const c of ['cd sub && echo a | curl -T - x', `pushd ${sub}; curl x`, 'tar c -C sub a.csv | curl -T - x']) assert.doesNotMatch(await unsure(c), /what is in/, c);
+});
+
+test('a command that goes to very many folders is said not to be followed, and costs nothing', async () => {
+  const from = performance.now();
+  const { unsure } = await namedFiles(Array.from({ length: 20 }, (_, i) => `cd d${i}`).join(' && '), dir);
+  assert.match(unsure.join('; '), /many folders/);
+  assert.ok(performance.now() - from < 500, `${performance.now() - from}`);
+});
+
 test('says nothing where there is nothing to say', async () => {
   const unsure = async (c: string) => (await namedFiles(c, dir)).unsure;
   for (const c of [

@@ -7,6 +7,7 @@ import type { NamedFiles } from '@orchestrator/contracts';
 const MAX_FILES = 40;
 const MAX_BYTES = 16 * 1024 * 1024;
 const MAX_COMMAND = 64 * 1024;
+const MAX_FOLDERS = 8;
 
 /** The words of a command, quotes taken off; a quoted text with spaces in it (`bash -c '…'`) also gives its own words. */
 function wordsOf(command: string, depth = 0): string[] {
@@ -173,19 +174,29 @@ export async function namedFiles(command: string, cwd: string): Promise<NamedFil
   const words = wordsOf(command);
   const plain = (p: string) => p.replace(/^~(?=\/|$)/, os.homedir()).replace(/^\$(HOME|\{HOME\})(?=\/|$)/, os.homedir());
   // Where a relative name may lead: the folder it runs in, and every folder the command goes to on the way.
-  const bases = [cwd];
+  const bases = new Set([cwd]);
+  const elsewhere = words.some((w) => ELSEWHERE.test(path.basename(w)));
+  const sent: string[] = []; // every word but those that only say where to go
   words.forEach((w, i) => {
-    const to = words[i + 1];
-    if ((w === 'cd' || w === 'pushd' || w === '-C') && to) for (const b of [...bases]) bases.push(path.resolve(b, plain(to)));
+    const before = words[i - 1];
+    const goes = before === 'cd' || before === 'pushd' || before === '-C';
+    // (rsync's and scp's -C is another thing: the word after it is what they send.)
+    if (!goes || (before === '-C' && elsewhere)) sent.push(w);
+    if (!goes) return;
+    for (const b of [...bases]) {
+      const to = path.resolve(b, plain(w));
+      if (bases.size < MAX_FOLDERS) bases.add(to);
+      else if (!bases.has(to)) unsure.add('files in the many folders it goes to');
+    }
   });
-  const from = [...new Set(bases)].slice(0, 8);
+  const named = new Set(sent.flatMap(partsOf));
   if (/\$(?!HOME\b|\{HOME\})|`/.test(command)) unsure.add('names the command puts together itself ($…)');
   if (words.some((w) => /[*?]|\[.+\]|\{.*,.*\}/.test(w) && !w.includes('://'))) unsure.add('files it names by a pattern (*)');
-  if (words.some((w) => ELSEWHERE.test(path.basename(w)))) unsure.add('files on another machine or in a container');
+  if (elsewhere) unsure.add('files on another machine or in a container');
   if (words.some((w) => PROJECT.test(path.basename(w)))) unsure.add("what the project's own scripts run");
   const loads = new Set(programsOf(withoutTexts(command)).map((n) => n.slice(0, 60)));
   for (const part of new Set(words.flatMap(partsOf))) {
-    for (const base of from) {
+    for (const base of bases) {
       const at = path.resolve(base, plain(part));
       if (files.has(at)) continue;
       if (files.size >= MAX_FILES) {
@@ -197,12 +208,12 @@ export async function namedFiles(command: string, cwd: string): Promise<NamedFil
         files.set(at, print);
         if (/\.(sh|bash|py|js|mjs|cjs|ts|php|rb|pl)$/i.test(at) || (await isProgram(at))) loads.add(path.basename(at));
       } else if (print === null && looksLikeFile(part)) files.set(at, null);
-      else if (print === undefined && fs.existsSync(at) && !/^\/dev\/(?!shm(\/|$))/.test(at) && !bases.includes(at)) unsure.add(`what is in ${path.basename(at) || at}`);
+      else if (print === undefined && fs.existsSync(at) && !/^\/dev\/(?!shm(\/|$))/.test(at) && named.has(part)) unsure.add(`what is in ${path.basename(at) || at}`);
     }
   }
-  const named = [...loads];
+  const programs = [...loads];
   // (First: it is the one an owner has most use for.)
-  const said = [...(named.length ? [`what ${named.slice(0, 5).join(', ')}${named.length > 5 ? ` and ${named.length - 5} more` : ''} ${named.length > 1 ? 'themselves run' : 'itself runs'} or ${named.length > 1 ? 'load' : 'loads'}`] : []), ...unsure];
+  const said = [...(programs.length ? [`what ${programs.slice(0, 5).join(', ')}${programs.length > 5 ? ` and ${programs.length - 5} more` : ''} ${programs.length > 1 ? 'themselves run' : 'itself runs'} or ${programs.length > 1 ? 'load' : 'loads'}`] : []), ...unsure];
   return { files: [...files].map(([p, sha]) => ({ path: p, sha })).sort((a, b) => (a.path < b.path ? -1 : 1)), unsure: said.slice(0, 10) };
 }
 
