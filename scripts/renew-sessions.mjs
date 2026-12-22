@@ -136,6 +136,9 @@ async function close() {
         save();
         continue;
       }
+      // (Written down first: whatever ends this before the answer comes, they are named as perhaps closed.)
+      p.state = 'not known';
+      save();
       try {
         await api('POST', `/employees/${p.id}/stop`);
         say(`closed ${p.name}`);

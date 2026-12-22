@@ -12,6 +12,7 @@ import time
 
 EVERY = 4
 CONTAINERS_EVERY = 60
+WAIT = 10  # for an answer of systemd or Docker: one that hangs must not hold up the rounds
 OFFICE = "orchestrator-office.service"
 SLICE = os.environ.get("AGENTS_SLICE", "agents.slice")
 SCOPE = SLICE.replace(".slice", "-work.scope")
@@ -66,7 +67,7 @@ def scope():
     holder = subprocess.Popen(["/usr/bin/sleep", "infinity"], start_new_session=True)
     subprocess.run(["busctl", "call", "org.freedesktop.systemd1", "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager",
                     "StartTransientUnit", "ssa(sv)a(sa(sv))", SCOPE, "replace", "2", "PIDs", "au", "1", str(holder.pid),
-                    "Slice", "s", SLICE, "0"], check=True, stdout=subprocess.DEVNULL)
+                    "Slice", "s", SLICE, "0"], check=True, stdout=subprocess.DEVNULL, timeout=WAIT)
     for _ in range(50):
         if os.path.exists(GROUP):
             return
@@ -89,7 +90,7 @@ def round_():
             todo += children.get(x, [])
         return out
 
-    main = int(subprocess.run(["systemctl", "--user", "-M", f"{USER}@", "show", OFFICE, "-p", "MainPID", "--value"], capture_output=True, text=True).stdout.strip() or 0)
+    main = int(subprocess.run(["systemctl", "--user", "-M", f"{USER}@", "show", OFFICE, "-p", "MainPID", "--value"], capture_output=True, text=True, timeout=WAIT).stdout.strip() or 0)
     # A tmux server is the office's when it lives in the office's group, or was moved from it before.
     servers = [pid for pid, p in procs.items() if is_tmux(pid, p) and (OFFICE in p["group"] or p["group"].startswith("/" + SLICE))]
     mine = set(servers)
@@ -130,11 +131,11 @@ def round_():
 
 def containers():
     """Containers nobody asked to be kept running (no restart policy) are somebody's test: they stand behind the sites' too."""
-    ids = subprocess.run(["docker", "ps", "-q", "--no-trunc"], capture_output=True, text=True).stdout.split()
+    ids = subprocess.run(["docker", "ps", "-q", "--no-trunc"], capture_output=True, text=True, timeout=WAIT).stdout.split()
     if not ids:
         return
     fmt = "{{.Id}} {{.HostConfig.RestartPolicy.Name}} {{.HostConfig.CpuShares}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.CpuQuota}} {{.Name}}"
-    for line in subprocess.run(["docker", "inspect", "-f", fmt, *ids], capture_output=True, text=True).stdout.splitlines():
+    for line in subprocess.run(["docker", "inspect", "-f", fmt, *ids], capture_output=True, text=True, timeout=WAIT).stdout.splitlines():
         cid, policy, shares, memory, cpus, quota, name = line.split()
         if policy not in ("no", "") or shares != "0":
             continue
@@ -145,7 +146,7 @@ def containers():
             args += ["--memory", "6g", "--memory-swap", "6g"]
         print(f"container {name}: {' '.join(args)}", flush=True)
         if not DRY:
-            subprocess.run(["docker", "update", *args, cid], stdout=subprocess.DEVNULL)
+            subprocess.run(["docker", "update", *args, cid], stdout=subprocess.DEVNULL, timeout=WAIT)
 
 
 CONF = dict(line.split("=", 1) for line in read("/etc/default/agents-fence").splitlines() if "=" in line)

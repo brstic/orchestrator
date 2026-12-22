@@ -3,7 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-22
-- **The server comes before the employees**: on a Linux server `scripts/server-priority/install.sh` puts all their sessions, and what those start, into one bounded group for processors, memory and disk (`OPERATIONS.md`, "The server comes first").
+- **The server comes before the employees**: on a Linux server `scripts/server-priority/install.sh` puts all their sessions, and what those start, into one bounded group for processors, memory and disk (`OPERATIONS.md`, "The server comes first"). A Docker or systemd that does not answer holds it up for 10 seconds at most.
 - **Writing down a voice message takes at most 16 processors, at a lower priority**, not two thirds of a large server: about 14 s instead of 10 s for a message, with half the load (`TELEGRAM.md`).
 - Fixed: the card of a held command that names a folder in `/dev/shm`, or sends the folder it runs in or goes to (`tar c . | …`), did not say that what is in it was not looked at. A command with very many `cd` no longer keeps the machine's agent busy.
 - `scripts/renew-sessions.mjs` closes all sessions on the office's machine and starts the needed ones again one at a time, for when tmux itself was updated (`OPERATIONS.md`, "tmux and the disk under the office").

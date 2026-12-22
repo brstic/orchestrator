@@ -16,13 +16,13 @@ let h: Harness;
 let tokenFile = '';
 const people: Record<string, any> = {};
 
-function renew(record: string, extra: string[] = [], url = h.url): { done: Promise<{ code: number | null; out: string }>; text: () => string; kill: () => void } {
+function renew(record: string, extra: string[] = [], url = h.url): { done: Promise<{ code: number | null; out: string }>; text: () => string; kill: (signal?: NodeJS.Signals) => void } {
   const args = [SCRIPT, '--url', url, '--token-file', tokenFile, '--host-id', h.hostId, '--tmux-socket', h.tmuxSocket, '--record', record, '--up-seconds', '12', '--after-seconds', '0', ...extra];
   const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (out += d));
-  return { done: new Promise((r) => child.on('exit', (code) => r({ code, out }))), text: () => out, kill: () => child.kill('SIGKILL') };
+  return { done: new Promise((r) => child.on('exit', (code) => r({ code, out }))), text: () => out, kill: (signal = 'SIGKILL') => child.kill(signal) };
 }
 const serverPid = () => h.tmux('display-message', '-p', '#{pid}').trim();
 const running = async () => (await h.state()).sessions.filter((s) => s.status === 'running').map((s) => Object.keys(people).find((n) => people[n].id === s.employeeId)).sort();
@@ -44,11 +44,13 @@ function loseStarts(name: string, n: number): () => number {
   };
   return () => lost.size;
 }
-/** The office, seen through something that answers 502 whenever `broken` says so. */
-async function through(broken: (method: string, url: string) => boolean): Promise<{ url: string; close: () => void }> {
+/** The office, seen through something that answers 502 whenever `broken` says so, and never when `silent` does. */
+async function through(broken: (method: string, url: string) => boolean, silent: (method: string, url: string) => boolean = () => false): Promise<{ url: string; close: () => void }> {
   const server = http.createServer((req, res) => {
     if (broken(req.method!, req.url!)) return void res.writeHead(502).end('bad gateway');
+    const mute = silent(req.method!, req.url!);
     const to = http.request(new URL(req.url!, h.url), { method: req.method, headers: req.headers }, (r) => {
+      if (mute) return void r.resume();
       res.writeHead(r.statusCode!, r.headers);
       r.pipe(res);
     });
@@ -202,5 +204,24 @@ test('one who cannot be closed is not counted as closed', async () => {
   assert.equal(code, 0, out);
   assert.match(out, /never closed: Cy/);
   assert.equal((await h.session(people.Cy.id))!.startedAt, cy);
+  assert.deepEqual(await running(), ['Bo', 'Cy']);
+});
+
+test('stopped by a signal while a closing is not answered yet: that one is named as perhaps closed', async () => {
+  // The office does the second stop, and its answer never comes.
+  let stops = 0;
+  const p = await through(() => false, (method, url) => method === 'POST' && url.endsWith('/stop') && ++stops === 2);
+  const record = path.join(h.tmp, 'seven.json');
+  const run = renew(record, ['--go', '--first', 'Cy,Bo'], p.url);
+  await waitFor(async () => (await running()).length === 0, { label: 'both closed' });
+  run.kill('SIGTERM');
+  const { code, out } = await run.done;
+  p.close();
+  assert.equal(code, 1, out);
+  const sure = /CLOSED RIGHT NOW: (\w+)$/m.exec(out)?.[1] ?? '';
+  const unsure = /perhaps closed \(the office did not confirm it\): (\w+)$/m.exec(out)?.[1] ?? '';
+  assert.deepEqual([sure, unsure].sort(), ['Bo', 'Cy'], out);
+  const again = await renew(record, ['--go', '--first', 'Cy,Bo']).done;
+  assert.equal(again.code, 0, again.out);
   assert.deepEqual(await running(), ['Bo', 'Cy']);
 });
