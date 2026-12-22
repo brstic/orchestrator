@@ -8,6 +8,7 @@ import { loadAccounts, useOffice } from '../../lib/store.ts';
 import { pending, pendingWords, setForMany, useOf, type Use } from '../../lib/who-uses.ts';
 import { ModelSelect } from '../model-select.tsx';
 import { Select } from '../select.tsx';
+import { SaveNote } from './kit.tsx';
 
 /**
  * Who is on which Claude account and thinks with what (Company → AI Providers; docs/ACCOUNTS.md, "Who is on what").
@@ -94,6 +95,8 @@ export function WhoUsesWhat() {
     setChosen((cur) => new Set([...cur].filter((id) => res[id] !== null && res[id] !== undefined)));
     setResults(res);
     await loadAccounts();
+    // Somebody was refused: why is said under their line, which may be out of sight or under the bar.
+    requestAnimationFrame(() => document.querySelector('[data-use-result="failed"]')?.scrollIntoView({ block: 'center' }));
   };
 
   // An owner's table: putting people on accounts is theirs to do.
@@ -203,15 +206,10 @@ export function WhoUsesWhat() {
       {shown.length === 0 && <div className="small faint">Nobody is called that.</div>}
 
       <div className="use-save" data-use-save>
-        <div className="small" style={{ flex: 1 }}>
-          {changes.length ? (
-            <>
-              <b>Unsaved — {pendingWords(changes)}.</b> A change of account, model or effort starts a running session again with the same conversation: at once if they are between turns, otherwise when their turn ends.
-            </>
-          ) : (
-            <span className="faint">Nothing is changed.</span>
-          )}
-        </div>
+        <SaveNote
+          long={changes.length ? `Unsaved — ${pendingWords(changes)}. A change of account, model or effort starts a running session again with the same conversation: at once if they are between turns, otherwise when their turn ends.` : 'Nothing is changed.'}
+          short={changes.length ? `Unsaved — ${pendingWords(changes)}. Running sessions start again.` : 'Nothing is changed.'}
+        />
         <Button small variant="ghost" className="k-quiet" disabled={!changes.length || busy} onClick={() => setDrafts({})}>
           Discard
         </Button>

@@ -923,7 +923,7 @@ fieldset.pc-plain {
   margin-top: 4px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #121824;
+  background: var(--panel-solid);
 }
 @media (max-width: 900px) {
   .use-row {

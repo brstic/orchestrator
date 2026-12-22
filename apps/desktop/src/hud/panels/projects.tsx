@@ -6,7 +6,7 @@ import { useAccess } from '../../lib/access.ts';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
 import { OPEN_ORDER, byAttention, employeeState, taskState } from '../../lib/my-work.ts';
 import { progressOf, projectsLine } from '../../lib/project-view.ts';
-import { ActionMenu, PickMany, State, EmptyArt } from './kit.tsx';
+import { ActionMenu, PickMany, SaveNote, State, EmptyArt } from './kit.tsx';
 import { Glyph } from '../glyph.tsx';
 import { ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
@@ -461,7 +461,10 @@ function ProjectPolicyTab({ project }: { project: Project }) {
       </section>
 
       <div className="pf-save" data-policy-save>
-        <div className="pf-save-note">{dirty ? 'Unsaved changes. The rules reach a session when it starts: after saving, restart whoever should follow the new ones.' : 'Nothing is changed. The rules reach a session when it starts.'}</div>
+        <SaveNote
+          long={dirty ? 'Unsaved changes. The rules reach a session when it starts: after saving, restart whoever should follow the new ones.' : 'Nothing is changed. The rules reach a session when it starts.'}
+          short={dirty ? 'Unsaved. Sessions follow the new rules from their next start.' : 'Nothing is changed.'}
+        />
         <Button variant="primary" type="submit" disabled={busy || !dirty || !timeoutOk || badRegexes.length > 0}>
           Save policy
         </Button>

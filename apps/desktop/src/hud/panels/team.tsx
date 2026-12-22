@@ -15,7 +15,7 @@ import { byAttention, employeeState } from '../../lib/my-work.ts';
 import { ConversationTab } from './conversation.tsx';
 import { byProject, levelLine, styleWords, teamLine } from '../../lib/team.ts';
 import { byDay, oneLine } from '../../lib/inbox.ts';
-import { EmptyArt, More, PickMany, State } from './kit.tsx';
+import { EmptyArt, More, PickMany, SaveNote, State } from './kit.tsx';
 import { Glyph } from '../glyph.tsx';
 import { accountChoices } from '../../lib/accounts.ts';
 import { ModelSelect, useIsClaude } from '../model-select.tsx';
@@ -1373,21 +1373,29 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
         </div>
       </div>
       <div className="pf-save" data-profile-save>
-        <div className={`pf-save-note ${restartSensitive || restartsNow ? 'k-warn' : ''}`}>
-          {!dirty
-            ? live && !codex
-              ? 'Nothing is changed. A change of level, model or account starts their session again by itself; role, instructions and tools reach a session at its next start.'
-              : 'Nothing is changed. Changes take effect the next time their session is started.'
-            : !live
-              ? `Unsaved: ${changedWords(patch)}. Takes effect the next time their session is started.`
-              : providerSwitch
-                ? `Unsaved: ${changedWords(patch)}. Saving starts ${e.name} again with ${codex ? 'ChatGPT' : 'Claude'}, in a new conversation — now if they are between turns, otherwise when their turn ends. Their tasks and history in the office stay with them.`
-              : restartsNow
-                ? `Unsaved: ${changedWords(patch)}. Saving starts ${e.name}'s session again with the same conversation — now if they are between turns, otherwise when their turn ends.${restartSensitive ? ' Role, instructions and tools come with that start too.' : ''}`
-                : restartSensitive
-                  ? `Unsaved: ${changedWords(patch)}. Stop and start their session to apply these changes.`
-                  : `Unsaved: ${changedWords(patch)}.`}
-        </div>
+        <SaveNote
+          warn={!!(restartSensitive || restartsNow)}
+          short={
+            !dirty
+              ? 'Nothing is changed.'
+              : `Unsaved: ${changedWords(patch)}.${!live ? '' : providerSwitch ? ' Saving starts them again, in a new conversation.' : restartsNow ? ' Saving starts their session again.' : restartSensitive ? ' Needs their session started again.' : ''}`
+          }
+          long={
+            !dirty
+              ? live && !codex
+                ? 'Nothing is changed. A change of level, model or account starts their session again by itself; role, instructions and tools reach a session at its next start.'
+                : 'Nothing is changed. Changes take effect the next time their session is started.'
+              : !live
+                ? `Unsaved: ${changedWords(patch)}. Takes effect the next time their session is started.`
+                : providerSwitch
+                  ? `Unsaved: ${changedWords(patch)}. Saving starts ${e.name} again with ${codex ? 'ChatGPT' : 'Claude'}, in a new conversation — now if they are between turns, otherwise when their turn ends. Their tasks and history in the office stay with them.`
+                : restartsNow
+                  ? `Unsaved: ${changedWords(patch)}. Saving starts ${e.name}'s session again with the same conversation — now if they are between turns, otherwise when their turn ends.${restartSensitive ? ' Role, instructions and tools come with that start too.' : ''}`
+                  : restartSensitive
+                    ? `Unsaved: ${changedWords(patch)}. Stop and start their session to apply these changes.`
+                    : `Unsaved: ${changedWords(patch)}.`
+          }
+        />
         <Button variant="ghost" className="k-quiet" disabled={!dirty || busy} onClick={() => setD(draftOf(e, projectsById))}>
           Discard
         </Button>
@@ -1510,7 +1518,10 @@ function AppearanceTab({ e }: { e: Employee }) {
         </div>
       </div>
       <div className="pf-save" data-look-save>
-        <div className="pf-save-note">{dirty ? `Unsaved: ${changed.map((k) => WORD[k] ?? k).join(', ')}. Everybody in the office sees it once it is saved.` : 'Nothing is changed.'}</div>
+        <SaveNote
+          long={dirty ? `Unsaved: ${changed.map((k) => WORD[k] ?? k).join(', ')}. Everybody in the office sees it once it is saved.` : 'Nothing is changed.'}
+          short={dirty ? `Unsaved: ${changed.map((k) => WORD[k] ?? k).join(', ')}.` : 'Nothing is changed.'}
+        />
         <Button variant="ghost" className="k-quiet" disabled={!dirty || busy} onClick={() => setA(e.appearance)}>
           Discard
         </Button>

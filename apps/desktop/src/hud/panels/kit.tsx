@@ -161,6 +161,16 @@ export function State({ word, dot, tone = 'calm', title, width }: { word: string
   );
 }
 
+/** What a save bar says: all of it, and on a phone only the words that matter (`short`), so that the bar stays low. */
+export function SaveNote({ long, short, warn }: { long: string; short: string; warn?: boolean }) {
+  return (
+    <div className={`pf-save-note ${warn ? 'k-warn' : ''}`}>
+      <span className="save-long">{long}</span>
+      <span className="save-short">{short}</span>
+    </div>
+  );
+}
+
 /** Who is there, as faces: the first few, and how many more. */
 export function Faces({ people, max = 4 }: { people: Employee[]; max?: number }) {
   if (people.length === 0) return null;

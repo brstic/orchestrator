@@ -109,6 +109,9 @@ The owner, of the whole interface: "go through all of it, slowly, and simplify �
 - **A window with tabs keeps its size** (Company, Floor plan): their tab body had `flex: 1`, which in a column of no set height made it as tall as each tab's content — the window grew and shrank from tab to tab. Now `flex: none` with its own height (`kit.css`, `.win-kit .pc-tabbody`); the UI suite checks every window with tabs (*A window with tabs keeps its size from tab to tab*).
 - **Texts were cut** where they explained what the window already shows (Help, Hi-fi, My room, My work, Arcade, the empty states).
 
+## The save bar
+A form that is saved in one go has its bar at the bottom of the window (`.pf-save`; `.use-save` in *Who is on what*; `.k-savebar` under the fields of Settings → Company): what is unsaved and what saving does, *Discard*, *Save*. Its colours are the theme's (`--panel-solid`, `--muted`), never a fixed one. The words are `SaveNote` (`kit.tsx`) with two lengths: `long`, and `short` for a phone (up to 640 px), where the note has a line of its own above the buttons. The bar is part of the scrolled page, so its last lines can always be scrolled clear of it. Test: `apps/desktop/test/save-bar.test.ts`.
+
 ## Several of many
 
 The owner, of *Also works on* in an employee's settings: "awfully made and takes too much space — think of something different, and wherever this pattern with many checkboxes repeats, solve it with something that takes little space."

@@ -23,7 +23,9 @@ export function ModelSelect({ value, onChange, host, claude = true, label, class
   const known = !value || [...MODEL_CHOICES, ...versions].some((m) => m.value === value);
   const [other, setOther] = useState(false);
   const [typed, setTyped] = useState('');
-  const typing = other || (!known && !many);
+  // Open while it is being typed in, also when what stands there is empty or on the list for a moment; a value that
+  // came from elsewhere (Discard) closes it.
+  const typing = many ? other : !known || (other && typed === value);
   return (
     <div className="model-select">
       <Select
@@ -35,7 +37,7 @@ export function ModelSelect({ value, onChange, host, claude = true, label, class
           if (v === KEEP) return;
           setOther(v === OTHER);
           if (v !== OTHER) onChange(v);
-          else if (many) setTyped('');
+          else setTyped(many ? '' : value);
         }}
       >
         {many && <option value={KEEP}>Model…</option>}
@@ -65,6 +67,7 @@ export function ModelSelect({ value, onChange, host, claude = true, label, class
         <input
           value={many ? typed : value}
           onChange={(ev) => {
+            setOther(true);
             setTyped(ev.target.value);
             // For many, an empty box is "not said yet", not "put them all on Default".
             if (!many || ev.target.value.trim()) onChange(ev.target.value);

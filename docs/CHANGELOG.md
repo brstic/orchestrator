@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-22
+- Save bars (an employee's Settings and Look, a project's rules, *Who is on what*, Settings → Company): in the theme's own colours — they were dark in the light theme too, with dark text on them. On a phone the note is a short line of its own above the buttons, and after *Apply* the first refusal is brought into view (`UI.md`, "The save bar"; T-1864).
+- *Another model…*: the box stays open while its text is cleared or for a moment equals a listed version.
 - Models: **exact Claude versions** can be chosen next to the short names — Opus 5.6, Sonnet 5.6, Haiku 5.5, Fable 5.2 and earlier ones — in Hire, Settings and *Who is on what* (one or many), and with `set_model`; any other full ID can be typed. A machine whose Claude Code is too old for a version is named, with the version it needs, and the choice refused; a turn Claude refuses for the model itself tells the employee's people. Nobody's present choice changed (`ACCOUNTS.md`, "Which model"; T-1858).
 - *Who is on what* on a phone: the account and the effort of each person have the width of the line; they were squeezed into the column of the tick box.
 

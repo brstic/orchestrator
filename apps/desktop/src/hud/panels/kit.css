@@ -445,7 +445,7 @@ button.k-row:focus-visible {
 .k-faces > * {
   margin-left: -7px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px #131822;
+  box-shadow: 0 0 0 2px var(--panel-solid);
 }
 .k-faces > :first-child {
   margin-left: 0;
@@ -584,7 +584,7 @@ button.k-row:focus-visible {
 }
 .k-option:hover {
   border-color: rgba(var(--accent-rgb), 0.6);
-  background: #141a25;
+  background: var(--panel-3);
 }
 .k-option:focus-visible {
   outline: 2px solid var(--accent);
@@ -1178,7 +1178,7 @@ button.k-row:focus-visible {
   margin: 0 -14px -24px -24px;
   padding: 12px 14px 12px 24px;
   border-top: 1px solid var(--line);
-  background: #131822;
+  background: var(--panel-solid);
 }
 /* The same bar inside a page that does not scroll as one (Settings → Company): under its fields, not stuck to the bottom. */
 .k-savebar {
@@ -1196,6 +1196,36 @@ button.k-row:focus-visible {
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--muted);
+}
+/* What a save bar says has two lengths (SaveNote in kit.tsx): all of it, and on a phone the few words that matter, on a
+   line of their own above the buttons, so that the bar stays low and the page can be read above it. */
+.save-short {
+  display: none;
+}
+@media (max-width: 640px) {
+  .save-long {
+    display: none;
+  }
+  .save-short {
+    display: inline;
+  }
+  .pf-save,
+  .k-savebar,
+  .use-save {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+  .pf-save {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .use-save {
+    bottom: -14px;
+  }
+  .pf-save-note {
+    flex: 1 0 100%;
+  }
 }
 
 /* ───────────── how far something is: one bar in parts, and what the parts are ───────────── */
