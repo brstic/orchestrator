@@ -22,6 +22,9 @@ Seating people in teams by dragging does not work with a finger; the "+" of a te
 
 - The server no longer looks at the kind of device. A phone's request passes the same sign-in, limits on guessing, roles and gates as a computer's (`access.ts`, `logins.ts`).
 - **A lost phone:** Access → *Members* → "signed in on a phone" lists where a member is signed in; *Sign out* ends that one sign-in, and the page open there closes at once. The password and the other sign-ins stay. An owner can do it for anybody, a member for themselves. Change the password too if somebody may know it.
+- **If the phone was unlocked in somebody else's hands,** *Sign out* is not enough: it ends the sign-in, not what was done with it before. An owner's sign-in can set that owner's password without the old one and make invitations (on a computer too). So use *Sign out everywhere…* on that member, set a new password, and go through the members, the invitations and the recent changes in Access.
+- **A phone needs a screen lock of its own:** the office stays signed in on it for 30 days and has no lock.
+- **The list shows only sign-ins with a password.** Somebody let in by knocking or by an invitation is not on it.
 - The device's name ("iPhone · Safari") is made from fixed words of the office (`deviceOf`, `apps/server/src/phone.ts`); what the browser sent is not kept.
 
 ## How it is built
