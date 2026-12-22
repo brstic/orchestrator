@@ -30,6 +30,8 @@ const FIRST = arg('first', '').split(',').map((x) => x.trim()).filter(Boolean);
 const RECORD = path.resolve(arg('record', path.join(home, 'renew-sessions.json')));
 const UP_S = Number(arg('up-seconds', 180));
 const AFTER_S = Number(arg('after-seconds', 300));
+/** How often it looks again at somebody who became busy while the others were being closed (every 10 s after the first five). */
+const BUSY_ROUNDS = Number(arg('busy-rounds', 30));
 /** What nobody is cut off in the middle of. */
 const HANDS_OFF = /\b(deploy\S*|migrat\S*|backup\S*|restore\S*|rsync|mysqldump|pg_dump|mysql|wp db|git push|put_live|self-update)\b/i;
 
@@ -127,16 +129,22 @@ async function close() {
       // (Somebody the office started while the others were being closed.)
       if (!p) rec.people.push((p = row(x, work)));
       const why = inTheWay(x.session);
-      if (why && round < 30) {
+      if (why && round < BUSY_ROUNDS) {
         say(`waiting for ${p.name}: ${why}`);
         continue;
       }
-      if (why) throw new Error(`${p.name} is still busy (${why}); run this again when it is done`);
+      if (why) {
+        // Never cut off, and the others do not stay closed for it: they are started again, and the end says so.
+        say(`${p.name} is still busy (${why}) and stays as they are`);
+        p.state = 'never closed';
+        save();
+        continue;
+      }
       await api('POST', `/employees/${p.id}/stop`).then(() => say(`closed ${p.name}`), (e) => say(`could not close ${p.name}: ${e.message}`));
       p.state = 'closed';
       save();
     }
-    if (tmuxServer() !== rec.oldServer) break;
+    if (tmuxServer() !== rec.oldServer || rec.people.some((p) => p.state === 'never closed')) break;
     if (round >= 40) {
       // The people come first: they are started again on the old server, and the end says so.
       say(`the old tmux server is still there with: ${tmux('list-sessions', '-F', '#{session_name}').replace(/\n/g, ', ')}`);
@@ -199,7 +207,7 @@ async function start(p) {
 async function open() {
   const rank = (p) => (FIRST.includes(p.name) ? FIRST.indexOf(p.name) : p.work.length ? FIRST.length : Infinity);
   for (const p of [...rec.people].sort((a, b) => rank(a) - rank(b))) {
-    if (p.state === 'up' || p.state === 'failed') continue;
+    if (['up', 'failed', 'never closed'].includes(p.state)) continue;
     if (rank(p) === Infinity) p.state = 'left closed';
     // (Cut off while this one was being started: the same start is looked at again, not counted as a new one.)
     else {
@@ -217,6 +225,7 @@ async function report() {
   say(`tmux server: ${now || 'none'} (before: ${rec.oldServer || 'none'})${now === rec.oldServer ? ' THE OLD ONE STILL RUNS' : ''}`);
   say(`up: ${names('up')}`);
   say(`failed twice: ${names('failed')}`);
+  say(`never closed: ${names('never closed')}`);
   say(`not started, had a session: ${names('left closed')}`);
   say(`had no session before: ${rec.without.join(', ') || 'nobody'}`);
   if (AFTER_S) await nap(AFTER_S);

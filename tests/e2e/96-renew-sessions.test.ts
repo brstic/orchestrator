@@ -49,7 +49,7 @@ before(async () => {
   tokenFile = path.join(h.tmp, 'token');
   fs.writeFileSync(tokenFile, h.token, { mode: 0o600 });
   for (const name of ['Ana', 'Bo', 'Cy', 'Di']) {
-    people[name] = await h.api('POST', '/employees', { name, roleKey: 'backend', hostId: h.hostId, workingDir: h.makeRepo(name.toLowerCase()), autonomy: 'standard' });
+    people[name] = await h.api('POST', '/employees', { name, roleKey: 'backend', hostId: h.hostId, workingDir: h.makeRepo(name.toLowerCase()), autonomy: name === 'Di' ? 'auto' : 'standard' });
     await h.api('POST', `/employees/${people[name].id}/start`, {});
   }
   await waitFor(async () => (await running()).length === 4, { label: 'all four at work' });
@@ -65,6 +65,35 @@ test('without --go nothing is touched', async () => {
   assert.match(out, /Sessions to close: 4/);
   assert.equal(serverPid(), pid);
   assert.equal(fs.existsSync(path.join(h.tmp, 'dry.json')), false);
+});
+
+test('while somebody waits for a backup nobody is closed', async () => {
+  const pid = serverPid();
+  await h.api('POST', `/employees/${people.Di.id}/message`, { body: "Go on. @@fake: bg sleep 600 => wait for tonight's backup@@" });
+  await waitFor(async () => !!(await h.session(people.Di.id))?.background?.length, { label: 'Di waits for the backup' });
+  const { code, out } = await renew(path.join(h.tmp, 'busy.json'), ['--go', '--first', 'Bo']).done;
+  assert.equal(code, 1, out);
+  assert.match(out, /in the way: Di \(backup\)/);
+  assert.match(out, /nothing was closed/);
+  assert.equal(serverPid(), pid);
+  assert.deepEqual(await running(), ['Ana', 'Bo', 'Cy', 'Di']);
+});
+
+test('one who began a backup while the others were being closed is never cut off, and the others come back', async () => {
+  const pid = serverPid();
+  const before = (await h.session(people.Di.id))!.startedAt;
+  const record = path.join(h.tmp, 'began.json');
+  fs.writeFileSync(record, JSON.stringify({ phase: 'closing', startedAt: new Date().toISOString(), oldServer: h.tmux('display-message', '-p', '#{pid} #{start_time}').trim(), without: [], people: [] }));
+  const { code, out } = await renew(record, ['--go', '--first', 'Bo', '--busy-rounds', '2']).done;
+  assert.equal(code, 0, out);
+  assert.match(out, /never closed: Di/);
+  assert.match(out, /THE OLD ONE STILL RUNS/);
+  assert.equal(serverPid(), pid);
+  assert.equal((await h.session(people.Di.id))!.startedAt, before);
+  assert.deepEqual(await running(), ['Bo', 'Di']);
+  await h.api('POST', `/employees/${people.Di.id}/stop`);
+  for (const name of ['Ana', 'Cy', 'Di']) await h.api('POST', `/employees/${people[name].id}/start`, {});
+  await waitFor(async () => (await running()).length === 4, { label: 'all four at work again' });
 });
 
 test('all are closed, tmux is a new one, a lost start is tried again, and only the needed are started', async () => {

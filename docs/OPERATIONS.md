@@ -226,6 +226,8 @@ systemd-run --user --collect --unit=office-renew "$(which node)" "$PWD/scripts/r
 tail -f ~/.orchestrator-office/renew-sessions.json.log
 ```
 
+It closes nobody while somebody deploys, migrates or waits for a backup; one who begins that while the others are being closed is left alone, and the others are started again (the end then says that the old tmux server still runs).
+
 It closes nobody while a deploy, a migration or a backup runs below their session, waits until the old tmux server has ended, then starts the named and whoever has a task in progress, one at a time. "Up" means the session has taken a message; after 3 minutes without that it is started once more, then left and named. The others stay closed and are named too: a message from an owner starts them, one from a colleague does not (`wake_colleague` does). Cut off halfway, the same command goes on from its record; a new run needs the old record moved away.
 
 **A disk that waits makes everything slow.** The office, the employees' tools and tests write small files and force them to the disk. If `/proc/pressure/io` shows a high `some avg300` while the processors are idle, look at the disk's write cache (`cat /sys/class/scsi_disk/*/cache_type`): an SSD on "write through" took over a second for one forced write here, on "write back" under a millisecond. With the cache on, a power cut can only lose what was not yet forced to the disk, as long as the file system's barriers stay on (never `nobarrier`). Turn off crash dumps of whole processes (`apport`) on such a machine: one crash of a large process writes for minutes.
