@@ -14,6 +14,10 @@
  *   service [--door 4610] [--address <url>]   print a systemd unit that keeps the office running (Linux)
  *   system-token <service>               a lasting token for a service on this machine that tells employees things
  *                                        (POST /system/notify, docs/SYSTEM-NOTIFY.md); prints where it is kept
+ *   note-key <name> --ticket <T-12> [--tell "A,B"] [--every <hours>]   a key for a script on this machine that writes one
+ *                                        line on that ticket (POST /api/notes, docs/SCRIPT-NOTES.md); prints where it is kept
+ *   note-keys                            the scripts that may write on tickets
+ *   note-revoke <name>                   stop one: its key works no more
  *
  * It speaks to the office on this machine with the office's own owner token, which never leaves
  * this machine. That is how the first owner gets in: `pnpm office invite Ana --role owner`.
@@ -44,21 +48,27 @@ const WHAT = { owner: 'runs the office: everything', colleague: 'works on everyt
 const serverHome = process.env.ORCH_SERVER_HOME ?? path.join(os.homedir(), '.orchestrator', 'server');
 const base = `http://127.0.0.1:${opts['port-local'] ?? process.env.ORCH_PORT ?? 4600}`;
 
-async function api(method, route, body) {
+/** Where a script's key is kept: in the office's own folder, never in a project or the home folder itself. */
+const noteFile = (name) => path.join(serverHome, 'note-keys', `${name.toLowerCase().replace(/[^\p{L}\p{N}._-]+/gu, '-')}.key`);
+
+const api = (method, route, body) => call(method, route, body).catch((e) => die(e.message));
+
+/** As `api`, for a caller that has something to put right before it stops: it throws. */
+async function call(method, route, body) {
   let token;
   try {
     token = fs.readFileSync(path.join(serverHome, 'owner-token'), 'utf8').trim();
   } catch {
-    die(`No office has been started on this machine yet (no ${path.join(serverHome, 'owner-token')}). Start one with: pnpm serve`);
+    throw new Error(`No office has been started on this machine yet (no ${path.join(serverHome, 'owner-token')}). Start one with: pnpm serve`);
   }
   let res;
   try {
     res = await fetch(`${base}/api${route}`, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch {
-    die(`The office is not running on this machine (${base}). Start it with: pnpm serve`);
+    throw new Error(`The office is not running on this machine (${base}). Start it with: pnpm serve`);
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) die(json.error ?? `the office answered ${res.status}`);
+  if (!res.ok) throw new Error(json.error ?? `the office answered ${res.status}`);
   return json;
 }
 
@@ -190,7 +200,53 @@ WantedBy=default.target
     console.log(`  curl -s -X POST http://127.0.0.1:${opts['port-local'] ?? process.env.ORCH_PORT ?? 4600}/system/notify -H "Authorization: Bearer $(cat ${file})" -H 'content-type: application/json' -d '{"to":"<employee>","text":"…","dedupe_key":"…"}'`);
     break;
   }
+  case 'note-key': {
+    const name = positional.join(' ');
+    if (!name || typeof opts.ticket !== 'string') die('Which script, and which ticket? pnpm office note-key "<name>" --ticket T-12 [--tell "A,B"] [--every 3]');
+    if (opts.tell === true || opts.every === true) die('--tell needs names, --every a number of hours.');
+    const file = noteFile(name);
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    // The file first, open to this user only and never over another one: a key nobody could keep is not made.
+    let fd;
+    try {
+      fd = fs.openSync(file, 'wx', 0o600);
+    } catch (e) {
+      die(e.code === 'EEXIST' ? `${file} is there already. Revoke that key first: pnpm office note-revoke "${name}"` : e.message);
+    }
+    let made;
+    try {
+      made = await call('POST', '/notes/keys', { name, task: opts.ticket, tell: opts.tell ? opts.tell.split(',').map((s) => s.trim()).filter(Boolean) : [], everyHours: opts.every ? Number(opts.every) : null });
+      fs.writeSync(fd, `${made.key}\n`);
+      fs.closeSync(fd);
+    } catch (e) {
+      fs.rmSync(file, { force: true });
+      die(e.message);
+    }
+    console.log(`"${name}" may write on ${made.note.taskKey}${made.note.tell.length ? `; told: ${made.note.tell.join(', ')}` : ''}${made.note.everyHours ? `; a line is expected every ${made.note.everyHours} h` : ''}.`);
+    console.log(`Its key is in ${file} (only this user and root can read it). Example, with the key on no command line:`);
+    console.log(`  printf 'Authorization: Bearer %s' "$(cat '${file}')" | curl -sS --fail-with-body -H @- -H 'content-type: text/plain' --data-raw 'ok' ${base}/api/notes`);
+    break;
+  }
+  case 'note-keys': {
+    const keys = (await api('GET', '/notes/keys')).filter((k) => !k.revokedAt);
+    for (const k of keys) console.log(`${k.name} → ${k.taskKey ?? 'a ticket that is gone'}${k.tell.length ? `, tells ${k.tell.join(', ')}` : ''}${k.everyHours ? `, expected every ${k.everyHours} h${k.silent ? ' (LATE)' : ''}` : ''}, last heard from ${k.lastAt ?? 'never'}`);
+    if (!keys.length) console.log('No script may write on a ticket.');
+    break;
+  }
+  case 'note-revoke': {
+    const name = positional.join(' ');
+    if (!name) die('Which script? pnpm office note-revoke "<name>"');
+    const k = (await api('GET', '/notes/keys')).find((x) => !x.revokedAt && x.name.toLowerCase() === name.toLowerCase());
+    if (k) await api('DELETE', `/notes/keys/${encodeURIComponent(k.id)}`);
+    // (Revoked in the office's window earlier: only the file is left to take away.)
+    const file = noteFile(name);
+    const left = fs.existsSync(file);
+    if (left) fs.rmSync(file);
+    if (!k && !left) die(`There is no key called "${name}". See: pnpm office note-keys`);
+    console.log(`The key of "${k?.name ?? name}" is revoked${left ? ', and its file is removed' : ''}.`);
+    break;
+  }
   default:
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 17).map((l) => l.replace(/^ \* ?/, '')).join('\n'));
+    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(2, 21).map((l) => l.replace(/^ \* ?/, '')).join('\n'));
     process.exit(command ? 1 : 0);
 }

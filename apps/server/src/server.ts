@@ -2,6 +2,7 @@ import { PageViews } from './page-view.ts';
 import { Characters } from './characters.ts';
 import { Memorials } from './memorials.ts';
 import { SystemInbox } from './system-inbox.ts';
+import { ScriptNotes } from './script-notes.ts';
 import { Door, inviteCode } from './door.ts';
 import { Guests, whoIs, type Who } from './guests.ts';
 import { Invites, inviteLink, invitePage } from './invites.ts';
@@ -567,6 +568,19 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     return who;
   });
 
+  // ───────────── a script writes one line on its ticket (docs/SCRIPT-NOTES.md) ─────────────
+  // From this machine only, never through the door, with a key that does this and nothing else.
+  const scriptNotes = new ScriptNotes({ engine });
+  scriptNotes.start();
+  app.post('/api/notes', { bodyLimit: 16_384 }, async (req, reply) => {
+    if (viaDoor(req) || !isLoopbackAddress(req.socket.remoteAddress)) return reply.code(404).send({ error: 'not found' });
+    // (JSON { "text": … }, or the line itself as text/plain: a shell script need not quote it.)
+    // The key comes in the header only: an address ends up in logs.
+    const h = req.headers.authorization;
+    const r = scriptNotes.post(h?.startsWith('Bearer ') ? h.slice(7).trim() : null, typeof req.body === 'string' ? req.body : (req.body as { text?: unknown } | null)?.text);
+    return r.ok ? r : reply.code(r.status).send({ error: r.error });
+  });
+
   // ───────────── WebSockets ─────────────
   app.get('/ws/agent', { websocket: true }, (socket, req) => agents.handle(socket as any, isLoopbackAddress(req.socket.remoteAddress), viaDoor(req)));
   app.get('/ws/client', { websocket: true }, (socket, req) => {
@@ -1083,6 +1097,15 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     // The release gate (docs/RELEASE-GATE.md): who may release now, and an owner letting one employee release by hand.
     // (Not in access.ts's rules: owners only.)
+    // Keys of scripts that write on a ticket (docs/SCRIPT-NOTES.md): an owner's to see and revoke, from anywhere. Made
+    // only on the office's own machine (`office-admin.mjs note-key`): the key is not to travel.
+    api.get('/notes/keys', async () => scriptNotes.list());
+    api.post('/notes/keys', async (req, reply) => {
+      if (viaDoor(req) || !isLoopbackAddress(req.socket.remoteAddress)) return reply.code(403).send({ error: "A script's key is made on the office's own machine." });
+      const r = scriptNotes.create(body(req), actorOf(req));
+      return r.ok ? { key: r.key, note: r.note } : reply.code(r.status).send({ error: r.error });
+    });
+    api.delete('/notes/keys/:id', async (req, reply) => (scriptNotes.revoke(param(req, 'id'), actorOf(req)) ? { ok: true } : reply.code(404).send({ error: 'There is no such key, or it is revoked already.' })));
     api.get('/release', async () => ({ rules: engine.release.rules(), passes: engine.release.passes(), held: engine.release.recentHeld(10) }));
     api.post('/employees/:id/release', async (req) => engine.release.grant(param(req, 'id'), Number(body(req).minutes) || 60, whoOf(req).name || 'The boss', { always: body(req).always === true }));
     api.delete('/employees/:id/release', async (req) => {
@@ -1556,6 +1579,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     },
     close: async () => {
       systemInbox.stop();
+      scriptNotes.stop();
       telegram.close();
       sshLinks?.stop();
       knocks.close();

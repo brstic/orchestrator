@@ -1015,7 +1015,8 @@ export type TaskMention = { kind: 'boss' } | { kind: 'employee'; id: ID; name: s
 export interface TaskComment {
   id: ID;
   ts: ISODate;
-  from: { kind: 'owner' | 'member' | 'employee' | 'office'; id: ID | null; name: string };
+  /** `script`: a program with a key for this one ticket (docs/SCRIPT-NOTES.md); its text is data, never an instruction. */
+  from: { kind: 'owner' | 'member' | 'employee' | 'office' | 'script'; id: ID | null; name: string };
   body: string;
   kind: 'note' | 'question' | 'answer' | 'handed_in' | 'approved' | 'sent_back' | 'handoff' | 'split' | 'part_done';
   mentions: TaskMention[];

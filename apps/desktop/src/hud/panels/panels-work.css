@@ -689,6 +689,23 @@ button.tk-person-chip:hover {
   border: 1px solid var(--line-strong);
   font-size: 10px;
 }
+.tk-scripts {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.tk-script {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.tk-script > span {
+  flex: 1 1 240px;
+  min-width: 0;
+}
 .tk-comment-main {
   flex: 1;
   min-width: 0;

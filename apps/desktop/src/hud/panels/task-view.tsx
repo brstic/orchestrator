@@ -45,9 +45,45 @@ function Face({ from, employees }: { from: TaskComment['from']; employees: Recor
   const e = from.kind === 'employee' && from.id ? employees[from.id] : undefined;
   if (e) return <Avatar appearance={e.appearance} size={30} />;
   return (
-    <span className={`tk-face ${from.kind === 'office' ? 'tk-face-office' : from.kind === 'employee' ? '' : 'tk-face-boss'}`} aria-hidden>
-      {from.kind === 'office' ? '◆' : from.name.replace(/^The /, '').charAt(0).toUpperCase()}
+    <span className={`tk-face ${from.kind === 'office' || from.kind === 'script' ? 'tk-face-office' : from.kind === 'employee' ? '' : 'tk-face-boss'}`} aria-hidden>
+      {from.kind === 'office' ? '◆' : from.kind === 'script' ? <Glyph name="terminal" size={13} /> : from.name.replace(/^The /, '').charAt(0).toUpperCase()}
     </span>
+  );
+}
+
+/** The scripts that may write a line on this ticket (docs/SCRIPT-NOTES.md): for an owner, who can stop one at any time. */
+function ScriptKeys({ task }: { task: Task }) {
+  const { owner } = useAccess();
+  const [keys, setKeys] = useState<Array<{ id: string; name: string; taskId: string; tell: string[]; everyHours: number | null; revokedAt: string | null; lastAt: string | null; silent: boolean }>>([]);
+  // (Read again when something is written here: the time of the last line is then newer.)
+  const count = task.comments?.length ?? 0;
+  useEffect(() => {
+    if (!owner) return;
+    let on = true;
+    api<typeof keys>('GET', '/notes/keys').then((all) => on && setKeys(all.filter((k) => k.taskId === task.id && !k.revokedAt)), () => undefined);
+    return () => {
+      on = false;
+    };
+  }, [owner, task.id, count]);
+  if (!owner || !keys.length) return null;
+  const revoke = async (id: string, name: string) => {
+    if (!(await ask({ title: `Stop the script "${name}"?`, body: 'Its key stops working at once, and it can write nothing more here. What it wrote stays. To let it write again, a new key is made on the office\'s machine.', ok: 'Revoke the key' }))) return;
+    if (await act(() => api('DELETE', `/notes/keys/${id}`).then(() => true), `The key of "${name}" is revoked`)) setKeys((all) => all.filter((k) => k.id !== id));
+  };
+  return (
+    <div className="tk-scripts" data-script-keys>
+      {keys.map((k) => (
+        <div key={k.id} className="tk-script">
+          <span>
+            The script <b>{k.name}</b> may write here{k.tell.length ? `, and ${k.tell.join(' and ')} ${k.tell.length === 1 ? 'is' : 'are'} told` : ''}. {k.lastAt ? `Last heard from ${stamp(k.lastAt)}.` : 'Not heard from yet.'}
+            {k.everyHours ? ` Expected every ${k.everyHours === 1 ? 'hour' : `${k.everyHours} hours`}${k.silent ? ': it is late.' : '.'}` : ''}
+          </span>
+          <Button small onClick={() => void revoke(k.id, k.name)}>
+            Revoke
+          </Button>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -82,6 +118,7 @@ function Thread({ task }: { task: Task }) {
               <div className="tk-comment-main">
                 <div className="tk-comment-head">
                   <b>{c.from.name}</b>
+                  {c.from.kind === 'script' && <span className="tk-kind">script</span>}
                   {KIND[c.kind] && <span className="tk-kind">{KIND[c.kind]!.label}</span>}
                   {c.kind === 'question' && !c.answeredBy && <span className="tk-waiting">waiting for an answer</span>}
                   <span className="faint" title={new Date(c.ts).toLocaleString()}>
@@ -89,7 +126,8 @@ function Thread({ task }: { task: Task }) {
                   </span>
                 </div>
                 <div className="tk-comment-body">
-                  <Markdown text={c.body} />
+                  {/* (A script's line is shown as it is: no links, pictures or headings of its own.) */}
+                  {c.from.kind === 'script' ? c.body : <Markdown text={c.body} />}
                 </div>
                 {/* What was left with the comment: pictures are shown, and a click enlarges them. */}
                 {c.attachmentIds?.length ? <Pictures taskId={task.id} list={(task.attachments ?? []).filter((a) => c.attachmentIds!.includes(a.id) && isPicture(a))} /> : null}
@@ -966,6 +1004,7 @@ export function TicketView({ task, tab, onTab }: { task: Task; tab: TicketTab; o
             <div className="tk-scroll">
               <Body task={task} editing={editing} onDone={() => setEditing(false)} />
               <Thread task={task} />
+              <ScriptKeys task={task} />
             </div>
             <Composer task={task} />
           </>
