@@ -3187,8 +3187,8 @@ export class SessionRegistry {
   /**
    * Does this employee's session get MEN (`docs/MEN.md`)? Only an interactive Claude Code session, on a machine that has
    * MEN, of the office's own: never on a member's computer (their own employees, their own memory), never a rented
-   * employee or a website's (a client or a visitor must not reach what the owner's memory holds) — and not when the
-   * owner switched it off (Settings → Employees).
+   * employee or a website's (a client or a visitor must not reach what the owner's memory holds), never on another
+   * company's service (Z.AI…: it would be sent there) — and not when the owner switched it off (Settings → Employees).
    */
   /**
    * A Builder is held by nothing of the office's — not the high-risk list, not the release gate, not the fence around
@@ -3204,6 +3204,11 @@ export class SessionRegistry {
   menFor(employee: Employee, hostId: string, mode: Employee['executionMode'] = 'interactive_cli'): boolean {
     if (mode !== 'interactive_cli' || this.core.settings.employeesMen === false) return false;
     if (!this.core.hosts.get(hostId)?.info?.men || this.eng.hosts.memberOfHost(hostId)) return false;
+    // On another company's service (Z.AI, DeepSeek…) what MEN puts into the conversation would go to that company. A
+    // folder the machine has said nothing about yet is not taken for Claude's. A move to another account starts the
+    // session again, so this is asked anew.
+    const dir = employee.claudeConfigDir ?? null;
+    if (this.serviceOf(hostId, dir) !== 'anthropic' || (dir && !this.accounts.has(`${hostId}|${dir}`))) return false;
     return !this.eng.rent.isRented(employee.id);
   }
 

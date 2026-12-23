@@ -138,8 +138,10 @@ under 20 ms, and the store got no new file contents.
 
 ## Account folders and the machine's own hooks
 
-An employee gets MEN from the office at its start, whatever account folder it runs in, so **an account added in the
-office needs nothing for it**. `men integrate` is something else: it writes MEN's hooks and tools into one Claude Code
+An employee gets MEN from the office at its start, whatever Claude account folder it runs in, so **a Claude account
+added in the office needs nothing for it**. **On an account of another service** (Z.AI, DeepSeek, OpenAI, a custom address)
+the office gives no MEN (2026-12-23): what MEN puts into the conversation would be sent to that company. A folder whose
+service the machine has not reported yet counts as such (`SessionRegistry.menFor`). `men integrate` is something else: it writes MEN's hooks and tools into one Claude Code
 folder's own settings, for sessions started outside the office. A new account folder does not get that by itself, and an
 employee who runs in a folder that has it uses it too. That matters for a **rented** employee: the office gives it no MEN,
 but hooks in its folder's own settings still run, with the user's own store.
@@ -147,7 +149,7 @@ but hooks in its folder's own settings still run, with the user's own store.
 ## Tests
 
 - `packages/orchestration/test/men.test.ts` — who gets it (a machine without it, a member's computer, SDK and Codex
-  workers, rented, a website's, the owner's switch), and a session with MEN started again when its employee is rented
+  workers, rented, a website's, another company's service, the owner's switch), and a session with MEN started again when its employee is rented
   out (only that one).
 - `packages/execution/test/men-launch.test.ts` — the launch plan: MEN's hooks after the office's for every event, the
   events only MEN listens to, its tools, its store and words, nothing of it when not offered or not installed, older

@@ -48,6 +48,25 @@ test("the office's own employees on a machine with MEN get it; nobody else does"
   assert.equal(eng.sessions.menFor(kira, box.id), true);
 });
 
+test("on another company's service (Z.AI, DeepSeek…) nobody gets MEN: what the office remembers would go to it", () => {
+  const { eng, make } = office();
+  const put = (configDir: string | null, provider: string | null) =>
+    (eng.sessions as unknown as { accounts: Map<string, unknown> }).accounts.set(`${box.id}|${configDir ?? 'default'}`, { key: `${box.id}|${configDir ?? 'default'}`, hostId: box.id, configDir, provider, employeeIds: [] });
+  eng.sessions.serviceOf(box.id, null); // (the kept accounts are read first)
+  put('~/.claude-zai', 'zai');
+  put('~/.claude-2', 'anthropic');
+  put('~/.claude-3', null);
+  const kira = make('Kira');
+  const on = (dir: string | null) => eng.sessions.menFor({ ...kira, claudeConfigDir: dir }, box.id);
+  assert.equal(on('~/.claude-zai'), false, 'Z.AI');
+  assert.equal(on('~/.claude-2'), true, 'another account of Claude');
+  assert.equal(on('~/.claude-3'), true, 'an account kept from before the service was noted');
+  assert.equal(on(null), true, "the machine's own login");
+  assert.equal(on('~/.claude-new'), false, 'a folder nobody has said anything about yet');
+  put(null, 'zai');
+  assert.equal(on(null), false, "the machine's own login is another service's");
+});
+
 test('rented out while their session runs with MEN: started again, without it', () => {
   const { eng, make } = office();
   const kira = make('Kira');

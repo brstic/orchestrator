@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-23
+- **Fixed: an employee on another company's service (Z.AI, DeepSeek, OpenAI, a custom address) got MEN at a start**, so lines of the office's memory could be sent to that company. Now only sessions on a Claude account get it (`MEN.md`).
+
 ## 2026-12-22
 - Docs: the efficiency release measured over a full day: less than estimated (`EFFICIENCY.md`, "Live").
 - Docs: how MEN and its stores are updated, the way back, how a folder of projects is set up without its files being read, and what an account folder's own MEN hooks mean for a rented employee (`MEN.md`).
