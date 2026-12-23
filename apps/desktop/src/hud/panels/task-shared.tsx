@@ -3,6 +3,7 @@ import type { Employee, ReviewBy, Task, TaskComment, TaskStatus } from '@orchest
 import { reviewByOf } from '@orchestrator/contracts';
 import { Avatar, Badge, clock, type Tone } from '@orchestrator/ui';
 import { useOffice } from '../../lib/store.ts';
+import { partsOf, tasksOf } from '../../lib/lookup.ts';
 import { act } from '../core.tsx';
 
 /** What the work panels share: how a task's status is named and coloured, small pieces that show a person or a task. */
@@ -124,7 +125,7 @@ export function needOf(task: Task, employees: Record<string, Employee>, tasks: R
     }
     case 'BLOCKED': {
       if (task.waitingFor?.kind === 'parts') {
-        const parts = Object.values(tasks).filter((t) => t.parentId === task.id);
+        const parts = partsOf(tasks, task.id);
         return { ...base, label: 'Waiting', tone: 'neutral', color: 'var(--muted)', group: 'waiting', line: `Waiting for its parts — ${parts.filter((p) => p.status === 'DONE').length} of ${parts.length} done` };
       }
       if (question && !forBoss) return { ...base, label: 'Waiting', tone: 'neutral', color: 'var(--muted)', group: 'waiting', line: `Waiting for ${question.mentions.map((m) => (m.kind === 'employee' ? m.name : 'you')).join(', ')} to answer ${who}` };
@@ -140,7 +141,7 @@ export function needOf(task: Task, employees: Record<string, Employee>, tasks: R
       return { ...base, label: 'Up next', group: 'next', line: 'Waits for what it depends on' };
     default: {
       // Whoever asked something waits for the answer before starting anything new.
-      const asked = task.assigneeId ? Object.values(tasks).find((t) => t.assigneeId === task.assigneeId && t.status === 'BLOCKED' && t.waitingFor?.kind === 'answer') : undefined;
+      const asked = task.assigneeId ? tasksOf(tasks, task.assigneeId).find((t) => t.status === 'BLOCKED' && t.waitingFor?.kind === 'answer') : undefined;
       if (asked) return { ...base, label: 'Up next', group: 'waiting', line: `${who} starts it after the question on ${asked.key} is answered` };
       return { ...base, label: 'Up next', group: 'next', line: task.personId ? `${who}'s to do` : task.assigneeId ? `Next for ${who}` : `For whoever is free${task.roleHint ? ` (${task.roleHint})` : ''}` };
     }

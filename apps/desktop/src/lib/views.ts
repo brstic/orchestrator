@@ -1,5 +1,6 @@
 import { ACTIVITY_LABEL, formatDuration, memberSeatOf, roleByKey, standsStill, type Host } from '@orchestrator/contracts';
 import { deskPods, withMemberRooms, type WalkerView, type MemberOffice, type BoardView, type BuildersBoardView, type CeoView, type HostView, type UsageClockView, type PersonView, type WalkRequest, type WallView, type WhiteboardView, type ZoneView } from '@orchestrator/office-3d/room';
+import { allTasks, questionsFrom, tasksIn, tasksOf } from './lookup.ts';
 import { activityOf, currentTaskOf, sessionOfEmployee, type OfficeState, machineOffline } from './store.ts';
 import { chatOf } from './office-chat.ts';
 import { movePercent } from './move.ts';
@@ -91,8 +92,8 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
     const live = !!session && (session.status === 'running' || session.status === 'starting');
     const activity = activityOf(session);
     const task = currentTaskOf(s.tasks, e.id);
-    const questions = Object.values(s.questions).filter((q) => q.employeeId === e.id && standsStill(q));
-    const blockedTask = Object.values(s.tasks).some((t) => t.assigneeId === e.id && t.status === 'BLOCKED' && !t.waitingFor);
+    const questions = questionsFrom(s.questions, e.id).filter(standsStill);
+    const blockedTask = tasksOf(s.tasks, e.id).some((t) => t.status === 'BLOCKED' && !t.waitingFor);
     let attention: PersonView['attention'] = null;
     if (questions.some((q) => q.kind === 'permission' || q.kind === 'trust_prompt') || activity === 'needs_approval') attention = 'approval';
     else if (questions.length || activity === 'waiting_answer') attention = 'question';
@@ -129,7 +130,7 @@ export function personViews(s: OfficeState, office?: OfficeWithRooms | null): Pe
       roleKey: e.roleKey,
       personality: e.personality ?? null,
       helpers: live ? (session?.helpers ?? []).map((h) => ({ id: h.id, type: h.type, description: h.description })) : [],
-      work: live ? workOutcomeOf(Object.values(s.tasks).filter((t) => t.assigneeId === e.id), Date.now()) : null,
+      work: live ? workOutcomeOf([...tasksOf(s.tasks, e.id)], Date.now()) : null,
       // (A Builder's desk is a workstation from the start: three screens — docs/plans/BUILDERS.md.)
       workstation: e.level >= SPECIALIZED_DESK_LEVEL || e.roleKey === 'builder' ? 'specialized' : 'standard',
       // Planning work, live, and not at the keyboard right now: they stand at the project board until they type again or the task ends.
@@ -289,7 +290,7 @@ const BOARD_COLUMNS = ['BACKLOG', 'READY', 'IN_PROGRESS', 'REVIEW', 'BLOCKED', '
 export function boardView(s: OfficeState): BoardView {
   const projects = Object.values(s.projects).filter((p) => p.status !== 'archived');
   const pid = s.filter.projectId ?? (projects.length === 1 ? projects[0]!.id : null);
-  const tasks = Object.values(s.tasks).filter((t) => (!pid || t.projectId === pid) && t.kind !== 'review');
+  const tasks = (pid ? tasksIn(s.tasks, pid) : allTasks(s.tasks)).filter((t) => t.kind !== 'review');
   return {
     title: pid ? `${s.projects[pid]?.name ?? 'Project'} — task board` : projects.length ? 'All projects — task board' : 'No projects yet — create one to start',
     columns: BOARD_COLUMNS.map((status) => ({
@@ -307,7 +308,7 @@ export function wallView(s: OfficeState, people: PersonView[]): WallView {
   // People who need the owner first, then the busiest.
   live.sort((a, b) => Number(!!b.attention) - Number(!!a.attention) || Number(b.activity !== 'idle') - Number(a.activity !== 'idle'));
   const hosts = Object.values(s.hosts).filter((h) => h.status !== 'revoked');
-  const tasks = Object.values(s.tasks);
+  const tasks = allTasks(s.tasks);
   return {
     tiles: live.slice(0, 6).map((p) => ({ sessionId: p.sessionId!, name: p.name, label: p.label })),
     stats: [
@@ -389,7 +390,7 @@ export function buildersBoardView(s: OfficeState, people: PersonView[]): Builder
 export function ceoView(s: OfficeState): CeoView {
   const c = s.company;
   const open = Object.values(s.questions).filter((q) => q.status === 'open').length;
-  const blocked = Object.values(s.tasks).filter((t) => t.status === 'BLOCKED').length;
+  const blocked = allTasks(s.tasks).filter((t) => t.status === 'BLOCKED').length;
   const projects = Object.values(s.projects).filter((p) => p.status === 'active');
   const lines = [
     `${projects.length} active project${projects.length === 1 ? '' : 's'} · ${Object.values(s.employees).filter((e) => !e.archived).length} employees`,
@@ -399,7 +400,7 @@ export function ceoView(s: OfficeState): CeoView {
   if (open) lines.push(`? ${open} decision${open === 1 ? '' : 's'} waiting on you`);
   if (blocked) lines.push(`! ${blocked} task${blocked === 1 ? '' : 's'} blocked`);
   for (const p of projects.slice(0, 3)) {
-    const ts = Object.values(s.tasks).filter((t) => t.projectId === p.id && t.kind !== 'review');
+    const ts = tasksIn(s.tasks, p.id).filter((t) => t.kind !== 'review');
     lines.push(`${p.name}: ${ts.filter((t) => t.status === 'DONE').length}/${ts.length} done`);
   }
   // How much Claude is left on the office's own accounts (the machines everyone shares): one clock each, on this
@@ -481,7 +482,7 @@ export function zoneViews(s: OfficeState, office?: OfficeWithRooms | null): Zone
     if (!top || top[1] * 2 <= people.length) continue;
     const project = s.projects[top[0]];
     if (!project || project.status === 'archived') continue;
-    const tasks = Object.values(s.tasks).filter((t) => t.projectId === project.id && t.kind !== 'review');
+    const tasks = tasksIn(s.tasks, project.id).filter((t) => t.kind !== 'review');
     out.push({
       id: pod.id,
       deskIds: pod.deskIds,

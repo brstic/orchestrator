@@ -45,9 +45,12 @@ export function checking(task: TaskLike, events: EventLike[]): boolean {
   return false;
 }
 
-/** The checks of a task in one word, with where it comes from; null when there is nothing to say yet. */
-export function checkWord(task: TaskLike, events: EventLike[], reporter: string): CheckWord | null {
-  if (checking(task, events)) return { word: 'Checking', tone: 'busy', source: 'The office is running the check now' };
+/**
+ * The checks of a task in one word, with where it comes from; null when there is nothing to say yet. `events`: the
+ * office's, or whether it is being checked right now, by who has asked already.
+ */
+export function checkWord(task: TaskLike, events: EventLike[] | boolean, reporter: string): CheckWord | null {
+  if (typeof events === 'boolean' ? events : checking(task, events)) return { word: 'Checking', tone: 'busy', source: 'The office is running the check now' };
   const v = task.evidence.verification;
   if (v?.provenance === 'measured') {
     if (v.passed === false) return { word: v.kind === 'syntax' ? 'A file does not parse' : 'Tests failed', tone: 'bad', source: `The office ran ${v.command ?? 'the check'}` };

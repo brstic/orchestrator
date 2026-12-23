@@ -21,7 +21,7 @@ export function reviewsOf<T extends Reviewish>(task: Pick<Task, 'id'>, tasks: Re
  * the words name its key ("T-206"), whole. Somebody who was told about T-206 finds T-206.
  */
 export function reviewFound(task: Pick<Task, 'key' | 'kind'>, needle: string): boolean {
-  if (task.kind !== 'review') return false;
+  if (task.kind !== 'review' || !needle) return false;
   const key = task.key.toLowerCase();
   return needle
     .toLowerCase()

@@ -1,6 +1,9 @@
 import { goBack, navigate, type PanelEntry } from './panel-nav.ts';
 import { keepChat } from './chat-channels.ts';
-import { create } from 'zustand';
+import { create, type StoreApi, type UseBoundStore } from 'zustand';
+import { TOGETHER_MS, together, type Change } from './changes.ts';
+import { questionsFrom, sessionFor, tasksOf } from './lookup.ts';
+import { tracked } from './tracked.ts';
 import { hearTableNews } from '../arcade/net.ts';
 import { mayOpenPanel, panelsFor } from './visitor-panels.ts';
 import type { Appearance,
@@ -443,7 +446,8 @@ function reviewAsks(): void {
   if (next < Infinity) askTimer = setTimeout(reviewAsks, next);
 }
 
-export const useOffice = create<OfficeState>((set, get) => ({
+/** With a selector: that. Without: what the component reads of it (`lib/tracked.ts`), never the whole office. */
+export const useOffice = tracked<OfficeState, UseBoundStore<StoreApi<OfficeState>>>(create<OfficeState>((set, get) => ({
   conn: 'connecting',
   ready: false,
   clientId: '',
@@ -631,7 +635,8 @@ export const useOffice = create<OfficeState>((set, get) => ({
   dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
   setFilter: (f) => set((s) => ({ filter: { ...s.filter, ...f } })),
   focusEmployee: (employeeId) => set({ focusRequest: { employeeId, n: ++focusN }, selectedEmployeeId: employeeId }),
-}));
+})));
+
 // My waits are measured against the office whenever what they depend on moves (see `reviewAsks`).
 useOffice.subscribe((s, prev) => {
   if (!Object.keys(s.asks).length) return;
@@ -714,7 +719,23 @@ function sameLook(person: string, look: Appearance): Appearance {
 /** Set while people walk: the next time the window is told of it. */
 let peopleTold: ReturnType<typeof setTimeout> | null = null;
 
+/** What the office said and the window has not taken in yet. */
+let waiting: Change[] = [];
+let putting: ReturnType<typeof setTimeout> | null = null;
+
+function putTogether(): void {
+  if (putting) clearTimeout(putting);
+  putting = null;
+  if (!waiting.length) return;
+  const changes = waiting;
+  waiting = [];
+  useOffice.setState((s) => together(s, changes, KIND_TO_KEY) as Partial<OfficeState>);
+  for (const c of changes) if (c.t === 'event') noteReply(c.event);
+}
+
 function handle(msg: ServerToClient): void {
+  // The whole state, or who holds a terminal: in the order it was said.
+  if (msg.t === 'ready' || msg.t === 'control') putTogether();
   switch (msg.t) {
     case 'ready':
       applyFull(msg.state, msg.clientId);
@@ -847,32 +868,11 @@ function handle(msg: ServerToClient): void {
     case 'said':
       useOffice.setState((s) => ({ chat: keepChat<OfficeState['chat'][number]>([...s.chat, { id: `${msg.ts}-${msg.from.id}-${s.chat.length}`, fromId: msg.from.id, name: msg.from.name, role: msg.from.role, hue: msg.from.hue, text: msg.text, ts: msg.ts, at: Date.now(), ...(msg.from.employeeId ? { employeeId: msg.from.employeeId } : {}), ...(msg.heard?.length ? { heard: msg.heard } : {}), ...(msg.among ? { among: true } : {}) }]) }));
       break;
-    case 'entity': {
-      const key = KIND_TO_KEY[msg.kind];
-      if (key) {
-        useOffice.setState((s) => {
-          const map = { ...(s[key] as ById<any>) };
-          if (msg.op === 'remove') delete map[msg.data.id];
-          else map[msg.data.id] = msg.data;
-          // The session record is the authority on who controls a terminal. The per-viewer control
-          // messages only arrive while this client has that terminal open, so a remembered one must
-          // not outlive a change it never heard about (e.g. a pause made from a panel).
-          const seen = msg.kind === 'session' && msg.op !== 'remove' ? s.control[msg.data.id] : undefined;
-          if (seen && seen.control !== msg.data.control) {
-            return { [key]: map, control: { ...s.control, [msg.data.id]: { control: msg.data.control, you: msg.data.control === 'HUMAN_CONTROLLED' && msg.data.controllerId === s.clientId } } } as Partial<OfficeState>;
-          }
-          return { [key]: map } as Partial<OfficeState>;
-        });
-      } else if (msg.kind === 'settings') useOffice.setState({ settings: msg.data });
-      else if (msg.kind === 'layout') useOffice.setState({ layout: msg.data });
-      else if (msg.kind === 'company') useOffice.setState({ company: msg.data });
-      else if (msg.kind === 'performance') useOffice.setState({ performance: msg.data });
-      else if (msg.kind === 'milestone') useOffice.setState((s) => ({ milestones: s.milestones.some((m) => m.key === msg.data.key) ? s.milestones.map((m) => (m.key === msg.data.key ? msg.data : m)) : [...s.milestones, msg.data] }));
-      break;
-    }
+    case 'entity':
     case 'event':
-      useOffice.setState((s) => ({ events: s.events.length > 700 ? [...s.events.slice(-500), msg.event] : [...s.events, msg.event] }));
-      noteReply(msg.event);
+      // Not at once: with whatever else comes in this moment (`lib/changes.ts`).
+      waiting.push(msg);
+      putting ??= setTimeout(putTogether, TOGETHER_MS);
       break;
     case 'term.screen': {
       screens.set(msg.sessionId, msg.screen);
@@ -918,28 +918,20 @@ export async function loadDocs(employeeId: string): Promise<DocListing> {
 }
 
 export function sessionOfEmployee(sessions: ById<AgentSession>, employeeId: string | null | undefined): AgentSession | undefined {
-  if (!employeeId) return undefined;
-  let best: AgentSession | undefined;
-  for (const s of Object.values(sessions)) {
-    if (s.employeeId !== employeeId) continue;
-    const live = s.status === 'running' || s.status === 'starting';
-    if (live) return s;
-    if (!best || s.startedAt > best.startedAt) best = s;
-  }
-  return best;
+  return employeeId ? sessionFor(sessions, employeeId) : undefined;
 }
 
 export function currentTaskOf(tasks: ById<Task>, employeeId: string | null | undefined): Task | undefined {
   if (!employeeId) return undefined;
   let best: Task | undefined;
-  for (const t of Object.values(tasks)) {
-    if (t.assigneeId === employeeId && t.status === 'IN_PROGRESS' && (!best || (t.startedAt ?? '') > (best.startedAt ?? ''))) best = t;
+  for (const t of tasksOf(tasks, employeeId)) {
+    if (t.status === 'IN_PROGRESS' && (!best || (t.startedAt ?? '') > (best.startedAt ?? ''))) best = t;
   }
   return best;
 }
 
 export function openQuestionsOf(questions: ById<Question>, employeeId: string): Question[] {
-  return Object.values(questions).filter((q) => q.employeeId === employeeId && q.status === 'open');
+  return questionsFrom(questions, employeeId).filter((q) => q.status === 'open');
 }
 
 /** What the employee is really doing, for display. Offline when there is no live session. */

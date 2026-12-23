@@ -467,7 +467,14 @@ function Verdict({ task }: { task: Task }) {
     setMode(null);
     setNote('');
   };
-  const approve = () => run(() => api('POST', `/tasks/${task.id}/review`, { verdict: 'approve', comments: said }), `${task.key} approved`).then(close);
+  // Approved is finished with: the ticket closes, and what was open before it is there again (the list of tasks). It
+  // stays when the office refused, and when the person has gone on to something else meanwhile.
+  const approve = () =>
+    run(() => api('POST', `/tasks/${task.id}/review`, { verdict: 'approve', comments: said }), `${task.key} approved`).then((res) => {
+      close(res);
+      const now = useOffice.getState();
+      if (res !== undefined && now.panel === 'task' && now.panelArg?.split(':')[0] === task.id) now.backPanel();
+    });
   const sendBack = () => run(() => api('POST', `/tasks/${task.id}/send-back`, { note: said }), `${task.key} sent back`).then(close);
   const open = (m: 'approve' | 'back') => {
     setMode(m);
@@ -516,11 +523,11 @@ function Verdict({ task }: { task: Task }) {
           <div className="tk-verdict-row">
             {mode === 'approve' ? (
               <Button variant="success" small disabled={busy} onClick={() => void approve()}>
-                Approve and finish
+                {busy ? 'Approving…' : 'Approve and finish'}
               </Button>
             ) : (
               <Button variant="danger" small disabled={busy || !said} onClick={() => void sendBack()} title={said ? undefined : 'Write what should change first'}>
-                Send it back
+                {busy ? 'Sending back…' : 'Send it back'}
               </Button>
             )}
             <Button variant="ghost" small disabled={busy} onClick={() => setMode(null)}>

@@ -1,5 +1,7 @@
 import { onAPhone } from '../../phone/on-a-phone.ts';
-import { useEffect, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { allTasks, partsOf } from '../../lib/lookup.ts';
 import { tasksViewFrom, type TasksView } from '../../lib/tasks-view.ts';
 import { reviewFound } from '../../lib/reviews.ts';
 import type { Task, TaskPriority, TaskStatus } from '@orchestrator/contracts';
@@ -13,7 +15,7 @@ import { STATUS_META, TASK_STATUSES, activeEmployees, needOf, plural } from './t
 import { TicketView, type TicketTab } from './task-view.tsx';
 import { EmployeeChanges } from './task-work.tsx';
 import { scoped, taskIsMine } from '../../lib/mine.ts';
-import { checkWord } from '../../lib/verification.ts';
+import { checking, checkWord } from '../../lib/verification.ts';
 import { ScopeSwitch, useScope } from '../mine.tsx';
 import './panels-work.css';
 import { AssigneeLabel, AssigneePicker } from './assignee-picker.tsx';
@@ -43,16 +45,19 @@ async function moveTask(taskId: string, status: TaskStatus): Promise<void> {
   void act(() => api('PATCH', `/tasks/${taskId}`, { status }), `${task.key} moved to ${STATUS_META[status].label}`);
 }
 
-function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) => void }) {
+/** What a card or a row says of its task that is not on the task itself; drawn again only when that changes. */
+const useNeed = (task: Task) => useOffice(useShallow((s) => needOf(task, s.employees, s.tasks)));
+
+const TaskCard = memo(function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) => void }) {
   const project = useOffice((s) => s.projects[task.projectId]);
   const employees = useOffice((s) => s.employees);
-  const tasks = useOffice((s) => s.tasks);
   const open = () => useOffice.getState().openPanel('task', task.id);
-  const need = needOf(task, employees, tasks);
+  const need = useNeed(task);
   const assignee = task.assigneeId ? employees[task.assigneeId] : undefined;
   const helpers = (task.helperIds ?? []).filter((id) => employees[id] && !employees[id]!.archived).length;
-  const parent = task.parentId ? tasks[task.parentId] : undefined;
-  const parts = Object.values(tasks).filter((t) => t.parentId === task.id);
+  const parentKey = useOffice((s) => (task.parentId ? s.tasks[task.parentId]?.key : undefined));
+  const parts = useOffice((s) => partsOf(s.tasks, task.id).length);
+  const partsDone = useOffice((s) => partsOf(s.tasks, task.id).filter((p) => p.status === 'DONE').length);
   const comments = task.comments?.length ?? task.commentCount ?? 0;
   return (
     <div
@@ -86,7 +91,7 @@ function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) =>
               proposed
             </Badge>
           )}
-          {parent && <Badge tone="muted">part of {parent.key}</Badge>}
+          {parentKey && <Badge tone="muted">part of {parentKey}</Badge>}
           <Badge tone="muted">{task.kind}</Badge>
           {task.priority !== 'normal' && <Badge tone={PRIORITY_TONE[task.priority]}>{task.priority}</Badge>}
         </span>
@@ -120,9 +125,9 @@ function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) =>
           )}
         </span>
         <span className="row faint" style={{ gap: 8, flex: 'none' }}>
-          {parts.length > 0 && (
-            <span title={`${parts.filter((p) => p.status === 'DONE').length} of ${parts.length} parts done`}>
-              ◫ {parts.filter((p) => p.status === 'DONE').length}/{parts.length}
+          {parts > 0 && (
+            <span title={`${partsDone} of ${parts} parts done`}>
+              ◫ {partsDone}/{parts}
             </span>
           )}
           {comments > 0 && <span title={plural(comments, 'comment')}>💬 {comments}</span>}
@@ -131,7 +136,7 @@ function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) =>
       </div>
     </div>
   );
-}
+});
 
 const VIEW_KEY = 'orch.tasksView';
 function readView(): TasksView {
@@ -153,15 +158,43 @@ function writeView(v: TasksView): void {
 
 /** The order of the list's groups: what waits for you first, what is finished last. */
 const LIST_ORDER: TaskStatus[] = ['REVIEW', 'BLOCKED', 'IN_PROGRESS', 'READY', 'BACKLOG', 'DONE'];
+/** Finished work only ever grows: the newest of it, and this many more at each press. */
 const DONE_SHOWN = 30;
+const DONE_MORE = 100;
+
+function MoreDone({ shown, of, onMore }: { shown: number; of: number; onMore: () => void }) {
+  if (shown >= of) return null;
+  return (
+    <button type="button" className="k-link tl-more" onClick={onMore} data-tasks-more>
+      {of - shown <= DONE_MORE ? `Show all ${of}` : `Show ${DONE_MORE} more of ${of}`}
+    </button>
+  );
+}
+
+/** The tasks of each stage, in the order they are shown. */
+function byStage(tasks: readonly Task[]): Record<TaskStatus, Task[]> {
+  const out = Object.fromEntries(TASK_STATUSES.map((st) => [st, [] as Task[]])) as Record<TaskStatus, Task[]>;
+  for (const t of tasks) out[t.status]?.push(t);
+  for (const st of TASK_STATUSES) out[st].sort(boardOrder);
+  return out;
+}
+
+/** What the search looks through, made once for a task as it stands. */
+const searched = new WeakMap<Task, string>();
+function wordsOf(t: Task): string {
+  let words = searched.get(t);
+  if (words === undefined) searched.set(t, (words = `${t.key} ${t.title} ${t.description} ${t.kind} ${t.branch ?? ''} ${t.personName ?? ''}`.toLowerCase()));
+  return words;
+}
 
 /**
  * Tasks as a list (docs/UI-REDESIGN.md, flow D): one row each — the title, who, how it stands, its checks, and its
  * project when the list holds more than one. Grouped by stage; a click opens the task on top, Back returns here.
  */
-function TaskList({ tasks, showProject, onClear }: { tasks: Task[]; showProject: boolean; onClear: (() => void) | null }) {
-  const s = useOffice();
-  const [allDone, setAllDone] = useState(false);
+const TaskList = memo(function TaskList({ tasks, showProject, onClear }: { tasks: Task[]; showProject: boolean; onClear: (() => void) | null }) {
+  const visitor = useOffice((s) => s.me?.role === 'visitor');
+  const [done, setDone] = useState(DONE_SHOWN);
+  const stages = useMemo(() => byStage(tasks), [tasks]);
   if (!tasks.length)
     return (
       <div className="tl-empty" data-tasks-empty>
@@ -179,9 +212,9 @@ function TaskList({ tasks, showProject, onClear }: { tasks: Task[]; showProject:
   return (
     <div className="tl" data-task-list>
       {LIST_ORDER.map((st) => {
-        const group = tasks.filter((t) => t.status === st).sort(boardOrder);
+        const group = stages[st];
         if (!group.length) return null;
-        const shown = st === 'DONE' && !allDone ? group.slice(0, DONE_SHOWN) : group;
+        const shown = st === 'DONE' ? group.slice(0, done) : group;
         return (
           <section key={st} className="tl-group" aria-label={STATUS_META[st].label}>
             <h3 className="tl-head">
@@ -192,28 +225,22 @@ function TaskList({ tasks, showProject, onClear }: { tasks: Task[]; showProject:
                 <TaskRow key={t.id} task={t} showProject={showProject} />
               ))}
             </div>
-            {shown.length < group.length && (
-              <button type="button" className="k-link tl-more" onClick={() => setAllDone(true)}>
-                Show all {group.length}
-              </button>
-            )}
+            <MoreDone shown={shown.length} of={group.length} onMore={() => setDone(done + DONE_MORE)} />
           </section>
         );
       })}
-      {s.me?.role === 'visitor' && <p className="small faint">Visitors see the office's shared tasks.</p>}
+      {visitor && <p className="small faint">Visitors see the office's shared tasks.</p>}
     </div>
   );
-}
+});
 
-function TaskRow({ task, showProject }: { task: Task; showProject: boolean }) {
-  const employees = useOffice((s) => s.employees);
-  const tasks = useOffice((s) => s.tasks);
-  const events = useOffice((s) => s.events);
+const TaskRow = memo(function TaskRow({ task, showProject }: { task: Task; showProject: boolean }) {
+  const busy = useOffice((s) => checking(task, s.events));
   const project = useOffice((s) => s.projects[task.projectId]);
-  const need = needOf(task, employees, tasks);
-  const assignee = task.assigneeId ? employees[task.assigneeId] : undefined;
+  const need = useNeed(task);
+  const assignee = useOffice((s) => (task.assigneeId ? s.employees[task.assigneeId] : undefined));
   const who = task.personId ? (task.personName ?? 'a person') : (assignee?.name ?? null);
-  const check = checkWord(task, events, assignee?.name ?? 'the employee');
+  const check = checkWord(task, busy, assignee?.name ?? 'the employee');
   return (
     <button type="button" className="k-row k-row-click tl-row" onClick={() => useOffice.getState().openPanel('task', task.id)} data-task-row={task.key}>
       <span className="k-main">
@@ -231,7 +258,7 @@ function TaskRow({ task, showProject }: { task: Task; showProject: boolean }) {
       {need.label !== STATUS_META[task.status].label && <span className={`tl-state ${need.group === 'you' ? 'tl-you' : ''}`}>{need.label}</span>}
     </button>
   );
-}
+});
 
 function TasksPanel({ onClose }: PanelProps) {
   const s = useOffice();
@@ -243,6 +270,7 @@ function TasksPanel({ onClose }: PanelProps) {
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
   const [status, setStatus] = useState<TaskStatus | ''>('');
+  const [done, setDone] = useState(DONE_SHOWN);
   // List or Board: List the first time; the choice made is kept on this computer.
   const [view, setViewState] = useState<TasksView>(readView);
   const setView = (v: TasksView) => (setViewState(v), writeView(v));
@@ -252,12 +280,15 @@ function TasksPanel({ onClose }: PanelProps) {
   // One's own tasks alone (on my machines, with my employees, or made by me), or the whole office's.
   const { scope, own } = useScope();
   const visitor = s.me?.role === 'visitor';
-  const inProject = scoped(Object.values(s.tasks), scope, own, (t) => taskIsMine(s.hosts, s.me, t, s.projects, s.employees)).filter((t) => !projectId || t.projectId === projectId);
-  const proposed = inProject.filter((t) => !t.released && t.status === 'BACKLOG');
-  const reviewCount = inProject.filter((t) => t.kind === 'review').length;
-  const mine = new Set(inProject.filter((t) => t.kind !== 'review' && needOf(t, s.employees, s.tasks).group === 'you').map((t) => t.id));
-  const needle = search.trim().toLowerCase();
-  const shown = inProject.filter(
+  const { tasks, projects: byProject, employees, hosts, me } = s;
+  const inProject = useMemo(() => scoped(allTasks(tasks), scope, own, (t) => taskIsMine(hosts, me, t, byProject, employees)).filter((t) => !projectId || t.projectId === projectId), [tasks, scope, own, hosts, me, byProject, employees, projectId]);
+  const proposed = useMemo(() => inProject.filter((t) => !t.released && t.status === 'BACKLOG'), [inProject]);
+  const reviewCount = useMemo(() => inProject.filter((t) => t.kind === 'review').length, [inProject]);
+  // (What is finished waits for nobody.)
+  const mine = useMemo(() => new Set(inProject.filter((t) => t.status !== 'DONE' && t.kind !== 'review' && needOf(t, employees, tasks).group === 'you').map((t) => t.id)), [inProject, employees, tasks]);
+  // The letters stand in the box at once; the list follows them when the window has a moment.
+  const needle = useDeferredValue(search.trim().toLowerCase());
+  const shown = useMemo(() => inProject.filter(
     (t) =>
       (showReviews || t.kind !== 'review' || reviewFound(t, needle)) &&
       (!onlyMine || mine.has(t.id)) &&
@@ -268,8 +299,9 @@ function TasksPanel({ onClose }: PanelProps) {
             ? t.personId === assignee.slice(2)
             : t.assigneeId === assignee.slice(2) || (t.helperIds ?? []).includes(assignee.slice(2)))) &&
       (!status || t.status === status) &&
-      (!needle || `${t.key} ${t.title} ${t.description} ${t.kind} ${t.branch ?? ''} ${s.employees[t.assigneeId ?? '']?.name ?? ''} ${t.personName ?? ''}`.toLowerCase().includes(needle)),
-  );
+      (!needle || wordsOf(t).includes(needle) || !!employees[t.assigneeId ?? '']?.name.toLowerCase().includes(needle)),
+  ), [inProject, needle, showReviews, onlyMine, mine, assignee, status, employees]);
+  const stages = useMemo(() => (view === 'board' ? byStage(shown) : null), [view, shown]);
   const filtered = !!(projectId || assignee || status || search.trim() || onlyMine);
   const hidden = [assignee, status, onlyMine, showReviews].filter(Boolean).length;
   const clearFilters = () => {
@@ -351,7 +383,8 @@ function TasksPanel({ onClose }: PanelProps) {
         ) : (
           <div className="board">
             {TASK_STATUSES.filter((col) => !status || col === status).map((status) => {
-              const tasks = shown.filter((t) => t.status === status).sort(boardOrder);
+              const tasks = stages![status];
+              const cards = status === 'DONE' ? tasks.slice(0, done) : tasks;
               const meta = STATUS_META[status];
               return (
                 <div
@@ -379,9 +412,10 @@ function TasksPanel({ onClose }: PanelProps) {
                     <span className="muted">{tasks.length}</span>
                   </div>
                   <div className="board-col-body">
-                    {tasks.map((t) => (
+                    {cards.map((t) => (
                       <TaskCard key={t.id} task={t} onDrag={setDragging} />
                     ))}
+                    <MoreDone shown={cards.length} of={tasks.length} onMore={() => setDone(done + DONE_MORE)} />
                   </div>
                 </div>
               );
