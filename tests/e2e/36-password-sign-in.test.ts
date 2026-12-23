@@ -206,12 +206,12 @@ test('a lost phone: an owner sees the browsers a member is signed in on and sign
   const laptop = await from('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0', 'Jovan', pw);
   const [onPhone, onLaptop] = [await open(phone), await open(laptop)];
 
-  // Their own list says which one is this browser. No secret is in it, and the invitation's credential is not a sign-in.
+  // Their own list says which one is this browser. No secret is in it.
   const own = await door('GET', '/api/me/sign-ins', { token: laptop });
   assert.deepEqual(own.body.filter((s: any) => s.here).map((s: any) => s.device), ['Windows computer · Firefox']);
   assert.doesNotMatch(JSON.stringify(own.body), /orch_guest_/);
   assert.ok(own.body.find((s: any) => s.phone).lastUsedAt, 'and when it was last opened');
-  assert.equal((await door('GET', '/api/me/sign-ins', { token: invited.Jovan })).body.some((s: any) => s.here), false);
+  assert.deepEqual((await door('GET', '/api/me/sign-ins', { token: invited.Jovan })).body.filter((s: any) => s.here).map((s: any) => s.how), ['invitation'], 'what came in by invitation is on it too');
   const key = own.body.find((s: any) => s.phone).key as string;
 
   // Only an owner sees or ends somebody else's; the name of a sign-in is no way to end one that is not one's own.
@@ -241,6 +241,74 @@ test('a lost phone: an owner sees the browsers a member is signed in on and sign
   const mine = (await door('GET', '/api/me/sign-ins', { token: laptop })).body.find((s: any) => s.here).key as string;
   assert.equal((await door('DELETE', `/api/me/sign-ins/${mine}`, { token: laptop })).status, 200);
   await waitFor(() => onLaptop.seen.closed === 4003, { label: 'closed', timeout: 2000 });
+});
+
+test('a phone let in by an invitation and one let in at the door are on the list, and signing one out closes its page', async () => {
+  const open = async (token: string) => {
+    const seen = { ready: false, closed: null as number | null };
+    const ws = new (WebSocket as any)(`${doorUrl.replace('https', 'wss')}/ws/client`, { protocols: ['orch.v1', `orch.token.${token}`], headers: { 'user-agent': PHONE } }) as WebSocket;
+    ws.onmessage = (ev) => void (JSON.parse(String(ev.data)).t === 'ready' && (seen.ready = true));
+    ws.onclose = (ev) => (seen.closed = ev.code);
+    ws.onerror = () => undefined;
+    await waitFor(() => seen.ready, { label: 'the window is in' });
+    return seen;
+  };
+  // By an invitation: a member invited a moment ago, on two phones.
+  const made = await h.api<any>('POST', '/guests', { name: 'Petra', role: 'colleague' });
+  const [one, other] = [decode(made.invite).t as string, decode((await h.api<any>('POST', `/guests/${made.guest.id}/reissue`, {})).invite).t as string];
+  const [onOne, onOther] = [await open(one), await open(other)];
+  // At the door: somebody knocks from a browser and is let in to look around.
+  const knock = await door('POST', '/knock', { body: { name: 'Zoran', via: 'browser' }, headers: { 'user-agent': PHONE } });
+  await h.api('POST', `/knocks/${knock.body.id}/admit`, { role: 'visitor' });
+  const answer = await door('GET', `/knock/${knock.body.id}`, { headers: { 'x-knock-secret': knock.body.secret } });
+  const visit = (answer.body.token ?? decode(answer.body.invite).t) as string;
+  const onVisit = await open(visit);
+
+  const members = (await h.api<any>('GET', '/sharing')).guests as any[];
+  const zoran = members.find((g) => g.name === 'Zoran');
+  assert.deepEqual([members.find((g) => g.name === 'Petra').phones, zoran.phones], [2, 1]);
+  const petras = (await door('GET', '/api/me/sign-ins', { token: one })).body as any[];
+  assert.deepEqual(petras.map((s) => [s.how, s.device, !!s.lastUsedAt]), [['invitation', 'iPhone · Safari', true], ['invitation', 'iPhone · Safari', true]]);
+  const visits = (await door('GET', `/api/guests/${zoran.id}/sign-ins`, { token: invited.Branko })).body as any[];
+  assert.deepEqual(visits.map((s) => [s.how, s.device]), [['knock', 'iPhone · Safari']]);
+
+  // Nobody ends another's, and an owner ends anybody's.
+  assert.equal((await door('DELETE', `/api/me/sign-ins/${visits[0].key}`, { token: one })).status, 404);
+  assert.equal((await door('DELETE', `/api/guests/${zoran.id}/sign-ins/${visits[0].key}`, { token: one })).status, 403);
+  assert.equal((await door('DELETE', `/api/guests/${zoran.id}/sign-ins/${visits[0].key}`, { token: invited.Branko })).status, 200);
+  await waitFor(() => onVisit.closed === 4003, { label: 'the visitor\'s page is closed', timeout: 2000 });
+  assert.equal((await door('GET', '/api/me', { token: visit })).status, 401);
+  // One's own other phone, by oneself: this one stays.
+  const lost = petras.find((s) => !s.here).key as string;
+  assert.equal((await door('DELETE', `/api/me/sign-ins/${lost}`, { token: one })).status, 200);
+  await waitFor(() => onOther.closed === 4003, { label: 'the lost phone\'s page is closed', timeout: 2000 });
+  assert.equal((await door('GET', '/api/me', { token: other })).status, 401);
+  await sleep(300);
+  assert.deepEqual([onOne.closed, (await door('GET', '/api/me', { token: one })).status], [null, 200]);
+});
+
+test('an owner\'s own password needs the current one on the way through Access too, and guessing it is counted; anybody else\'s does not', async () => {
+  const made = await h.api<any>('POST', '/guests', { name: 'Olga', role: 'owner' });
+  const [id, olga] = [made.guest.id as string, decode(made.invite).t as string];
+  const from = { 'x-forwarded-for': '10.9.9.9' };
+  const set = (body: unknown) => door('POST', `/api/guests/${id}/password`, { token: olga, body, headers: from });
+  assert.equal((await set({ password: 'the first one of olga' })).status, 200, 'a first one needs nothing');
+  assert.equal((await set({ password: 'somebody at her phone' })).status, 401);
+  assert.equal((await set({ password: 'somebody at her phone', current: 'a guess' })).status, 401);
+  assert.equal((await door('DELETE', `/api/guests/${id}/password`, { token: olga, headers: from })).status, 401, 'nor taken away, to set a first one after it');
+  assert.equal((await set({ password: 'the second one of olga', current: 'the first one of olga' })).status, 200);
+  assert.equal((await signIn('Olga', 'the second one of olga')).status, 200);
+  assert.equal((await signIn('Olga', 'the first one of olga')).status, 401);
+  // Both ways count together, as at the door.
+  assert.equal((await signIn('Olga', 'the second one of olga')).status, 200);
+  for (let n = 0; n < 5; n++) assert.equal((n % 2 ? await set({ password: 'a new password', current: `guess ${n}` }) : await door('POST', '/api/me/password', { token: olga, body: { password: 'a new password', current: `guess ${n}` }, headers: from })).status, 401);
+  assert.equal((await set({ password: 'a new password', current: 'the second one of olga' })).status, 429);
+  // Forgotten: another owner gives a new one, or the office's own computer.
+  assert.equal((await door('POST', `/api/guests/${id}/password`, { token: invited.Branko, body: { password: 'branko gave her this' } })).status, 200);
+  assert.equal((await signIn('Olga', 'branko gave her this')).status, 200);
+  await h.api('POST', `/guests/${id}/password`, { password: 'and the office this one' });
+  assert.equal((await signIn('Olga', 'and the office this one')).status, 200);
+  assert.equal((await door('DELETE', `/api/guests/${id}/password`, { token: olga, body: { current: 'and the office this one' }, headers: from })).status, 200);
 });
 
 test('a window that is open with a sign-in is closed when that sign-in runs out', async () => {

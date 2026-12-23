@@ -935,13 +935,11 @@ function AccountSection() {
         </div>
         <div className="small faint">Changing it signs out every browser that was signed in with the old one. The desktop app stays in.</div>
       </form>
-      {data.hasPassword && (
-        <div className="col" style={{ gap: 8 }}>
-          <div className="section-title">Where you are signed in</div>
-          <div className="small muted">Each browser you signed in to with your password. Lost a phone? Sign it out here: it is out at once.</div>
-          <SignIns />
-        </div>
-      )}
+      <div className="col" style={{ gap: 8 }}>
+        <div className="section-title">Where you are signed in</div>
+        <div className="small muted">Each browser, phone and app you are in with, however you came in. Lost a phone? Sign it out here: it is out at once.</div>
+        <SignIns />
+      </div>
       {data.passwordSession && !window.orchestrator && (
         <div className="col" style={{ gap: 8 }}>
           <div className="section-title">This browser</div>

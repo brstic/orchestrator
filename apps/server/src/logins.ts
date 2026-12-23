@@ -52,9 +52,11 @@ const ALL_WINDOW_MS = 60_000;
 const SESSION = 'login\t';
 export const LOGIN_LIMITS = { nameTries: NAME_TRIES, nameLockMs: NAME_LOCK_MS, ipTries: IP_TRIES, ipWindowMs: IP_WINDOW_MS, min: MIN, busy: BUSY, allTries: ALL_TRIES, allWindowMs: ALL_WINDOW_MS };
 
-/** One browser a person is signed in with, as it is shown to them and to an owner. */
+/** One browser, phone or app a person is in with, as it is shown to them and to an owner. */
 export interface SignIn {
   key: string;
+  /** What they came in with: their password, an invitation, or let in after knocking. */
+  how: 'password' | 'invitation' | 'knock';
   device: string;
   phone: boolean;
   since: string;
@@ -87,6 +89,8 @@ export class Logins<P extends Person = Guest> {
   /** Checks being computed right now, and when the attempts of the last minute were made (everybody's). */
   private inFlight = 0;
   private recentAll: number[] = [];
+  /** What each invitation's or knock's credential was last opened on, by its key (a password's says so in its label). */
+  private devices: Record<string, string>;
 
   private now: () => number;
 
@@ -104,6 +108,7 @@ export class Logins<P extends Person = Guest> {
     this.now = now;
     this.opts = opts;
     this.stored = engine.core.store.kvGet<Record<string, Stored>>(opts.kv, {});
+    this.devices = engine.core.store.kvGet<Record<string, string>>(`${opts.kv}.devices`, {});
   }
 
   has(guestId: string): boolean {
@@ -229,15 +234,40 @@ export class Logins<P extends Person = Guest> {
     return true;
   }
 
-  /** Where this person is signed in with their password now, the newest first. The key names a sign-in; it opens nothing. */
+  /**
+   * A window was opened with this credential, on this device (`deviceOf`). An invitation and a knock are made before it
+   * is known where they will be used, so it is noted when they are.
+   */
+  opened(token: string, device: string): void {
+    const cred = this.engine.core.store.checkCredential(this.opts.kind, token);
+    const key = Logins.keyOf(token);
+    if (!cred || !device || cred.label?.startsWith(SESSION) || this.devices[key] === device) return;
+    this.devices[key] = device;
+    // (With it, the ones whose credential has ended since are forgotten.)
+    const valid = new Set(this.engine.core.store.listCredentials(this.opts.kind).filter((c) => !c.revokedAt).map((c) => c.key));
+    this.keepDevices((k) => valid.has(k));
+  }
+
+  private keepDevices(keep: (key: string) => boolean): void {
+    this.devices = Object.fromEntries(Object.entries(this.devices).filter(([k]) => keep(k)));
+    this.engine.core.store.kvSet(`${this.opts.kv}.devices`, this.devices);
+  }
+
+  /**
+   * Where this person is in now, however they came: with their password, an invitation, or let in at the door. The
+   * newest first. The key names a sign-in; it opens nothing.
+   */
   signIns(guestId: string): SignIn[] {
     const now = this.now();
+    const person = this.guests.get(guestId) as (Person & Pick<Guest, 'via'>) | undefined;
     return this.engine.core.store
       .listCredentials(this.opts.kind)
-      .filter((c) => c.refId === guestId && !c.revokedAt && !!c.label?.startsWith(SESSION) && !(c.expiresAt && Date.parse(c.expiresAt) <= now))
+      .filter((c) => c.refId === guestId && !c.revokedAt && !(c.expiresAt && Date.parse(c.expiresAt) <= now))
       .map((c) => {
-        const device = c.label!.split('\t')[2] ?? '';
-        return { key: c.key, device: device || 'Unknown device', phone: /phone/i.test(device), since: c.createdAt, lastUsedAt: c.usedAt, until: c.expiresAt };
+        const byPassword = !!c.label?.startsWith(SESSION);
+        const device = (byPassword ? c.label!.split('\t')[2] : this.devices[c.key]) || 'Unknown device';
+        const how = byPassword ? 'password' : person?.via ? 'knock' : 'invitation';
+        return { key: c.key, how, device, phone: /phone/i.test(device), since: c.createdAt, lastUsedAt: c.usedAt, until: c.expiresAt ?? person?.expiresAt ?? null };
       });
   }
 
@@ -245,7 +275,8 @@ export class Logins<P extends Person = Guest> {
   endSignIn(guestId: string, key: string, actor: string): void {
     const was = this.signIns(guestId).find((s) => s.key === key);
     if (!was || !this.engine.core.store.revokeCredentialByKey(this.opts.kind, guestId, key)) throw new EngineError('that sign-in has already ended', 404);
+    if (this.devices[key]) this.keepDevices((k) => k !== key);
     this.onEnded(guestId, key);
-    this.engine.core.audit(actor, 'login.ended', guestId, { name: this.guests.get(guestId)?.name, device: was.device });
+    this.engine.core.audit(actor, 'login.ended', guestId, { name: this.guests.get(guestId)?.name, device: was.device, how: was.how });
   }
 }

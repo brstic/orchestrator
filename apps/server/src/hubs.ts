@@ -338,8 +338,9 @@ interface ClientConn {
   id: string;
   ws: WebSocket;
   who: Who;
-  /** Set when this window came in with a password sign-in session: which one (see `Logins.keyOf`). */
+  /** Which of its person's sign-ins this window came in with (see `Logins.keyOf`), and whether that is one with a password. */
   loginKey?: string;
+  byPassword?: boolean;
   /** This window is being closed by the office: nothing it still sends is acted on. */
   dropped?: boolean;
   /** Where their character is, once they have said so. */
@@ -513,12 +514,12 @@ export class ClientHub {
   }
 
   /**
-   * Close the windows a member has open through a password sign-in that has ended — all of them (`key` absent: the
-   * password was changed or taken away) or the one of that session (signed out). Windows that came in with the
-   * member's own credential (the desktop app) are not touched. The page then shows the sign-in again.
+   * Close the windows a member has open through a sign-in that has ended: the ones of that sign-in (`key`: signed
+   * out, however it came in), or without a key all that came in with the password (it was changed or taken away) and
+   * none that came in with an invitation. The page then shows the sign-in again.
    */
   dropLogins(guestId: string, key?: string): void {
-    for (const c of this.clients.values()) if (c.who.id === guestId && c.loginKey && (!key || c.loginKey === key)) this.shut(c, 'signed out');
+    for (const c of this.clients.values()) if (c.who.id === guestId && (key ? c.loginKey === key : c.byPassword)) this.shut(c, 'signed out');
   }
 
   /**
@@ -642,7 +643,7 @@ export class ClientHub {
     this.peopleTimer.unref();
   }
 
-  handle(ws: WebSocket, who: Who = { kind: 'owner', id: 'owner', name: 'Owner', role: 'owner' }, loginKey: string | null = null, until: string | null = null, light = false): void {
+  handle(ws: WebSocket, who: Who = { kind: 'owner', id: 'owner', name: 'Owner', role: 'owner' }, login: { key: string; byPassword: boolean } | null = null, until: string | null = null, light = false): void {
     if (this.closing) return void ws.terminate();
     // A window that came in with a sign-in is over when that sign-in runs out (a timer cannot be set further ahead
     // than about 24 days; a window open for longer than that is closed by the next restart of the office anyway).
@@ -653,7 +654,7 @@ export class ClientHub {
       ws.on('close', () => clearTimeout(end));
     }
     const id = crypto.randomUUID();
-    const conn: ClientConn = { id, ws, who, presence: null, said: [], ...(loginKey ? { loginKey } : {}) };
+    const conn: ClientConn = { id, ws, who, presence: null, said: [], ...(login ? { loginKey: login.key, byPassword: login.byPassword } : {}) };
     this.clients.set(id, conn);
     const gateway = this.engine.core.gateway;
     const state = stateFor(this.engine, who, this.engine.state());

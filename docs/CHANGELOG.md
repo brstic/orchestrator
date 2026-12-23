@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-23
+- **Where a member is signed in shows everything they are in with**: the password, an invitation (the desktop app too) and being let in at the door, each on its own line with *Sign out*. Before, only sign-ins with a password were there, so another lost phone could not be found (`SIGN-IN.md`).
+- **An owner's own password is changed or removed in Access only with the current one**, as in Settings; wrong ones are counted. An owner still sets anybody else's. The way back for a forgotten one is written down (`SIGN-IN.md`).
 - **The window no longer stutters in a busy office** (`SMOOTH.md`): with nobody touching it, it was busy 90% of the time looking for who is on what. Tasks opens at once, the board too, and the search box keeps up with typing.
 - **Approve and finish** says *Approving…* while the office works, then closes the ticket and shows what was open before it. If the office refuses, the ticket stays with the reason.
 - Tasks: the finished column of the board shows the newest 30, with *Show 100 more*, as the list does.

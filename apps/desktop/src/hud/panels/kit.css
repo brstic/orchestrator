@@ -2707,7 +2707,20 @@ input[type='checkbox'].k-switch:focus-visible {
   flex-basis: 100%;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
   padding: 4px 0 2px 48px;
+}
+@media (max-width: 767px) {
+  .k-member-form {
+    padding-left: 0;
+  }
+}
+/* When and how somebody came in is read whole, on two lines where it is narrow. */
+[data-sign-in] .k-main {
+  min-width: 0;
+}
+[data-sign-in] .k-sub {
+  white-space: normal;
 }
 .k-title-note .glyph {
   color: var(--faint);

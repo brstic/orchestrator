@@ -591,9 +591,13 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return;
     }
     const token = tokenOf(req);
-    const session = token && logins.isSession(token) ? store.checkCredential('guest', token) : null;
-    if (session) store.markCredentialUsed(token!); // ("last here" in the list of sign-ins)
-    clients.handle(socket as any, who, session ? Logins.keyOf(token!) : null, session?.expiresAt ?? null, (req.query as { light?: string } | undefined)?.light === '1');
+    const session = token && who.id !== 'owner' ? store.checkCredential('guest', token) : null;
+    if (session) {
+      // (When and on what it was last opened, for the list of sign-ins.)
+      store.markCredentialUsed(token!);
+      logins.opened(token!, deviceOf(req.headers['user-agent']));
+    }
+    clients.handle(socket as any, who, session ? { key: Logins.keyOf(token!), byPassword: logins.isSession(token) } : null, session?.expiresAt ?? null, (req.query as { light?: string } | undefined)?.light === '1');
   });
 
   // ───────────── MCP (authenticated per worker session) ─────────────
@@ -864,11 +868,20 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return guest;
     });
     // A member's password for signing in at the door (owners; no rule in access.ts). The password itself is never read back.
+    // One's own needs the current one here too, as on `/me/password`: an owner's phone in somebody else's hand must not
+    // be enough to take the name over. Guesses count as at the door. (Forgotten: another owner, or the office's computer.)
+    const proveOwn = async (req: FastifyRequest) => {
+      const who = whoOf(req);
+      const guest = guests.get(param(req, 'id'));
+      if (guest && who.id === guest.id && logins.has(guest.id)) await logins.check(guest.name, body(req).current, addressOf(req));
+    };
     api.post('/guests/:id/password', async (req) => {
+      await proveOwn(req);
       logins.set(param(req, 'id'), body(req).password, actorOf(req));
       return { ok: true, hasPassword: true };
     });
     api.delete('/guests/:id/password', async (req) => {
+      await proveOwn(req);
       logins.clear(param(req, 'id'), actorOf(req));
       return { ok: true, hasPassword: false };
     });
@@ -884,7 +897,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       logins.set(who.id, b.password, `member:${guest.name}`);
       return { ok: true };
     });
-    // Where a member is signed in with their password, and ending one of those — a lost phone — while the rest stays
+    // Where a member is signed in, however they came in, and ending one of those — a lost phone — while the rest stays
     // (docs/SIGN-IN.md). A member their own; anybody's for an owner (no rule in access.ts for `/guests/…`).
     const mine = (req: FastifyRequest) => {
       const key = Logins.keyOf(tokenOf(req) ?? '');

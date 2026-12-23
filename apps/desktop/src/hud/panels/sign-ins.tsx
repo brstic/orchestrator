@@ -4,9 +4,10 @@ import { act, ask } from '../core.tsx';
 import { Glyph } from '../glyph.tsx';
 import { LoadState, useLoad } from './company-shared.tsx';
 
-/** One browser somebody is signed in with (`logins.ts`, `SignIn`). */
+/** One browser, phone or app somebody is in with (`logins.ts`, `SignIn`). */
 interface SignIn {
   key: string;
+  how: 'password' | 'invitation' | 'knock';
   device: string;
   phone: boolean;
   since: string;
@@ -16,19 +17,21 @@ interface SignIn {
   here: boolean;
 }
 
+const HOW: Record<SignIn['how'], string> = { password: 'with the password', invitation: 'by invitation', knock: 'let in at the door' };
+
 /**
- * Where a person is signed in with their password, each with its own Sign out — for a phone that was lost
+ * Where a person is signed in, however they came in, each with its own Sign out — for a phone that was lost
  * (docs/SIGN-IN.md). `of`: a member, for an owner in Access; without it, one's own in Settings.
  */
 export function SignIns({ of, onChange }: { of?: { id: string; name: string }; onChange?: () => void }) {
   const base = of ? `/guests/${of.id}/sign-ins` : '/me/sign-ins';
   const load = useLoad<SignIn[]>(base);
   if (!load.data) return <LoadState load={load} what="the sign-ins" />;
-  if (!load.data.length) return <div className="small muted">{of ? `${of.name} is` : 'You are'} not signed in with a password in any browser.</div>;
+  if (!load.data.length) return <div className="small muted">{of ? `${of.name} is` : 'You are'} not signed in anywhere.</div>;
   const end = async (s: SignIn) => {
     const sure = await ask({
       title: `Sign out ${s.here ? 'this browser' : s.device}?`,
-      body: `It is out at once, and whatever is open there closes. The password and every other sign-in stay as they are.${s.here ? '' : ' If somebody may also know the password, change that too.'}`,
+      body: `It is out at once, and whatever is open there closes. The password and every other sign-in stay as they are.${s.how === 'password' ? '' : ` ${of ? 'They come' : 'You come'} back on it with the password or a new link.`}${s.here ? '' : ' If somebody may also know the password, change that too.'}`,
       ok: 'Sign out',
       danger: true,
     });
@@ -52,7 +55,7 @@ export function SignIns({ of, onChange }: { of?: { id: string; name: string }; o
               {s.here && <span className="k-title-note good">this browser</span>}
             </div>
             <div className="k-sub">
-              signed in {timeAgo(s.since)}
+              {HOW[s.how]} {timeAgo(s.since)}
               {s.lastUsedAt ? ` · last opened ${timeAgo(s.lastUsedAt)}` : ''}
             </div>
           </div>

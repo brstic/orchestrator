@@ -27,7 +27,7 @@ interface Guest {
   inviteExpiresAt?: string | null;
   /** They can sign in at the office's address with their name and a password (never the password itself). */
   hasPassword?: boolean;
-  /** How many phones they are signed in on with that password. */
+  /** How many phones they are signed in on, however they came in. */
   phones?: number;
 }
 
@@ -117,6 +117,8 @@ function OwnerAccess({ here }: { here: Set<string> }) {
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
   const [signInsOf, setSignInsOf] = useState<string | null>(null);
   const [password, setPassword] = useState('');
+  // (One's own needs the current one as well.)
+  const [current, setCurrent] = useState('');
   const [busy, setBusy] = useState(false);
   const memorials = useOffice((s) => s.memorials);
   const me = useOffice((s) => s.me);
@@ -295,7 +297,7 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                       },
                     },
                     { label: g.hasPassword ? 'Password ✓' : 'Password…', icon: 'key', disabled: busy, title: g.hasPassword ? `${g.name} can sign in with their name and a password. Set a new one, or remove it.` : `Let ${g.name} sign in at the office's address with their name and a password.`, onClick: () => setPasswordFor(passwordFor === g.id ? null : g.id) },
-                    { label: 'Where they are signed in', icon: 'phone', hidden: !g.hasPassword, disabled: busy, title: `Each browser ${g.name} is signed in with a password — and signing one of them out, such as a lost phone`, onClick: () => setSignInsOf(signInsOf === g.id ? null : g.id) },
+                    { label: 'Where they are signed in', icon: 'phone', disabled: busy, title: `Each browser, phone and app ${g.name} is in with, and signing one of them out, such as a lost phone`, onClick: () => setSignInsOf(signInsOf === g.id ? null : g.id) },
                     { label: 'Remember…', icon: 'flag', hidden: memorials.some((m) => m.memberId === g.id), disabled: busy, title: `${g.name} has left: keep their room in the office, with their picture, candles and flowers at the door`, onClick: () => void run(() => api('POST', '/memorials', { memberId: g.id, words: 'Forever in our hearts' }), `${g.name} is remembered in the office`) },
                     { label: 'Sign out everywhere…', icon: 'out', disabled: busy, title: `For a lost computer, or a link that went to the wrong place: ${g.name} stays a member and comes back with a new link`, onClick: () => void ask({ title: `Sign ${g.name} out everywhere?`, body: `Every computer and browser ${g.name} is in with is signed out at once${g.hasPassword ? ', and their password is removed' : ''}. They stay a member: Link for another computer brings them back.`, ok: 'Sign out everywhere', danger: true }).then((yes) => { if (yes) void run(() => api('POST', `/guests/${g.id}/sign-out`, {}), `${g.name} is signed out everywhere`); }) },
                     { label: 'Revoke…', icon: 'out', danger: true, disabled: busy || !!ownerOnlyThem(g), title: ownerOnlyThem(g), onClick: () => void ask({ title: `Take away ${g.name}'s access?`, body: 'They are disconnected at once and their invitation stops working.', ok: 'Take away access', danger: true }).then((yes) => { if (yes) void run(() => api('DELETE', `/guests/${g.id}`), `${g.name} can no longer come in`); }) },
@@ -311,16 +313,18 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                     className="row k-member-form"
                     onSubmit={async (ev) => {
                       ev.preventDefault();
-                      const ok = await run(() => api('POST', `/guests/${g.id}/password`, { password }), `${g.name} can sign in with that password`);
+                      const ok = await run(() => api('POST', `/guests/${g.id}/password`, { password, ...(g.id === me?.id ? { current } : {}) }), `${g.name} can sign in with that password`);
                       if (ok) {
                         setPassword('');
+                        setCurrent('');
                         setPasswordFor(null);
                         await load();
                       }
                     }}
                   >
+                    {g.id === me?.id && g.hasPassword && <input type="password" className="grow" value={current} maxLength={200} autoComplete="current-password" placeholder="Your current password" aria-label="Your current password" onChange={(ev) => setCurrent(ev.target.value)} style={{ minWidth: 220 }} />}
                     <input type="password" className="grow" value={password} minLength={8} maxLength={200} autoFocus autoComplete="new-password" placeholder={`A password for ${g.name} (8 characters or more)`} aria-label={`Password for ${g.name}`} onChange={(ev) => setPassword(ev.target.value)} style={{ minWidth: 220 }} />
-                    <Button small variant="primary" type="submit" disabled={busy || password.length < 8}>
+                    <Button small variant="primary" type="submit" disabled={busy || password.length < 8 || (g.id === me?.id && !!g.hasPassword && !current)}>
                       {g.hasPassword ? 'Set the new password' : 'Set password'}
                     </Button>
                     {g.hasPassword && (
@@ -328,10 +332,11 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                         small
                         variant="ghost"
                         type="button"
-                        disabled={busy}
+                        disabled={busy || (g.id === me?.id && !current)}
                         onClick={async () => {
-                          const ok = await run(() => api('DELETE', `/guests/${g.id}/password`), `${g.name} can no longer sign in with a password`);
+                          const ok = await run(() => api('DELETE', `/guests/${g.id}/password`, g.id === me?.id ? { current } : undefined), `${g.name} can no longer sign in with a password`);
                           if (ok) {
+                            setCurrent('');
                             setPasswordFor(null);
                             await load();
                           }

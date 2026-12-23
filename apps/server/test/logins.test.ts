@@ -37,7 +37,7 @@ function office() {
   const engine = { core: { store, audit: (actor: string, action: string, target: string, detail: any) => void audits.push({ actor, action, target, detail }) }, comms: { notify: (n: any) => void notes.push(n) } };
   const guests = { get: (id: string) => members.find((m) => m.id === id), list: () => members };
   const make = () => new Logins(engine as any, guests as any, () => now);
-  return { logins: make(), make, kv, creds, audits, notes, store, tick: (ms: number) => (now += ms) };
+  return { logins: make(), make, members, kv, creds, audits, notes, store, tick: (ms: number) => (now += ms) };
 }
 const fails = (fn: () => unknown, status: number, text?: RegExp) =>
   assert.rejects(async () => fn(), (e: any) => {
@@ -185,18 +185,42 @@ test('where somebody is signed in: each browser by its name, one of them ended a
   const old = (await o.logins.signIn('Vera', 'correct horse battery', '1.1.1.1')).token;
   o.tick((SESSION_DAYS - 1) * 86_400_000);
   const phone = (await o.logins.signIn('Vera', 'correct horse battery', '1.1.1.1', 'iPhone · Safari')).token;
-  assert.deepEqual(o.logins.signIns('m1').map((s) => [s.device, s.phone]).sort(), [['Unknown device', false], ['iPhone · Safari', true]]);
+  assert.deepEqual(o.logins.signIns('m1').map((s) => [s.how, s.device, s.phone]).sort(), [['invitation', 'Unknown device', false], ['password', 'Unknown device', false], ['password', 'iPhone · Safari', true]]);
   o.tick(2 * 86_400_000);
-  assert.deepEqual(o.logins.signIns('m1').map((s) => s.key), [Logins.keyOf(phone)], 'the old one ran out; the app is not a sign-in');
+  assert.deepEqual(o.logins.signIns('m1').filter((s) => s.how === 'password').map((s) => s.key), [Logins.keyOf(phone)], 'the old one ran out');
   const ended: unknown[] = [];
   o.logins.onEnded = (...a) => void ended.push(a);
   await fails(() => o.logins.endSignIn('m2', Logins.keyOf(phone), 'owner'), 404);
   await fails(() => o.logins.endSignIn('m1', Logins.keyOf(old), 'owner'), 404);
-  await fails(() => o.logins.endSignIn('m1', Logins.keyOf('the-app-token'), 'owner'), 404);
   assert.deepEqual(ended, []);
   o.logins.endSignIn('m1', Logins.keyOf(phone), 'member:Vera');
   assert.deepEqual(ended, [['m1', Logins.keyOf(phone)]]);
   assert.equal(o.store.checkCredential('guest', phone), null);
   assert.ok(o.store.checkCredential('guest', 'the-app-token'));
   assert.deepEqual([o.audits.at(-1)!.action, o.audits.at(-1)!.detail.device], ['login.ended', 'iPhone · Safari']);
+});
+
+test('somebody let in by an invitation or at the door is on the list too, by the device they opened it on, and can be signed out', async () => {
+  const o = office();
+  o.store.addCredential('guest', 'by-invitation', { refId: 'm1', label: 'Vera' });
+  o.store.addCredential('guest', 'by-knocking', { refId: 'm2', label: 'Jovan Jovanović' });
+  (o.members.find((m) => m.id === 'm2') as any).via = 'knock-browser';
+  o.logins.opened('by-invitation', 'iPhone · Safari');
+  o.logins.opened('by-knocking', 'Android phone · Chrome');
+  o.logins.opened('nobody-has-this', 'iPhone · Safari');
+  assert.deepEqual(o.logins.signIns('m1').map((s) => [s.how, s.device, s.phone]), [['invitation', 'iPhone · Safari', true]]);
+  assert.deepEqual(o.logins.signIns('m2').map((s) => [s.how, s.device, s.phone]), [['knock', 'Android phone · Chrome', true]]);
+  assert.doesNotMatch(JSON.stringify([...o.kv.values()]), /by-invitation|by-knocking|nobody/, 'no credential is written down');
+  // The device outlives a restart, and goes with the sign-in.
+  const again = o.make();
+  const ended: unknown[] = [];
+  again.onEnded = (...a) => void ended.push(a);
+  assert.equal(again.signIns('m1')[0]!.device, 'iPhone · Safari');
+  again.endSignIn('m1', Logins.keyOf('by-invitation'), 'owner');
+  assert.deepEqual(ended, [['m1', Logins.keyOf('by-invitation')]]);
+  assert.equal(o.store.checkCredential('guest', 'by-invitation'), null);
+  assert.deepEqual(Object.keys(o.kv.get('logins.devices') as object), [Logins.keyOf('by-knocking')]);
+  // A password that changes ends what came in with it, and not these.
+  again.set('m2', 'correct horse battery', 'owner');
+  assert.ok(o.store.checkCredential('guest', 'by-knocking'));
 });
