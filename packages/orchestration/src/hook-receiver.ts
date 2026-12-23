@@ -41,6 +41,14 @@ const SHOWN_MAX = 200_000;
 /** Why a reach into the office's task files is refused, without asking anyone (docs/ATTACHMENTS.md). */
 const TASK_FILES_REFUSED = "Not run: that folder is the office's own data, which no employee reads or copies from (nobody is asked about it). Tasks' files come to you instead — attached ones and the evidence colleagues left.";
 
+/** The command of a tool call that may have made a commit, as git was given it; null for any other. Also Codex's workspace tools (docs/CODEX.md). */
+function commitCommand(payload: HookPayload): string | null {
+  const tool = String(payload.tool_name ?? '');
+  if (/(^|_)workspace__commit$/.test(tool)) return `git commit -m '${String(payload.tool_input?.message ?? '').replace(/'/g, '')}'`;
+  const command = tool === 'Bash' || /(^|_)workspace__run_command$/.test(tool) ? String(payload.tool_input?.command ?? '') : '';
+  return /\bgit\b[^|;&\n]*\s(?:commit|cherry-pick|revert)\b/.test(command) ? command : null;
+}
+
 export class HookReceiver {
   private eng: Engine;
   private rt = new Map<string, SessionRuntime>();
@@ -682,10 +690,10 @@ export class HookReceiver {
       const file = payload.tool_input?.file_path ?? payload.tool_input?.notebook_path;
       if (typeof file === 'string' && file) this.eng.tasks.noteTouched(task, file);
     }
-    // A commit this session made: remembered on its task (in place, colleagues commit on the same branch meanwhile).
-    if (payload.hook_event_name === 'PostToolUse' && task && payload.tool_name === 'Bash' && /\bgit\b[^|;&\n]*\s(?:commit|cherry-pick|revert)\b/.test(String(payload.tool_input?.command ?? ''))) {
-      void this.eng.tasks.noteCommit(task, session.hostId, String(payload.tool_input.command), payload.cwd ?? session.cwd);
-    }
+    // A commit this session made: recorded as its employee's, and remembered on its task (in place, colleagues commit on the same branch meanwhile).
+    const commit = employee && payload.hook_event_name === 'PostToolUse' ? commitCommand(payload) : null;
+    // (A ChatGPT employee's own folder is a private scratch one: they commit in the session's, through the workspace tools.)
+    if (commit) void this.eng.tasks.noteCommit(task, session, commit, session.mode === 'codex_managed' ? session.cwd : (payload.cwd ?? session.cwd), raw.ts);
     // One of the office's own tools could not be reached from this session and Claude Code has given the connection
     // up ("not connected"): the session is started again when this turn ends. A single refused connection is not
     // that — the office is away for some seconds at every update, and a call made just then fails on its own.

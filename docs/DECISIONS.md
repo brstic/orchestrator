@@ -2,6 +2,9 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-23 — What was done in another conversation comes with the context, not in the prompt
+A reviewer did not recognise their own approval, written two minutes before the office moved them to another folder's older conversation. The list of what they did meanwhile is made by the office from its records and is the first item of the central context. Rejected: a summary of the other transcript (it costs a model's turn, and is not evidence), and putting the list into the first prompt's text (a person's words would stand under the office's, and each runtime would need its own way). Being part of the pack it reaches all three runtimes and older agents on members' computers unchanged. Who had which conversation when is taken from the order of the office's own record, because clocks of several machines disagree. A rented employee is not told: their conversations belong to different clients.
+
 ## 2026-12-22 — The browsers are bounded, the number of sessions is not
 The server was slow with many employees at work, and an owner asked for a limit on sessions and browsers. The measurement said the disk was what everybody waited for (its write cache was off); with that fixed the same sessions are cheap, and a cap would only make people wait. What did take processors without being used were the browsers, so those close when idle and share a quarter of the machine, last in line. If sessions turn out to be too many after all, a cap is the next step.
 

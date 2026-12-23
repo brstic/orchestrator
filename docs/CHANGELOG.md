@@ -2,6 +2,10 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-23
+- **An employee moved back to another folder's conversation is told what they did meanwhile**: tickets, comments, review verdicts and commits, with times and the folder, before the first prompt there. A question about an approval given in the other conversation is recognised as their own (`MEMORY.md`, "Two conversations, one employee"). For Claude Code in the terminal, the SDK worker and Codex. The Context window shows it with the rest while that session runs.
+- The office records an employee's commits as events (`agent.committed`), those made without a ticket and with a ChatGPT employee's workspace tools too.
+
 ## 2026-12-22
 - Docs: the efficiency release measured over a full day: less than estimated (`EFFICIENCY.md`, "Live").
 - Docs: how MEN and its stores are updated, the way back, how a folder of projects is set up without its files being read, and what an account folder's own MEN hooks mean for a rented employee (`MEN.md`).

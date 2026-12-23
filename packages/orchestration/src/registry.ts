@@ -3259,7 +3259,7 @@ export class SessionRegistry {
       // A ChatGPT employee an owner gave a terminal: `run_command`, gated on their machine as Bash is (docs/CODEX.md).
       ...(codex && employee.codexShell ? { codexShell: true } : {}),
       // What every employee always knows: handed to the model by their machine at the start, after a compaction, and as a change (context.ts).
-      context: this.eng.context.forLaunch(employee, session.id),
+      context: this.eng.context.forLaunch(employee, session, resume),
       env: {
         ORCH_EMPLOYEE: slugify(employee.name),
         // git's own fallback for an author's address: used only where the folder and the machine set none (a commit was

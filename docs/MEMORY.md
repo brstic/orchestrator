@@ -73,6 +73,18 @@ An employee on a member's own computer cannot write into the shared memory (`rem
 stays there); the refusal points it to its own notes instead — `propose_context` with layer `self`, which go in at once
 and come with it at every start (`docs/CONTEXT.md`).
 
+## Two conversations, one employee
+
+An employee has one conversation per folder, and work that moves folder moves them between those (*moving to another working directory*). Neither conversation knows what the other did. So when an earlier one is resumed after the employee worked in another, the first thing in front of it is a short list, "What you did in another conversation": what they did since this one was last theirs, with the time (UTC), the ticket and the folder. It does not use MemPalace and it does not read the other transcript.
+
+- **From the office's own records**: tickets started, blocked, released and opened, comments, review verdicts, and commits (`agent.committed`, new with this: a commit made in an employee's session, once per commit, with or without a ticket; not the commits of a script the office does not recognise as `git commit`, `cherry-pick` or `revert`).
+- **Which conversation was theirs when** is read from the order in which the office recorded the starts and resumes, not from the machines' clocks.
+- **Limited**: the newest 12 entries and 1,500 characters at most; a last line says how many earlier ones were left out. It is short and stands first because Claude Code shows only the first 2 KB of a larger start context (`CONTEXT.md`, "Limits, plainly").
+- **Not given** when nothing happened elsewhere, when the conversation is the same one, and to a rented employee. A ticket the employee may not see now, or work in a room its member has closed, is neither listed nor counted. Credentials are masked.
+- **How it arrives**: as the first item of the central context (`CentralContext.forLaunch`), so by the same way for Claude Code in the terminal, the SDK worker and Codex, and with no new agent on a member's computer. It stays the same while that session runs, through an office restart too, and comes again after a summary.
+
+Code: `packages/orchestration/src/elsewhere.ts`. Tests: `packages/orchestration/test/elsewhere.test.ts`, `tests/e2e/97-elsewhere.test.ts` (the three runtimes with scripted stand-ins; not run with a real Claude or ChatGPT account).
+
 ## How MemPalace is run
 
 Everything goes through `Memory.run` — read it first.

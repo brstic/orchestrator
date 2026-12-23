@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-23. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**A resumed conversation is told what its employee did in another** (2026-12-23, T-1978; `MEMORY.md` "Two conversations, one employee"). Unit tests (8/8), e2e 97 (3/3: Claude Code in the terminal, the SDK worker, Codex, each a scripted stand-in). Not run with a real account. Not live yet. Commits are listed from the version that carries this on; earlier ones were not recorded as events. Known, not solved: Claude Code shows only the first 2 KB of a start context above about 10 KB (`CONTEXT.md`, "Limits, plainly").
 
 **The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. Not tried: a reboot, the real memory limit. With the version that carries this page: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 10/10, twice; used once on the live office, 16 sessions on 2026-12-22).
 

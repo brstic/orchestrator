@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { DeliveryState, Employee, Message, Project, ProjectPolicy, ReviewBy, Task, TaskKind, TaskPriority, TaskStatus, XpEntry } from '@orchestrator/contracts';
+import type { AgentSession, DeliveryState, Employee, Message, Project, ProjectPolicy, ReviewBy, Task, TaskKind, TaskPriority, TaskStatus, XpEntry } from '@orchestrator/contracts';
 import { ALWAYS, Release } from './release.ts';
 import { GATHER_SEC_MAX, REVIEW_BY, releaseRisks, REVIEW_SEND_BACKS, matchRole, newId, nowIso, redactSecrets, reviewByOf, reviewDefaultOf, reviewUsualOf, roleByKey, slugify, truncate, stripEnd, LEAD_ROLE, directsOthers } from '@orchestrator/contracts';
 import { applyXp, evaluateMilestones, xpForCompletedTask, xpForReview } from '@orchestrator/game-systems';
@@ -17,6 +17,8 @@ const PROJECT_COLORS = ['#4f8cff', '#ff8c5a', '#5ad67d', '#c58cff', '#f5c542', '
 export const MANAGER_ANSWERS = new Set(['question', 'decision', 'priority']);
 /** What else a manager decides when the boss lets managers act as them (`OwnerSettings.managersAsBoss`). */
 export const BOSS_ANSWERS = new Set([...MANAGER_ANSWERS, 'deployment', 'permission']);
+/** A commit found on top of a folder this long before the command that made it returned is not that command's. */
+const COMMIT_JUST_NOW_MS = 5 * 60_000;
 const NON_CODE_KINDS = new Set<TaskKind>(['review', 'research', 'planning']);
 
 const GENERIC = new Set(['engineer', 'developer', 'senior', 'junior', 'full', 'stack', 'fullstack', 'full-stack', 'backend', 'frontend', 'project', 'manager', 'team', 'work', 'task', 'with', 'from', 'that', 'this', 'the', 'and', 'for', 'code', 'server', 'admin', 'test', 'tests', 'docs', 'home', 'users', 'projects', 'src', 'app', 'apps', 'office', 'claude']);
@@ -1015,26 +1017,35 @@ export class TaskManager {
   }
 
   /**
-   * A commit this task's session just made, in a folder worked in place: its sha is remembered on the task. Read as the
-   * newest commit there — or, when the command gave its message (-m "…") and a colleague committed in the same moment,
-   * the newest of the last few with that message.
+   * A commit a session just made: recorded as its employee's (`elsewhere.ts` tells their other conversations of it) and,
+   * in a folder worked in place, its sha remembered on the task. Read as the newest commit there — or, when the command
+   * gave its message (-m "…") and a colleague committed in the same moment, the newest of the last few with that message.
    */
-  async noteCommit(task: Task, hostId: string, command: string, cwd: string): Promise<void> {
-    const project = this.core.projects.get(task.projectId);
-    if (project?.workspace !== 'in_place' || task.status !== 'IN_PROGRESS' || !this.core.agents.isOnline(hostId)) return;
+  async noteCommit(task: Task | undefined, session: AgentSession, command: string, cwd: string, at: string): Promise<void> {
+    if (!this.core.agents.isOnline(session.hostId)) return;
     try {
-      const recent: Array<{ sha: string; subject: string }> = (await this.core.agents.rpc(hostId, { method: 'git.log', params: { cwd, range: 'HEAD', max: 5 } }, 8000)).commits ?? [];
+      const recent: Array<{ sha: string; subject: string; ts?: string }> = (await this.core.agents.rpc(session.hostId, { method: 'git.log', params: { cwd, range: 'HEAD', max: 5 } }, 8000)).commits ?? [];
       const said = /\s-m\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/.exec(command);
       const message = said ? (said[1] ?? said[2] ?? '').split('\n')[0]!.trim() : null;
       const mine = (message && recent.find((c) => c.subject.trim() === message)) || recent[0];
       if (!mine) return;
-      const fresh = this.core.tasks.get(task.id);
-      if (!fresh || fresh.ownCommits?.includes(mine.sha)) return;
+      this.recordCommit(task, session, mine, at);
+      const fresh = task && this.core.tasks.get(task.id);
+      if (!fresh || this.core.projects.get(fresh.projectId)?.workspace !== 'in_place' || task.status !== 'IN_PROGRESS' || fresh.ownCommits?.includes(mine.sha)) return;
       fresh.ownCommits = [...(fresh.ownCommits ?? []), mine.sha].slice(-200);
       this.core.put('task', fresh);
     } catch {
       // The machine did not answer: the task's commits are told as before (everything since it started).
     }
+  }
+
+  /** Once each, and only one made just now by that machine's own clock: a command that committed nothing leaves an older one on top. */
+  private recordCommit(task: Task | undefined, session: AgentSession, commit: { sha: string; subject: string; ts?: string }, at: string): void {
+    const e = this.core.employees.get(session.employeeId);
+    if (!e || !commit.ts || !(Math.abs(Date.parse(at) - Date.parse(commit.ts)) < COMMIT_JUST_NOW_MS)) return;
+    if (this.core.store.queryEvents({ employeeId: e.id, types: ['agent.committed'], limit: 20 }).some((x) => x.data.sha === commit.sha)) return;
+    const subject = truncate(redactSecrets(commit.subject), 200);
+    this.core.event({ type: 'agent.committed', source: 'hook', summary: `${e.name} committed ${commit.sha.slice(0, 8)}: ${subject}`, hostId: session.hostId, sessionId: session.id, employeeId: e.id, taskId: task?.id ?? null, projectId: task?.projectId ?? null, data: { sha: commit.sha, subject } });
   }
 
   /** A task whose folder somebody else is working in: say so once, on the task itself, and leave it ready. */
