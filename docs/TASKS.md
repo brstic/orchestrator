@@ -41,6 +41,8 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   handed to them when their turn ends — but they read the reviewer's words in that turn and do the change there. Then
   `complete_task` (or `claim_task` on that ticket) takes it up again where it was — same folder, branch and start —
   instead of "no task in progress" (`TaskManager.takeUpSentBack`; three tickets were stuck so in one night).
+  A **finished** task that is opened again is not taken up so: its folder, branch and start are cleared, and its new
+  work begins with the next hand-over. A `complete_task` that comes before that hands nothing in, and says so.
 - **A review is open only while the task still waits for a colleague's verdict** (`closeStaleReviews`, after every
   verdict and at every scheduler pass). Approved by somebody else, by the boss, sent back, stopped: a review somebody
   was reading is finished as "Not needed any more: …" and they are told in their session; one not yet started is

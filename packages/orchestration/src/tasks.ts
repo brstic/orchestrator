@@ -1452,11 +1452,13 @@ export class TaskManager {
    * Work of theirs that was sent back (READY, still theirs, started before) and waits for their turn to end — while they
    * do the change in that very turn, having read the reviewer's words. Taken up again where it was: same folder and
    * branch (2026-12-20: three tasks in one night could not be handed in — "no task in progress").
+   * Not a finished task that was opened again (`reopen`): it has no folder or branch until it is handed over anew, and a
+   * late hand-in took it up and handed it in with the evidence of the work that was done already.
    */
   takeUpSentBack(employee: Employee, taskId?: string): Task | undefined {
     if (this.currentTask(employee.id)) return undefined;
     const task = this.core.tasks
-      .filter((t) => (!taskId || t.id === taskId) && t.assigneeId === employee.id && t.status === 'READY' && !!t.startedAt && !t.personId && this.depsDone(t))
+      .filter((t) => (!taskId || t.id === taskId) && t.assigneeId === employee.id && t.status === 'READY' && !!t.startedAt && !(t.reopened && !t.worktree) && !t.personId && this.depsDone(t))
       .sort((a, b) => ((b.updatedAt ?? '') > (a.updatedAt ?? '') ? 1 : -1))[0];
     if (!task) return undefined;
     task.status = 'IN_PROGRESS';
@@ -1475,6 +1477,8 @@ export class TaskManager {
       const since = new Date(Date.now() - 6 * 3600_000).toISOString();
       const reviewed = this.core.tasks.filter((t) => t.kind === 'review' && t.assigneeId === employee.id && t.status === 'DONE' && (t.completedAt ?? '') >= since && /^Finished with .*'s verdict/.test(t.evidence.summary ?? '')).sort((a, b) => ((a.completedAt ?? '') < (b.completedAt ?? '') ? 1 : -1))[0];
       if (reviewed) return { text: `${reviewed.key} was already finished with your verdict — nothing more to do for it.` };
+      const again = this.core.tasks.find((t) => t.assigneeId === employee.id && t.status === 'READY' && !!t.reopened && !t.worktree);
+      if (again) return { text: `${again.key} was opened again and its new work has not begun: nothing was handed in. It is handed to you when this turn ends; do what is asked there, then call complete_task.`, isError: true };
       return { text: 'You have no task in progress. Use get_current_task or get_available_tasks.', isError: true };
     }
     if (this.verifying.has(task.id)) return { text: `Verification of ${task.key} is already running; wait for its result.`, isError: true };
