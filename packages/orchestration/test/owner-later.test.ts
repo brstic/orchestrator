@@ -18,10 +18,14 @@ type Said = { requestId: string; decision: string; reason: string };
 async function office(store = new Store(':memory:'), first = true) {
   const answers: Said[] = [];
   const net = { up: true };
+  const lookedWith: unknown[] = [];
   // What the machine finds now, when the office looks (`files.now`).
-  const disk: { files: Files } = { files: [] };
+  const disk: { files: Files; logs?: string[]; unsure?: string[] } = { files: [] };
   const link: AgentLink = {
-    rpc: async (_h, rpc) => (rpc.method === 'files.now' ? { files: disk.files } : { ok: true }) as never,
+    rpc: async (_h, rpc) => {
+      if (rpc.method === 'files.now') lookedWith.push(rpc.params);
+      return (rpc.method === 'files.now' ? { ...disk } : { ok: true }) as never;
+    },
     isOnline: () => net.up,
     disconnect: () => undefined,
     respondHook: (_h, requestId, output) => {
@@ -58,7 +62,7 @@ async function office(store = new Store(':memory:'), first = true) {
   const later = (min: number) => eng.ownerLater.tick(Date.now() + min * MIN);
   const q = (id: string) => eng.core.questions.require(id) as Question;
   const activity = (name: string) => eng.core.sessions.require(`s-${name}`).activity;
-  return { eng, answers, net, disk, run, asked, task, told, later, q, who, activity, store };
+  return { eng, answers, net, disk, lookedWith, run, asked, task, told, later, q, who, activity, store };
 }
 const yes = (o: Awaited<ReturnType<typeof office>>, id: string) => o.eng.comms.answer(id, { decision: 'allow' });
 
@@ -306,6 +310,21 @@ test('the owner sees that a file changed while the request waited, and when it i
   assert.deepEqual(await look([was[1]!]), []);
   assert.deepEqual(await look(was), []);
   assert.equal(o.q(id).status, 'open');
+});
+
+test('a log its machine no longer compares: the waiting request says so before it is decided, and a late yes then holds', async () => {
+  const LOG = '/var/log/mail.log';
+  const o = await office();
+  o.run('Alex', RUNS, { files: [...was, { path: LOG, sha: 'l1' }] });
+  const id = o.asked('Alex')[0]!.id;
+  Object.assign(o.disk, { files: was, logs: [LOG], unsure: ['what mail.log says'] });
+  o.later(16);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(o.q(id).files, { files: was, unsure: ['what mail.log says'] });
+  // The machine is given the command: whether the log is only shown is for it to say.
+  assert.equal((o.lookedWith.at(-1) as { command?: string }).command, RUNS);
+  await yes(o, id);
+  assert.equal(o.run('Alex', RUNS, { files: was }).answer()!.decision, 'allow');
 });
 
 test('a machine or worker that does not mark the files: its call waits for the owner as it always did', async () => {

@@ -4,6 +4,8 @@ _Last updated: 2026-12-23. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**A late yes and a log that keeps growing** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A log of the system is not compared"): built, **not live**, waits for a security review.
+
 **Sending through a connector waits for an owner** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A connector's tools too"): built, **not live**. Unit tests and e2e 91 with a scripted worker; not tried with a real connector.
 
 **Notifications on a phone** (2026-12-23, T-2059, an owner's wish; [PUSH.md](PUSH.md)): web push from the office itself, no paid service. Built, **not live**. Unit tests, e2e 98 (12/12) against a stand-in for the push services; the service worker and the taps in Chromium. **Not tried on a real iPhone, and nothing has gone through Apple's or Google's real service yet.**

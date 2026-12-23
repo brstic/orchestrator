@@ -101,9 +101,17 @@ export class OwnerLater {
     this.looking.add(q.id);
     try {
       const was = q.files!.files;
-      const res = (await this.core.agents.rpc(hostId, { method: 'files.now', params: { paths: was.map((f) => f.path) } }, 20_000)) as { files?: NamedFiles['files'] };
+      // (The command, so that the machine can say of a system log whether this one only shows it. Not one that is cut.)
+      const command = q.tool?.name === 'Bash' && !q.tool.notShown ? (q.tool.input as { command?: unknown } | null)?.command : undefined;
+      const res = (await this.core.agents.rpc(hostId, { method: 'files.now', params: { paths: was.map((f) => f.path), ...(typeof command === 'string' ? { command, cwd: q.goneOn?.cwd ?? undefined } : {}) } }, 20_000)) as { files?: NamedFiles['files']; logs?: string[]; unsure?: string[] };
       const now = this.core.questions.get(q.id);
       if (!Array.isArray(res?.files) || now?.status !== 'open') return;
+      // Logs of the system, which its machine no longer compares: the request says so from now on, before it is decided.
+      if (Array.isArray(res.logs) && now.files?.files.some((f) => res.logs!.includes(f.path))) {
+        const files = { files: now.files.files.filter((f) => !res.logs!.includes(f.path)), unsure: [...new Set([...(res.unsure ?? []), ...now.files.unsure])].slice(0, 10) };
+        this.core.put('question', { ...now, files, filesChanged: (now.filesChanged ?? []).filter((n) => files.files.some((f) => path.basename(f.path) === n)) });
+        return;
+      }
       const said = new Set(res.files.map((f) => f.path));
       const changed = changedFiles(was.filter((f) => said.has(f.path)), res.files);
       if (JSON.stringify(changed) !== JSON.stringify(now.filesChanged ?? [])) this.core.put('question', { ...now, filesChanged: changed });

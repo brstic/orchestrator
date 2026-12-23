@@ -69,7 +69,7 @@ import { CREDENTIAL_SEGMENT } from './codex-files.ts';
 import type { ManagedSpec } from './managed-runner.ts';
 import { locateSdk } from './sdk.ts';
 import * as mover from './move.ts';
-import { namedFiles, printOf } from './named-files.ts';
+import { isSystemLog, namedFiles, notCompared, printOf } from './named-files.ts';
 
 /** What the office can send to a managed worker without touching its terminal. */
 type ManagedItem = { type: 'prompt'; text: string } | { type: 'interrupt' } | { type: 'exit' };
@@ -1448,8 +1448,18 @@ export class HostAgent {
       case 'files.now': {
         // Only what this agent itself reported with a held command, or what lies in the folders the office may look into.
         const files: NamedFiles['files'] = [];
+        const logs: string[] = [];
+        const { command, cwd } = rpc.params as { command?: unknown; cwd?: unknown };
+        let compared: Set<string> | null = null;
         for (const p of (rpc.params.paths ?? []).slice(0, 40).map(String)) {
           if (!this.reportedFiles.has(p)) {
+            // (Asked about by an agent before this one, which still compared the system's logs.)
+            if (typeof command === 'string' && (await isSystemLog(p))) {
+              compared ??= new Set((await namedFiles(command, typeof cwd === 'string' ? cwd : '/')).files.map((f) => f.path));
+              if (!compared.has(p)) logs.push(p);
+              else files.push({ path: p, sha: (await printOf(p)) ?? null });
+              continue;
+            }
             try {
               this.assertAllowed(p);
             } catch {
@@ -1459,7 +1469,7 @@ export class HostAgent {
           const sha = await printOf(p);
           if (sha !== undefined) files.push({ path: p, sha });
         }
-        return { files };
+        return { files, ...(logs.length ? { logs, unsure: [notCompared(logs)] } : {}) };
       }
       case 'fs.inspect':
         return inspectPath(this.assertAllowed(rpc.params.path));
