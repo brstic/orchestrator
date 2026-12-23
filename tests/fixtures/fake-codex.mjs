@@ -123,6 +123,14 @@ for await (const line of input) {
         event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
         break;
       }
+      // An office tool called with these arguments (`office tool: name {json}`), and what stood in front of the model, said back.
+      const call = /office tool: (\w+) (\{.*\})/.exec(prompt);
+      if (call || prompt.includes('say what you were given')) {
+        const text = call ? JSON.stringify(await tool(call[1], JSON.parse(call[2]))) : prompt.slice(prompt.indexOf("# The office's central context"));
+        event('item/completed', { threadId, turnId, item: { type: 'agentMessage', text } });
+        event('turn/completed', { threadId, turn: { ...turn, status: 'completed' } });
+        break;
+      }
       if (prompt.includes('use the workspace')) {
         const { listed, results } = await workspace([
           ['write_file', { path: 'from-codex.txt', content: 'hello from codex\n' }],

@@ -274,6 +274,7 @@ export class PgStore implements Storage {
     for (let i = this.events.length - 1; i >= 0 && out.length < limit; i--) {
       const e = this.events[i]!;
       if (q.beforeSeq && e.seq >= q.beforeSeq) continue;
+      if (q.afterSeq && e.seq <= q.afterSeq) break;
       if (q.since && e.ts < q.since) continue;
       if (q.before && e.ts >= q.before) continue;
       if (q.employeeId && e.employeeId !== q.employeeId) continue;

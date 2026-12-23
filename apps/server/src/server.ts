@@ -1206,7 +1206,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     });
     api.get('/context/pack/:id', async (req) => {
       const e = engine.core.employees.require(param(req, 'id'));
-      const pack = engine.context.packFor(e);
+      const pack = engine.context.packFor(e, engine.core.runningSessionOf(e.id)?.id);
       return { pack, text: renderContext(pack), chars: renderContext(pack).length };
     });
     api.post('/context/facts', async (req) => {

@@ -8,6 +8,8 @@ Newest first. One line per change that someone using or developing the office wo
 - Tasks: the finished column of the board shows the newest 30, with *Show 100 more*, as the list does.
 - Fixed: the terminals of the Terminals window were pale words on a pale ground in the light theme.
 - **Fixed: an employee on another company's service (Z.AI, DeepSeek, OpenAI, a custom address) got MEN at a start**, so lines of the office's memory could be sent to that company. Now only sessions on a Claude account get it (`MEN.md`).
+- **An employee moved back to another folder's conversation is told what they did meanwhile**: tickets, comments, review verdicts and commits, with times and the folder, before the first prompt there. A question about an approval given in the other conversation is recognised as their own (`MEMORY.md`, "Two conversations, one employee"). For Claude Code in the terminal, the SDK worker and Codex. The Context window shows it with the rest while that session runs.
+- The office records an employee's commits as events (`agent.committed`), those made without a ticket and with a ChatGPT employee's workspace tools too.
 
 ## 2026-12-22
 - Docs: the efficiency release measured over a full day: less than estimated (`EFFICIENCY.md`, "Live").

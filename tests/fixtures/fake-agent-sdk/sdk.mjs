@@ -125,17 +125,21 @@ export function query({ prompt, options }) {
       return { content: execSync(input.command, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }) };
     });
 
+  let lastResult = '';
   async function orchestrator(tool, args) {
     let text = '';
+    let isError = false;
     await useTool(`mcp__orchestrator__${tool}`, args, async () => {
       if (!mcp) throw new Error('no orchestrator MCP server configured');
       const res = await fetch(mcp.url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(mcp.headers ?? {}) }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method: 'tools/call', params: { name: tool, arguments: args } }) });
       if (!res.ok) throw new Error(`MCP HTTP ${res.status}`);
       const body = await res.json();
       if (body.error) throw new Error(body.error.message);
+      isError = !!body.result.isError;
       text = body.result.content.map((c) => c.text).join('\n');
       return { content: text };
     });
+    lastResult = `${isError ? 'ERROR ' : ''}${text}`;
     return text;
   }
 
@@ -176,6 +180,8 @@ export function query({ prompt, options }) {
         }
         else if (verb === 'commit') await bash(`git add -A && git commit -q -m ${JSON.stringify(rest || 'work')}`);
         else if (verb === 'mcp') await orchestrator(parts[0], rest.slice(parts[0].length).trim() ? JSON.parse(rest.slice(parts[0].length).trim()) : {});
+        // What the last office tool returned, into a file in the working directory (as fake-claude has it).
+        else if (verb === 'result') fs.writeFileSync(path.join(cwd, rest), `${lastResult}\n`);
         else if (verb === 'ask') last = await orchestrator('ask_boss', { question: rest, context: 'asked by the test fixture', why: 'the scripted task needs it', options: [{ label: 'Option A' }, { label: 'Option B' }] });
         else if (verb === 'askuser') {
           const [question, ...opts] = rest.split('|').map((s) => s.trim());

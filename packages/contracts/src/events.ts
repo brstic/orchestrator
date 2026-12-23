@@ -80,6 +80,8 @@ export type EventType =
   // An employee's goal (EmployeeGoal): data { phase: 'set' | 'met' | 'stopped' | 'cleared', condition, … }.
   | 'agent.goal'
   | 'agent.file_given'
+  // A commit an employee made, in whatever folder: data { sha, subject }.
+  | 'agent.committed'
   /** A client of the Rent portal, or what they rent, changed (rent.ts). */
   | 'rent.changed'
   // A rented employee wrote to a client of theirs on the Rent portal, not in answer to them (`message_client`): data { clientId }. Only who, not what.

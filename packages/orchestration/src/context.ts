@@ -19,6 +19,7 @@
 import crypto from 'node:crypto';
 import { CONTEXT_HARD_CAP_CHARS, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
+import { elsewhereFor } from './elsewhere.ts';
 import type { Engine } from './engine.ts';
 
 const KV = 'context.facts';
@@ -474,8 +475,20 @@ export class CentralContext {
     return pack.inHand ? `${pack.rev}:${crypto.createHash('sha1').update(pack.inHand).digest('hex').slice(0, 8)}` : pack.rev;
   }
 
-  /** The pack this employee holds now: their facts in order, within the hard cap, and its version. */
-  packFor(e: Employee): ContextPack {
+  /** What each running session was told, at its resume, of its employee's work in other conversations (`elsewhere.ts`). */
+  private elsewhere = new Map<string, ContextItem | null>();
+
+  private elsewhereOf(sessionId: string): ContextItem | null {
+    if (!this.elsewhere.has(sessionId)) this.elsewhere.set(sessionId, this.core.store.kvGet<ContextItem | null>(`elsewhere:${sessionId}`, null));
+    return this.elsewhere.get(sessionId)!;
+  }
+
+  /**
+   * The pack this employee holds now: their facts in order, within the hard cap, and its version. With a session, what
+   * that conversation was told of their work in others stands first; it is no fact and does not change the version, and
+   * it stays the same while the session runs (so that it is never said as a change).
+   */
+  packFor(e: Employee, sessionId?: string): ContextPack {
     const order: ContextLayer[] = ['office', 'project', 'role', 'self'];
     const facts = this.theirs(e);
     const always = facts.filter((f) => f.always).sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer) || a.createdAt.localeCompare(b.createdAt));
@@ -494,6 +507,8 @@ export class CentralContext {
     // The office's own words first, then the team as the office sees it, then the rest by layer.
     items.sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer));
     const rev = crypto.createHash('sha1').update(JSON.stringify(items)).digest('hex').slice(0, 8);
+    const told = sessionId ? this.elsewhereOf(sessionId) : null;
+    if (told) items.unshift(told);
     return { rev, items, onDemand: facts.length - always.length + over, inHand: this.inHand(e) };
   }
 
@@ -565,7 +580,7 @@ export class CentralContext {
     const e = s.employeeId ? this.core.employees.get(s.employeeId) : undefined;
     if (!e || this.unable.has(s.id) || !this.core.agents.isOnline(s.hostId)) return;
     if ((this.resting.get(s.hostId) ?? 0) > Date.now()) return;
-    const pack = this.packFor(e);
+    const pack = this.packFor(e, s.id);
     const key = CentralContext.key(pack);
     if (this.sent.get(s.id) === key) return;
     this.sent.set(s.id, key);
@@ -589,9 +604,13 @@ export class CentralContext {
     });
   }
 
-  /** At a start: the pack goes with the launch, and counts as sent. */
-  forLaunch(e: Employee, sessionId: string): ContextPack {
-    const pack = this.packFor(e);
+  /** At a start: the pack goes with the launch, and counts as sent. A conversation that is resumed is told what its employee did in others meanwhile. */
+  forLaunch(e: Employee, session: AgentSession, resume: boolean): ContextPack {
+    const sessionId = session.id;
+    const told = resume ? elsewhereFor(this.eng, e, session) : null;
+    if (told || this.elsewhereOf(sessionId)) this.core.store.kvSet(`elsewhere:${sessionId}`, told);
+    this.elsewhere.set(sessionId, told);
+    const pack = this.packFor(e, sessionId);
     this.sent.set(sessionId, CentralContext.key(pack));
     return pack;
   }
