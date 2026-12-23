@@ -314,6 +314,8 @@ export class Core {
   private _company: CompanyStats;
 
   constructor(opts: EngineOptions) {
+    // (More parts of the office listen than Node takes for a leak: ten.)
+    this.bus.setMaxListeners(40);
     this.store = opts.store;
     this.agents = opts.agents;
     this.publicUrl = opts.publicUrl.replace(/\/+$/, '');

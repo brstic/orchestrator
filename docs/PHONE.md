@@ -43,4 +43,4 @@ Rules for a new window: fields at least 16 px (iOS zooms into smaller ones), 44 
 - Walked through on a development office in Playwright's WebKit and Chromium, 390 and 430 px: signing in, a message with a picture, a question, allow and deny, a task from new to approved, every window of the menu, a visitor. Signing a phone out from a computer: its page closed at once.
 - **The keyboard was only simulated** (336 px taken from the visible height). **The terminal's sliding was tried in Chromium only.**
 - **Not tried on a real iPhone:** the keyboard, the terminal, adding to the Home Screen, staying signed in there, coming back after the phone was locked.
-- Not built: notifications on the phone.
+- Notifications on the phone: [PUSH.md](PUSH.md).

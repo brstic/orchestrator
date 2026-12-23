@@ -1,5 +1,6 @@
 import { Button, timeAgo } from '@orchestrator/ui';
-import { api, forgetToken } from '../../lib/api.ts';
+import { api } from '../../lib/api.ts';
+import { leaveHere } from '../../lib/push.ts';
 import { act, ask } from '../core.tsx';
 import { Glyph } from '../glyph.tsx';
 import { LoadState, useLoad } from './company-shared.tsx';
@@ -37,8 +38,7 @@ export function SignIns({ of, onChange }: { of?: { id: string; name: string }; o
     });
     if (!sure || !(await act(() => api('DELETE', `${base}/${s.key}`), `${s.device} is signed out`))) return;
     if (s.here) {
-      forgetToken();
-      window.location.reload();
+      await leaveHere();
       return;
     }
     load.reload();

@@ -346,7 +346,9 @@ function OwnerAccess({ here }: { here: Set<string> }) {
                       </Button>
                     )}
                     <span className="small faint" style={{ flexBasis: '100%' }}>
-                      They sign in at the office's address with the name “{g.name}” and this password, as {g.role}. Five wrong passwords in a row close the name for a while. Tell them the password yourself; the office does not show it again.
+                      {g.id === me?.id
+                        ? `You sign in at the office's address with the name “${g.name}” and this password. Five wrong passwords in a row close the name for a while. The office does not show it again.`
+                        : `They sign in at the office's address with the name “${g.name}” and this password, as ${g.role}. Five wrong passwords in a row close the name for a while. Tell them the password yourself; the office does not show it again.`}
                     </span>
                   </form>
                 )}

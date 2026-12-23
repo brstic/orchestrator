@@ -14,6 +14,7 @@ import { Knocks, type Admission } from './knocks.ts';
 import { allowed, closedTo, eventFor, mayCall, mayReadMessage, mayReadRoutine, memberOf, outcomesScopeFor, shownTo, stateFor } from './access.ts';
 import { talkPage, talkSearch, type TalkDeps } from './talk-history.ts';
 import { Telegram } from './telegram.ts';
+import { Push } from './push.ts';
 import { transcribe, voiceConfig } from './speech.ts';
 import { hasFfmpeg, lookAtVideo } from './video-look.ts';
 import { RentDoor, pageAt } from './rent-door.ts';
@@ -107,6 +108,8 @@ export interface ServerOptions {
   showcase?: boolean;
   /** Telegram's Bot API for employees' bots (`docs/TELEGRAM.md`); tests point it at a stand-in. Default: Telegram itself. */
   telegramApi?: string;
+  /** Tests: a server in place of the browsers' push services (push.ts). */
+  pushVia?: string;
   /** How long one wait for a bot's messages lasts (s). */
   telegramPollSeconds?: number;
   /** How often what was kept off Telegram while somebody was in the office is looked at again (tests make it short). */
@@ -268,26 +271,48 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     if (!g || g.revokedAt || (g.expiresAt && Date.parse(g.expiresAt) < Date.now())) return null;
     return g.role === 'owner' ? { kind: 'owner', id: g.id, name: g.name, role: 'owner' } : { kind: 'guest', id: g.id, name: g.name, role: g.role as 'colleague' | 'visitor' };
   };
+  /** This person, if they may work with this employee now. */
+  const mayWork = (personId: string, employeeId: string): { id: string; name: string; owner: boolean } | null => {
+    const who = personNow(personId);
+    if (!who) return null;
+    const member = memberOf(engine, 'employee', employeeId);
+    if (closedTo(engine, who, member) || !allowed(who, 'work', member)) return null;
+    return { id: who.id, name: who.name, owner: who.kind === 'owner' };
+  };
   const telegram = new Telegram({
     engine,
     store,
     log,
     api: (opts.telegramApi ?? process.env.ORCH_TELEGRAM_API ?? 'https://api.telegram.org').replace(/\/+$/, ''),
     pollSeconds: opts.telegramPollSeconds ?? 50,
-    mayWork: (personId, employeeId) => {
-      const who = personNow(personId);
-      if (!who) return null;
-      const member = memberOf(engine, 'employee', employeeId);
-      if (closedTo(engine, who, member) || !allowed(who, 'work', member)) return null;
-      return { id: who.id, name: who.name, owner: who.kind === 'owner' };
-    },
+    mayWork,
     here: (personId) => clients.isHere(personId),
+    // (They chose the phone's own notifications for what would come here too.)
+    onPhoneInstead: (personId, kind) => push.insteadOfTelegram(personId, kind),
     heldSweepMs: opts.telegramHeldSweepMs,
     // Voice messages to text on this machine, when it is set up (scripts/setup-voice.sh; speech.ts).
     hear: async (audio) => {
       const cfg = voiceConfig(opts.dataDir);
       return cfg ? transcribe(cfg, audio) : null;
     },
+  });
+  /** The office's own notifications on people's phones (docs/PUSH.md). */
+  const push: Push = new Push({
+    engine,
+    store,
+    log,
+    mayWork,
+    maySeeTask: (personId, taskId) => {
+      const who = personNow(personId);
+      const member = memberOf(engine, 'task', taskId);
+      return !!who && who.role !== 'visitor' && !closedTo(engine, who, member) && allowed(who, 'read', member);
+    },
+    here: (personId) => clients.isHere(personId),
+    lastHere: (personId) => clients.lastHere(personId),
+    signedIn: (personId, key) => !!personNow(personId) && logins.signIns(personId).some((s) => s.key === key),
+    onTelegram: (personId, employeeId, kind) => telegram.tells(personId, employeeId, kind),
+    sweepMs: opts.telegramHeldSweepMs,
+    via: opts.pushVia,
   });
   telegram.start();
   engine.groupPost = { groups: (id) => telegram.groupTitles(id), post: (id, group, text) => telegram.postToGroup(id, group, text) };
@@ -307,7 +332,12 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   };
   const logins = new Logins(engine, guests);
   // A sign-in that has ended (signed out, the password changed) is over for the windows that are open with it, too.
-  logins.onEnded = (guestId, key) => clients.dropLogins(guestId, key);
+  // (And its phone gets nothing more, docs/PUSH.md.)
+  logins.onEnded = (guestId, key) => {
+    clients.dropLogins(guestId, key);
+    push.prune(guestId, key);
+  };
+  push.start();
   const invites = new Invites(store);
   // ── the Rent portal: clients who talk to the employees they rent, at the office's address (docs/RENT.md) ──
   // (`rentDoor` is made once `addressOf` exists, below.)
@@ -873,7 +903,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     const proveOwn = async (req: FastifyRequest) => {
       const who = whoOf(req);
       const guest = guests.get(param(req, 'id'));
-      if (guest && who.id === guest.id && logins.has(guest.id)) await logins.check(guest.name, body(req).current, addressOf(req));
+      if (guest && who.id === guest.id && logins.has(guest.id)) await logins.check(guest.name, body(req).current, addressOf(req), 'Your current password is not right.');
     };
     api.post('/guests/:id/password', async (req) => {
       await proveOwn(req);
@@ -893,7 +923,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       const guest = guests.get(who.id);
       if (!guest) throw new EngineError('unknown member', 404);
       // Proved again with the current password (through the same counting as at the door), unless none was set yet.
-      if (logins.has(who.id)) await logins.check(guest.name, b.current, addressOf(req));
+      if (logins.has(who.id)) await logins.check(guest.name, b.current, addressOf(req), 'Your current password is not right.');
       logins.set(who.id, b.password, `member:${guest.name}`);
       return { ok: true };
     });
@@ -911,13 +941,29 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return logins.signIns(param(req, 'id')).map((s) => ({ ...s, here: s.key === key }));
     });
     api.delete('/guests/:id/sign-ins/:key', async (req) => (logins.endSignIn(param(req, 'id'), param(req, 'key'), actorOf(req)), { ok: true }));
-    api.post('/logout', async (req) => ({ ok: logins.signOut(tokenOf(req)) }));
+    // (Signing out turns this browser's notifications off however it was signed in: an invitation's credential stays good.)
+    api.post('/logout', async (req) => {
+      push.prune(whoOf(req).id, Logins.keyOf(tokenOf(req) ?? ''));
+      return { ok: logins.signOut(tokenOf(req)) };
+    });
+    // Notifications on this person's own devices (docs/PUSH.md).
+    const pushOf = (id: string) => ({ key: push.publicKey(), devices: push.devicesOf(id), where: push.whereOf(id), telegram: telegram.tells(id) });
+    api.get('/me/push', async (req) => pushOf(whoOf(req).id));
+    api.post('/me/push', async (req) => {
+      const who = whoOf(req);
+      return push.add(who.id, who.id === 'owner' ? null : Logins.keyOf(tokenOf(req) ?? ''), deviceOf(String(req.headers['user-agent'] ?? '')), body(req));
+    });
+    api.patch('/me/push', async (req) => (push.setWhere(whoOf(req).id, body(req).where), pushOf(whoOf(req).id)));
+    api.patch('/me/push/:id', async (req) => push.setKinds(whoOf(req).id, param(req, 'id'), body(req).kinds));
+    api.delete('/me/push/:id', async (req) => (push.remove(whoOf(req).id, param(req, 'id')), { ok: true }));
+    api.post('/me/push/:id/test', async (req) => push.test(whoOf(req).id, param(req, 'id')));
     api.delete('/guests/:id', async (req) => {
       ownerStatusIsTheirs(req, param(req, 'id'), true);
       const guest = guests.revoke(param(req, 'id'));
       logins.clear(guest.id, actorOf(req));
       invites.drop(guest.id);
       clients.dropGuest(guest.id);
+      push.prune(guest.id);
       dropHostsOf(guest.id);
       return guest;
     });
@@ -1605,6 +1651,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       systemInbox.stop();
       scriptNotes.stop();
       telegram.close();
+      push.close();
       sshLinks?.stop();
       knocks.close();
       clearInterval(visits);

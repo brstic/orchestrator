@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-23 — Notifications go straight to the browsers' push services, with fixed words
+- **No library and no paid service.** Encrypting a message (RFC 8291) and signing for it (RFC 8292) is a page of code on Node's own crypto, checked against the RFC's example. Rejected: a push company between the office and the phone (it would see who is told what, and when), and a dependency for that page.
+- **The lock screen says who and what kind, never what.** A question's text may hold a command, a customer or a key, and cutting out what looks secret is guessing. Rejected: showing the text to those who switch it on.
+- **A device belongs to a sign-in.** Ending the sign-in ends its notifications, however it ends; it is looked at again before every one that is sent. The same person signing in again on that device goes on as before; anybody else starts with nothing.
+- **Kept back while the person is in the office**, as Telegram is: otherwise a phone would buzz for what is on the screen in front of them.
+- **Only the four known push services** may be named as a device's address: otherwise anybody with a sign-in could make the office's server call an address of their choice.
+
 ## 2026-12-23 — The plain `useOffice()` follows what is read, instead of fifty rewrites
 - **The hook was changed, not its callers.** Fifty components read the whole state; each could have been given its own selectors, and the next one written would have been wrong again. Now the state they get notes what they read of it. The price is a rule: a map of the store is never changed in place (`SMOOTH.md`).
 - **100 ms together** is below what a person notices as waiting, and turns a burst of the office's news into one drawing. A person's own actions do not wait for it: those change the window directly.

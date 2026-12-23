@@ -24,6 +24,8 @@ Everything a member is in with is listed, however they came in: *with the passwo
 
 A password has 8 to 200 characters and is not the member's name.
 
+Ending a sign-in also ends the notifications of that phone or browser ([PUSH.md](PUSH.md)).
+
 ### A forgotten password
 
 There is no "forgot my password" at the door, and being signed in is not enough: one's own password is changed only by who knows the current one. The way back:

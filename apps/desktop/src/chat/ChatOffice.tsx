@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Avatar } from '@orchestrator/ui';
-import { api, connection, forgetToken, serverBase, setToken } from '../lib/api.ts';
+import { api, connection, serverBase, setToken } from '../lib/api.ts';
 import { activityOf, loadAccounts, machineOffline, openQuestionsOf, sessionOfEmployee, startConnection, useOffice, type PanelId } from '../lib/store.ts';
 import { loadPrefs, usePrefs } from '../lib/prefs.ts';
 import { useTheme } from '../lib/theme.ts';
@@ -9,6 +9,7 @@ import { needsYou } from '../lib/attention.ts';
 import { employeeState, byAttention } from '../lib/my-work.ts';
 import { mayOpenPanel } from '../lib/visitor-panels.ts';
 import { GROUPS, LABEL, VIEWS } from '../lib/menu.ts';
+import { leaveHere, startPush } from '../lib/push.ts';
 import { chatTeam, matchesWords, opensOnTap } from './chat-team.ts';
 import { CommandBar, ConfirmDialog, DoorBell, Toasts, Workstation } from '../hud/core.tsx';
 import { Icon } from '../hud/menu.tsx';
@@ -210,8 +211,7 @@ function Sidebar({ phone }: { phone?: PhoneView }) {
                 role="menuitem"
                 onClick={async () => {
                   await api('POST', '/logout').catch(() => undefined);
-                  forgetToken();
-                  window.location.reload();
+                  await leaveHere();
                 }}
               >
                 Sign out
@@ -252,6 +252,7 @@ export function ChatOffice({ phone = false }: { phone?: boolean } = {}) {
     startConnection();
   }, []);
   // In front of the window and using it: what employees send stays off this person's Telegram (lib/here.ts).
+  useEffect(startPush, []);
   useEffect(() => startHere((msg) => connection.send(msg), () => useOffice.getState().conn === 'online'), []);
   useEffect(() => {
     if (!ready) return;

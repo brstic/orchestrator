@@ -2919,3 +2919,20 @@ input[type='checkbox'].k-switch:focus-visible {
 .k-move-stage [data-move-detail] {
   white-space: normal;
 }
+/* Settings → Notifications: a device, its kinds under it, its buttons beside it — under it where it is narrow. */
+.push-device {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.push-device .k-many {
+  margin-top: 8px;
+}
+.push-device .k-main {
+  flex-basis: 150px;
+}
+.push-acts {
+  display: flex;
+  gap: 8px;
+  /* (Under the words when it wraps: past the picture and the gap.) */
+  padding-left: 30px;
+}

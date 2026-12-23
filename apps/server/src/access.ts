@@ -66,6 +66,13 @@ const RULES: Rule[] = [
   // Where one is signed in, and signing one of those browsers out: one's own only.
   rule('GET', '/me/sign-ins', 'read'),
   rule('DELETE', '/me/sign-ins/:id', 'read'),
+  // Notifications on one's own devices (docs/PUSH.md). A visitor is asked nothing and follows nothing.
+  rule('GET', '/me/push', 'work'),
+  rule('POST', '/me/push', 'work'),
+  rule('PATCH', '/me/push', 'work'),
+  rule('PATCH', '/me/push/:id', 'work'),
+  rule('DELETE', '/me/push/:id', 'work'),
+  rule('POST', '/me/push/:id/test', 'work'),
   rule('GET', '/state', 'read'),
   rule('GET', '/people', 'read'),
   rule('GET', '/people/assignable', 'work'),

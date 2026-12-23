@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-23
+- **Notifications on a phone, or any browser** (`PUSH.md`): Settings → Notifications. A question or a request that waits for you, an answer to what you wrote, a finished task you follow; only while you are not in the office. Each kind and each device can be switched off, a tap opens that very thing, and the lock screen never says what was written or run. On an iPhone the office must be on the Home Screen. With a Telegram bot as well: both, or one of the two.
+- A wrong current password in Settings or Access says *Your current password is not right*, and one's own row in Access speaks to oneself.
 - **Where a member is signed in shows everything they are in with**: the password, an invitation (the desktop app too) and being let in at the door, each on its own line with *Sign out*. Before, only sign-ins with a password were there, so another lost phone could not be found (`SIGN-IN.md`).
 - **An owner's own password is changed or removed in Access only with the current one**, as in Settings; wrong ones are counted. An owner still sets anybody else's. The way back for a forgotten one is written down (`SIGN-IN.md`).
 - **The window no longer stutters in a busy office** (`SMOOTH.md`): with nobody touching it, it was busy 90% of the time looking for who is on what. Tasks opens at once, the board too, and the search box keeps up with typing.

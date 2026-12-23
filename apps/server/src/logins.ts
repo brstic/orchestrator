@@ -170,8 +170,8 @@ export class Logins<P extends Person = Guest> {
     return { token, expiresAt: new Date(this.now() + ttlMs).toISOString() };
   }
 
-  /** Is this the member's password? Counted like an attempt at the door (the same locks), and it throws like one. */
-  async check(username: unknown, password: unknown, ip: string): Promise<P> {
+  /** Is this the member's password? Counted like an attempt at the door (the same locks), and it throws like one. `wrong`: said instead of the door's words to somebody who is already in. */
+  async check(username: unknown, password: unknown, ip: string, wrong?: string): Promise<P> {
     const name = String(username ?? '').trim().toLowerCase();
     const pw = typeof password === 'string' ? password : '';
     const now = this.now();
@@ -214,7 +214,7 @@ export class Logins<P extends Person = Guest> {
         if (this.names.size > 5000) this.names.clear();
       }
       this.engine.core.audit('door', 'login.failed', guest?.id ?? 'unknown', { name: name.slice(0, 40), ip });
-      throw new EngineError(this.opts.kind === 'guest' ? 'That name and password do not match a member of this office.' : 'That name and password do not match.', 401);
+      throw new EngineError(wrong ?? (this.opts.kind === 'guest' ? 'That name and password do not match a member of this office.' : 'That name and password do not match.'), 401);
     }
     this.names.delete(name);
     return guest;

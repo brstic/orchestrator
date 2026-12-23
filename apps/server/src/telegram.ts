@@ -275,6 +275,8 @@ export interface TelegramDeps {
    * them stay in the office; if they leave while one is still open or unread, it is sent then. Absent: never.
    */
   here?: (personId: string) => boolean;
+  /** Does this person want what would come here too as the office's own notification on their phone instead (docs/PUSH.md)? */
+  onPhoneInstead?: (personId: string, kind: 'question' | 'answer') => boolean;
   /** How often what was kept back is looked at again (default `HELD_SWEEP_MS`). */
   heldSweepMs?: number;
   /**
@@ -350,6 +352,11 @@ export class Telegram {
   private readonly heldQuestions = new Set<string>();
   private readonly heldMessages = new Set<string>();
   private sweep: NodeJS.Timeout | null = null;
+
+  /** Is this person told things on Telegram — by this employee's bot, or by any? */
+  tells(personId: string, employeeId?: string, kind: 'question' | 'message' = 'message'): boolean {
+    return [...this.bots.values()].some((b) => (!employeeId || b.employeeId === employeeId) && (kind === 'message' || b.questions) && b.people.some((p) => p.as.id === personId && !!this.deps.mayWork(personId, b.employeeId)));
+  }
 
   private isHere(personId: string): boolean {
     return this.deps.here?.(personId) === true;
@@ -1039,6 +1046,7 @@ export class Telegram {
       if (!this.deps.mayWork(p.as.id, q.employeeId)) continue;
       // Given to the people who work with this employee: not to another owner who happens to talk to its bot too.
       if (q.for?.length && !q.for.includes(p.as.id)) continue;
+      if (this.deps.onPhoneInstead?.(p.as.id, 'question')) continue;
       // In the office now: they see it there. Sent here if they leave while it is still open.
       if (this.isHere(p.as.id)) {
         this.heldQuestions.add(q.id);
@@ -1078,6 +1086,7 @@ export class Telegram {
       if (this.toldPeople.has(key)) continue;
       const who = this.deps.mayWork(p.as.id, b.employeeId);
       if (!who || !notificationFor(n, { id: who.id, owner: who.owner }) || (review && !who.owner)) continue;
+      if (this.deps.onPhoneInstead?.(p.as.id, 'answer')) continue;
       if (this.isHere(p.as.id)) {
         this.heldMessages.add(n.id);
         continue;

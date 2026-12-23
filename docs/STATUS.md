@@ -4,6 +4,8 @@ _Last updated: 2026-12-23. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Notifications on a phone** (2026-12-23, T-2059, an owner's wish; [PUSH.md](PUSH.md)): web push from the office itself, no paid service. Built, **not live**. Unit tests, e2e 98 (12/12) against a stand-in for the push services; the service worker and the taps in Chromium. **Not tried on a real iPhone, and nothing has gone through Apple's or Google's real service yet.**
+
 **Sign-ins: one's own password, and every phone** (2026-12-23, T-2134; [SIGN-IN.md](SIGN-IN.md)): follow-up of the phone's security review. Built, **not live**: waits for the security reviewer and an owner. Unit tests, e2e 36.
 
 **The window stays smooth in a busy office** (2026-12-23, an owner's word, urgent; [SMOOTH.md](SMOOTH.md)): lookups instead of passes over all the tasks, changes put in together, Tasks draws what is shown, *Approve and finish* closes. Unit tests; walked through in Chromium on a recording of a busy office at 390, 768, 1024 and 1440 px. Not measured with a graphics card or in the desktop app; the UI suite was changed for it and not run.

@@ -8,6 +8,7 @@ import { askStateOf, loadAccounts, loadDocs, onScreen, sessionOfEmployee, startC
 import { loadPrefs, usePrefs } from './lib/prefs.ts';
 import { useCoveredOffice, usePowerSaving } from './lib/power.ts';
 import { startHere } from './lib/here.ts';
+import { startPush } from './lib/push.ts';
 import { awardView } from './lib/award.ts';
 import { boardView, buildersBoardView, ceoView, leadViews, memberClocks, hostViews, officeWithRooms, personViews, walkRequests, wallView, whiteboardView, zoneViews } from './lib/views.ts';
 import { ChatBox, CommandBar, ConfirmDialog, DoorBell, Replies, CommandCenter, ContextMenu, Prompt, Toasts, TopBar, Welcome, Workstation, interact, seatAt, talk, type ContextMenuState } from './hud/core.tsx';
@@ -141,6 +142,7 @@ function useStable<T extends Record<string, (...args: any[]) => any>>(fns: T): T
 
 function usePresence(): void {
   // In front of the window and using it: what employees send stays off this person's Telegram (lib/here.ts).
+  useEffect(startPush, []);
   useEffect(() => startHere((msg) => connection.send(msg), () => useOffice.getState().conn === 'online'), []);
   useEffect(() => {
     let last = { x: NaN, z: NaN, rot: NaN, moving: false, sit: false, out: '', at: null as OutsideAt | null };

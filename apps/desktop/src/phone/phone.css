@@ -594,3 +594,11 @@
 .co-phone .tk-pop-item {
   min-height: 44px;
 }
+
+/* Settings → Notifications (docs/PUSH.md): to a finger. */
+.co-phone [data-settings-section='notifications'] :is(.k-toggle, .push-acts button) {
+  height: auto;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 22px;
+}

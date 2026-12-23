@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RELEASE_RISK_NAMES, releaseRulesOf, SURROUNDINGS, reviewDefaultOf, surroundingsOf, type AuditEntry, type OwnerSettings, type ReviewBy, type SelfImprovementSettings, type Surroundings } from '@orchestrator/contracts';
 import { Badge, Button, Field, Window, timeAgo } from '@orchestrator/ui';
 import './panels-work.css';
-import { api, forgetToken } from '../../lib/api.ts';
+import { api } from '../../lib/api.ts';
+import { leaveHere } from '../../lib/push.ts';
 import { DEFAULT_KEYS, setPrefs, usePrefs, type ClientPrefs, type PrefsPatch } from '../../lib/prefs.ts';
 import { canChooseOutput, soundChoices } from '../../lib/sound-devices.ts';
 import { micLevel } from '../../lib/voice.ts';
@@ -11,6 +12,7 @@ import { GATE_MAX, GATE_MIN } from '../../lib/voice-gate.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
 import { SignIns } from './sign-ins.tsx';
+import { NotificationsSection } from './push-settings.tsx';
 import { registerPanel } from './index.tsx';
 import { LoadState, fmtDateTime, humanize, keyLabel, useLoad, type PanelProps } from './company-shared.tsx';
 import { AutopilotDial } from './growth.tsx';
@@ -19,16 +21,18 @@ import { Select } from '../select.tsx';
 import { Glyph, type GlyphName } from '../glyph.tsx';
 import { Hint } from './kit.tsx';
 
-type SectionId = 'company' | 'surroundings' | 'appearance' | 'graphics' | 'controls' | 'sound' | 'account' | 'improve' | 'workers' | 'audit';
+type SectionId = 'company' | 'surroundings' | 'appearance' | 'graphics' | 'controls' | 'sound' | 'account' | 'notifications' | 'improve' | 'workers' | 'audit';
 
 /** 'mine': kept on this computer, for whoever sits at it. 'office': the office's own settings, which its owners change. */
-const SECTIONS: Array<{ id: SectionId; icon: GlyphName; label: string; group: 'mine' | 'office'; ownerOnly?: boolean; memberOnly?: boolean }> = [
+const SECTIONS: Array<{ id: SectionId; icon: GlyphName; label: string; group: 'mine' | 'office'; ownerOnly?: boolean; memberOnly?: boolean; notVisitors?: boolean }> = [
   { id: 'appearance', icon: 'eye', label: 'Appearance', group: 'mine' },
   { id: 'graphics', icon: 'monitor', label: 'Graphics', group: 'mine' },
   { id: 'controls', icon: 'keyboard', label: 'Controls', group: 'mine' },
   { id: 'sound', icon: 'sound', label: 'Sound', group: 'mine' },
   // A member's own way in: their password, and signing out of a browser. The office's own computer has neither.
   { id: 'account', icon: 'key', label: 'Sign-in', group: 'mine', memberOnly: true },
+  // On one's own phone or browser (docs/PUSH.md). A visitor is asked nothing and follows nothing.
+  { id: 'notifications', icon: 'bell', label: 'Notifications', group: 'mine', notVisitors: true },
   { id: 'company', icon: 'building', label: 'Company', group: 'office' },
   // Where the office stands: what is seen around the building and through its windows.
   { id: 'surroundings', icon: 'tree', label: 'Surroundings', group: 'office' },
@@ -894,8 +898,7 @@ function AccountSection() {
     if (!done) return;
     // Sessions made with the old password are over — this one too, when it was one.
     if (data.passwordSession) {
-      forgetToken();
-      window.location.reload();
+      await leaveHere();
       return;
     }
     setCurrent('');
@@ -905,8 +908,7 @@ function AccountSection() {
   };
   const signOut = async () => {
     await api('POST', '/logout').catch(() => undefined);
-    forgetToken();
-    window.location.reload();
+    await leaveHere();
   };
   return (
     <div className="col" style={{ gap: 16 }} data-settings-section="account">
@@ -962,7 +964,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
   const role = useOffice((s) => s.me?.role ?? 'visitor');
   // The office's own computer is not a member: nothing to sign in with.
   const member = useOffice((s) => !!s.me && s.me.id !== 'owner' && !!s.me.id);
-  const sections = SECTIONS.filter((s) => (owner || !s.ownerOnly) && (member || !s.memberOnly));
+  const sections = SECTIONS.filter((s) => (owner || !s.ownerOnly) && (member || !s.memberOnly) && (role !== 'visitor' || !s.notVisitors));
   const [picked, setSection] = useState<SectionId>(sections.some((s) => s.id === arg) ? (arg as SectionId) : owner ? 'company' : 'graphics');
   const section = sections.some((s) => s.id === picked) ? picked : 'graphics';
   const [capturing, setCapturing] = useState<string | null>(null);
@@ -999,7 +1001,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
           ))}
         </nav>
         <div className="split-main">
-          {current.group === 'mine' && section !== 'account' && (
+          {current.group === 'mine' && section !== 'account' && section !== 'notifications' && (
             <div className="pc-info" style={{ marginBottom: 12 }} data-settings-scope="mine">
               Yours alone, kept on this computer, and the same in every office you open from here.</div>
           )}
@@ -1018,6 +1020,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
           {section === 'controls' && <ControlsSection capturing={capturing} setCapturing={setCapturing} />}
           {section === 'sound' && <SoundSection />}
           {section === 'account' && <AccountSection />}
+          {section === 'notifications' && <NotificationsSection />}
           {current.group === 'office' && (
             // A disabled fieldset switches off every control inside it at once.
             <fieldset className="pc-plain" disabled={readOnly}>

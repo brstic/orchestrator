@@ -368,6 +368,8 @@ export const HERE_FOR_MS = 150_000;
 /** Connections from office UIs (the desktop app or a browser). */
 export class ClientHub {
   private clients = new Map<string, ClientConn>();
+  /** When a window last said each person is in front of it (`lastHere`). */
+  private hereLast = new Map<string, number>();
   private engine!: Engine;
   private log: Log;
 
@@ -503,6 +505,11 @@ export class ClientHub {
   isHere(personId: string, now = Date.now()): boolean {
     for (const c of this.clients.values()) if (c.who.id === personId && !c.dropped && c.ws.readyState === 1 && c.hereAt && now - c.hereAt < HERE_FOR_MS) return true;
     return false;
+  }
+
+  /** When this person was last in front of a window here; 0: not since the office started. */
+  lastHere(personId: string): number {
+    return this.hereLast.get(personId) ?? 0;
   }
 
   /** Everyone present, for a client that asks over HTTP. */
@@ -694,6 +701,7 @@ export class ClientHub {
           case 'here':
             // Its person is in front of this window and using it, or no longer (`isHere`; Telegram waits while so).
             conn.hereAt = msg.active === true ? Date.now() : undefined;
+            if (conn.hereAt) this.hereLast.set(conn.who.id, conn.hereAt);
             break;
           case 'presence': {
             const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(-500, Math.min(500, v)) : 0);
