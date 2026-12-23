@@ -36,8 +36,7 @@ the model's own window. Claude Code's own choice on these models was about 400,0
 
 Why 250,000: replayed over that day's steps with what a conversation really holds after a summary (105k median; 75k
 and 105k tried) and with 0 or 20k tokens read again after each, it saves **12–18%**. Smaller is not safer: at 180,000
-the same replay ran from 18% saved to 16% *more* spent, because summaries come one after another. It is an estimate, not
-a result: run the script again once sessions have started with it.
+the same replay ran from 18% saved to 16% *more* spent, because summaries come one after another. **That was an estimate, and it was too high: measured, it is 0–8%** ("Live").
 
 **2. The work in hand survives the summary.** A summary keeps the thread and loses the exact words. After one (and after
 `/clear`) the machine's agent hands over, with the central context, the task as the office has it now: key, branch,
@@ -78,9 +77,35 @@ by itself. Settings → Growth shows *Tokens per task* once both sides of the co
 ## Live
 
 On the server since 2026-12-21, 23:28 UTC (2026.1221.2323). A session takes the 250,000 window when it starts, so those
-already running then work without it until their next start. **The saving on the live office is not measured yet**: the
-12–18% above is the replay's estimate. To compare, run `scripts/measure-usage.mjs` over a full day after that date. Some
-employees moved to a newer model the same evening, which changes the figures too.
+already running then work without it until their next start.
+
+**Measured, 2026-12-23** (`scripts/measure-usage.mjs`, the 24 hours to 00:17 UTC; beside it the 24 hours before the release):
+
+| | before | after |
+|---|---|---|
+| Steps | 7,879 | 14,545 |
+| Cost, as input tokens | 238.3M | 478.0M |
+| Cost of a step | 30k | **33k, 9% more** |
+| – read again / written to the cache / written by the model | 73 / 18 / 9% | 46 / 39 / 15% |
+| Conversation at a step | 224k | 157k |
+| Summaries | 47, at 365k | 463, at 214k |
+| Tool calls in a step that calls any | nearly always one | 1.65 |
+| Cost of a tool call | 34k | **25k, 28% less** |
+
+What it says, and what it does not:
+
+- **A step did not get cheaper.** Conversations are a third shorter, as meant, but the first step after a summary writes
+  the conversation to the cache anew, and those steps alone were 15% of the usage (3% before).
+- **The window itself saves 0–8%**, not 12–18%: that day's steps replayed with a summary at 214k, against one at 367k.
+  (The replay comes out 12–29% above what the day really cost, so only its comparisons are worth anything.)
+- **A window of 250,000 summarises at about 214,000, not at 250,000**: the estimate had counted with the latter. In the
+  replay a summary at 250k is 0–4% cheaper than one at 214k, with a quarter fewer summaries. A setting of
+  about 285,000 would give that; not tried.
+- **Work grew the conversation three to four times faster** per step (4k against 1k), so summaries came every 31 steps
+  instead of every 168.
+- **A tool call costs 28% less because more of them share a step.** Whether that is the instruction of point 3 or the
+  newer model nearly every employee moved to the same evening cannot be told from these figures. The two days' work was
+  not the same either.
 
 ## Tests
 
