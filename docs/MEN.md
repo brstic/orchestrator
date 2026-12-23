@@ -112,6 +112,30 @@ its sessions. "scan unfinished" names a project folder whose first reading was c
 request) and `questions` (a model writes which questions a record answers). They use the account's allowance, and the
 first one can hold a message up; switching them on is the owner's choice.
 
+## A folder of projects
+
+MEN records only in a folder that is set up. A git repository is set up by itself at the first session in it; a plain
+folder that holds several projects is not, so an employee who works directly in one has hooks that run and record nothing.
+Such a folder can be set up **without MEN reading its files**:
+
+```
+men init --no-scan --no-integrate --force --name "<name>"
+men config set exclude '["**"]'
+men config set export_dir "<store>/exports/<name>"
+```
+
+- **Recorded:** requests, commands with the end of their output, and the names of files that were changed.
+- **Not recorded:** what is in the files, so no earlier version of one can be brought back.
+- **The order matters:** without `exclude` the first session's start reads everything below, shared folders included.
+  Repositories below, and folders set up on their own, are always left out and keep their own memory.
+- `export_dir` keeps MEN's readable pages out of the shared folder; the default is a `Memory` folder in it. All that is
+  written there is the small mark `.men-id`.
+- **A machine with two stores** needs it done in each (`MEN_HOME=<store>`); they share the one mark.
+- A plain folder below that is not set up on its own belongs to it too.
+
+Tried on 2026-12-23 on a copy of a store, with a folder of about 10,000 files: the scan looked at one name and took
+under 20 ms, and the store got no new file contents.
+
 ## Account folders and the machine's own hooks
 
 An employee gets MEN from the office at its start, whatever account folder it runs in, so **an account added in the

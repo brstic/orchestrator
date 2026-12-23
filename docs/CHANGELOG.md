@@ -3,7 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-22
-- Docs: how MEN and its stores are updated, the way back, and what an account folder's own MEN hooks mean for a rented employee (`MEN.md`).
+- Docs: how MEN and its stores are updated, the way back, how a folder of projects is set up without its files being read, and what an account folder's own MEN hooks mean for a rented employee (`MEN.md`).
 - **The server comes before the employees**: on a Linux server `scripts/server-priority/install.sh` puts all their sessions, and what those start, into one bounded group for processors, memory and disk (`OPERATIONS.md`, "The server comes first"). A Docker that does not answer holds each of its questions up for 10 seconds at most; while systemd does not answer it keeps trying and moves nothing, and what already is in the group stays limited.
 - **Writing down a voice message takes at most 16 processors, at a lower priority**, not two thirds of a large server: about 14 s instead of 10 s for a message, with half the load (`TELEGRAM.md`).
 - Fixed: the card of a held command that names a folder in `/dev/shm`, or sends the folder it runs in or goes to (`tar c . | …`), did not say that what is in it was not looked at. A command with very many `cd` no longer keeps the machine's agent busy.
