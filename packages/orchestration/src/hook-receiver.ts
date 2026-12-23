@@ -49,6 +49,13 @@ function commitCommand(payload: HookPayload): string | null {
   return /\bgit\b[^|;&\n]*\s(?:commit|cherry-pick|revert)\b/.test(command) ? command : null;
 }
 
+/** What another server's tool was given, a line for each field: whom a mail goes to and what it says, wherever the request is read (Telegram too). */
+function givenTo(input: unknown): string {
+  if (!input || typeof input !== 'object') return '';
+  const lines = Object.entries(input).filter(([, v]) => v !== null && v !== undefined && v !== '');
+  return truncate(lines.map(([k, v]) => `${k}: ${truncate(typeof v === 'string' ? v : JSON.stringify(v), 600)}`).join('\n'), 3000);
+}
+
 export class HookReceiver {
   private eng: Engine;
   private rt = new Map<string, SessionRuntime>();
@@ -316,7 +323,7 @@ export class HookReceiver {
       ownerOnly: true,
       files: payload.orch_files,
       text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
-      context: this.permissionContext(payload),
+      context: [tool.startsWith('mcp__') ? givenTo(payload.tool_input) : '', this.permissionContext(payload)].filter(Boolean).join('\n\n'),
       why: `${before ? `${before} ` : ''}It ${labels.join(', and ')}: anything that spends money or credits, or contacts somebody outside the office, waits for you first — whatever else is switched off.`,
       options: [
         { label: 'Allow', description: 'Let this one action run' },

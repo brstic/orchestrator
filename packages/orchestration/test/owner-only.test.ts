@@ -102,7 +102,16 @@ test('held for the owner even on Unrestricted with the high-risk list off, for a
   assert.match(q.why ?? '', /money|contact/i);
   // The same through a connector: a tool that sends, not a command.
   assert.equal(held(mia, '', 'mcp__claude_ai_Gmail__send_message'), null);
-  assert.ok(eng.core.questions.find((x) => x.employeeId === mia.id && x.status === 'open')!.ownerOnly);
+  const mail = eng.core.questions.find((x) => x.employeeId === mia.id && x.status === 'open')!;
+  assert.ok(mail.ownerOnly);
+  assert.match(mail.context ?? '', /to: \["a@example.com"\]/, 'whom it goes to is in the words of the request');
+  // Where Claude Code asks by itself (a level that asks): the same, and unmarked.
+  const asks = (who: Employee, tool: string) => {
+    eng.hooks.onHookRequest(host.id, `asks-${++n}`, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: 'PermissionRequest', tool_name: tool, tool_input: { to: ['b@example.com'] } } as any });
+    return eng.core.questions.find((x) => x.employeeId === who.id && x.status === 'open' && x.tool?.name === tool);
+  };
+  assert.equal(asks(mia, 'mcp__claude_ai_Gmail__forward')?.ownerOnly, true);
+  assert.ok(!asks(mia, 'mcp__claude_ai_Gmail__create_draft')?.ownerOnly, 'a draft is an ordinary request');
   // A project manager may not answer it — not in the boss's place, not handed over.
   await assert.rejects(eng.comms.answerAsManager(eng.core.employees.require(mia.id), q.id, { decision: 'allow' }), /only the boss/);
   eng.comms.handOverToManagers();
