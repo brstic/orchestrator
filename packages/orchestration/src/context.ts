@@ -17,7 +17,7 @@
  * their project, through a person for the rest.
  */
 import crypto from 'node:crypto';
-import { CONTEXT_HARD_CAP_CHARS, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
+import { CONTEXT_HARD_CAP_CHARS, inHandWithin, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import { elsewhereFor } from './elsewhere.ts';
 import type { Engine } from './engine.ts';
@@ -456,7 +456,7 @@ export class CentralContext {
     const cut = (s: string, n: number) => (s.length > n ? `${truncate(s, n)} (cut — the whole of it: get_current_task)` : s);
     const thread = this.eng.talk.threadText(t, 5);
     const review = t.evidence?.review?.verdict === 'changes_requested' ? t.evidence.review.comments : '';
-    return [
+    const ticket = [
       `${t.key}: ${t.title} [${t.status}]`,
       t.branch ? `Branch: ${t.branch}` : '',
       t.worktree ? `Worktree: ${t.worktree}` : '',
@@ -464,10 +464,10 @@ export class CentralContext {
       t.acceptance ? `Acceptance criteria:\n${cut(t.acceptance, 1500)}` : '',
       review ? `Review feedback to address: ${cut(review, 1200)}` : '',
       thread ? `The last said on it (newest last):\n${cut(thread, 2000)}` : '',
-      goal ?? '',
     ]
       .filter(Boolean)
       .join('\n');
+    return inHandWithin(ticket, goal);
   }
 
   /** What the machine has of a pack: the facts' version, and what is in hand. */
@@ -489,11 +489,14 @@ export class CentralContext {
    * it stays the same while the session runs (so that it is never said as a change).
    */
   packFor(e: Employee, sessionId?: string): ContextPack {
-    const order: ContextLayer[] = ['office', 'project', 'role', 'self'];
+    // The nearest to the employee first: a long pack is given in parts and cut at the hard cap, and what comes last
+    // comes later or not at all. Their own notes are in nobody else's hands; the office's list of its people is.
+    const order: ContextLayer[] = ['self', 'role', 'project', 'office'];
     const facts = this.theirs(e);
     const always = facts.filter((f) => f.always).sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer) || a.createdAt.localeCompare(b.createdAt));
-    const items: ContextItem[] = [...this.derived(e)];
-    let size = items.reduce((n, i) => n + i.title.length + i.text.length + 10, 0);
+    const items: ContextItem[] = [];
+    const derived = this.derived(e);
+    let size = derived.reduce((n, i) => n + i.title.length + i.text.length + 10, 0);
     let over = 0;
     for (const f of always) {
       const n = f.title.length + f.text.length + 10;
@@ -504,8 +507,7 @@ export class CentralContext {
       size += n;
       items.push({ id: f.id, layer: f.layer, section: this.sectionOf(f, e), title: f.title, text: f.text });
     }
-    // The office's own words first, then the team as the office sees it, then the rest by layer.
-    items.sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer));
+    items.push(...derived);
     const rev = crypto.createHash('sha1').update(JSON.stringify(items)).digest('hex').slice(0, 8);
     const told = sessionId ? this.elsewhereOf(sessionId) : null;
     if (told) items.unshift(told);

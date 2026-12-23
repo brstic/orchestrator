@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
+import { createHarness, FAKE_AGENT_SDK, waitFor, sleep, type Harness } from './harness.ts';
 
 let h: Harness;
 let kira: { id: string; workingDir: string | null };
@@ -180,4 +180,50 @@ test('after a compaction in the middle of a task, the task as the office has it 
   const seen = read(there, 't-after.txt');
   assert.match(seen, /^\[compact\]\n# The office's central context/);
   assert.match(seen, new RegExp(`# What you have in hand[\\s\\S]*${task.key}: Coupon in the total[\\s\\S]*Ten percent off is ten percent off`));
+});
+
+/** The office's rules grow past what Claude Code lets through at once (10,000 characters; the stand-ins cut there as it does). */
+let grown = false;
+const grow = async () => {
+  if (grown) return;
+  grown = true;
+  for (let i = 0; i < 14; i++) await h.api('POST', '/context/facts', { layer: 'office', title: `Long rule ${i}`, text: `rule-${i}. ${'o'.repeat(900)}` });
+};
+const longSeen = (seen: string, own: string, begins: RegExp) => {
+  assert.doesNotMatch(seen, /\[the rest is in a file\]/, 'no text was cut by Claude Code');
+  const texts = seen.split(/^\[(?:startup|resume|compact|prompt|tool)\]$/m).slice(1);
+  assert.match(seen, begins);
+  for (const mine of [own, 'Next.js and PostgreSQL']) assert.ok(texts[0]!.includes(mine), `${mine} is in the first text`);
+  assert.ok(texts.length > 1, 'it took more than one');
+  for (let i = 0; i < 14; i++) assert.equal(seen.split(`rule-${i}.`).length - 1, 1, `rule ${i}, once`);
+};
+
+test('a context longer than one text: one\'s own and the project\'s facts first, all of it in front of the model by the first tool calls — and again after a compaction in mid-turn', async () => {
+  await grow();
+  const nia = await h.employee('Nia', 'backend', { projectId, workingDir: h.makeRepo('ctx-nia'), autonomy: 'auto' });
+  await h.api('POST', '/context/facts', { layer: 'self', scope: nia.id, title: 'Doing', text: 'Nia is on the cart.' });
+  await h.api('POST', `/employees/${nia.id}/start`, {});
+  await waitFor(async () => (await h.session(nia.id))?.status === 'running', { label: 'Nia at work', timeout: 20_000 });
+  await tell(nia, 'Go @@fake: bash true; bash true; ctx long-start.txt; compact; bash true; bash true; bash true; ctx long-compact.txt; say long-7777@@', /long-7777/);
+  longSeen(read(nia, 'long-start.txt'), 'Nia is on the cart.', /\[startup\]\n# The office's central context/);
+  longSeen(read(nia, 'long-compact.txt'), 'Nia is on the cart.', /^\[compact\]\n# The office's central context/);
+  await waitFor(async () => (await ctx()).sessions.find((x: any) => x.name === 'Nia' && x.holds === x.current), { label: 'the office knows Nia holds all of it' });
+});
+
+test('the same for an SDK-managed worker', async () => {
+  await grow();
+  const box = await h.addHost('ctx-sdk', { sdkPath: FAKE_AGENT_SDK });
+  const folder = path.join(box.root, 'ctx-sol'); // a host works only inside its own allowed roots
+  fs.mkdirSync(folder, { recursive: true });
+  h.git(folder, 'init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(folder, 'README.md'), '# sol\n');
+  h.git(folder, 'add', '-A');
+  h.git(folder, 'commit', '-q', '-m', 'init');
+  const sol = await h.employee('Sol', 'backend', { hostId: box.hostId, projectId, workingDir: folder, executionMode: 'managed_sdk', autonomy: 'auto' });
+  await h.api('POST', '/context/facts', { layer: 'self', scope: sol.id, title: 'Doing', text: 'Sol is on the search.' });
+  await h.api('POST', `/employees/${sol.id}/start`, {});
+  await waitFor(async () => (await h.session(sol.id))?.status === 'running', { label: 'Sol at work', timeout: 20_000 });
+  assert.equal((await h.session(sol.id))!.mode, 'managed_sdk');
+  await tell(sol, 'Go @@fake: bash true; bash true; bash true; ctx long-sdk.txt; say sdk-8888@@', /sdk-8888/);
+  longSeen(read(sol, 'long-sdk.txt'), 'Sol is on the search.', /^\[prompt\]\n# The office's central context/);
 });

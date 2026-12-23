@@ -60,8 +60,34 @@ export interface ContextPack {
 export const CONTEXT_BUDGET_CHARS = 16_000;
 export const CONTEXT_HARD_CAP_CHARS = 24_000;
 
+/**
+ * How much of the context is put in front of a Claude model at once. Claude Code measures every text a hook gives and,
+ * above 10,000 characters, puts it in a file and shows the model only its first 2,000 (its hooks reference; seen 11,557
+ * times on one machine). So a longer pack goes in parts: the first at the start, the rest with the next prompt or the
+ * next tool call's result.
+ */
+export const CONTEXT_PART_CHARS = 9_500;
+/** The task in hand goes whole into the first part, so it is bounded: with the headings around it, it stays within one. */
+export const IN_HAND_MAX_CHARS = 8_200;
+const IN_HAND_CUT = '… (cut — the whole of it: get_current_task)';
+/** What is in hand within its bound: the ticket is cut, never the goal after it — nothing else would say that to a session just summarised. */
+export function inHandWithin(ticket: string, goal: string | null = null): string {
+  const room = IN_HAND_MAX_CHARS - (goal ? goal.length + 1 : 0);
+  const said = ticket.length > room ? `${ticket.slice(0, Math.max(0, room - IN_HAND_CUT.length))}${IN_HAND_CUT}` : ticket;
+  return goal ? `${said}\n${goal}` : said;
+}
+
+/** What a session was given so far; `owed`: how many facts of the pack it has not been given yet. */
+export interface ContextGiven extends ContextPack {
+  owed?: number;
+}
+
 const INTRO =
   "# The office's central context\nWhat everybody in this office is to know, kept by the office. It holds whatever conversation you are in. Where it and anything you were told earlier disagree, this is the newer word. Facts not shown here are found with get_context; propose a fact others should know with propose_context.";
+
+const IN_HAND_TITLE = '# What you have in hand';
+const IN_HAND_INTRO =
+  "Your conversation was just summarised. This is the office's record of your work as it stands now; where the summary differs, this is right. Go on from there: do not start over, and do not read again what the summary already tells you.";
 
 /** The whole pack as the model reads it; `inHand`: with the task in hand, for a conversation that was just summarised. */
 export function renderContext(pack: ContextPack, inHand = false): string {
@@ -75,7 +101,7 @@ export function renderContext(pack: ContextPack, inHand = false): string {
     out.push(`- **${it.title}** — ${it.text.trim()}`);
   }
   if (pack.onDemand) out.push('', `(${pack.onDemand} more fact${pack.onDemand === 1 ? '' : 's'} on demand: get_context.)`);
-  if (inHand && pack.inHand) out.push('', '# What you have in hand', 'Your conversation was just summarised. This is the office\'s record of your work as it stands now; where the summary differs, this is right. Go on from there: do not start over, and do not read again what the summary already tells you.', '', pack.inHand);
+  if (inHand && pack.inHand) out.push('', IN_HAND_TITLE, IN_HAND_INTRO, '', pack.inHand);
   return out.join('\n');
 }
 
@@ -94,4 +120,68 @@ export function renderContextChange(before: ContextPack | null, after: ContextPa
   for (const it of before.items) if (!now.has(it.id)) lines.push(`- No longer holds (${it.section}): **${it.title}**`);
   if (!lines.length) return null;
   return [`# The office's central context changed (version ${before.rev} → ${after.rev})`, 'This replaces what you were told before about these:', ...lines].join('\n');
+}
+
+/**
+ * The next part a session is to be given: from the start (`given` null) or after what it was given before — what
+ * changed, what no longer holds and what is still owed, the pack's order kept. Null when it holds everything.
+ * `given` in the answer is what the session holds once it has read the text.
+ */
+export function nextContextPart(given: ContextGiven | null, now: ContextPack, inHand = false, limit = CONTEXT_PART_CHARS): { text: string; given: ContextGiven } | null {
+  if (given && given.rev === now.rev && !given.owed) return null;
+  const was = new Map((given?.items ?? []).map((i) => [i.id, i]));
+  const ids = new Set(now.items.map((i) => i.id));
+  const differs = (a: ContextItem, b: ContextItem) => a.text !== b.text || a.title !== b.title || a.section !== b.section;
+  const gone = (given?.items ?? []).filter((i) => !ids.has(i.id));
+  const todo = now.items.filter((i) => !was.has(i.id) || differs(was.get(i.id)!, i));
+  if (given && !todo.length && !gone.length) return null;
+  // Only the rest of what was begun: it goes on under the same headings. Otherwise every line says what happened to it.
+  const goesOn = !given || (!!given.owed && !gone.length && todo.every((i) => !was.has(i.id)));
+  const more = (n: number) => `(${n} more fact${n === 1 ? '' : 's'} of this context follow${n === 1 ? 's' : ''} by ${n === 1 ? 'itself' : 'themselves'} with the next message or tool result.)`;
+  const out: string[] = !given
+    ? [INTRO, `(version ${now.rev})`]
+    : goesOn
+      ? [`# The office's central context, continued (version ${now.rev})`]
+      : [`# The office's central context changed (version ${given.rev} → ${now.rev})`, 'This replaces what you were told before about these:'];
+  const foot: string[] = [];
+  if (!given && now.onDemand) foot.push('', `(${now.onDemand} more fact${now.onDemand === 1 ? '' : 's'} on demand: get_context.)`);
+  if (!given && inHand && now.inHand) foot.push('', IN_HAND_TITLE, IN_HAND_INTRO, '', inHandWithin(now.inHand));
+  const room = limit - more(now.items.length).length - 4;
+  let size = [...out, ...foot].join('\n').length;
+  const held = new Map(was);
+  // The task in hand has taken the room: a fact that does not fit beside it waits for the next part, whole.
+  let begun = !given && inHand && !!now.inHand;
+  for (const it of gone) {
+    const line = `- No longer holds (${it.section}): **${it.title}**`;
+    if (begun && size + line.length + 1 > room) break;
+    out.push(line);
+    size += line.length + 1;
+    held.delete(it.id);
+    begun = true;
+  }
+  let section = '';
+  let left = todo.length;
+  for (const it of held.size === was.size - gone.length ? todo : []) {
+    const head = goesOn && it.section !== section ? `\n## ${it.section}\n` : '';
+    let line = `${head}${goesOn ? '- ' : `- ${was.has(it.id) ? 'Changed' : 'New'} (${it.section}): `}**${it.title}** — ${it.text.trim()}`;
+    if (size + line.length + 1 > room) {
+      if (begun) break;
+      // One fact longer than a whole part: its beginning, and where the rest of it is.
+      const cut = ' … (cut: get_context has the whole of it)';
+      line = `${line.slice(0, Math.max(200, room - size - cut.length - 1))}${cut}`;
+    }
+    out.push(line);
+    size += line.length + 1;
+    section = it.section;
+    held.set(it.id, it);
+    begun = true;
+    left--;
+  }
+  const waitingGone = gone.filter((i) => held.has(i.id)).length;
+  const owed = left + waitingGone;
+  if (left) foot.unshift('', more(left));
+  return {
+    text: [...out, ...foot].join('\n'),
+    given: { ...now, items: [...now.items.filter((i) => held.has(i.id)).map((i) => held.get(i.id)!), ...gone.filter((i) => held.has(i.id))], ...(owed ? { owed } : {}) },
+  };
 }
