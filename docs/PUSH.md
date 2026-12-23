@@ -11,6 +11,7 @@ An owner's wish of 2026-12-22 (T-2059): to be told on the phone when an employee
 | Kind | When | A tap opens |
 |---|---|---|
 | Questions and requests | an employee's question or permission request waits for you | the request |
+| (the same switch) | what you allowed in the office was not run after all: "What you allowed was not run" | the request |
 | Answers to you | an employee answered what you wrote in the office, or wrote to you by itself | the talk with them |
 | Finished tasks | a task is done that you made, are named on, or wrote on (not one you have just approved) | the task |
 

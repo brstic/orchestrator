@@ -85,7 +85,7 @@ before(async () => {
   await new Promise<void>((r) => service.listen(0, '127.0.0.1', r));
   tg = await fakeTelegram();
   tg.bot(BOT, 9001, 'ava_office_bot', true);
-  h = await createHarness({ telegramApi: tg.url, pushVia: `http://127.0.0.1:${(service.address() as AddressInfo).port}` });
+  h = await createHarness({ telegramApi: tg.url, pushVia: `http://127.0.0.1:${(service.address() as AddressInfo).port}`, timings: { ownerWaitMs: 1000, ownerYesMs: 4000 } });
   const port = await new Promise<number>((r) => {
     const s = http.createServer().listen(0, () => {
       const p = (s.address() as AddressInfo).port;
@@ -178,6 +178,24 @@ test('a permission request says so, and not which command', async () => {
   assert.doesNotMatch(JSON.stringify(vera.phone.got), /hidden-folder/);
   const q = (await h.openQuestion(ava.id, 'permission'))!;
   await h.api('POST', `/questions/${q.id}/answer`, { decision: 'deny' });
+  await idle();
+});
+
+test('what she allowed and was not run: told once, without the command, and the Inbox opens it', async () => {
+  await idle();
+  await h.api('PATCH', `/employees/${ava.id}`, { autonomy: 'standard' });
+  await say('Vera', 'Write to them @@fake: bash swaks --to someone@example.invalid --server 127.0.0.1:9 2>/dev/null; say went-on@@');
+  const q = await waitFor(async () => (await h.state()).questions.find((x: any) => x.employeeId === ava.id && x.ownerOnly && x.goneOn), { label: 'let go', timeout: 30_000 });
+  await as('Vera', 'POST', `/questions/${q!.id}/answer`, { decision: 'allow' });
+  // (Nobody runs it: the hour, four seconds here, goes by.)
+  await arrives(vera.phone, /^Ava · What you allowed was not run/);
+  await new Promise((r) => setTimeout(r, 1500));
+  const got = vera.phone.got.filter((m) => /was not run/.test(JSON.stringify(m)));
+  assert.equal(got.length, 1);
+  assert.match(JSON.stringify(got[0]), new RegExp(`question:${q!.id}`));
+  assert.doesNotMatch(JSON.stringify(vera.phone.got), /swaks|example\.invalid/);
+  const notes = (await as('Vera', 'GET', '/state')).body.notifications.filter((n: any) => n.questionId === q!.id && !n.resolvedAt);
+  assert.deepEqual(notes.map((n: any) => n.for), [[people.Vera!.id]]);
   await idle();
 });
 

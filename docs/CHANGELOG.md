@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-23
+- **Allowed, and not run after all: both sides are told, once** (`HELD-REQUESTS.md`). When a late yes lapses because a file changed or the hour went by, the owner who gave it hears it where they gave it (Inbox and phone, or Telegram), with the reason and whether it is asked about again; the employee hears it too, with what to do next. The request reads *NOT run*.
 - **A script that sends mail, posts or pays waits for an owner as such a command does** (`HELD-REQUESTS.md`, "In a script"): the machine reads the scripts a command starts, the request shows the file and the line, and a script changed after it was asked is not run. The same for a command that releases and also sends.
 - A late yes to a held command that names a system log (`/var/log/mail.log`) now holds: such a log is not compared, and the request says so (`HELD-REQUESTS.md`).
 - Sending mail, posting or paying through a connector's tool waits for an owner, as such a command does (`HELD-REQUESTS.md`). Until now only commands were looked at.

@@ -113,6 +113,12 @@ test('a file the call names changed after it was asked: the machine sees it, the
   assert.equal(lines(sent), 0, 'not run with the other text');
   const next = (await about()).find((x: any) => x.status === 'open');
   assert.match(next!.why, /mail\.txt changed after it was asked/);
+  // Both sides are told, once, that what was allowed was not run.
+  const told = async () => {
+    const s = await h.state();
+    return [s.notifications.filter((n: any) => n.questionId === q.id && /^NOT run: /.test(n.title)).length, s.messages.filter((m: any) => m.toEmployeeId === una && /was NOT run then: mail\.txt changed/.test(m.body)).length];
+  };
+  assert.deepEqual(await told(), [1, 1]);
   // Allowed as it is now, and left alone: it runs.
   await h.api('POST', `/questions/${next!.id}/answer`, { decision: 'allow' });
   await round(3);

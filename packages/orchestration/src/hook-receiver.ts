@@ -314,7 +314,7 @@ export class HookReceiver {
   private askOwnerOnly(employee: Employee | null | undefined, session: AgentSession, tool: string, payload: HookPayload, risks: Array<{ pattern: string; label: string }>, hold: { hostId: string; requestId: string; kind: 'pretool' | 'permission'; eventId: string }): void {
     // Asked before and not decided in time: joined to that request, or — allowed since, exactly this call — let through once.
     const call = { tool, input: payload.tool_input, cwd: payload.cwd, hostId: hold.hostId, files: payload.orch_files };
-    const before = this.eng.ownerLater.known(employee?.id, call, hold.eventId, (a) => this.core.agents.respondHook(hold.hostId, hold.requestId, heldOutput(hold.kind, a)));
+    const before = this.eng.ownerLater.known(employee?.id, call, hold.eventId, (a) => this.core.agents.respondHook(hold.hostId, hold.requestId, heldOutput(hold.kind, a)), hold.requestId);
     if (before === true) return;
     const labels = [...new Set(risks.map((r) => r.label))];
     // (Said in a script the command starts: the owner is shown where.)

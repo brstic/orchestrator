@@ -109,5 +109,8 @@ test('what an employee wrote to me is mine and needs me, whoever the employee is
   assert.equal(waitsForMe(hosts, fenix, note, things), true);
   assert.equal(waitsForMe(hosts, fenix, { ...note, for: undefined }, things), false, 'the office\'s own news about a shared employee is not');
   assert.equal(needsYou({}, { n1: note }).count, 1);
+  // What they allowed and was not run stays in front of them; other news about a request does not.
+  assert.equal(needsYou({}, { n1: { ...note, kind: 'permission', notRun: true } }).count, 1);
+  assert.equal(needsYou({}, { n1: { ...note, kind: 'permission' } }).count, 0);
   assert.equal(needsYou({}, { n1: { ...note, resolvedAt: '2026-11-18T00:01:00.000Z' } }).count, 0);
 });

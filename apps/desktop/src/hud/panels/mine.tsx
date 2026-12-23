@@ -5,7 +5,7 @@ import { Avatar, Button, Window, timeAgo } from '@orchestrator/ui';
 import { api } from '../../lib/api.ts';
 import { act } from '../core.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
-import { NEEDS_KINDS } from '../../lib/attention.ts';
+import { needsPerson } from '../../lib/attention.ts';
 import { madeByMe, taskIsMine, whoseEmployee, whoseHost, whoseProject, whoseTask } from '../../lib/mine.ts';
 import { OPEN_ORDER, aboutEmployee, askLine, byAttention, employeeState, myWorkLine, projectLine, taskState, tasksByProject } from '../../lib/my-work.ts';
 import { WhoseBadge } from '../mine.tsx';
@@ -98,7 +98,7 @@ function MinePanel({ onClose }: { arg: string | null; onClose: () => void }) {
   const stuck = useMemo(
     () =>
       Object.values(s.notifications)
-        .filter((n) => !n.resolvedAt && NEEDS_KINDS.has(n.kind) && ((n.employeeId && mineIds.has(n.employeeId)) || (n.hostId && machines.some((h) => h.id === n.hostId))))
+        .filter((n) => needsPerson(n) && ((n.employeeId && mineIds.has(n.employeeId)) || (n.hostId && machines.some((h) => h.id === n.hostId))))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [s.notifications, mineIds, machines],
   );

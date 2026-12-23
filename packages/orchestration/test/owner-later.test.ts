@@ -347,3 +347,104 @@ test('a description counts for another tool than a command: people may receive i
   assert.equal(call('Bash', 'one'), call('Bash', 'two'));
   assert.notEqual(call('mcp__cal__invite_people', 'one'), call('mcp__cal__invite_people', 'two'));
 });
+
+// ── A yes that came to nothing (2026-12-23): whoever gave it, and the employee, are told once that it was not run. ──
+
+const allowedLate = async (o: Awaited<ReturnType<typeof office>>, via?: 'telegram') => {
+  o.task('Alex', 'Pay it');
+  o.run('Alex', RUNS, { files: was });
+  const id = o.asked('Alex')[0]!.id;
+  o.later(16);
+  await o.eng.comms.answer(id, { decision: 'allow' }, 'member:Ann', null, { owner: true, person: 'm-ann', via });
+  return id;
+};
+const news = (o: Awaited<ReturnType<typeof office>>, id: string) => o.eng.core.notifications.filter((n) => n.questionId === id && !n.resolvedAt);
+const notRunTold = (o: Awaited<ReturnType<typeof office>>) => o.told('Alex').filter((b) => /was NOT run/.test(b));
+
+test('the hour goes by: the owner who allowed it and the employee are told once that it was not run', async () => {
+  const o = await office();
+  const id = await allowedLate(o);
+  o.later(59);
+  assert.equal(news(o, id).length, 0);
+  for (const min of [61, 62, 90]) o.later(min);
+  const [n, ...more] = news(o, id);
+  assert.equal(more.length, 0, 'once');
+  assert.deepEqual(n!.for, ['m-ann'], 'whoever allowed it');
+  assert.equal(n!.notRun, true, 'it stays in front of them');
+  assert.match(`${n!.title}\n${n!.body}`, /NOT run: what Alex was allowed\nThe hour a yes holds went by\. It is asked about again only if Alex tries it again/);
+  assert.match(o.q(id).deliveryDetail!, /^Not run: the hour/);
+  assert.equal(notRunTold(o).length, 1);
+  assert.match(notRunTold(o)[0]!, /do not count the step as done[\s\S]*run the same call again: it is asked about again\. If it is not, say so on the ticket/);
+});
+
+test('a file changed: both are told once, and that it is asked about again', async () => {
+  const o = await office();
+  const id = await allowedLate(o);
+  const now = [{ path: PAY, sha: 'bbb' }, was[1]!];
+  o.run('Alex', RUNS, { files: now });
+  o.run('Alex', RUNS, { files: now });
+  o.later(61);
+  assert.equal(news(o, id).length, 1);
+  assert.match(news(o, id)[0]!.body, /^pay\.sh changed after it was asked\. It is asked about again, in a new request\./);
+  assert.equal(notRunTold(o).length, 1);
+  assert.match(notRunTold(o)[0]!, /do not send it once more/);
+});
+
+test('tried just after the hour, before the clock looked: told that it is asked about again', async () => {
+  const o = await office();
+  const id = await allowedLate(o);
+  o.eng.core.put('question', { ...o.q(id), allowedUntil: new Date(Date.now() - 1000).toISOString() });
+  o.run('Alex', RUNS, { files: was });
+  o.later(1);
+  assert.equal(o.asked('Alex').filter((q) => q.status === 'open').length, 1);
+  assert.equal(news(o, id).length, 1);
+  assert.match(news(o, id)[0]!.body, /asked about again, in a new request/);
+  assert.equal(notRunTold(o).length, 1);
+});
+
+test('allowed, and the machine finds a file changed at the last moment: not shown as run', async () => {
+  const detail = 'allowed, but not run: pay.sh changed after it was asked';
+  // While the call was still held.
+  let o = await office();
+  let call = o.run('Alex', RUNS, { files: was });
+  let id = o.asked('Alex')[0]!.id;
+  await o.eng.comms.answer(id, { decision: 'allow' }, 'member:Ann', null, { owner: true, person: 'm-ann' });
+  o.eng.comms.hookSettled(call.requestId, 'abandoned', detail);
+  assert.deepEqual(news(o, id).map((n) => n.for), [['m-ann']]);
+  assert.deepEqual(o.q(id).notRun, { why: 'pay.sh changed after it was asked', again: false });
+  // On a late yes, which was already down as used.
+  o = await office();
+  id = await allowedLate(o);
+  call = o.run('Alex', RUNS, { files: was });
+  assert.equal(call.answer()!.decision, 'allow');
+  o.eng.comms.hookSettled(call.requestId, 'abandoned', detail);
+  assert.equal(o.q(id).status, 'superseded');
+  assert.equal(news(o, id).length, 1);
+  // (The machine's refusal told the employee.)
+  assert.equal(notRunTold(o).length, 0);
+});
+
+test('allowed on Telegram: told there, and in the Inbox only when that does not arrive', async () => {
+  for (const arrives of [true, false]) {
+    const o = await office();
+    const sent: string[][] = [];
+    o.eng.comms.tellOnTelegram = async (...a) => (sent.push(a), arrives);
+    const id = await allowedLate(o, 'telegram');
+    o.later(61);
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0]!.slice(0, 2), ['m-ann', o.who('Alex').id]);
+    assert.match(sent[0]![2]!, /You allowed this, but it was NOT run: the hour/);
+    assert.equal(news(o, id).length, arrives ? 0 : 1);
+  }
+});
+
+test('a yes that was used is not reported as not run', async () => {
+  const o = await office();
+  const id = await allowedLate(o);
+  const call = o.run('Alex', RUNS, { files: was });
+  o.eng.comms.hookSettled(call.requestId, 'delivered');
+  o.later(61);
+  assert.equal(o.q(id).status, 'confirmed');
+  assert.equal(news(o, id).length + notRunTold(o).length, 0);
+});

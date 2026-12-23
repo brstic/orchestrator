@@ -54,7 +54,9 @@ export function byDay<T extends { createdAt: string }>(rows: readonly T[], now: 
  * handed over; Sent — handed to the session, not yet acknowledged; Confirmed — the runtime acted on it. A status this
  * page does not know is Unknown, never a guess.
  */
-export function deliveryWord(status: string): { word: string; tone: 'calm' | 'warn' | 'bad' } {
+export function deliveryWord(status: string, notRun?: unknown): { word: string; tone: 'calm' | 'warn' | 'bad' } {
+  // Allowed, and nothing came of it (`Question.notRun`): that is what its owner has to see, however it ended.
+  if (notRun) return { word: 'NOT run', tone: 'bad' };
   switch (status) {
     case 'answered':
       return { word: 'Queued', tone: 'calm' };

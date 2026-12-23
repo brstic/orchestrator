@@ -29,6 +29,8 @@ export function changedFiles(was: NamedFiles['files'], now: NamedFiles['files'])
 
 const list = (names: string[]) => `${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}`;
 
+const HOUR_OVER = 'the hour a yes holds went by';
+
 const PATIENCE = 'Do not look for another way to do it: no other command, tool, script or colleague for the same thing. Each is held just the same.';
 
 /**
@@ -55,6 +57,8 @@ export class OwnerLater {
   private timer: NodeJS.Timeout | null = null;
   /** Requests whose files are being looked at right now. */
   private looking = new Set<string>();
+  /** Held calls just let through on a late yes, by the machine's request: it still compares the files once more. */
+  private letThrough = new Map<string, string>();
 
   constructor(eng: Engine) {
     this.eng = eng;
@@ -88,7 +92,7 @@ export class OwnerLater {
   tick(now = Date.now()): void {
     this.lapseOf((q) => !!q.taskId && this.over(q));
     for (const q of this.core.questions.filter((x) => !!x.ownerOnly)) {
-      if (q.allowedUntil && !q.usedAt && q.status === 'delivered' && Date.parse(q.allowedUntil) <= now) this.eng.comms.supersede(q.id, 'Allowed, but not run within the hour; it is asked about again if it is tried.');
+      if (q.allowedUntil && !q.usedAt && q.status === 'delivered' && Date.parse(q.allowedUntil) <= now) this.notRun(q, HOUR_OVER, false, true);
       if (q.status === 'open' && q.files?.files.length) void this.lookAtFiles(q);
       if (q.status === 'open' && !q.goneOn && q.files && now - Date.parse(q.createdAt) >= this.waitMs) this.letGo(q);
     }
@@ -156,7 +160,7 @@ export class OwnerLater {
    * `sent` tells whether the answer could be given to the machine — a yes is spent only then. A text: it is put to an
    * owner anew, and this is why (a file it names has changed since the earlier request, which is over).
    */
-  known(employeeId: string | null | undefined, call: HeldCall, eventId: string, send: (a: HeldAnswer) => boolean): boolean | string {
+  known(employeeId: string | null | undefined, call: HeldCall, eventId: string, send: (a: HeldAnswer) => boolean, requestId?: string): boolean | string {
     if (!employeeId || !call.files) return false;
     let anew: string | false = false;
     const changed = (q: Question) => (q.files ? changedFiles(q.files.files, call.files!.files) : ['a file it names']);
@@ -166,17 +170,24 @@ export class OwnerLater {
       if (q.decision !== 'allow' || !q.allowedUntil) continue;
       // (The machine sends the same held call again when its answer was lost on the way: the same answer.)
       const again = !!q.usedAt && q.usedBy === eventId;
+      // (Over, and not looked at by the clock yet.)
+      if (!q.usedAt && q.status === 'delivered' && Date.parse(q.allowedUntil) <= Date.now() && !this.over(q)) {
+        this.notRun(q, HOUR_OVER, true, true);
+        anew = 'An owner allowed this before, and it was not run within the hour.';
+        continue;
+      }
       if (!again && (q.usedAt || q.status !== 'delivered' || Date.parse(q.allowedUntil) <= Date.now() || this.over(q))) continue;
       const other = changed(q);
       if (other.length) {
         // (Used already: that permission is spent, and this is a call of its own.)
         if (again) continue;
-        this.eng.comms.supersede(q.id, `Allowed, but not run: ${list(other)} changed since it was asked. It is asked about again.`);
+        this.notRun(q, `${list(other)} changed after it was asked`, true, true);
         this.core.audit('office', 'owner_only.changed_since', employeeId, { employee: this.core.employees.get(employeeId)?.name, question: q.id, files: other });
         anew = `An owner allowed this before, and it was not run: ${list(other)} changed after it was asked.`;
         continue;
       }
       if (!send({ allow: true, reason: 'Allowed once by an owner of the office.' })) return true;
+      if (requestId) this.letThrough.set(requestId, q.id);
       if (again) return true;
       q.usedAt = nowIso();
       q.usedBy = eventId;
@@ -202,7 +213,52 @@ export class OwnerLater {
     const kind = p?.hook_event_name === 'PreToolUse' && p.orch_policy === 'high_risk_held' && (p.orch_held_for === 'pattern' || p.orch_held_for === 'release') ? 'pretool' : p?.hook_event_name === 'PermissionRequest' ? 'permission' : null;
     const session = this.core.sessions.get(raw.sessionId);
     if (!kind || !session || session.hostId !== hostId || (raw.launchId && raw.launchId !== session.launchId)) return false;
-    return this.known(session.employeeId, { tool: p.tool_name ?? 'tool', input: p.tool_input, cwd: p.cwd, hostId, files: p.orch_files }, raw.id, (a) => this.core.agents.respondHook(hostId, requestId, heldOutput(kind, a))) === true;
+    return this.known(session.employeeId, { tool: p.tool_name ?? 'tool', input: p.tool_input, cwd: p.cwd, hostId, files: p.orch_files }, raw.id, (a) => this.core.agents.respondHook(hostId, requestId, heldOutput(kind, a)), requestId) === true;
+  }
+
+  /** What a machine says became of a call it was told to let through on a late yes. True: it was one. */
+  settled(requestId: string, changed: string | undefined): boolean {
+    const q = this.core.questions.get(this.letThrough.get(requestId));
+    this.letThrough.delete(requestId);
+    // (The employee got the machine's own words with the refusal.)
+    if (q && changed) this.notRun(q, changed, false);
+    return !!q;
+  }
+
+  /**
+   * An owner said yes, and the call was not run. Until 2026-12-23 the request was only closed, in small words, under
+   * "Allowed": the owner took it for done. Whoever allowed it is told once, where they did (the employee's bot, or the
+   * office's Inbox and their phone); `tell`: the employee too, who has heard nothing of it yet.
+   */
+  notRun(q: Question, why: string, again: boolean, tell = false): void {
+    if (q.notRun) return;
+    q.notRun = { why, again };
+    const name = this.core.employees.get(q.employeeId)?.name ?? 'The employee';
+    const next = again ? 'It is asked about again, in a new request.' : `It is asked about again only if ${name} tries it again.`;
+    this.eng.comms.settleLater(q, 'superseded', `Not run: ${why}. ${next}`);
+    this.core.audit('office', 'owner_only.not_run', q.employeeId ?? q.id, { employee: name, question: q.id, why });
+    const what = this.what(q, 300);
+    const inOffice = () =>
+      this.eng.comms.notify({ kind: 'permission', severity: 'warning', title: `NOT run: what ${name} was allowed`, body: `${why === HOUR_OVER ? why[0]!.toUpperCase() + why.slice(1) : why}. ${next}\n\n${what}`, employeeId: q.employeeId, sessionId: q.sessionId, taskId: q.taskId, projectId: q.projectId, questionId: q.id, notRun: true, ...(q.decidedFrom ? { for: [q.decidedFrom.person] } : {}) });
+    if (q.decidedFrom?.via === 'telegram' && q.employeeId) {
+      void this.eng.comms.tellOnTelegram(q.decidedFrom.person, q.employeeId, `❗ You allowed this, but it was NOT run: ${why}. ${next}\n\n${what}`).then((ok) => ok || inOffice(), inOffice);
+    } else inOffice();
+    if (!tell || !q.employeeId) return;
+    const asked = `${q.createdAt.slice(0, 16).replace('T', ' ')} UTC`;
+    this.say(
+      q,
+      `The call you asked for at ${asked}, which an owner allowed, was NOT run then: ${why}. That yes is over, so do not count the step as done.\n\n${what}\n\n` +
+        (again
+          ? 'Exactly this call, as it is now, is asked about again in a new request: do not send it once more. What you hear about the new request is what counts. If the change was not meant, say so on the ticket.'
+          : 'If the step is still needed, run the same call again: it is asked about again. If it is not, say so on the ticket.'),
+      !again,
+    );
+  }
+
+  /** What was asked for, shown to know which it is, not to copy: credentials are hidden in it. */
+  private what(q: Question, chars: number): string {
+    const command = (q.tool?.input as { command?: unknown } | null)?.command;
+    return truncate(hideSecrets(typeof command === 'string' ? command : q.text), chars);
   }
 
   /** The mark of a call that is held right now; undefined when none is. */
@@ -227,9 +283,7 @@ export class OwnerLater {
   answered(q: Question): void {
     const employee = this.core.employees.get(q.employeeId);
     if (!employee) return this.eng.comms.settleLater(q, 'failed', 'The employee is no longer in the office.');
-    const command = (q.tool?.input as { command?: unknown } | null)?.command;
-    // (Shown to know which it is, not to copy: credentials are hidden in it.)
-    const what = truncate(hideSecrets(typeof command === 'string' ? command : q.text), 1500);
+    const what = this.what(q, 1500);
     const asked = `${q.createdAt.slice(0, 16).replace('T', ' ')} UTC`;
     const note = q.answer ? `\n\nThe owner's note: ${q.answer}` : '';
     const { unsure } = this.filesOf(q);

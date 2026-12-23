@@ -316,8 +316,23 @@ export class Push {
     }
   }
 
+  /** What a person allowed was not run after all (`OwnerLater.notRun`): told to them as the request itself was. */
+  private notRun(n: Notification): void {
+    const { questionId, employeeId } = n;
+    if (n.kind !== 'permission' || !n.for?.length || !employeeId || !questionId || !this.deps.engine.core.questions.get(questionId)?.notRun || n.readAt || n.resolvedAt) return;
+    for (const p of this.people()) {
+      if (!notificationFor(n, p)) continue;
+      const holds = () => {
+        const now = this.deps.engine.core.notifications.get(n.id);
+        return !!now && !now.readAt && !now.resolvedAt && !!this.deps.mayWork(p.id, employeeId);
+      };
+      this.offer({ key: `answer:notrun:${n.id}|${p.id}`, kind: 'question', personId: p.id, employeeId, at: Date.parse(n.createdAt), title: this.nameOf(employeeId), body: 'What you allowed was not run', open: `question:${questionId}`, holds });
+    }
+  }
+
   /** What an employee wrote to a person by itself (`message_person`). */
   private written(n: Notification): void {
+    this.notRun(n);
     if (n.kind !== 'message' || !n.for?.length || !n.employeeId || n.readAt || n.resolvedAt) return;
     const employeeId = n.employeeId;
     for (const p of this.people()) {
