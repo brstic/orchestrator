@@ -2930,6 +2930,12 @@ input[type='checkbox'].k-switch:focus-visible {
 .push-device .k-main {
   flex-basis: 150px;
 }
+/* (A long name on a narrow card takes two lines inside its button, not over its edge.) */
+.push-device .k-toggle {
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+}
 .push-acts {
   display: flex;
   gap: 8px;
