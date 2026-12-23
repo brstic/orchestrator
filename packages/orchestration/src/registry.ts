@@ -2041,6 +2041,12 @@ export class SessionRegistry {
     if (next.email === row.email && next.organization === row.organization && next.provider === (row.provider ?? null) && (next.endpoint ?? null) === (row.endpoint ?? null) && this.accounts.has(key)) return;
     this.accounts.set(key, next);
     this.core.store.kvSet('accounts', [...this.accounts.values()]);
+    // The folder now talks to another service: whoever runs there with MEN is started again without it (docs/MEN.md).
+    if (provider !== 'anthropic')
+      for (const e of this.core.employees.filter((x) => !x.archived && x.hostId === hostId)) {
+        const s = this.core.runningSessionOf(e.id);
+        if (s?.men && (s.claudeConfigDir ?? null) === (a.dir ?? null)) this.restartForChange(e.id, 'your account talks to another service now: MEN is not for it');
+      }
   }
 
   /** Ask a machine about its account folders (`prepare`: make the ones that are missing). Remembered for the list and for choosing. */
@@ -3204,11 +3210,11 @@ export class SessionRegistry {
   menFor(employee: Employee, hostId: string, mode: Employee['executionMode'] = 'interactive_cli'): boolean {
     if (mode !== 'interactive_cli' || this.core.settings.employeesMen === false) return false;
     if (!this.core.hosts.get(hostId)?.info?.men || this.eng.hosts.memberOfHost(hostId)) return false;
-    // On another company's service (Z.AI, DeepSeek…) what MEN puts into the conversation would go to that company. A
-    // folder the machine has said nothing about yet is not taken for Claude's. A move to another account starts the
-    // session again, so this is asked anew.
-    const dir = employee.claudeConfigDir ?? null;
-    if (this.serviceOf(hostId, dir) !== 'anthropic' || (dir && !this.accounts.has(`${hostId}|${dir}`))) return false;
+    // What MEN puts into the conversation goes to whoever answers it: only an account the machine has said is Claude's
+    // gets it, never one of another service (Z.AI, DeepSeek…) or one nobody knows yet. A move to another account starts
+    // the session again, so this is asked anew.
+    this.loadAccounts();
+    if (this.accounts.get(`${hostId}|${employee.claudeConfigDir ?? 'default'}`)?.provider !== 'anthropic') return false;
     return !this.eng.rent.isRented(employee.id);
   }
 

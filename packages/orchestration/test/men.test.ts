@@ -17,9 +17,14 @@ const box: Host = { id: 'host-1', name: 'box', status: 'online', info: info(true
 const bare: Host = { ...box, id: 'host-3', name: 'bare', info: info(false) };
 const member: Host = { ...box, id: 'host-2', name: 'mila-mac', memberId: 'm-1', memberName: 'Mila' };
 
+/** What a machine says of one of its account folders. */
+const said = (eng: Engine, dir: string | null, provider: string, hostId = box.id) =>
+  (eng.sessions as unknown as { noteAccount: (hostId: string, a: unknown) => void }).noteAccount(hostId, { dir, path: '/x', exists: true, loggedIn: true, email: null, organization: null, provider, login: '' });
+
 function office() {
   const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 1 } }, { send: () => undefined });
   for (const h of [box, bare, member]) eng.core.put('host', h);
+  for (const h of [box, bare, member]) said(eng, null, 'anthropic', h.id); // (each machine says it when it connects)
   const make = (name: string, hostId = box.id, roleKey = 'backend') => eng.employees.create({ name, roleKey, hostId, workingDir: `/work/${name.toLowerCase()}` });
   return { eng, make };
 }
@@ -48,23 +53,42 @@ test("the office's own employees on a machine with MEN get it; nobody else does"
   assert.equal(eng.sessions.menFor(kira, box.id), true);
 });
 
-test("on another company's service (Z.AI, DeepSeek…) nobody gets MEN: what the office remembers would go to it", () => {
+test("only an account known to be Claude's gets MEN: what the office remembers would go to another company", () => {
   const { eng, make } = office();
-  const put = (configDir: string | null, provider: string | null) =>
-    (eng.sessions as unknown as { accounts: Map<string, unknown> }).accounts.set(`${box.id}|${configDir ?? 'default'}`, { key: `${box.id}|${configDir ?? 'default'}`, hostId: box.id, configDir, provider, employeeIds: [] });
-  eng.sessions.serviceOf(box.id, null); // (the kept accounts are read first)
-  put('~/.claude-zai', 'zai');
-  put('~/.claude-2', 'anthropic');
-  put('~/.claude-3', null);
   const kira = make('Kira');
   const on = (dir: string | null) => eng.sessions.menFor({ ...kira, claudeConfigDir: dir }, box.id);
-  assert.equal(on('~/.claude-zai'), false, 'Z.AI');
-  assert.equal(on('~/.claude-2'), true, 'another account of Claude');
-  assert.equal(on('~/.claude-3'), true, 'an account kept from before the service was noted');
+  said(eng, '~/.claude-zai', 'zai');
+  said(eng, '~/.claude-other', 'custom');
+  said(eng, '~/.claude-2', 'anthropic');
   assert.equal(on(null), true, "the machine's own login");
-  assert.equal(on('~/.claude-new'), false, 'a folder nobody has said anything about yet');
-  put(null, 'zai');
-  assert.equal(on(null), false, "the machine's own login is another service's");
+  assert.equal(on('~/.claude-2'), true, 'another account of Claude');
+  assert.equal(on('~/.claude-zai'), false, 'Z.AI');
+  assert.equal(on('~/.claude-other'), false, 'an address of their own');
+  assert.equal(on('~/.claude-new'), false, 'a folder the machine has said nothing about');
+  const accounts = (eng.sessions as unknown as { accounts: Map<string, object> }).accounts;
+  accounts.set(`${box.id}|~/.claude-3`, { ...accounts.get(`${box.id}|~/.claude-2`), configDir: '~/.claude-3', provider: null });
+  assert.equal(on('~/.claude-3'), false, 'an account whose service is not known');
+  accounts.delete(`${box.id}|default`);
+  assert.equal(on(null), false, "the machine's own login, before the machine has said whose it is");
+});
+
+test("an account folder given to another service while a session runs there with MEN: started again, without it", () => {
+  const { eng, make } = office();
+  const restarted: string[] = [];
+  (eng.sessions as unknown as { restartForChange: (id: string, why: string) => void }).restartForChange = (id) => void restarted.push(id);
+  const running = (name: string, dir: string | null, men: boolean) => {
+    const e = make(name);
+    eng.core.put('session', { id: `s-${e.id}`, employeeId: e.id, hostId: box.id, origin: 'managed', mode: 'interactive_cli', status: 'running', men, claudeConfigDir: dir, cwd: '/w', startedAt: now() } as unknown as AgentSession);
+    return e.id;
+  };
+  said(eng, '~/.claude-2', 'anthropic');
+  const there = running('Kira', '~/.claude-2', true);
+  running('Bob', '~/.claude-2', false);
+  running('Lea', null, true);
+  said(eng, '~/.claude-2', 'anthropic');
+  assert.deepEqual(restarted, [], 'nothing changed');
+  said(eng, '~/.claude-2', 'zai');
+  assert.deepEqual(restarted, [there], 'only the one with MEN on that account');
 });
 
 test('rented out while their session runs with MEN: started again, without it', () => {
