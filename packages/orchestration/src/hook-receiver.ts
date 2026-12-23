@@ -3,7 +3,7 @@ import { containsKnownSecret, redactSecrets, standsStill, truncate } from '@orch
 import { describeTool, interpretHook } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
 import { heldOutput } from './comms.ts';
-import { asksHighRisk, nudgePrompt, ownerOnlyRisks } from './prompts.ts';
+import { asksHighRisk, nudgePrompt, ownerOnlyRisksOf } from './prompts.ts';
 import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
 import { nextHelpers, sameHelpers, type HelperState } from './helpers.ts';
@@ -106,7 +106,8 @@ export class HookReceiver {
         const asked = !!rt.highRisk && rt.highRisk.tool === tool && rt.highRisk.input === JSON.stringify(payload.tool_input ?? null) ? rt.highRisk : null;
         const highRisk = payload.orch_policy === 'high_risk' || !!asked;
         // Spends money or credits, or contacts somebody outside: the owner's alone (no manager, client or "always").
-        const money = highRisk && tool === 'Bash' ? ownerOnlyRisks(String(payload.tool_input?.command ?? '')) : [];
+        // (Another server's tool that sends or pays, by its name: Claude Code may ask about it by itself, unmarked.)
+        const money = session.ownerOnlyHeld !== false && (highRisk || tool !== 'Bash') ? ownerOnlyRisksOf(tool, payload.tool_input) : [];
         if (money.length) {
           rt.highRisk = null;
           return void this.askOwnerOnly(employee, session, tool, payload, money, { hostId, requestId, kind: 'permission', eventId: raw.id });
@@ -174,7 +175,7 @@ export class HookReceiver {
           // holds the call and the owner decides here.
           const tool = payload.tool_name ?? 'tool';
           // Spends money or credits, or contacts somebody outside: the owner's alone, whatever else holds (prompts.ts).
-          const money = payload.orch_held_for === 'pattern' && tool === 'Bash' ? ownerOnlyRisks(String(payload.tool_input?.command ?? '')) : [];
+          const money = payload.orch_held_for === 'pattern' ? ownerOnlyRisksOf(tool, payload.tool_input) : [];
           if (money.length) return void this.askOwnerOnly(employee, session, tool, payload, money, { hostId, requestId, kind: 'pretool', eventId: raw.id });
           // …unless the owner has since said that Unrestricted employees are not to be held (Settings → Employees):
           // the session was started when they still were, and its machine goes on holding until it is started again.

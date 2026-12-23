@@ -56,6 +56,26 @@ test('the session goes on without the answer; a late yes runs the same call once
   assert.equal((await requests()).length, 2);
 });
 
+test('a connector\'s tool that sends is held the same way, and a late yes lets it run once; one that looks is not held', async () => {
+  const cwd = (await h.session(una))!.cwd;
+  const [ran, went] = [path.join(cwd, 'tools.txt'), path.join(cwd, 'went3.txt')];
+  const lines = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n') : []);
+  const script = 'tool mcp__mail__search_threads {"q":"x"}; tool mcp__mail__send_message {"to":["someone@example.invalid"],"body":"Hello"}; bash echo on >> went3.txt';
+  const round = async (n: number) => {
+    await say(script);
+    await waitFor(() => lines(went).length === n, { label: `went on ${n}`, timeout: 30000 });
+  };
+  await round(1);
+  assert.deepEqual(lines(ran), ['mcp__mail__search_threads'], 'looked, did not send');
+  const q = (await requests()).find((x: any) => x.tool?.name === 'mcp__mail__send_message')!;
+  assert.match(JSON.stringify(q), /someone@example\.invalid/, 'the owner sees whom it goes to');
+  await h.api('POST', `/questions/${q.id}/answer`, { decision: 'allow' });
+  await round(2);
+  assert.equal(lines(ran).filter((x) => x === 'mcp__mail__send_message').length, 1);
+  await round(3);
+  assert.equal(lines(ran).filter((x) => x === 'mcp__mail__send_message').length, 1, 'once');
+});
+
 test('a file the call names changed after it was asked: the machine sees it, the owner is shown it, and the yes does not hold', async () => {
   const cwd = (await h.session(una))!.cwd;
   const [mail, sent, went] = ['mail.txt', 'sent.txt', 'went2.txt'].map((f) => path.join(cwd, f)) as [string, string, string];

@@ -25,7 +25,7 @@ import type {
   AccountProvider,
   CodexModel,
 } from '@orchestrator/contracts';
-import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
+import { HOOKS_VERSION, PROTOCOL_VERSION, reachesOut, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
 import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin, NamedFiles } from '@orchestrator/contracts';
 import { codexAccountPath, codexAuth, hasNpm, installArgv, listCodexModels, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
@@ -1791,6 +1791,13 @@ export class HostAgent {
     // A rented employee: their own folders only, and only what the owner lets them do (docs/RENT.md).
     const fenced = this.rentFence(t, payload);
     if (fenced) return fenced;
+    // Another server's tool that sends something to people or pays (the owner's own mail, given as a connector): the
+    // owner's to decide, as a command that does the same. (By this machine's own list, so for sessions already running too.)
+    const out = open ? null : reachesOut(String(payload.tool_name ?? ''));
+    if (out) {
+      if (holdsHere(t)) return { orchHold: true, pattern: String(payload.tool_name) };
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Orchestrator policy: this tool ${out}, which only an owner of the office decides.` } };
+    }
     if (payload.tool_name !== 'Bash') return null;
     const command = String(payload.tool_input?.command ?? '');
     if (!open && reach.mentioned(command)) {
@@ -2713,6 +2720,11 @@ export class HostAgent {
       if (this.reportedFiles.size > 2000) this.reportedFiles.clear();
       for (const f of files.files) this.reportedFiles.add(f.path);
       payload = { ...payload, orch_files: files };
+      event.payload = payload;
+    }
+    if (tracked.mode === 'interactive_cli' && (held !== null || payload.hook_event_name === 'PermissionRequest') && tracked.spec?.officeOpen !== true && reachesOut(String(payload.tool_name ?? ''))) {
+      // (All it does is in what it is given, and that is part of "exactly that call".)
+      payload = { ...payload, orch_files: { files: [], unsure: [] } };
       event.payload = payload;
     }
     if (held !== null) event.payload = payload;

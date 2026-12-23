@@ -415,6 +415,16 @@ async function runDirectives(text) {
         case 'bash':
           await bash(rest);
           break;
+        case 'tool': {
+          // `tool <name> <json>`: another server's tool (a connector's). When it runs, its name goes into tools.txt.
+          const name = restParts[0];
+          const json = rest.slice(name.length).trim();
+          await useTool(name, json ? JSON.parse(json) : {}, () => {
+            fs.appendFileSync(path.join(cwd, 'tools.txt'), `${name}\n`);
+            return { content: 'done' };
+          });
+          break;
+        }
         case 'iffile': {
           // `iffile <file> <step>`: the step, only when that file is in the working folder (a script that ends when its work is done).
           const file = restParts[0];

@@ -1,5 +1,5 @@
 import type { AutonomyLevel, CollabRequest, CommunicationStyle, Employee, Meeting, Message, Project, Question, Task } from '@orchestrator/contracts';
-import { answerInLanguage, chatLanguage, correlationMarker, roleByKey, LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
+import { answerInLanguage, chatLanguage, reachesOut, correlationMarker, roleByKey, LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
 
 const STYLE_GUIDE: Record<CommunicationStyle, string> = {
   concise: 'Communicate briefly: lead with the result, skip preamble.',
@@ -103,6 +103,13 @@ export function mayReachOut(command: string): boolean {
 export function ownerOnlyRisks(command: string): Array<{ pattern: string; label: string }> {
   if (!mayReachOut(command)) return [];
   return OWNER_ONLY_PATTERNS.flatMap((pattern, i) => (new RegExp(pattern, 'i').test(command) ? [{ pattern, label: OWNER_ONLY_LABELS[i]! }] : []));
+}
+
+/** The same for any tool: a command by its text, another server's tool (a connector's) by its name. */
+export function ownerOnlyRisksOf(tool: string, input: { command?: unknown } | null | undefined): Array<{ pattern: string; label: string }> {
+  if (tool === 'Bash') return ownerOnlyRisks(String(input?.command ?? ''));
+  const label = reachesOut(tool);
+  return label ? [{ pattern: tool, label }] : [];
 }
 
 /**

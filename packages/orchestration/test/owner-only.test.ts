@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Employee, Host } from '@orchestrator/contracts';
+import { reachesOut, type AgentSession, type Employee, type Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { OWNER_ONLY_PATTERNS, ownerOnlyRisks } from '../src/prompts.ts';
@@ -61,6 +61,13 @@ test('the list: email, messages and posts to people, paid AI and cloud spending 
   assert.ok(Date.now() - t < 500, `took ${Date.now() - t} ms`);
 });
 
+test('tools of other servers: what sends or pays by its name — not what looks, drafts, or is the office\'s own', () => {
+  for (const t of ['mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__forward', 'mcp__mail__send_draft', 'mcp__slack__slack_post_message', 'mcp__slack__sendMessage', 'mcp__social__create_post', 'mcp__calendar__invite_people', 'mcp__stripe__create_payment_link', 'mcp__shop__checkout'])
+    assert.ok(reachesOut(t), `held: ${t}`);
+  for (const t of ['mcp__claude_ai_Gmail__search_threads', 'mcp__claude_ai_Gmail__get_message', 'mcp__claude_ai_Gmail__create_draft', 'mcp__claude_ai_Gmail__label_message', 'mcp__blog__get_post', 'mcp__stripe__list_charges', 'mcp__orchestrator__send_message', 'mcp__orchestrator__message_person', 'mcp__browser__browser_click', 'mcp__men__men_recall', 'SendMessage', 'Bash', 'mcp__db__query', 'mcp__docs__update_postal_code'])
+    assert.equal(reachesOut(t), null, `not held: ${t}`);
+});
+
 test('held for the owner even on Unrestricted with the high-risk list off, for a project manager, an always-allow or a client — and no manager may answer it', async () => {
   const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
   eng.core.put('host', host);
@@ -81,9 +88,9 @@ test('held for the owner even on Unrestricted with the high-risk list off, for a
     seat(e);
   }
   let n = 0;
-  const held = (who: Employee, command: string) => {
+  const held = (who: Employee, command: string, tool = 'Bash') => {
     const id = `held-${++n}`;
-    eng.hooks.onHookRequest(host.id, id, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, orch_policy: 'high_risk_held', orch_held_for: 'pattern' } as any });
+    eng.hooks.onHookRequest(host.id, id, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: 'PreToolUse', tool_name: tool, tool_input: tool === 'Bash' ? { command } : { to: ['a@example.com'] }, orch_policy: 'high_risk_held', orch_held_for: 'pattern' } as any });
     return answered.find((a) => a.requestId === id)?.output?.hookSpecificOutput?.permissionDecision ?? null;
   };
   // An ordinary high-risk command: let through, as the owner switched it.
@@ -93,6 +100,9 @@ test('held for the owner even on Unrestricted with the high-risk list off, for a
   const q = eng.core.questions.find((x) => x.employeeId === alex.id && x.status === 'open')!;
   assert.ok(q.ownerOnly, 'marked as the owner\'s');
   assert.match(q.why ?? '', /money|contact/i);
+  // The same through a connector: a tool that sends, not a command.
+  assert.equal(held(mia, '', 'mcp__claude_ai_Gmail__send_message'), null);
+  assert.ok(eng.core.questions.find((x) => x.employeeId === mia.id && x.status === 'open')!.ownerOnly);
   // A project manager may not answer it — not in the boss's place, not handed over.
   await assert.rejects(eng.comms.answerAsManager(eng.core.employees.require(mia.id), q.id, { decision: 'allow' }), /only the boss/);
   eng.comms.handOverToManagers();
