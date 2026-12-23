@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { together } from '../src/lib/changes.ts';
+import { steady } from '../../../packages/office-3d/src/steady.ts';
 import { reader } from '../src/lib/tracked.ts';
 import { allTasks, partsOf, questionsFrom, sessionFor, tasksIn, tasksOf } from '../src/lib/lookup.ts';
 
@@ -98,4 +99,20 @@ test('the people of the room are worked out in a pass or two over the tasks, not
   const views = personViews({ ...useOffice.getState(), employees, sessions, tasks } as any);
   assert.equal(views.length, 40);
   assert.ok(passes <= 2, `${passes} passes over all the tasks`);
+});
+
+test('what comes out the same is the same object, person by person', () => {
+  const was = [{ id: 'a', tools: ['x'], at: { n: 1 } }, { id: 'b', tools: [], at: { n: 1 } }];
+  assert.equal(steady(was, structuredClone(was)), was);
+  const now: any = steady(was, [{ id: 'a', tools: ['x'], at: { n: 2 } }, { id: 'b', tools: [], at: { n: 1 } }] as any);
+  assert.notEqual(now, was);
+  assert.equal(now[0].at.n, 2);
+  assert.equal(now[0].tools, was[0]!.tools);
+  assert.equal(now[1], was[1]);
+  // Somebody came, somebody left: the rest are who they were. A field that went is gone.
+  const more: any = steady(was, [{ id: 'c', tools: [], at: { n: 1 } }, ...structuredClone(was)]);
+  assert.equal(more[2], was[1]);
+  assert.deepEqual(steady<any>(was, [{ id: 'b' }]), [{ id: 'b' }]);
+  assert.equal(steady<any>({ a: 1 }, null), null);
+  assert.deepEqual(steady<any>({ a: undefined }, { b: undefined }), { b: undefined });
 });

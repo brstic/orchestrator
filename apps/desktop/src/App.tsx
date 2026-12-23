@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { surroundingsOf, unlockedUpgrades, type OutsideAt } from '@orchestrator/contracts';
-import { defaultLook, employeesAwayNear, OfficeScene, ownerOutside, ownerPosition, paceView } from '@orchestrator/office-3d';
+import { defaultLook, employeesAwayNear, OfficeScene, ownerOutside, ownerPosition, paceView, useSteady } from '@orchestrator/office-3d';
 import { PeopleActs, myPlace, personInReach } from './hud/people-acts.tsx';
 import { Button } from '@orchestrator/ui';
 import { api, connection, serverBase, setToken } from './lib/api.ts';
@@ -366,7 +366,7 @@ export function App() {
   useEffect(() => {
     useOffice.setState({ roomless: roomless ? roomless.split(',') : [] });
   }, [roomless]);
-  const people = useMemo(() => personViews(s, office), [s.employees, s.sessions, s.tasks, s.questions, s.meetings, s.projects, s.filter, s.control, s.chat, s.employeeSwings, s.me, office]); // eslint-disable-line react-hooks/exhaustive-deps
+  const people = useSteady(useMemo(() => personViews(s, office), [s.employees, s.sessions, s.tasks, s.questions, s.meetings, s.projects, s.filter, s.control, s.chat, s.employeeSwings, s.me, office])); // eslint-disable-line react-hooks/exhaustive-deps
   // The newest gesture somebody made (mine where I stand, or another person's): employees standing near answer it.
   const lastGesture = useMemo(() => {
     const all = [...(s.emote ? [{ ...s.emote, x: ownerPosition.x, z: ownerPosition.z }] : []), ...s.people.filter((p) => p.id !== s.clientId && s.peopleEmotes[p.id]).map((p) => ({ ...s.peopleEmotes[p.id]!, x: p.x, z: p.z }))];
@@ -388,18 +388,17 @@ export function App() {
   }, [s.employees, s.people]);
   const walks = useMemo(() => walkRequests(s, Date.now()), [s.events, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   // Members' team leads have no desk: they walk, each among its own team.
-  const leadsNow = leadViews(s, office, Date.now());
-  const leads = useMemo(() => leadsNow, [JSON.stringify(leadsNow)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hosts = useMemo(() => hostViews(s), [s.hosts, s.sessions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const board = useMemo(() => boardView(s), [s.tasks, s.projects, s.employees, s.filter]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wall = useMemo(() => wallView(s, people), [people, s.hosts, s.tasks, s.questions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const whiteboard = useMemo(() => whiteboardView(s), [s.meetings, s.employees]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leads = useSteady(leadViews(s, office, Date.now()));
+  const hosts = useSteady(useMemo(() => hostViews(s), [s.hosts, s.sessions])); // eslint-disable-line react-hooks/exhaustive-deps
+  const board = useSteady(useMemo(() => boardView(s), [s.tasks, s.projects, s.employees, s.filter])); // eslint-disable-line react-hooks/exhaustive-deps
+  const wall = useSteady(useMemo(() => wallView(s, people), [people, s.hosts, s.tasks, s.questions])); // eslint-disable-line react-hooks/exhaustive-deps
+  const whiteboard = useSteady(useMemo(() => whiteboardView(s), [s.meetings, s.employees])); // eslint-disable-line react-hooks/exhaustive-deps
   const award = useMemo(() => awardView(s.company, s.employees), [s.company?.employeeOfMonth, s.employees]); // eslint-disable-line react-hooks/exhaustive-deps
-  const zones = useMemo(() => zoneViews(s, office), [s.layout, s.employees, s.projects, s.tasks, office]); // eslint-disable-line react-hooks/exhaustive-deps
-  const clocks = useMemo(() => memberClocks(s), [s.accounts, s.hosts]); // eslint-disable-line react-hooks/exhaustive-deps
-  const buildersBoard = useMemo(() => buildersBoardView(s, people), [people, s.tasks, s.me?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zones = useSteady(useMemo(() => zoneViews(s, office), [s.layout, s.employees, s.projects, s.tasks, office])); // eslint-disable-line react-hooks/exhaustive-deps
+  const clocks = useSteady(useMemo(() => memberClocks(s), [s.accounts, s.hosts])); // eslint-disable-line react-hooks/exhaustive-deps
+  const buildersBoard = useSteady(useMemo(() => buildersBoardView(s, people), [people, s.tasks, s.me?.role])); // eslint-disable-line react-hooks/exhaustive-deps
   const memorials = useMemorialViews();
-  const ceo = useMemo(() => ceoView(s), [s.company, s.projects, s.tasks, s.questions, s.employees, s.accounts, s.hosts, s.settings?.companyName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ceo = useSteady(useMemo(() => ceoView(s), [s.company, s.projects, s.tasks, s.questions, s.employees, s.accounts, s.hosts, s.settings?.companyName])); // eslint-disable-line react-hooks/exhaustive-deps
   // The folders on a desk stand for real files: one stack per employee whose folder has Markdown documents.
   const docViews = useMemo(
     () => people.filter((p) => p.deskId && (s.docs[p.id]?.files.length ?? 0) > 0).map((p) => ({ employeeId: p.id, name: p.name, deskId: p.deskId!, count: s.docs[p.id]!.files.length })),

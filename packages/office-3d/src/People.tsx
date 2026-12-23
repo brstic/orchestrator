@@ -37,6 +37,7 @@ import { FRESH_MS, WITNESS_REACH, witnessReaction, workReaction, type WorkOutcom
 import { ANSWER_REACH, GLANCE_REACH, GREET_REACH, NOTICE_REACH, answerTo, dancesNow, fidgetFor, gestureFor, greetNow, listenerTakes, sidestep, visitWhom, walkPace } from './alive.ts';
 import { useActs } from './character/acts.ts';
 import type { EmotePose } from './character/motion.ts';
+import { steady } from './steady.ts';
 
 interface Dest {
   key: string;
@@ -951,6 +952,9 @@ export function People({
     if (changed) setBackTick((n) => n + 1);
   }, [whips, told, counted]);
 
+  // (Where each is to be, kept as it was while it is the same: a new place for everybody whenever anything changed about
+  // anybody had every person gone through again.)
+  const wasDests = useRef(new Map<string, Dest>());
   const dests = useMemo(() => {
     const desks = new Map(world.layout.desks.map((d) => [d.id, d]));
     const out = new Map<string, Dest>();
@@ -1049,7 +1053,8 @@ export function People({
       if (away && sentBack(told.get(v.id), t)) dest = { ...home, run: true };
       out.set(v.id, dest);
     }
-    return out;
+    for (const [id, dest] of out) out.set(id, steady(wasDests.current.get(id), dest));
+    return (wasDests.current = out);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [people, world, walks, now, boardTick, backTick, calls, positions]);
 

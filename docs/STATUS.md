@@ -1,10 +1,12 @@
 # Status
 
-_Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-23. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
 
-**The office on a phone** (2026-12-22, T-2058, an owner's wish; [PHONE.md](PHONE.md)): the 2D view with a layout of its own, on the Home Screen, and signing one lost phone out. Built, **not live**: waits for a security review and an owner's yes. Walked through in WebKit and Chromium at 390 and 430 px; the keyboard only simulated; **not tried on a real iPhone**. Notifications on the phone are not built (T-2059).
+**The window stays smooth in a busy office** (2026-12-23, an owner's word, urgent; [SMOOTH.md](SMOOTH.md)): lookups instead of passes over all the tasks, changes put in together, Tasks draws what is shown, *Approve and finish* closes. Unit tests; walked through in Chromium on a recording of a busy office at 390, 768, 1024 and 1440 px. Not measured with a graphics card or in the desktop app; the UI suite was changed for it and not run.
+
+**The office on a phone** (2026-12-22, T-2058, an owner's wish; [PHONE.md](PHONE.md)): the 2D view with a layout of its own, on the Home Screen, and signing one lost phone out. Live since 2026-12-23; not tried on a real iPhone. Walked through in WebKit and Chromium at 390 and 430 px; the keyboard only simulated; **not tried on a real iPhone**. Notifications on the phone are not built (T-2059).
 
 **The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. Not tried: a reboot, the real memory limit. With the version that carries this page: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 10/10, twice; used once on the live office, 16 sessions on 2026-12-22).
 

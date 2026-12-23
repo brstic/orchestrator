@@ -2102,6 +2102,9 @@ async function scenario() {
     await clickText('Approve…');
     await clickText('Approve and finish');
     await waitFor(`${t}.status === 'DONE'`, 30000);
+    // Approved, the ticket closes by itself.
+    await waitFor(`window.__t.store().panel !== 'task'`, 8000);
+    await open('task', JSON.stringify(tid));
     // Done is not the end: it can still be sent back from here.
     await waitFor(`(${pane}).querySelector('[data-ticket-need]').dataset.ticketNeed === 'done' && !!window.__t.scope().querySelector('.tk-compose') && [...window.__t.scope().querySelectorAll('.tk-compose button')].some((b) => b.textContent.trim() === 'Send back')`, 8000);
     await shot('ticket-done');

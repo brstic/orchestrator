@@ -412,7 +412,8 @@ talk there, as in Plane or Trello. So:
     change the work for it — changes come by sending it back. Their answer, untagged, is brought to the boss when the
     review is the boss's (`reviewStage: 'boss'`; a `mention` notification "… answered on T-n"). Tagging somebody
     else brings it to them instead. **The verdict is at the side** ("Your verdict", `Verdict` in `task-view.tsx`),
-    in two steps: *Approve…* opens a note (optional) and *Approve and finish*; *Send back…* opens what should change
+    in two steps: *Approve…* opens a note (optional) and *Approve and finish* (it says *Approving…*, then the
+    ticket closes and what was open before is there again; refused, it stays with the reason); *Send back…* opens what should change
     (required) and *Send it back*; *Cancel* closes either. Nothing there answers to ⌘/Ctrl+Enter. Tabs beside the conversation: **Work** (the measured evidence and
     the technical details), **Changes** (the diff, read live), **History** (every recorded event).
   - *At the side*: what it needs, in a pill and a sentence; assignee, who is on it with them ("+ Add"), who reviews

@@ -9,3 +9,4 @@ export type { HumanView } from './Humans.tsx';
 export type { TalkMark } from './TalkMarks.tsx';
 export { CEO_LOOK, defaultLook, filledLook } from './looks.ts';
 export { memorialSpot, type MemorialView } from './Memorial.tsx';
+export { useSteady } from './steady.ts';

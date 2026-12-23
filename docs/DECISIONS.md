@@ -2,8 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-23 — The plain `useOffice()` follows what is read, instead of fifty rewrites
+- **The hook was changed, not its callers.** Fifty components read the whole state; each could have been given its own selectors, and the next one written would have been wrong again. Now the state they get notes what they read of it. The price is a rule: a map of the store is never changed in place (`SMOOTH.md`).
+- **100 ms together** is below what a person notices as waiting, and turns a burst of the office's news into one drawing. A person's own actions do not wait for it: those change the window directly.
+- **An approved ticket closes.** It used to stay open and look as if nothing had happened. One sent back stays, because its conversation goes on there.
+
 ## 2026-12-22 — The office opens on a phone, in 2D
-_(Built, not live: it waits for a security review and an owner's yes.)_
+_(Live since 2026-12-23, after a security review and an owner's yes.)_
 - **The chat view in a layout of its own, not a separate app or a second page.** An owner wants to run everything from a phone and does not need the 3D. The same component, API and roles mean that a window added to the office is on the phone too. Rejected: a native app (a store, an account that costs money, a second program to keep up); the 3D made lighter (not asked for, and heavy on a battery).
 - **The refusal at the server is gone altogether**, not replaced by a list of what a phone may ask: it was a courtesy by User-Agent, and a half-open API would look like a protection it is not.
 - **One sign-in can be ended alone.** Phones get lost; until now only a new password ended a session, and it ended all of them.

@@ -2,7 +2,7 @@
 
 An owner, 2026-12-22: "I want the office on my phone so that I can control everything from it; I do not need the 3D, only the 2D." On a phone the office's address opens the **chat view** ([CHAT-VIEW.md](CHAT-VIEW.md)) in a layout of its own. The 3D room is not there and is not downloaded.
 
-**State:** built, not live. The security review is done (2026-12-22); it waits for an owner's yes, because phones were turned away by an owner's decision ([DECISIONS.md](DECISIONS.md), 2026-11-11). **Nothing here has been tried on a real iPhone** (see "Checked, and not").
+**State:** live since 2026-12-23. The security review was done the day before and an owner said yes, because phones were turned away by an owner's decision ([DECISIONS.md](DECISIONS.md), 2026-11-11). **Nothing here has been tried on a real iPhone** (see "Checked, and not").
 
 ## What a person sees
 

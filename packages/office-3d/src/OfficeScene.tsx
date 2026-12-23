@@ -27,6 +27,7 @@ import { StableFrame } from './stable-frame.tsx';
 import { PartBatches } from './batch.tsx';
 import { Memorials, type MemorialView } from './Memorial.tsx';
 import { Graveyard } from './Graveyard.tsx';
+import { useSteady } from './steady.ts';
 
 // Each part of the office is gone through by React again only when what it shows has changed. The office's state
 // changes many times a second while people work (and something always does); without this every such change
@@ -225,8 +226,8 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       return { desk, sessionId: p?.sessionId ?? null, live: !!p?.live, color: p?.projectColor ?? null, attention: p?.attention ?? null, occupied: !!p, special };
     });
   };
-  const seats = useMemo(() => seatsAt(core.layout.desks), [props.people, core.layout.desks]); // eslint-disable-line react-hooks/exhaustive-deps
-  const memberSeats = useMemo(() => seatsAt(world.memberDesks), [props.people, world.memberDesks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const seats = useSteady(useMemo(() => seatsAt(core.layout.desks), [props.people, core.layout.desks])); // eslint-disable-line react-hooks/exhaustive-deps
+  const memberSeats = useSteady(useMemo(() => seatsAt(world.memberDesks), [props.people, world.memberDesks])); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cameras that show the whole floor at once: every room's interior is mounted for them.
   const overview = props.cameraMode === 'command' || props.cameraMode === 'management';

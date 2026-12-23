@@ -3,6 +3,10 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-23
+- **The window no longer stutters in a busy office** (`SMOOTH.md`): with nobody touching it, it was busy 90% of the time looking for who is on what. Tasks opens at once, the board too, and the search box keeps up with typing.
+- **Approve and finish** says *Approving…* while the office works, then closes the ticket and shows what was open before it. If the office refuses, the ticket stays with the reason.
+- Tasks: the finished column of the board shows the newest 30, with *Show 100 more*, as the list does.
+- Fixed: the terminals of the Terminals window were pale words on a pale ground in the light theme.
 - **Fixed: an employee on another company's service (Z.AI, DeepSeek, OpenAI, a custom address) got MEN at a start**, so lines of the office's memory could be sent to that company. Now only sessions on a Claude account get it (`MEN.md`).
 
 ## 2026-12-22

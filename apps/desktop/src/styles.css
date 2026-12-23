@@ -1701,7 +1701,7 @@ table.tbl {
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   overflow: hidden;
-  background: var(--well);
+  background: #0b0f17; /* the terminal's own ground, in light too: its words are pale */
 }
 .wall-tile-head {
   display: flex;
