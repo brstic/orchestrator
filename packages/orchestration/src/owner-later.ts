@@ -33,10 +33,11 @@ const PATIENCE = 'Do not look for another way to do it: no other command, tool, 
 
 /**
  * One call, as a mark to compare by: the same tool, given the same, in the same folder of the same machine. What only
- * describes the call (its description, how long to wait for it) is left out: it changes nothing about what runs.
+ * describes a command (its description, how long to wait for it) is left out: it changes nothing about what runs. For
+ * another tool those may be what people receive (an invitation's text), so there everything counts.
  */
 export function callMark(c: HeldCall): string {
-  const input = c.input && typeof c.input === 'object' ? Object.entries(c.input as Record<string, unknown>).filter(([k]) => k !== 'description' && k !== 'timeout').sort(([a], [b]) => (a < b ? -1 : 1)) : c.input;
+  const input = c.input && typeof c.input === 'object' ? Object.entries(c.input as Record<string, unknown>).filter(([k]) => c.tool !== 'Bash' || (k !== 'description' && k !== 'timeout')).sort(([a], [b]) => (a < b ? -1 : 1)) : c.input;
   return createHash('sha256').update(JSON.stringify([c.tool, input ?? null, c.cwd ?? null, c.hostId])).digest('hex');
 }
 

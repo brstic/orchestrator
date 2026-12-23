@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reachesOut, type AgentSession, type Employee, type Host } from '@orchestrator/contracts';
+import { notAllSaid, reachesOut, type AgentSession, type Employee, type Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { OWNER_ONLY_PATTERNS, ownerOnlyRisks } from '../src/prompts.ts';
@@ -62,10 +62,20 @@ test('the list: email, messages and posts to people, paid AI and cloud spending 
 });
 
 test('tools of other servers: what sends or pays by its name — not what looks, drafts, or is the office\'s own', () => {
-  for (const t of ['mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__forward', 'mcp__mail__send_draft', 'mcp__slack__slack_post_message', 'mcp__slack__sendMessage', 'mcp__social__create_post', 'mcp__calendar__invite_people', 'mcp__stripe__create_payment_link', 'mcp__shop__checkout'])
+  for (const t of ['mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__forward', 'mcp__mail__send_draft', 'mcp__slack__slack_post_message', 'mcp__slack__sendMessage', 'mcp__social__create_post', 'mcp__calendar__invite_people', 'mcp__stripe__create_payment_link', 'mcp__shop__checkout', 'mcp__drive__share_file', 'mcp__calendar__respond_to_event', 'mcp__slack__slack_schedule_message', 'mcp__github__add_comment', 'mcp__mail__sendmail'])
     assert.ok(reachesOut(t), `held: ${t}`);
-  for (const t of ['mcp__claude_ai_Gmail__search_threads', 'mcp__claude_ai_Gmail__get_message', 'mcp__claude_ai_Gmail__create_draft', 'mcp__claude_ai_Gmail__label_message', 'mcp__blog__get_post', 'mcp__stripe__list_charges', 'mcp__orchestrator__send_message', 'mcp__orchestrator__message_person', 'mcp__browser__browser_click', 'mcp__men__men_recall', 'SendMessage', 'Bash', 'mcp__db__query', 'mcp__docs__update_postal_code'])
+  for (const t of ['mcp__claude_ai_Gmail__search_threads', 'mcp__claude_ai_Gmail__get_message', 'mcp__claude_ai_Gmail__create_draft', 'mcp__claude_ai_Gmail__label_message', 'mcp__blog__get_post', 'mcp__stripe__list_charges', 'mcp__orchestrator__send_message', 'mcp__orchestrator__message_person', 'mcp__browser__browser_click', 'mcp__men__men_recall', 'SendMessage', 'Bash', 'mcp__db__query', 'mcp__docs__update_postal_code', 'mcp__github__resolve_comment'])
     assert.equal(reachesOut(t), null, `not held: ${t}`);
+});
+
+test('a call that does not say whom it goes to, or sends a draft by its id: said to the owner', () => {
+  assert.equal(notAllSaid('mcp__mail__send_message', { to: ['a@example.com'], body: 'x' }), null);
+  assert.equal(notAllSaid('mcp__cal__invite_people', { event: { attendees: [{ email: 'a@example.com' }] } }), null);
+  assert.equal(notAllSaid('mcp__slack__slack_post_message', { channel: '#team', text: 'x' }), null);
+  assert.match(notAllSaid('mcp__mail__reply', { threadId: 't1', body: 'x' })!, /does not say whom/);
+  assert.match(notAllSaid('mcp__mail__send_message', { to: [], body: 'x' })!, /does not say whom/);
+  assert.match(notAllSaid('mcp__mail__send_draft', { id: 'd1', to: 'a@example.com' })!, /sends a draft/);
+  assert.match(notAllSaid('mcp__mail__send', { draftId: 'd1' })!, /sends a draft/);
 });
 
 test('held for the owner even on Unrestricted with the high-risk list off, for a project manager, an always-allow or a client — and no manager may answer it', async () => {

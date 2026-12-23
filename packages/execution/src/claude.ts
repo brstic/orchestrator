@@ -2,7 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { LaunchSpec } from '@orchestrator/contracts';
+import { OWN_SERVERS, type LaunchSpec } from '@orchestrator/contracts';
 
 /**
  * Environment variables that mark a process as running *inside* another Claude
@@ -115,7 +115,7 @@ function shellSingleQuote(s: string): string {
  * own permission checks: the command is refused, because nobody could look at it. (No answer at all would mean "run it".)
  */
 export const AGENT_UNREACHABLE_REASON =
-  "Orchestrator: the office's agent on this machine cannot be reached, so this command could not be checked against the office's high-risk list and was not run. Wait a minute and try once more; if it is refused again, stop and wait — do not look for another way to run it.";
+  "Orchestrator: the office's agent on this machine cannot be reached, so this could not be checked against what the office holds for an owner, and was not run. Wait a minute and try once more; if it is refused again, stop and wait — do not look for another way to run it.";
 
 /**
  * The command Claude Code runs for a hook: the event (JSON on standard input) is handed to the machine's agent over
@@ -126,8 +126,8 @@ export const AGENT_UNREACHABLE_REASON =
  * so the agent that comes back takes the same request up. Without this, a hook in flight got no answer, and no answer
  * means Claude Code goes on by its own rules.
  *
- * `failClosed` (a session in bypass mode): if the agent cannot be reached at all, a Bash command is refused instead
- * of being run with nothing having looked at it. Other tools, and other modes, go on as Claude Code decides.
+ * `failClosed` (a session in bypass mode): if the agent cannot be reached at all, a Bash command, or a tool of another
+ * MCP server (it may send or pay), is refused instead of being run with nothing having looked at it. Other tools, and other modes, go on as Claude Code decides.
  */
 /** The mark a hook leaves beside the agent's socket when the agent stayed away (see `hookCommand`). */
 export function agentAwayMark(socketPath: string): string {
@@ -156,8 +156,10 @@ export function hookCommand(opts: { socketPath: string; token: string; sessionId
   // stand for the whole retry time. The first hook that gets through takes the mark away, and so does the agent when it starts.
   // (The mark is written in a subshell: `:` is a special builtin, and a redirection of it that fails — the folder is
   // gone, the disk is full — would end a POSIX shell right there, before the refusal below is printed.)
+  const named = (starts: string[]) => starts.flatMap((s) => [`*'"tool_name":"${s}'*`, `*'"tool_name": "${s}'*`]).join('|');
   const refuse = opts.failClosed
-    ? ` case "$b" in *'"tool_name":"Bash"'*|*'"tool_name": "Bash"'*) printf '%s' ${shellSingleQuote(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: AGENT_UNREACHABLE_REASON } }))} ;; esac;`
+    ? // (Only the event's own name counts, which stands before `tool_input`; the same text inside the input does not.)
+      ` p=\${b%%'"tool_input"'*}; r=; case "$p" in ${named(OWN_SERVERS.map((s) => `mcp__${s}__`))}) ;; ${named(['Bash"', 'mcp__'])}) r=1 ;; *'"tool_name"'*) ;; *) case "$b" in ${named(['Bash"', 'mcp__'])}) r=1 ;; esac ;; esac; [ -z "$r" ] || printf '%s' ${shellSingleQuote(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: AGENT_UNREACHABLE_REASON } }))};`
     : '';
   return (
     `b=$(cat); i="$$-$(date +%s)"; t=$(date +%s); n=0; m=${shellSingleQuote(agentAwayMark(opts.socketPath))}; while :; do l=$(( ${opts.maxSeconds} - $(date +%s) + t )); [ "$l" -gt 1 ] || break; ` +

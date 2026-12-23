@@ -76,6 +76,22 @@ test('a connector\'s tool that sends is held the same way, and a late yes lets i
   assert.equal(lines(ran).filter((x) => x === 'mcp__mail__send_message').length, 1, 'once');
 });
 
+test('a draft sent by its id: a late yes does not hold, and the owner is told what is not shown', async () => {
+  const cwd = (await h.session(una))!.cwd;
+  const went = path.join(cwd, 'went4.txt');
+  const lines = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n') : []);
+  await say('tool mcp__mail__send_draft {"draftId":"d1"}; bash echo on >> went4.txt');
+  const q = await waitFor(async () => (await requests()).find((x: any) => x.tool?.name === 'mcp__mail__send_draft'), { label: 'asked', timeout: 30000 });
+  assert.match(q!.context, /sends a draft: what is in the draft/);
+  await new Promise((r) => setTimeout(r, 4000));
+  // (Longer than a call that may be decided later waits here: this one is still held, not let go.)
+  assert.equal((await requests()).find((x: any) => x.id === q!.id)!.goneOn ?? null, null);
+  assert.equal(lines(went).length, 0);
+  await h.api('POST', `/questions/${q!.id}/answer`, { decision: 'deny' });
+  await waitFor(() => lines(went).length === 1, { label: 'went on', timeout: 30000 });
+  assert.ok(!lines(path.join(cwd, 'tools.txt')).includes('mcp__mail__send_draft'));
+});
+
 test('a file the call names changed after it was asked: the machine sees it, the owner is shown it, and the yes does not hold', async () => {
   const cwd = (await h.session(una))!.cwd;
   const [mail, sent, went] = ['mail.txt', 'sent.txt', 'went2.txt'].map((f) => path.join(cwd, f)) as [string, string, string];

@@ -1,5 +1,5 @@
 import type { AgentSession, Employee, HookPayload, Question, QuestionOption, RawHookEvent, Task } from '@orchestrator/contracts';
-import { containsKnownSecret, redactSecrets, standsStill, truncate } from '@orchestrator/contracts';
+import { containsKnownSecret, redactSecrets, standsStill, truncate, notAllSaid } from '@orchestrator/contracts';
 import { describeTool, interpretHook } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
 import { heldOutput } from './comms.ts';
@@ -323,7 +323,7 @@ export class HookReceiver {
       ownerOnly: true,
       files: payload.orch_files,
       text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
-      context: [tool.startsWith('mcp__') ? givenTo(payload.tool_input) : '', this.permissionContext(payload)].filter(Boolean).join('\n\n'),
+      context: [...(tool.startsWith('mcp__') ? [notAllSaid(tool, payload.tool_input), givenTo(payload.tool_input)] : []), this.permissionContext(payload)].filter(Boolean).join('\n\n'),
       why: `${before ? `${before} ` : ''}It ${labels.join(', and ')}: anything that spends money or credits, or contacts somebody outside the office, waits for you first — whatever else is switched off.`,
       options: [
         { label: 'Allow', description: 'Let this one action run' },

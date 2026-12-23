@@ -2,6 +2,9 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-23 — Fail closed also for the tools of other MCP servers
+"Fail closed, narrowly" (2026-11-11) refused only `Bash` while a machine's agent is away, because the list applied to nothing else. Now a connector's tool that sends or pays is held too, so in bypass mode the hook refuses every `mcp__` tool but those of the office, MEN and the browser while nobody can look. A second copy of the list of names in shell was dropped: it would drift. The cost: no reading through a connector either, until the agent is back. Running sessions are not started again for it.
+
 ## 2026-12-23 — Notifications go straight to the browsers' push services, with fixed words
 - **No library and no paid service.** Encrypting a message (RFC 8291) and signing for it (RFC 8292) is a page of code on Node's own crypto, checked against the RFC's example. Rejected: a push company between the office and the phone (it would see who is told what, and when), and a dependency for that page.
 - **The lock screen says who and what kind, never what.** A question's text may hold a command, a customer or a key, and cutting out what looks secret is guessing. Rejected: showing the text to those who switch it on.

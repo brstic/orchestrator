@@ -8,6 +8,8 @@ import type { AgentSession, Employee, Host, Question } from '@orchestrator/contr
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
+import { callMark } from '../src/owner-later.ts';
+
 const MIN = 60_000;
 const PAYS = 'curl https://api.stripe.com/v1/charges -u sk_live_a1B2c3D4e5F6g7H8i9J0k1L2: -d amount=100';
 type Files = Array<{ path: string; sha: string | null }>;
@@ -319,4 +321,10 @@ test('a machine or worker that does not mark the files: its call waits for the o
   o.later(76);
   await yes(o, o.asked('Zed')[0]!.id);
   assert.equal(o.run('Zed', PAYS, { files: null }).answer(), undefined);
+});
+
+test('a description counts for another tool than a command: people may receive it', () => {
+  const call = (tool: string, description: string) => callMark({ tool, input: { command: 'x', to: 'a@example.com', description }, cwd: '/tmp/x', hostId: 'h', files: undefined });
+  assert.equal(call('Bash', 'one'), call('Bash', 'two'));
+  assert.notEqual(call('mcp__cal__invite_people', 'one'), call('mcp__cal__invite_people', 'two'));
 });

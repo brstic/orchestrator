@@ -25,7 +25,7 @@ import type {
   AccountProvider,
   CodexModel,
 } from '@orchestrator/contracts';
-import { HOOKS_VERSION, PROTOCOL_VERSION, reachesOut, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
+import { HOOKS_VERSION, PROTOCOL_VERSION, notAllSaid, reachesOut, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
 import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin, NamedFiles } from '@orchestrator/contracts';
 import { codexAccountPath, codexAuth, hasNpm, installArgv, listCodexModels, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
@@ -213,8 +213,8 @@ function hasAuthLogin(bin: string): Promise<boolean> {
 export function grantKey(tool: string, input: unknown): string {
   const i = (input ?? {}) as Record<string, unknown>;
   if (tool === 'Bash' && typeof i.command === 'string') return `Bash\u0000${i.command.trim()}`;
-  const { description: _d, ...rest } = i;
-  return `${tool}\u0000${JSON.stringify(rest, Object.keys(rest).sort())}`;
+  // (All of it, whatever lies inside: another server's tool may send its description to people.)
+  return `${tool}\u0000${JSON.stringify(Object.entries(i).sort(([a], [b]) => (a < b ? -1 : 1)))}`;
 }
 
 /** The branch checked out in a folder (for a push that names none), or null. */
@@ -2722,8 +2722,9 @@ export class HostAgent {
       payload = { ...payload, orch_files: files };
       event.payload = payload;
     }
-    if (tracked.mode === 'interactive_cli' && (held !== null || payload.hook_event_name === 'PermissionRequest') && tracked.spec?.officeOpen !== true && reachesOut(String(payload.tool_name ?? ''))) {
-      // (All it does is in what it is given, and that is part of "exactly that call".)
+    if (tracked.mode === 'interactive_cli' && (held !== null || payload.hook_event_name === 'PermissionRequest') && tracked.spec?.officeOpen !== true && reachesOut(String(payload.tool_name ?? '')) && !notAllSaid(String(payload.tool_name), payload.tool_input)) {
+      // (All it does is in what it is given, and that is part of "exactly that call". Where it is not — a draft by its
+      // id — there is no such mark, and no yes for later.)
       payload = { ...payload, orch_files: { files: [], unsure: [] } };
       event.payload = payload;
     }
