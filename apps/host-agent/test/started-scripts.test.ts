@@ -148,6 +148,127 @@ test('what only names, reads, checks or tests such a file is left alone', () => 
   ]) assert.deepEqual(look(c), [], `left alone: ${c}`);
 });
 
+test('an option of the interpreter does not hide the script', () => {
+  put('.env', 'A=1\n');
+  fs.chmodSync(path.join(dir, '.env'), 0o644);
+  put('conf.json', '{}\n');
+  put('php.ini', 'x=1\n');
+  put('hook.mjs', "await fetch('https://hooks.slack.com/services/x');\n");
+  put('plain.mjs', 'console.log(1);\n');
+  put('sub/run.sh', 'swaks --to a@example.invalid\n');
+  for (const c of [
+    // A file that an option names, before the script.
+    'node --env-file .env pay.mjs',
+    'node --env-file=.env pay.mjs',
+    'node --experimental-config-file conf.json pay.mjs',
+    'node --not-known-here conf.json pay.mjs',
+    'npx tsx --tsconfig conf.json pay.mjs',
+    'ts-node -P conf.json pay.mjs',
+    'ts-node -p conf.json pay.mjs',
+    'deno run --config conf.json pay.mjs',
+    'deno run -c conf.json -A pay.mjs',
+    'bun --config conf.json run pay.mjs',
+    // What an option loads runs as well.
+    'node --import ./hook.mjs plain.mjs',
+    'node --import=./hook.mjs plain.mjs',
+    'node -r ./hook.mjs plain.mjs',
+    "node -r ./hook.mjs -e '1'",
+    'bun --preload ./hook.mjs plain.mjs',
+    'ruby -r./send.py plain.py',
+    'bash --rcfile send.sh -i',
+    // The same letter, another interpreter.
+    'node -r dotenv/config pay.mjs',
+    'php -c php.ini post.php',
+    'php -n post.php',
+    'php -f post.php',
+    'php -S localhost:8000 -t sub post.php',
+    'perl -n send.py',
+    'ruby -n send.py',
+    'deno run --check pay.mjs',
+    'deno run -r pay.mjs',
+    'python3 -X dev send.py',
+    'lua -e "x = 1" send.py',
+    // After the script they are the script's own.
+    'bash send.sh -c prod',
+    'bash send.sh -n',
+    'bash send.sh -s x',
+    'node pay.mjs -e x --check',
+    'php post.php -r x',
+    'bash -euo pipefail send.sh',
+    'bash -eu -o pipefail -- send.sh',
+    'bash -x -c "bash send.sh"',
+  ]) assert.ok(look(c).length, `found: ${c}`);
+  for (const c of [
+    'node --env-file ./send.sh plain.mjs',
+    'node --no-warnings plain.mjs ./data.jsonl',
+    'php -c ./send.sh plain.py',
+    'node -c pay.mjs',
+    'bash -xn send.sh',
+    'perl -c send.py',
+    'perl -ne print send.py',
+    'perl -i.bak -pe s/a/b/ send.py',
+    'ruby -ne print send.py',
+    'python3 -um json.tool ./data.jsonl',
+    'php -r 1 post.php',
+    'bun build pay.mjs',
+  ]) assert.deepEqual(look(c), [], `left alone: ${c}`);
+});
+
+test('a script behind another program that starts it', () => {
+  for (const c of [
+    'uv run send.py',
+    'uv run --with requests send.py a@example.invalid',
+    'uv run --env-file ./.env --with requests python send.py',
+    'uv run --script send.py',
+    'pipx run send.py',
+    'systemd-run --user --unit offer bash send.sh',
+    'systemd-run --user --scope -p MemoryMax=1G ./send.sh',
+    'systemd-run --user --working-directory=DIR/sub ./run.sh',
+    'env -C sub ./run.sh',
+    "tmux new-session -d 'bash send.sh'",
+    'tmux new-session -d -s offer bash send.sh',
+    'tmux -L other new -d ./send.sh',
+    "tmux send-keys -t offer 'bash send.sh' Enter",
+    'screen -dmS offer bash send.sh',
+    'sudo --user nobody bash send.sh',
+    'sudo --user nobody -- ./send.sh',
+    "su nobody -c 'bash send.sh'",
+    'runuser -u nobody -- bash send.sh',
+    'timeout --signal KILL 30 bash send.sh',
+    'taskset 0x3 bash send.sh',
+    'taskset -c 0-3 ./send.sh',
+    "script -qc 'bash send.sh' /dev/null",
+    'npx --package tsx tsx pay.mjs',
+    'npx cross-env A=1 node pay.mjs',
+    'nodemon pay.mjs',
+    'for x in 1 2; do . ./send.sh; done',
+    'P=python3; time timeout 9 nice -n 19 ionice -c3 $P send.py',
+    'P=$PWD; sudo -u nobody $P/send.sh',
+    'pm2 start pay.mjs --name x',
+  ]) assert.ok(look(c.replaceAll('DIR', dir)).length, `found: ${c}`);
+  for (const c of [
+    'sudo -n cat ./send.sh',
+    'sudo --non-interactive ls -la ./send.sh',
+    'command -v ./send.sh',
+    'uv run ruff check ./send.py',
+    'uv run --with x ruff check send.py',
+    'tmux capture-pane -p -t ./send.sh',
+    'systemd-run --user --wait sha256sum ./send.sh',
+    'pm2 describe pay.mjs',
+    'if [ -s ./send.sh ]; then echo there; fi',
+    'date > ./new.txt; if [ -s ./new.txt ]; then echo there; fi',
+    '! [ -x ./send.sh ]',
+    'while [[ -s ./send.sh ]]; do sleep 1; done',
+  ]) assert.deepEqual(look(c), [], `left alone: ${c}`);
+});
+
+test('a variable that doubles itself does not fill the memory', () => {
+  const t = performance.now();
+  look(`A=xxxxxxxx; ${'A=$A$A; '.repeat(40)} bash plain.sh`);
+  look(`A=xxxxxxxx; ${'A="$A$A$A$A"; '.repeat(3000)} bash $A`);
+  assert.ok(performance.now() - t < 1500);
+});
+
 test('it takes little time', () => {
   put('long.mjs', `${'const a = "x y z"; // aaaa bbbb\n'.repeat(33_000)}`);
   const t = performance.now();
