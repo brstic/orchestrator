@@ -124,8 +124,12 @@ The same people, tasks and conversations, whichever door you take.
     <td><img src="docs/assets/shot-break.jpg" alt="Break room: a hi-fi, a television and a sofa"></td>
   </tr>
   <tr>
-    <td><img src="docs/assets/shot-menu.jpg" alt="One menu: every window with one line that says what it is for, and a box to find one by a word"></td>
-    <td><img src="docs/assets/shot-claude.jpg" alt="Who is on what: every employee's Claude account, model and effort in one table, several set at once"></td>
+    <td><img src="docs/assets/shot-menu.jpg" alt="One menu: every window of the office, and a box to find anything by a word"></td>
+    <td><img src="docs/assets/shot-claude.jpg" alt="Who is on what: every employee's account, model and effort in one table, several set at once"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/assets/shot-chat.jpg" alt="Just the chat: the office without the 3D, everybody on the left and one conversation on the right, with a request to allow or deny"></td>
+    <td><img src="docs/assets/shot-phone.jpg" alt="Pocket office: the team, the Inbox and the tasks on a phone"></td>
   </tr>
 </table>
 

@@ -20,7 +20,9 @@ const outDir = path.resolve(outArg || path.join(root, 'docs/assets'));
 const shot = (name) => pathToFileURL(path.join(path.resolve(shotsDir), name)).href;
 const LOGO = fs.readFileSync(path.join(root, 'docs/assets/logo.svg'), 'utf8').replace(/<\?xml[^>]*>/, '');
 
-const FONT = `"Avenir Next Condensed", "Futura", "Arial Narrow", Impact, sans-serif`;
+// Avenir Next Condensed comes with a Mac; elsewhere have Barlow Condensed installed (free, Google Fonts), or the lettering
+// falls back to whatever is there.
+const FONT = `"Avenir Next Condensed", "Barlow Condensed", "Futura", "Arial Narrow", Impact, sans-serif`;
 const BASE = `
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d1a; font-family: ${FONT}; color: #fff; }
@@ -76,6 +78,8 @@ function card(o) {
     .frame { position: absolute; left: 110px; top: 146px; width: 1180px; height: 606px; transform: rotate(${o.tilt}deg); background: #0b0d1a;
       border: 10px solid #fff; border-radius: 18px; box-shadow: 16px 18px 0 ${ink}, 16px 18px 0 6px rgba(0,0,0,0.35); overflow: hidden; }
     .frame img { width: 100%; height: 100%; object-fit: cover; object-position: ${o.at || '50% 50%'}; display: block; }
+    .phones { position: absolute; left: 110px; right: 330px; top: 150px; display: flex; justify-content: space-between; transform: rotate(${o.tilt}deg); }
+    .phones img { width: 288px; height: 626px; object-fit: cover; object-position: top; display: block; border: 9px solid #fff; border-radius: 40px; padding-top: 14px; background: #1f1f21; box-shadow: 14px 16px 0 ${ink}; }
     .title { position: absolute; left: 54px; top: 34px; transform: rotate(${-o.tilt * 1.6 - 2}deg); transform-origin: left center; }
     .title div { display: inline-block; font-size: ${o.size || 84}px; padding: 12px 34px 8px 26px; background: ${ink}; color: #fff; box-shadow: 9px 9px 0 rgba(0,0,0,0.55); clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%); }
     .sub { position: absolute; left: 72px; bottom: 24px; right: 320px; font: 600 28px/1.2 ${FONT}; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,0.5); }
@@ -88,7 +92,7 @@ function card(o) {
     .mark .logo { width: 46px; height: 46px; filter: drop-shadow(3px 4px 0 rgba(0,0,0,0.4)); }
   </style>
   <div class="rays"></div><div class="dots"></div>
-  <div class="frame"><img src="${shot(o.image)}"></div>
+  ${o.phones ? `<div class="phones">${o.phones.map((f) => `<img src="${shot(f)}">`).join('')}</div>` : `<div class="frame"><img src="${shot(o.image)}"></div>`}
   <div class="title loud"><div>${o.title}</div></div>
   <div class="sub">${o.sub}</div>
   <div class="burst loud"><div>${o.sticker}${o.stickerSub ? `<small>${o.stickerSub}</small>` : ''}</div></div>
