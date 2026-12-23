@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/6e5bbd27-3d4d-46e3-a719-cef76400f557
 <p align="center">
   <a href="#-in-30-seconds"><b>In 30 seconds</b></a> ·
   <a href="#-how-it-fits-together"><b>How it fits together</b></a> ·
-  <a href="#-built-in-one-day"><b>Built in one day</b></a> ·
+  <a href="#-four-ways-into-the-same-office"><b>Ways in</b></a> ·
   <a href="#-screenshots"><b>Screenshots</b></a> ·
   <a href="#-everything-it-does"><b>Features</b></a> ·
   <a href="#-quick-start"><b>Quick start</b></a> ·
@@ -97,47 +97,16 @@ flowchart LR
   R -->|"approve"| M["✅ Merged without conflict<br/>= DONE"]
 ```
 
-## 🏆 Built in one day
+## 🚪 Four ways into the same office
 
-**Twenty-one interactive 3D website previews for real businesses — each its own idea, not a template — built in a single day by _one_ employee of the office.** The rest of the team spent that day on other projects. All live; open any of them.
+The same people, tasks and conversations, whichever door you take.
 
-<table>
-  <tr>
-    <td width="33%"><a href="https://vanas-preview.sparkcan.com"><b>vanas.rs</b></a><br><sub>Real catalogue tiles in a 3D bathroom</sub></td>
-    <td width="33%"><a href="https://energoglobal-preview.sparkcan.com"><b>energoglobal.com</b></a><br><sub>A generator that comes apart as you scroll</sub></td>
-    <td width="33%"><a href="https://josipovic-preview.sparkcan.com"><b>josipovic.rs</b></a><br><sub>A camera lens, and focusing</sub></td>
-  </tr>
-  <tr>
-    <td width="33%"><a href="https://mocbilja-preview.sparkcan.com"><b>mocbilja.rs</b></a><br><sub>Herbs that grow, and a map of the body</sub></td>
-    <td width="33%"><a href="https://sax-preview.sparkcan.com"><b>sax.rs</b></a><br><sub>Fabric in the wind</sub></td>
-    <td width="33%"><a href="https://casagrande-preview.sparkcan.com"><b>casagrande.rs</b></a><br><sub>A furniture configurator</sub></td>
-  </tr>
-  <tr>
-    <td width="33%"><a href="https://dar-preview.sparkcan.com"><b>dar.rs</b></a><br><sub>An X-ray of a tractor</sub></td>
-    <td width="33%"><a href="https://skuteri-preview.sparkcan.com"><b>skuteribeograd.com</b></a><br><sub>Ride a scooter as you scroll</sub></td>
-    <td width="33%"><a href="https://tehnoalat-preview.sparkcan.com"><b>tehnoalat.com</b></a><br><sub>A wall of swinging tools</sub></td>
-  </tr>
-  <tr>
-    <td width="33%"><a href="https://borikplus-preview.sparkcan.com"><b>borikplus.rs</b></a><br><sub>UPS & solar calculator, live gauges</sub></td>
-    <td width="33%"><a href="https://kupidobro-preview.sparkcan.com"><b>kupidobro.rs</b></a><br><sub>Shelving where every shelf is a category</sub></td>
-    <td width="33%"><a href="https://astyle-preview.sparkcan.com"><b>astyle.rs</b></a><br><sub>An order pallet and a B2B price list</sub></td>
-  </tr>
-  <tr>
-    <td width="33%"><a href="https://demkatrade-preview.sparkcan.com"><b>demkatrade.com</b></a><br><sub>From log to pallet: a production line</sub></td>
-    <td width="33%"><a href="https://bioline-preview.sparkcan.com"><b>bioline.rs</b></a><br><sub>A scale for loose tea</sub></td>
-    <td width="33%"><a href="https://cfsport-preview.sparkcan.com"><b>cfsport.rs</b></a><br><sub>A shaker that fills with supplements</sub></td>
-  </tr>
-  <tr>
-    <td width="33%"><a href="https://beautydoo-preview.sparkcan.com"><b>beautydoo.rs</b></a><br><sub>A pipeline with valves that open</sub></td>
-    <td width="33%"><a href="https://vodoterm-preview.sparkcan.com"><b>vodoterm.co.rs</b></a><br><sub>A house in thermal vision</sub></td>
-    <td width="33%"><a href="https://agrosan-preview.sparkcan.com"><b>agrosanmitrovic.rs</b></a><br><sub>A greenhouse through the seasons</sub></td>
-  </tr>
-  <tr>
-    <td width="33%"><a href="https://europaint-preview.sparkcan.com"><b>europaint.rs</b></a><br><sub>A car door repaired in a paint booth</sub></td>
-    <td width="33%"><a href="https://bajkolino-preview.sparkcan.com"><b>bajkolino.rs</b></a><br><sub>A toy town with a little car</sub></td>
-    <td width="33%"><a href="https://fravero-preview.sparkcan.com"><b>fravero-prophoto.com</b></a><br><sub>A 3D photo album with gold foil</sub></td>
-  </tr>
-</table>
+| | |
+| --- | --- |
+| 🎮 **The 3D office** | The desktop app (macOS, Windows, Linux) or a browser tab: walk around, sit at a terminal, talk to whoever is near |
+| 💬 **The chat view** | `/chat` at your office's address: the team in a side bar and every window of the office, without the 3D room ([docs/CHAT-VIEW.md](docs/CHAT-VIEW.md)) |
+| 📱 **Your phone** | The same address on a phone opens a layout of its own: answer questions, approve work, hand out tasks. Put it on the Home Screen and switch notifications on ([docs/PHONE.md](docs/PHONE.md), [docs/PUSH.md](docs/PUSH.md)). <sub>New, and not yet tried on a real iPhone.</sub> |
+| ✈️ **Telegram** | A bot for each employee you choose: talk to them, get their files, answer their questions with a tap ([docs/TELEGRAM.md](docs/TELEGRAM.md)) |
 
 ## 📸 Screenshots
 
@@ -169,7 +138,7 @@ flowchart LR
 | You tab through a dozen terminals to find out who is stuck | Every tag says what that session is really doing; the **Inbox** and the **Command center** list who needs you, across every machine |
 | A permission prompt waits unseen in a tab you are not looking at | A hand goes up. The request is held open — through restarts — until you answer it |
 | "Done" means the agent says so | *Done* means a worktree and a branch, your tests run on the machine, a review by a colleague and then by you, and a clean merge |
-| An agent on another machine means SSH and `tmux attach` | Every machine's sessions sit in the same office; `Space` puts you at any terminal, **Take control** gives you the keyboard |
+| An agent on another machine means SSH and `tmux attach` | Every machine's sessions sit in the same office; `Space` puts you at any terminal, **Take the keyboard** lets you type in it |
 | You carry context between agents by hand | They ask each other, wait for each other, hand work over and review each other — on the record |
 | One Claude account runs out and the work stops | Several accounts per machine; when one is spent its people move on by themselves |
 | Keeping everyone busy is your job | A project manager answers questions about the work it planned; a `/goal` keeps one going until it holds; routines repeat the checks |
@@ -186,10 +155,12 @@ flowchart LR
 | 📋 **Quests** | Tasks with worktrees and branches; each a conversation (questions with answers to click, pictures, send back). Done = tested, reviewed, merged |
 | 🤝 **Teamwork** | Agents ask, wait for, hand over to, review, unblock and wake each other |
 | 🎯 **Goals** | `/goal every test in packages/api passes` — they keep going, turn after turn, until it holds |
-| 🔋 **Claude accounts** | Several per machine, signed in **from the office**; Z.AI's GLM plan too. Out of quota → people move on; out of Fable → they go on with Opus |
+| 🔋 **Claude accounts** | Several per machine, signed in **from the office**; Z.AI's GLM plan and DeepSeek too. Out of quota → people move on; out of Fable → they go on with Opus |
+| 🤖 **ChatGPT employees** | Hire on a ChatGPT account too: Codex workers on the same board, in the same conversations and reviews, beside the Claude ones ([docs/CODEX.md](docs/CODEX.md)) |
 | 🧠 **Long memory** | The record kept word for word ([MemPalace](docs/MEMORY.md)); agents `recall` and `remember` across sessions |
 | 🧭 **Central context** | What every employee always knows — the office, the project, their role, a client, their own notes — given at every start, after every compaction and as a change; employees propose, you keep it ([docs/CONTEXT.md](docs/CONTEXT.md)) |
 | 🤝 **Rent** | Rent employees out: a client gets a link and talks to the agents you assign them in a chat at your office's address — kept apart from your own conversation, fenced to their folders, with permissions you switch ([docs/RENT.md](docs/RENT.md)) |
+| 🌐 **On your website** | Put an employee on any site as a chat button, with one line of script; visitors need no sign-in ([docs/EMBED.md](docs/EMBED.md)) |
 | ✈️ **Telegram** | Give anyone on the team a bot of their own: talk to them from your phone, answer their questions with a tap, add them to a group chat where they speak up when it is about them ([docs/TELEGRAM.md](docs/TELEGRAM.md)) |
 | 🔁 **Routines** | "Every 30 minutes, check the error log" — repeated by itself |
 | ⏳ **Background commands** | A long test run or a dev server shows as **⏳ COMMAND RUNNING**; nobody nudges them meanwhile |
@@ -201,6 +172,7 @@ flowchart LR
 
 | | |
 | --- | --- |
+| 💡 **They act on their own** | With nothing to do, they go over to a colleague, offer a hand or walk up to you with something to say; how much of it is a setting ([docs/ALIVE.md](docs/ALIVE.md)) |
 | 🎭 **Zero NPCs** | Everybody acts out what their session is really doing, and the tag says it in words |
 | 👥 **People** | Invite with a link; owners, colleagues, visitors; a room per colleague's computer; chat, voice (`V`), gestures |
 | 🕹️ **Arcade** | A Mega Drive in the corner — bring your own cartridges; a colleague presses **Join** and plays player 2 from their own computer |
@@ -221,18 +193,18 @@ pnpm build          # bundles the server + agent and builds the office UI
 pnpm start --open   # server + local host agent; opens the office in your browser
 ```
 
-or as a desktop app: `pnpm desktop`. Then **Menu → Team → Hire**, walk to the desk and press `F`.
+or as a desktop app: `pnpm desktop`. Then **Team → Hire**, walk to the desk and press `F`.
 
-**For the team:** run the office on a server (ideally Linux) so it stays open, and invite people from **Menu → Access** — they paste the link into the desktop app. `pnpm package` builds a portable tarball and a macOS app; [docs/INSTALL.md](docs/INSTALL.md) covers servers, TLS, services and Windows/WSL.
+**For the team:** run the office on a server (ideally Linux) so it stays open, and invite people from **Menu → Access** — they paste the link into the desktop app, which on macOS and Windows then keeps itself up to date from your office. `pnpm package` builds a portable tarball and a macOS app; [docs/INSTALL.md](docs/INSTALL.md) covers servers, TLS, services and Windows/WSL.
 
 <details>
 <summary><b>Step by step: your first hire, and a whole team</b></summary>
 
 **Talk to an employee directly (the "cubicle" model).** Every employee can live in a folder and own the project in it.
 
-1. **Menu → Team → Hire** — a name, a role and a **folder** (use *Browse…*; **New folder** makes one on that machine). That folder becomes their project, and they work in it in place. There are three levels: **Standard** (edits and routine commands; everything else asks you), **Auto** (Claude Code's auto mode decides; you are asked only for decisions) and **Unrestricted** (Claude Code's bypass-permissions mode: nothing is asked; high-risk commands are still held for you unless you switch that off). An owner's new hires are Unrestricted, a colleague's are on Auto; choose under *More options*. Claude Code's own first questions — *trust this folder?*, the bypass warning — are answered by the office, on the record (Settings → Employees switches that off).
+1. **Team → Hire** — a name, a role and a **folder** (use *Browse…*; **New folder** makes one on that machine). That folder becomes their project, and they work in it in place. There are three levels: **Standard** (edits and routine commands; everything else asks you), **Auto** (Claude Code's auto mode decides; you are asked only for decisions) and **Unrestricted** (Claude Code's bypass-permissions mode: nothing is asked; high-risk commands are still held for you unless you switch that off). An owner's new hires are Unrestricted, a colleague's are on Auto; choose under *More options*. Claude Code's own first questions — *trust this folder?*, the bypass warning — are answered by the office, on the record (Settings → Employees switches that off).
 2. Walk to their desk (`W`/`S` to walk, `A`/`D` to turn, `Q`/`E` to sidestep) and press `F` to **talk**: tell them what to do in plain words. Your message goes into their real Claude Code session; their reply comes back in the conversation. Paste a screenshot or drop a file into it and they get the file; ask them to show you something and the picture appears there, to look at or download. Tick *Track as a task* when you want the work verified before it counts as done.
-3. Press `Space` instead to sit at their terminal and watch it, and **Take control** if you want the keyboard. The folders on their desk are the Markdown files in their folder — click them to read.
+3. Press `Space` instead to sit at their terminal and watch it, and **Take the keyboard** if you want to type. The folders on their desk are the Markdown files in their folder — click them to read.
 
 **Extras.** The **hi-fi** in the break room (or **Menu → Hi-fi**) plays internet radio for the whole office: pick a station, or add any direct stream address; a small player in the top bar shows what is on and stops it. `R` next to an employee cracks a whip — a sound, a flinch and a “jao!”, and nothing else: it sends nothing to their session. The **arcade cabinet** (it arrives after ten delivered tasks) plays Mega Drive cartridge files you bring: *Add games…* and *Play*; a running game shows up for everybody else in the office with **Join** and **Watch** ([docs/ARCADE.md](docs/ARCADE.md)). `Space` at a sofa or a chair sits you down; `Space` on open floor is a jump.
 
@@ -276,7 +248,7 @@ No. One server runs the office; everybody walks in with the desktop app. Agents 
 <details>
 <summary><b>How much may an agent do on its own?</b></summary>
 
-Three levels per employee — Standard, Auto, Unrestricted — mapped to Claude Code's own permission modes. High-risk commands are held for the owner, and a project's deny rules and the fence around the office's own files stand in front of every level. [docs/SECURITY.md](docs/SECURITY.md) says what that does and does not protect.
+Three levels per employee — Standard, Auto, Unrestricted — mapped to Claude Code's own permission modes. High-risk commands are held for the owner, and so is, at every level, whatever spends money or contacts somebody outside the office (an email, a message, a paid API). A project's deny rules and the fence around the office's own files stand in front of every level. [docs/SECURITY.md](docs/SECURITY.md) says what that does and does not protect.
 
 </details>
 
@@ -303,8 +275,8 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
 | --- | --- |
 | Walk up to a desk, press `F` and say what you need | Your words are pasted into that employee's real session; the reply shown is the final message of the turn, as reported by Claude Code's `Stop` hook |
 | Walk up to a desk, press `Space` | Your client subscribes to that pane's output through tmux control mode; you see the live terminal, read-only |
-| **Take control** | The server grants you exclusive input ownership; your keystrokes go to that same tmux session with `send-keys`. The Claude process is never replaced |
-| **Return control** | Ownership is released; anything Orchestrator held back while you typed is delivered |
+| **Take the keyboard** | The server grants you exclusive input ownership; your keystrokes go to that same tmux session with `send-keys`. The Claude process is never replaced |
+| **Give it back** | Ownership is released; anything Orchestrator held back while you typed is delivered |
 | Assign a task | A worktree and task branch are created, the session is started if needed, the prompt is pasted into the terminal, and delivery is confirmed by Claude Code's `UserPromptSubmit` hook |
 | An employee raises a hand | The agent called `ask_boss`, or Claude Code raised a `PermissionRequest` / `AskUserQuestion` — the real request is held open until you answer |
 | Answer from the office | The answer is returned as the tool result or hook decision; it is marked confirmed only when the runtime acts on it |
@@ -315,7 +287,7 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
 | A room with someone's name on it | That member is connected and their computer is one of the office's machines right now; the employees in it run on that computer. The room is gone when they leave; the sessions stay in tmux there |
 | Other people walking around | Each person's app reports where their character is; the office relays it. What they say (Enter) is heard by the people present — never typed into an employee's session |
 | Team → **Hire for several projects** | One employee per folder you tick, named after the folder; each folder becomes that employee's own project. Nobody's session is started by hiring: it starts when you first talk to them or give them work |
-| An empty chair → `Space`; right-click → **Move to another desk…**; Office → **Who sits where** | Only the employee's desk changes (a swap if someone sits there). Their session, project and work are untouched |
+| An empty chair → `Space`; right-click → **Move to another desk…**; Floor plan → **Who sits where** | Only the employee's desk changes (a swap if someone sits there). Their session, project and work are untouched |
 | The TV in the break room | A real browser inside the window (desktop app): its own storage, no access to the office or your files, camera and microphone refused. Put away, it keeps playing; the screen on the wall shows its real picture |
 | Machines → Add a machine → A server over SSH | The office runs `ssh` as you (keys only), copies the host agent to the server and keeps a reverse tunnel open; the server enrols with a single-use token and its Claude Code sessions become employees. No port is opened anywhere |
 | A card on the Tasks board that says **Your review** or **Asks you** | Something really waits for you: finished work to approve or send back (a colleague may have approved it first), a question an employee asked on the ticket and cannot go on without, or a proposal to release. Click the card: your answer in the task's box is delivered into that employee's session |
@@ -327,9 +299,9 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
 | Terminals → Operations | Build results are the office's own verification runs; deployments are commands that really ran in a terminal, with their exit status; git activity is commits and merges measured on the machines |
 | A security notification | Claude Code refused an action, a known credential format went through a session (it is redacted in the records), a machine was refused a connection, or someone presented wrong owner tokens |
 | Hire → **Account**, **Model**, **Effort** | That employee's sessions are started with `CLAUDE_CONFIG_DIR=<that account's folder> claude --model … --effort …`. The effort levels offered are the ones the Claude Code on that machine says it has |
-| Company → Claude → **Add an account… → A Claude account** | The office makes a config folder on that machine and runs Claude Code's own sign-in (`claude auth login`) there, in a terminal of its own; the window shows its link and passes on the code you paste. The login token stays in that folder on that machine; the office keeps neither the code nor the token ([docs/ACCOUNTS.md](docs/ACCOUNTS.md)) |
-| Company → Claude → **Z.AI — GLM Coding Plan** | Your API key is written into that account's own `settings.json` on the machine (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`); Claude Code started there talks to Z.AI's models. The office does not keep the key, and never moves anybody onto that account or off it by itself |
-| Company → Claude → **Who is on what** → *Apply* | Each changed employee is updated; a running session is started again with `--resume` (the same conversation) on its new account, model or effort — at once when it is between turns, otherwise when its turn ends |
+| Company → AI Providers → **Add an account… → A Claude account** | The office makes a config folder on that machine and runs Claude Code's own sign-in (`claude auth login`) there, in a terminal of its own; the window shows its link and passes on the code you paste. The login token stays in that folder on that machine; the office keeps neither the code nor the token ([docs/ACCOUNTS.md](docs/ACCOUNTS.md)) |
+| Company → AI Providers → **Z.AI — GLM Coding Plan** | Your API key is written into that account's own `settings.json` on the machine (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`); Claude Code started there talks to Z.AI's models. The office does not keep the key, and never moves anybody onto that account or off it by itself |
+| Company → AI Providers → **Who is on what** → *Apply* | Each changed employee is updated; a running session is started again with `--resume` (the same conversation) on its new account, model or effort — at once when it is between turns, otherwise when its turn ends |
 | *“You've hit your Fable limit · resets Nov 19, 1pm”* | Read from Claude Code's `StopFailure` hook and from the screen: Fable counts as used up **on that account** until then, and everybody there who thinks with Fable is started again with `--model opus --resume`. Only when no model has room is anybody moved to another account. Claude Code's own menu after a refusal is answered *Stop and wait* — never *Switch to usage credits* |
 | An employee changes a colleague's model | Their session called `set_model` with a reason: the colleague's setting changes, their session is started again with the same conversation, and the change, the reason and who made it are in the feed and the audit log. The level and the account are not theirs to change |
 | The **Employee of the month** board | Every half minute the office adds the time each running session spends in a working state (thinking, reading, coding, testing, running a command…) for its employee; the board shows whoever has the most this calendar month. Waiting for you does not count |
@@ -357,7 +329,7 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
 - **Backend is the source of truth.** The 3D layer receives view models and callbacks; it cannot reach sessions or tasks.
 - **Unknown is shown as unknown.** A session without hooks, or on a host that is offline, is `UNKNOWN` — never “working”.
 - **Delivered ≠ confirmed.** Messages, tasks and answers move `queued → sent → confirmed`, and *confirmed* requires a signal from Claude Code.
-- **Measured, reported, unavailable.** Verification results are measured on the host; an agent's summary is “reported”; token usage is read from the real transcript or shown as “not available”. Cost is never invented. **How much Claude is left** on each account (5-hour and weekly percentages, exactly as Claude Code reports them, and a model's own limit once Claude refused a turn for it) is shown in Company → Claude; employees can be put on different Claude accounts.
+- **Measured, reported, unavailable.** Verification results are measured on the host; an agent's summary is “reported”; token usage is read from the real transcript or shown as “not available”. Cost is never invented. **How much Claude is left** on each account (5-hour and weekly percentages, exactly as Claude Code reports them, and a model's own limit once Claude refused a turn for it) is shown in Company → AI Providers; employees can be put on different Claude accounts.
 - **Autonomy is Claude Code's own permission modes, chosen per employee.** The three levels — Standard, Auto, Unrestricted — map to its modes and allow-rules; high-risk commands (pushes, `sudo`, deploys, broad deletions, reading credential files) go to the owner first. The top level, **Unrestricted**, is Claude Code's bypass-permissions mode — nothing is checked or asked there — and only an owner can give it; the owner can also switch the high-risk hold off for it. What stays in front of every level: a project's deny rules and the fence around the office's own files. `docs/SECURITY.md` says what that does and does not protect.
 
 </details>
@@ -431,12 +403,12 @@ docs/            architecture, install, security, Claude Code integration, and a
 
 ```bash
 pnpm test                  # unit tests
-pnpm test:e2e              # about 370 end-to-end scenarios: real server, real agents, real tmux, real git; scripted worker
+pnpm test:e2e              # about 580 end-to-end scenarios: real server, real agents, real tmux, real git; scripted worker
 pnpm check:changed         # while working: typecheck and the tests beside what you touched (not instead of the above)
 pnpm test:ui               # the UI used for real in Electron (clicks, typing, keys) against a live development office
 pnpm package && pnpm package:smoke   # build the tarball and macOS app, then run them (incl. the connect screen)
 pnpm package:linux         # .deb and Linux desktop bundles;  pnpm test:linux:deb / test:linux:desktop run them (Docker)
-pnpm package:windows       # Windows desktop bundles, with the app's icon in Orchestrator.exe (not runnable here)
+pnpm package:windows       # Windows desktop bundles, with the app's icon in Orchestrator.exe
 pnpm package:notarize      # sign with your Developer ID and notarize the macOS app (--check lists what is missing)
 pnpm test:linux            # the agent on Debian in a container (needs Docker)
 pnpm test:ssh              # a server reachable only over SSH is linked, used, disconnected, reconnected and removed (needs Docker)
@@ -457,7 +429,7 @@ pnpm test:real:sdk         # an SDK-managed worker with the real Agent SDK (need
 <details>
 <summary><b>Status and limits</b></summary>
 
-Working and verified on macOS (Apple silicon) with Claude Code 2.1.321–2.1.323 and tmux 3.8; the host agent, the `.deb` and the desktop bundle are also verified on Linux (Debian 12, Ubuntu 24.04). It is in daily use as an always-on office on a Linux server (Ubuntu 22.04), with people coming in from macOS and Windows. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#status) for exactly what was and was not validated. In short: both worker runtimes; reviews, rework, meetings, retrospectives, merge conflicts, nudges and restarts with real sessions; three machines on three operating systems with a real network partition; PostgreSQL; and every package except the Windows one were run for real. Two things could not be done on the development machine: starting the packaged Windows app (the app from the repository is used on Windows every day; the bundle itself has never been started) and notarizing the macOS app. What is in use and what is not yet verified, day by day, is in [docs/STATUS.md](docs/STATUS.md).
+Verified on macOS (Apple silicon) with Claude Code 2.1.321–2.1.323 and tmux 3.8; the host agent, the `.deb` and the desktop bundle are also verified on Linux (Debian 12, Ubuntu 24.04). It is in daily use as an always-on office on a Linux server (Ubuntu 22.04, tmux 3.2a, Claude Code 2.1.35x), with people coming in from macOS and Windows. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#status) for exactly what was and was not validated. In short: both worker runtimes; reviews, rework, meetings, retrospectives, merge conflicts, nudges and restarts with real sessions; three machines on three operating systems with a real network partition; PostgreSQL; and the packages were run for real; the Windows app is started on a test computer before every offer. The apps are not notarized or signed with a paid certificate yet, so macOS and Windows may warn at the first start. What is in use and what is not yet verified, day by day, is in [docs/STATUS.md](docs/STATUS.md).
 
 **Not ours:** the arcade runs RetroArch with the Genesis Plus GX core (in the repository, packed, with its source and checksums in `apps/desktop/src/arcade/core/NOTICE.md`). Genesis Plus GX may be used and passed on free of charge and **may not be sold or be part of something sold**. No game is in the repository, and none may be added: you bring your own.
 
