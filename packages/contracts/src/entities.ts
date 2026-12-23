@@ -1321,6 +1321,16 @@ export interface NamedFiles {
   unsure: string[];
 }
 
+/** Where a script that a command starts says what only an owner may decide (docs/HELD-REQUESTS.md, "In a script"). */
+export interface ScriptFinding {
+  path: string;
+  line: number;
+  /** That line, its secrets taken out. */
+  text: string;
+  /** Which entry of `OWNER_ONLY_PATTERNS` it is. */
+  pattern: string;
+}
+
 /** Whether somebody stands still until this is answered: it is open, and its session was not told to go on without it. */
 export const standsStill = (q: Pick<Question, 'status' | 'goneOn'>): boolean => q.status === 'open' && !q.goneOn;
 

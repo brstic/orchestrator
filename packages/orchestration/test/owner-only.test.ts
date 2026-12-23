@@ -17,6 +17,10 @@ const host: Host = { id: 'host-1', name: 'box', status: 'online', info: null, re
 test('the list: email, messages and posts to people, paid AI and cloud spending — not ordinary work', () => {
   const held = [
     'sendmail -t < mail.txt',
+    "bash -c 'swaks --to a@example.com'",
+    "bash -lc 'cd x && curl https://api.stripe.com/v1/charges'",
+    "echo 'swaks --to a@example.com' | bash",
+    "printf 'swaks --to a@example.com' | sudo bash -s",
     'echo hi | mail -s "Offer" client@example.com',
     'swaks --to a@example.com --server smtp.example.com',
     'curl -s --url smtps://smtp.example.com:465 --mail-rcpt a@example.com',
@@ -179,4 +183,40 @@ test('with Claude Code\'s own checks (Auto): what the machine asked about only f
   assert.equal(ask('grep -rn "api.openai.com" src'), 'allow');
   assert.equal(ask('curl https://api.openai.com/v1/images/generations'), null);
   assert.ok(eng.core.questions.find((q) => !!q.ownerOnly && q.status === 'open'));
+});
+
+test('said in a script the command starts: the owner\'s as well, on every way it comes in, with the line — a manager who may release included', () => {
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
+  eng.core.put('host', host);
+  eng.core.settings.unrestrictedAsksHighRisk = false;
+  eng.core.settings.autoAsksHighRisk = false;
+  const at = new Date().toISOString();
+  const found = [{ path: '/tmp/x/send.sh', line: 5, text: 'swaks --to a@example.com --auth-password=hunter2222', pattern: OWNER_ONLY_PATTERNS[0]! }];
+  let n = 0;
+  const come = (roleKey: 'pm' | 'backend', payload: Record<string, unknown>) => {
+    n++;
+    const e = eng.employees.create({ name: `Ann${n}`, roleKey, hostId: host.id, workingDir: '/tmp/x' });
+    eng.core.put('employee', { ...eng.core.employees.require(e.id), autonomy: 'unrestricted' });
+    eng.core.put('session', { id: `q-${n}`, employeeId: e.id, hostId: host.id, origin: 'managed', mode: 'interactive_cli', status: 'running', activity: 'idle', activitySince: at, inTurn: false, permissionMode: 'bypassPermissions', highRiskHeld: false, ownerOnlyHeld: true, startedAt: at, capabilities: { hooks: true } } as unknown as AgentSession);
+    eng.hooks.onHookRequest(host.id, `script-${n}`, { id: `sr-${n}`, ts: at, hostSeq: 1000 + n, sessionId: `q-${n}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', tool_name: 'Bash', tool_input: { command: 'git push origin main; bash send.sh' }, ...payload } as any });
+    return { said: answered.find((a) => a.requestId === `script-${n}`)?.output?.hookSpecificOutput, q: eng.core.questions.find((x) => x.employeeId === e.id && x.status === 'open') };
+  };
+  const held = { hook_event_name: 'PreToolUse', orch_policy: 'high_risk_held' };
+  assert.equal(come('backend', { ...held, orch_held_for: 'pattern' }).said?.permissionDecision, 'allow', 'nothing in the script: as the owner switched it');
+  assert.equal(come('pm', { ...held, orch_held_for: 'release', orch_release: 'it pushes main' }).said?.permissionDecision, 'allow', 'a manager releases');
+  for (const [role, p] of [
+    ['backend', { ...held, orch_held_for: 'pattern' }],
+    ['pm', { ...held, orch_held_for: 'pattern' }],
+    ['pm', { ...held, orch_held_for: 'release', orch_release: 'it pushes main' }],
+    ['backend', { hook_event_name: 'PermissionRequest' }],
+  ] as const) {
+    const { said, q } = come(role, { ...p, orch_scripts: found });
+    assert.equal(said, undefined, 'waits');
+    assert.ok(q?.ownerOnly);
+    assert.match(q.why ?? '', /sends email/);
+    assert.match(q.context ?? '', /\/tmp\/x\/send\.sh, line 5:\nswaks --to a@example\.com/);
+    assert.doesNotMatch(q.context ?? '', /hunter2222/);
+  }
+  // The command itself, by somebody who may release.
+  assert.ok(come('pm', { ...held, orch_held_for: 'release', orch_release: 'it pushes main', tool_input: { command: 'git push origin main; swaks --to a@example.com' } }).q?.ownerOnly);
 });

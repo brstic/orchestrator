@@ -118,3 +118,41 @@ test('a file the call names changed after it was asked: the machine sees it, the
   await round(3);
   assert.equal(lines(sent), 1);
 });
+
+test('a script that sends is held as the command itself is: the owner is shown the line, and a changed script is not run', async () => {
+  const cwd = (await h.session(una))!.cwd;
+  const [send, ran, went] = ['offer.sh', 'offers.txt', 'went5.txt'].map((f) => path.join(cwd, f)) as [string, string, string];
+  // (It only writes to a file here; `swaks` stands in a branch that is not taken.)
+  const script = (n: number) => `#!/bin/bash\n# the offer\nif [ -n "$REALLY" ]; then\n  swaks --to someone@example.invalid --body ${n}\nfi\necho ${n} >> offers.txt\n`;
+  fs.writeFileSync(send, script(1));
+  fs.writeFileSync(path.join(cwd, 'outer.sh'), 'bash offer.sh\n');
+  const lines = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n') : []);
+  const about = async () => (await requests()).filter((q: any) => q.text.includes('outer.sh'));
+  const wentOn = (n: number) => waitFor(() => lines(went).length === n, { label: `went on ${n}`, timeout: 30000 });
+
+  // Allowed at once, but written anew while the owner looked at it.
+  await say('bash bash outer.sh; bash echo on >> went5.txt');
+  const q = await waitFor(async () => (await about())[0], { label: 'asked', timeout: 30000 });
+  assert.match(q.why, /sends email/);
+  assert.match(q.context, /offer\.sh, line 4:\nswaks --to someone@example\.invalid --body 1/);
+  fs.writeFileSync(send, script(2));
+  await h.api('POST', `/questions/${q.id}/answer`, { decision: 'allow' });
+  await wentOn(1);
+  assert.deepEqual(lines(ran), [], 'not run: it is not what the owner was shown');
+
+  // Asked anew as it is now, allowed late, left alone: it runs, once.
+  await say('bash bash outer.sh; bash echo on >> went5.txt');
+  await wentOn(2);
+  const next = (await about()).find((x: any) => x.status === 'open')!;
+  assert.match(next.context, /--body 2/);
+  assert.ok(next.files!.files.some((f: any) => f.path === send), 'the script inside the script is marked');
+  await h.api('POST', `/questions/${next.id}/answer`, { decision: 'allow' });
+  await say('bash bash outer.sh; bash echo on >> went5.txt');
+  await wentOn(3);
+  assert.deepEqual(lines(ran), ['2']);
+  // Looking at it is nobody's to decide.
+  const before = (await requests()).length;
+  await say('bash cat offer.sh > copy.txt; bash echo on >> went5.txt');
+  await wentOn(4);
+  assert.equal((await requests()).length, before);
+});

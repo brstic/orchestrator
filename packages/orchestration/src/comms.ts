@@ -1343,7 +1343,7 @@ export class Comms {
       if (wasHeld) {
         // A high-risk call of an employee in bypass mode, held for an answer that did not come: it was refused, and
         // there is no prompt anywhere to answer later. The employee was told to wait or to ask.
-        this.notify({ kind: 'permission', severity: 'warning', title: `${emp?.name ?? 'Employee'} was refused a high-risk command: nobody answered`, body: `${truncate(q.text, 300)}\n\nIt was not run. If you want it done, tell ${emp?.name ?? 'them'} to try again and answer the request when it comes.`, employeeId: q.employeeId, sessionId: q.sessionId });
+        this.notify({ kind: 'permission', severity: 'warning', title: /^allowed, but not run/.test(detail ?? '') ? `${emp?.name ?? 'Employee'}: allowed, but not run` : `${emp?.name ?? 'Employee'} was refused a high-risk command: nobody answered`, body: `${truncate(q.text, 300)}\n\nIt was not run. If you want it done, tell ${emp?.name ?? 'them'} to try again and answer the request when it comes.`, employeeId: q.employeeId, sessionId: q.sessionId });
         return;
       }
       // The prompt is in the terminal now — unless Claude Code itself let go of the hook (the turn was interrupted,

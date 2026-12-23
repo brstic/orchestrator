@@ -3,7 +3,7 @@ import { containsKnownSecret, redactSecrets, standsStill, truncate, notAllSaid }
 import { describeTool, interpretHook } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
 import { heldOutput } from './comms.ts';
-import { asksHighRisk, nudgePrompt, ownerOnlyRisksOf } from './prompts.ts';
+import { asksHighRisk, nudgePrompt, ownerOnlyInScripts, ownerOnlyRisksOf } from './prompts.ts';
 import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
 import { nextHelpers, sameHelpers, type HelperState } from './helpers.ts';
@@ -114,7 +114,7 @@ export class HookReceiver {
         const highRisk = payload.orch_policy === 'high_risk' || !!asked;
         // Spends money or credits, or contacts somebody outside: the owner's alone (no manager, client or "always").
         // (Another server's tool that sends or pays, by its name: Claude Code may ask about it by itself, unmarked.)
-        const money = session.ownerOnlyHeld !== false && (highRisk || tool !== 'Bash') ? ownerOnlyRisksOf(tool, payload.tool_input) : [];
+        const money = session.ownerOnlyHeld !== false ? [...(highRisk || tool !== 'Bash' ? ownerOnlyRisksOf(tool, payload.tool_input) : []), ...ownerOnlyInScripts(payload.orch_scripts)] : [];
         if (money.length) {
           rt.highRisk = null;
           return void this.askOwnerOnly(employee, session, tool, payload, money, { hostId, requestId, kind: 'permission', eventId: raw.id });
@@ -174,7 +174,10 @@ export class HookReceiver {
         // The release gate: the machine held a command that would release work; let through only for somebody an owner
         // let release (docs/RELEASE-GATE.md). Decided at once — nobody is asked.
         if (payload.orch_policy === 'high_risk_held' && payload.orch_held_for === 'release') {
+          // (Who may release may not by that also spend or contact people: the same command, or a script it starts, that does so too.)
+          const also = [...ownerOnlyRisksOf(payload.tool_name ?? 'tool', payload.tool_input), ...ownerOnlyInScripts(payload.orch_scripts)];
           const d = this.eng.release.decide(employee, redactSecrets(describeTool(payload.tool_name ?? 'tool', payload.tool_input, payload.cwd)), String(payload.orch_release ?? 'it releases work'));
+          if (d.allow && also.length) return void this.askOwnerOnly(employee, session, payload.tool_name ?? 'tool', payload, also, { hostId, requestId, kind: 'pretool', eventId: raw.id });
           return void respond({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: d.allow ? 'allow' : 'deny', permissionDecisionReason: d.reason } });
         }
         if (payload.orch_policy === 'high_risk_held') {
@@ -182,7 +185,7 @@ export class HookReceiver {
           // holds the call and the owner decides here.
           const tool = payload.tool_name ?? 'tool';
           // Spends money or credits, or contacts somebody outside: the owner's alone, whatever else holds (prompts.ts).
-          const money = payload.orch_held_for === 'pattern' ? ownerOnlyRisksOf(tool, payload.tool_input) : [];
+          const money = payload.orch_held_for === 'pattern' ? [...ownerOnlyRisksOf(tool, payload.tool_input), ...ownerOnlyInScripts(payload.orch_scripts)] : [];
           if (money.length) return void this.askOwnerOnly(employee, session, tool, payload, money, { hostId, requestId, kind: 'pretool', eventId: raw.id });
           // …unless the owner has since said that Unrestricted employees are not to be held (Settings → Employees):
           // the session was started when they still were, and its machine goes on holding until it is started again.
@@ -314,6 +317,8 @@ export class HookReceiver {
     const before = this.eng.ownerLater.known(employee?.id, call, hold.eventId, (a) => this.core.agents.respondHook(hold.hostId, hold.requestId, heldOutput(hold.kind, a)));
     if (before === true) return;
     const labels = [...new Set(risks.map((r) => r.label))];
+    // (Said in a script the command starts: the owner is shown where.)
+    const places = (payload.orch_scripts ?? []).slice(0, 3).map((s) => `${s.path}, line ${s.line}:\n${truncate(redactSecrets(s.text), 300)}`);
     const q = this.eng.comms.createQuestion({
       kind: 'permission',
       channel: 'permission_hook',
@@ -323,7 +328,7 @@ export class HookReceiver {
       ownerOnly: true,
       files: payload.orch_files,
       text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
-      context: [...(tool.startsWith('mcp__') ? [notAllSaid(tool, payload.tool_input), givenTo(payload.tool_input)] : []), this.permissionContext(payload)].filter(Boolean).join('\n\n'),
+      context: [...(places.length ? [`In a script it starts:\n${places.join('\n')}`] : []), ...(tool.startsWith('mcp__') ? [notAllSaid(tool, payload.tool_input), givenTo(payload.tool_input)] : []), this.permissionContext(payload)].filter(Boolean).join('\n\n'),
       why: `${before ? `${before} ` : ''}It ${labels.join(', and ')}: anything that spends money or credits, or contacts somebody outside the office, waits for you first — whatever else is switched off.`,
       options: [
         { label: 'Allow', description: 'Let this one action run' },

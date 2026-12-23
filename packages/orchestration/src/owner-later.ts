@@ -199,7 +199,7 @@ export class OwnerLater {
   /** A machine sends a held call again because its answer was lost: answered as it was, where there is something to say. */
   sentAgain(hostId: string, requestId: string, raw: RawHookEvent): boolean {
     const p = raw.payload;
-    const kind = p?.hook_event_name === 'PreToolUse' && p.orch_policy === 'high_risk_held' && p.orch_held_for === 'pattern' ? 'pretool' : p?.hook_event_name === 'PermissionRequest' ? 'permission' : null;
+    const kind = p?.hook_event_name === 'PreToolUse' && p.orch_policy === 'high_risk_held' && (p.orch_held_for === 'pattern' || p.orch_held_for === 'release') ? 'pretool' : p?.hook_event_name === 'PermissionRequest' ? 'permission' : null;
     const session = this.core.sessions.get(raw.sessionId);
     if (!kind || !session || session.hostId !== hostId || (raw.launchId && raw.launchId !== session.launchId)) return false;
     return this.known(session.employeeId, { tool: p.tool_name ?? 'tool', input: p.tool_input, cwd: p.cwd, hostId, files: p.orch_files }, raw.id, (a) => this.core.agents.respondHook(hostId, requestId, heldOutput(kind, a))) === true;

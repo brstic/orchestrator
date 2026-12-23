@@ -4,6 +4,8 @@ _Last updated: 2026-12-23. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**A script that sends waits for an owner** (2026-12-23, T-2237; [HELD-REQUESTS.md](HELD-REQUESTS.md), "In a script"): the scripts a command starts are read for the owner-only list. Built, **not live**, waits for a security review. Unit tests, e2e 91 with a scripted worker; the reader was run over four days of real commands without running any. What it does not see is listed on that page.
+
 **A late yes and a log that keeps growing** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A log of the system is not compared"): built, **not live**, waits for a security review.
 
 **Sending through a connector waits for an owner** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A connector's tools too"): built, **not live**. Unit tests and e2e 91 with a scripted worker; not tried with a real connector.

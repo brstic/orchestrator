@@ -130,7 +130,7 @@ function programsOf(command: string, depth = 0): string[] {
 }
 
 /** A text written into the command (`cat <<END … END`) is no command, unless a shell reads it. */
-function withoutTexts(command: string): string {
+export function withoutTexts(command: string): string {
   const out: string[] = [];
   let until: string | null = null;
   for (const line of command.split('\n')) {
