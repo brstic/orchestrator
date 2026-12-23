@@ -45,6 +45,30 @@ function wordsOf(command: string, depth = 0): string[] {
 const KNOWN = new Set(('[ awk base64 basename break bzip2 cat cd chmod chown clear cmp comm continue cp curl cut date dd df diff dig dirname du echo egrep exit export false fgrep file find gawk gh grep gunzip gzip head hostname id jq kill less ln local ls mail mailx md5sum mkdir mktemp msmtp mv nc openssl paste ping popd printf ps pushd pwd read readlink realpath return rm rmdir sed sendmail seq set sha1sum sha256sum shift shopt sleep sort stat swaks tail tar tee test touch tr trap true uname uniq unset unzip wait wc wget which whoami xxd xz yes zcat zip : done esac fi in for case function }').split(' '));
 /** Words after which the program comes. */
 const BEFORE = new Set('! { builtin command do doas elif else env eval exec if ionice nice nohup parallel setsid stdbuf sudo then time timeout until watch while xargs'.split(' '));
+/** Their options whose value is the next word: a letter each, and the long ones (`sudo -u www-data notify2`). */
+const TAKES: Record<string, [string, string[]]> = {
+  sudo: ['CDghpRrTtUu', ['--user', '--group', '--host', '--prompt', '--chdir', '--chroot', '--role', '--type', '--other-user', '--close-from', '--command-timeout']],
+  doas: ['Cu', []],
+  xargs: ['EILPadns', ['--arg-file', '--delimiter', '--max-args', '--max-procs', '--max-chars', '--replace', '--max-lines', '--process-slot-var']],
+  parallel: ['IajnNdS', ['--jobs', '--arg-file', '--delay', '--timeout', '--colsep', '--joblog', '--results']],
+  env: ['CSu', ['--unset', '--chdir']],
+  nice: ['n', ['--adjustment']],
+  ionice: ['cnpPu', ['--class', '--classdata']],
+  timeout: ['ks', ['--signal', '--kill-after']],
+  stdbuf: ['eio', ['--input', '--output', '--error']],
+  time: ['fo', ['--format', '--output']],
+  watch: ['nq', ['--interval', '--equexit']],
+  exec: ['a', []],
+};
+/** Does this option's value stand in the next word? (`-u www-data` and `-nu www-data` do; `-uwww-data` holds it.) */
+function valueFollows(program: string, option: string): boolean {
+  const takes = Object.hasOwn(TAKES, program) ? TAKES[program]! : null;
+  if (!takes) return false;
+  if (option.startsWith('--')) return takes[1].includes(option);
+  for (let i = 1; i < option.length && i < 20; i++) if (takes[0].includes(option[i]!)) return i === option.length - 1;
+  return false;
+}
+const AWK = /^[gmn]?awk$/;
 const SHELL = /^(?:ba|z|da|k|fi)?sh$/;
 const INTERPRETER = /^(?:(?:ba|z|da|k|fi)?sh|source|\.|python[\d.]*|pypy[\d.]*|node|nodejs|tsx|ts-node|ruby[\d.]*|perl[\d.]*|php[\d.]*|lua[\d.]*|java|Rscript|osascript|pwsh)$/;
 const PROJECT = /^(?:npm|npx|pnpm|pnpx|yarn|bun|bunx|deno|uv|uvx|poetry|pipenv|pipx|pdm|hatch|rye|tox|make|just|task|rake|bundle|composer|cargo|go|gradle|gradlew|mvn|mvnw|ant)$/;
@@ -61,8 +85,14 @@ function programsOf(command: string, depth = 0): string[] {
   let quoted = false;
   let aside = false; // the word after `<` or `>` is a file, not a program
   const program = (from: number): void => {
+    let runner = ''; // `sudo`, `xargs` …: whose options these are
     for (let i = from; i < words.length; i++) {
       const name = path.basename(words[i]!.text) || words[i]!.text;
+      if (runner && words[i]!.text.startsWith('-')) {
+        if (valueFollows(runner, words[i]!.text)) i++;
+        continue;
+      }
+      if (BEFORE.has(name)) runner = name;
       if (/^\w+=/.test(name) || /^\w+=/.test(words[i]!.text) || /^-/.test(name) || /^\d+[smhd]?$/.test(name) || BEFORE.has(name)) continue;
       const rest = words.slice(i + 1);
       if (INTERPRETER.test(name)) {
@@ -74,6 +104,17 @@ function programsOf(command: string, depth = 0): string[] {
         } else if (inline >= 0) out.push(name);
         else if (module >= 0 && !SHELL.test(name)) out.push(rest[module + 1]?.text ?? name);
         else out.push(script ? path.basename(script.text) : name);
+      } else if (AWK.test(name)) {
+        // What an awk program starts: `system("…")`, `… | "…"`, `"…" | getline`. Put together there, it is awk itself.
+        for (const w of rest) {
+          if (depth >= 3 || !/system|\|/.test(w.text)) continue;
+          for (const m of w.text.matchAll(/system\s{0,8}\(\s{0,8}("((?:[^"\\]|\\.)*)"\s{0,8}\))?/g)) out.push(...(m[1] ? programsOf(m[2]!, depth + 1) : [name]));
+          for (const m of w.text.matchAll(/(?<!\|)\|&?\s{0,8}"((?:[^"\\]|\\.)*)"|"((?:[^"\\]|\\.)*)"\s{0,8}\|&?\s{0,8}getline/g)) out.push(...programsOf(m[1] ?? m[2]!, depth + 1));
+        }
+      } else if (name === 'trap') {
+        // `trap '…' EXIT`: the first word is a command, run later.
+        const text = rest.find((w) => w.text !== '--')?.text ?? '';
+        if (depth < 3 && !text.startsWith('-')) out.push(...programsOf(text, depth + 1));
       } else if (!KNOWN.has(name) && !PROJECT.test(name) && !ELSEWHERE.test(name) && !/[$`]/.test(name)) out.push(name);
       return;
     }

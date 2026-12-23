@@ -477,6 +477,7 @@ export class HookReceiver {
       case 'SubagentStart':
         session.inTurn = true;
         this.eng.sessions.noteTurn(session.id);
+        if (session.employeeId) this.eng.goals.turnBegan(session.employeeId);
         break;
       case 'SessionStart':
       case 'SessionEnd':

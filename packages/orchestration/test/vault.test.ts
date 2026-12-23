@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { detectSecrets, nameFor, serviceWord, uniqueName } from '../src/vault-detect.ts';
 import { Vault } from '../src/vault.ts';
+import { growsInStep } from '../../contracts/test/growth.ts';
 
 /** The day a credential with nothing to say what it opens is named after (`capturedName`). */
 const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -203,8 +204,7 @@ test('when a credential in a text cannot be stored, the text goes on as written 
 });
 
 test('looking for credentials takes time in step with the text, not with its square: text built to be slow is not', () => {
-  const n = 200_000;
-  const hostile: Record<string, string> = {
+  const hostile = (n: number): Record<string, string> => ({
     'one long word': 'a'.repeat(n),
     'a word made of the word token': 'token'.repeat(n / 5),
     'the same in capitals, as in an env file': 'TOKEN'.repeat(n / 5),
@@ -225,12 +225,10 @@ test('looking for credentials takes time in step with the text, not with its squ
     'bearer, over and over': 'bearer '.repeat(Math.floor(n / 7)),
     'fields with no value': 'token= '.repeat(Math.floor(n / 7)),
     'quotes only': '"\''.repeat(n / 2),
-  };
-  for (const [what, text] of Object.entries(hostile)) {
-    const t0 = process.hrtime.bigint();
-    detectSecrets(text);
-    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-    assert.ok(ms < 1500, `${what}: ${Math.round(ms)} ms for ${text.length} characters`);
+  });
+  for (const what of Object.keys(hostile(40))) {
+    const { ok, said } = growsInStep((n) => detectSecrets(hostile(n)[what]!), 200_000);
+    assert.ok(ok, `${what}: ${said}`);
   }
   // …and what was found before is still found, at the ends of such text too.
   const real = `${'a'.repeat(5000)} DB_PASSWORD=Winter2026!ok ${'token'.repeat(1000)} "api_key": "Zx9-Qm27_Lp41-Rt88" ${' '.repeat(5000)}the password for staging is Jaka123!x`;

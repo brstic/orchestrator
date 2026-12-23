@@ -888,6 +888,14 @@ const otherAccount = path.join(cwd, '.fake-other-account');
 // (With "after" in it, the question comes after SessionStart, as a resumed conversation shows it: the office then
 // believes the session is between turns.)
 if (fs.existsSync(otherAccount) && !fs.readFileSync(otherAccount, 'utf8').includes('after')) await otherAccountQuestion();
+// How long, in ms, the two questions below take no keys (`.fake-deaf` in the working folder): what is pressed is lost.
+const deafUntil = () => {
+  try {
+    return Date.now() + (Number(fs.readFileSync(path.join(cwd, '.fake-deaf'), 'utf8').trim()) || 0);
+  } catch {
+    return 0;
+  }
+};
 // The project's CLAUDE.md imports a file from outside the folder: Claude Code asks before it reads it, with "No"
 // chosen. A test asks for this with a file named `.fake-external-imports` in the working folder (its content: the file
 // imported). "Yes" leaves `.fake-imports-allowed` there; "No" goes on without the imports.
@@ -908,8 +916,10 @@ if (fs.existsSync(path.join(cwd, '.fake-external-imports'))) {
   say(' Enter to confirm · Esc to cancel');
   let onYes = false;
   dialogOpen = true;
+  const deaf = deafUntil();
   for (;;) {
     const key = await nextKey();
+    if (Date.now() < deaf) continue;
     if (key === '\x1b') {
       const a = await Promise.race([nextKey(), sleep(150).then(() => null)]);
       if (a === null) {
@@ -987,8 +997,10 @@ if (permissionMode === 'bypassPermissions') {
     // Keys come one byte at a time: an arrow (ESC [ B) moves to "Yes, I accept", Enter confirms the choice.
     let onYes = false;
     dialogOpen = true;
+    const deaf = deafUntil();
     for (;;) {
       const key = await nextKey();
+      if (Date.now() < deaf) continue;
       if (key === '\x1b') {
         const a = await nextKey();
         const b = a === '[' || a === 'O' ? await nextKey() : '';
@@ -1025,9 +1037,11 @@ if (fs.existsSync(path.join(cwd, '.fake-resume-choice'))) {
   labels.forEach((l, i) => say(`${i === 0 ? ' ❯ ' : '   '}${i + 1}. ${l}`));
   say(' enter to confirm · esc to cancel');
   let at = 0;
+  const deaf = deafUntil();
   dialogOpen = true;
   for (;;) {
     const key = await nextKey();
+    if (Date.now() < deaf) continue;
     if (key === '\x1b') {
       const a = await Promise.race([nextKey(), sleep(150).then(() => null)]);
       if (a === null) {

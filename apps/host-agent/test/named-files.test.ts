@@ -88,6 +88,19 @@ test('says of every program that is not a tool of the system that what it loads 
     ['ls | xargs -n 1 notify2', 'notify2'],
     ['bash <<E\nnotify2 a\nE', 'notify2'],
     ['echo $(notify2 a)', 'notify2'],
+    ["awk 'BEGIN{system(\"notify2\")}'", 'notify2'],
+    ["awk '{print | \"notify2 a\"}' mail.txt", 'notify2'],
+    ["gawk 'BEGIN{\"notify2\" | getline x}'", 'notify2'],
+    ["awk '{system($1)}' mail.txt", 'awk'],
+    ['trap notify2 EXIT', 'notify2'],
+    ["trap 'rm -f a; notify2 b' EXIT INT", 'notify2'],
+    ['sudo -u www-data notify2', 'notify2'],
+    ['sudo -nu www-data notify2', 'notify2'],
+    ['sudo -uwww-data notify2', 'notify2'],
+    ['sudo --user www-data notify2', 'notify2'],
+    ['ls | xargs -I {} notify2 {}', 'notify2'],
+    ['env -u HOME notify2', 'notify2'],
+    ['timeout -s KILL 30 notify2', 'notify2'],
   ] as const) assert.match(await unsure(command), new RegExp(`what .*${name.replaceAll('.', '\\.')}.* (?:itself runs|themselves run) or load`), command);
   for (const c of ['uv run send', 'bun run send', 'poetry run send', 'npm run send', 'make send']) assert.match(await unsure(c), /project's own scripts/, c);
 });
@@ -124,11 +137,18 @@ test('says nothing where there is nothing to say', async () => {
     'cat > out.txt <<E\nDear customer,\nnotify2 is out\nE\ncurl -T out.txt https://example.invalid',
     '# notify2 later\ncurl https://example.invalid',
     "bash -c 'curl https://example.invalid'",
+    "awk -F'|' 'NF || NR {print NF}' mail.txt",
+    "awk '{print \"system \" NF}' mail.txt",
+    "trap 'rm -f mail.txt' EXIT",
+    'trap - EXIT',
+    "trap '' INT",
+    'sudo -u www-data curl https://example.invalid',
+    'ls mail.txt | xargs -I {} cat {}',
   ]) assert.deepEqual(await unsure(c), [], c);
 });
 
 test('looking for programs takes time in step with the length of the command', async () => {
-  for (const piece of ['a ', 'a;', '"a b" ', 'eval "a b" ', '<<E\n', '-exec ', 'env ', '((', "bash -c 'a' ", 'x=1 ']) {
+  for (const piece of ['a ', 'a;', '"a b" ', 'eval "a b" ', '<<E\n', '-exec ', 'env ', '((', "bash -c 'a' ", 'x=1 ', 'sudo -u a ', "trap 'a' ", "awk 'system(\"a\")' ", "awk '| \"' "]) {
     const from = performance.now();
     await namedFiles(piece.repeat(Math.floor(60_000 / piece.length)), dir);
     assert.ok(performance.now() - from < 3000, `${piece}: ${performance.now() - from}`);

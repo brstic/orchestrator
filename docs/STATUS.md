@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-22. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-23. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**Start questions checked, a goal's message goes with the goal** (2026-12-23, T-1980; `CLAUDE-CODE-INTEGRATION.md`): lost answers to the imports question and the bypass warning are given again, then a person is asked (after three to the summary question too). Not live yet. Checked with the scripted stand-in, not with a real Claude Code.
 
 **The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. Not tried: a reboot, the real memory limit. With the version that carries this page: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 10/10, twice; used once on the live office, 16 sessions on 2026-12-22).
 
