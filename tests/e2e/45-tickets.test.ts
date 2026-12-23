@@ -299,6 +299,8 @@ test('no answer in time: the ticket waits and so does the employee — nothing n
 test('a colleague is asked the same way — and answers on the ticket', async () => {
   const eng = h.server.engine;
   const t = await inProgress('Alex', 'Wire the endpoint');
+  // (Asked from outside his turn here: the end of the one that brought the task would be shown over the waiting.)
+  await waitFor(async () => (await h.session(ids.Alex!))!.inTurn === false, { label: 'his turn is over' });
   const asking = tool('Alex', 'comment_on_task', { text: '@Sarah what is the path of the items endpoint?', ask: true });
   const forSarah = await waitFor(async () => (await messagesTo('Sarah')).find((m) => m.taskId === t.id && /cannot go on without your answer/.test(m.body)), { label: 'Sarah is asked' });
   assert.match(forSarah.body, new RegExp(`^Alex \\(.*\\) asks you on ${t.key} `));
