@@ -17,7 +17,7 @@
  * their project, through a person for the rest.
  */
 import crypto from 'node:crypto';
-import { CONTEXT_HARD_CAP_CHARS, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
+import { CONTEXT_HARD_CAP_CHARS, inHandWithin, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 
@@ -455,7 +455,7 @@ export class CentralContext {
     const cut = (s: string, n: number) => (s.length > n ? `${truncate(s, n)} (cut — the whole of it: get_current_task)` : s);
     const thread = this.eng.talk.threadText(t, 5);
     const review = t.evidence?.review?.verdict === 'changes_requested' ? t.evidence.review.comments : '';
-    return [
+    const ticket = [
       `${t.key}: ${t.title} [${t.status}]`,
       t.branch ? `Branch: ${t.branch}` : '',
       t.worktree ? `Worktree: ${t.worktree}` : '',
@@ -463,10 +463,10 @@ export class CentralContext {
       t.acceptance ? `Acceptance criteria:\n${cut(t.acceptance, 1500)}` : '',
       review ? `Review feedback to address: ${cut(review, 1200)}` : '',
       thread ? `The last said on it (newest last):\n${cut(thread, 2000)}` : '',
-      goal ?? '',
     ]
       .filter(Boolean)
       .join('\n');
+    return inHandWithin(ticket, goal);
   }
 
   /** What the machine has of a pack: the facts' version, and what is in hand. */

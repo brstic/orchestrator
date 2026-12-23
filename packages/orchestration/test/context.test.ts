@@ -115,6 +115,34 @@ test('one that fits is one text, as before; with the task in hand after a compac
   assert.deepEqual(parts(pack, true).texts.map((t) => t.trim()), [renderContext(pack, true).trim()]);
 });
 
+test("after a compaction with a long ticket in hand: one's own note arrives whole, no text is too long, and the goal stays", () => {
+  for (const [goal, check, note] of [[0, 0, 1200], [0, 0, 1900], [1000, 0, 1200], [2000, 500, 1200]] as const) {
+    const { eng, shop, kira } = office();
+    const task = eng.tasks.createTask({ projectId: shop.id, title: 'Cart total', description: `d ${'d'.repeat(4000)}`, acceptance: `a ${'a'.repeat(4000)}`, released: false }, 'owner');
+    const comments = Array.from({ length: 5 }, (_, i) => ({ id: `c${i}`, ts: now(), from: { kind: 'owner', id: null, name: 'the boss' }, to: [], kind: 'comment', body: `c${i} ${'c'.repeat(1500)}` }));
+    eng.core.put('task', { ...eng.core.tasks.require(task.id), status: 'IN_PROGRESS', assigneeId: kira.id, branch: 'kira/cart', worktree: '/work/kira', comments, evidence: { review: { verdict: 'changes_requested', comments: `r ${'r'.repeat(3000)}` } } } as never);
+    if (goal) eng.goals.set(kira.id, { condition: `GOAL ${'g'.repeat(goal - 10)} END`, ...(check ? { check: `CHECK ${'k'.repeat(check - 10)}` } : {}) }, { kind: 'owner', id: null, name: 'the boss' });
+    eng.context.add({ layer: 'self', scope: kira.id, title: 'Doing', text: `NOTE ${'n'.repeat(note - 10)} KEPT` }, 'owner');
+    const pack = eng.context.packFor(eng.core.employees.require(kira.id));
+    assert.ok(pack.inHand!.length > 6000, `a long one: ${pack.inHand!.length}`);
+    const { texts, given } = parts(pack, true);
+    const row = `goal ${goal}, note ${note}: ${texts.map((x) => x.length).join()}`;
+    for (const x of texts) assert.ok(x.length <= CONTEXT_PART_CHARS, row);
+    assert.match(texts.join('\n'), /NOTE n+ KEPT/, row);
+    assert.equal(given!.owed, undefined, row);
+    if (goal) assert.match(texts[0]!, /GOAL g+ END/, row);
+    if (check) assert.match(texts[0]!, /\(cut — the whole of it: get_current_task\)\nYour goal/, row);
+  }
+});
+
+test('a task in hand longer than it may be is cut where it is given too, and a fact too long for any part still says so', () => {
+  const item = { id: 'a', layer: 'self' as const, section: 'You', title: 'Long', text: 'x'.repeat(12_000) };
+  const { texts } = parts({ rev: 'r1', items: [item], onDemand: 0, inHand: 't'.repeat(20_000) }, true);
+  for (const x of texts) assert.ok(x.length <= CONTEXT_PART_CHARS, String(x.length));
+  assert.match(texts[0]!, /t… \(cut — the whole of it: get_current_task\)/);
+  assert.match(texts.join('\n'), /x … \(cut: get_context has the whole of it\)/);
+});
+
 test('a fact longer than a whole text is cut, and says where the rest is', () => {
   const item = { id: 'a', layer: 'self' as const, section: 'You', title: 'Long', text: 'x'.repeat(12_000) };
   const { texts } = parts({ rev: 'r1', items: [item, { ...item, id: 'b', title: 'Short', text: 'after it' }], onDemand: 0 });

@@ -67,6 +67,15 @@ export const CONTEXT_HARD_CAP_CHARS = 24_000;
  * next tool call's result.
  */
 export const CONTEXT_PART_CHARS = 9_500;
+/** The task in hand goes whole into the first part, so it is bounded: with the headings around it, it stays within one. */
+export const IN_HAND_MAX_CHARS = 8_200;
+const IN_HAND_CUT = '… (cut — the whole of it: get_current_task)';
+/** What is in hand within its bound: the ticket is cut, never the goal after it — nothing else would say that to a session just summarised. */
+export function inHandWithin(ticket: string, goal: string | null = null): string {
+  const room = IN_HAND_MAX_CHARS - (goal ? goal.length + 1 : 0);
+  const said = ticket.length > room ? `${ticket.slice(0, Math.max(0, room - IN_HAND_CUT.length))}${IN_HAND_CUT}` : ticket;
+  return goal ? `${said}\n${goal}` : said;
+}
 
 /** What a session was given so far; `owed`: how many facts of the pack it has not been given yet. */
 export interface ContextGiven extends ContextPack {
@@ -136,11 +145,12 @@ export function nextContextPart(given: ContextGiven | null, now: ContextPack, in
       : [`# The office's central context changed (version ${given.rev} → ${now.rev})`, 'This replaces what you were told before about these:'];
   const foot: string[] = [];
   if (!given && now.onDemand) foot.push('', `(${now.onDemand} more fact${now.onDemand === 1 ? '' : 's'} on demand: get_context.)`);
-  if (!given && inHand && now.inHand) foot.push('', IN_HAND_TITLE, IN_HAND_INTRO, '', now.inHand);
+  if (!given && inHand && now.inHand) foot.push('', IN_HAND_TITLE, IN_HAND_INTRO, '', inHandWithin(now.inHand));
   const room = limit - more(now.items.length).length - 4;
   let size = [...out, ...foot].join('\n').length;
   const held = new Map(was);
-  let begun = false;
+  // The task in hand has taken the room: a fact that does not fit beside it waits for the next part, whole.
+  let begun = !given && inHand && !!now.inHand;
   for (const it of gone) {
     const line = `- No longer holds (${it.section}): **${it.title}**`;
     if (begun && size + line.length + 1 > room) break;

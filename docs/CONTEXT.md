@@ -33,7 +33,8 @@ The owner's word: *"keep making the agents like real people"*. A person who work
 - **The rest** follows by itself, a part at a time, with the next prompt or tool result, so also after a compaction in the middle of a turn. A helper's (subagent's) tool result never carries it. Each part says how many facts are still to come.
 - **A fact that changes meanwhile** is told as a change; nothing is told twice.
 - **The office counts a version as held** only when the last part has been given.
-- **One fact longer than a part** is cut, and says that `get_context` has the whole of it.
+- **One fact longer than a part** is cut, and says that `get_context` has the whole of it. A fact that only does not fit beside the task in hand is not cut: it waits for the next part.
+- **The task in hand** (after a summary) goes into the first part, at most 8,200 characters of it (`IN_HAND_MAX_CHARS`). A longer ticket is cut and says that `get_current_task` has the whole of it; the goal after it is kept.
 
 ## How it reaches the model
 
@@ -100,6 +101,7 @@ Routes (`access.ts`, the finer check in the route): `GET /api/context` (**detail
 ## Limits, plainly
 
 - **A large pack takes several steps to arrive** (2026-12-23): until the first tool results or prompts have come, the model has only the first part. An employee who answers at once without a tool call has not seen the office's last facts yet.
+- **Sessions already running when the parts go live** keep what they were given: a start that Claude Code cut counts as given in full, so the missing facts come at their next start or compaction.
 - **The parts were checked with the scripted stand-ins**, which cut a long text as Claude Code was measured to; not with a real session yet.
 - **A member's computer** gets the parts only with an app that carries this machine agent; an older one still gives the pack as one text, now with the employee's own facts first.
 - **Codex** has no such limit in the office's own runner, which puts the whole pack into the first prompt.
