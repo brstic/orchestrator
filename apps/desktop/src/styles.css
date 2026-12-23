@@ -1373,7 +1373,7 @@ table.tbl {
   position: relative;
   flex: 1;
   min-height: 0;
-  background: var(--well);
+  background: #0b0f17; /* the ground its theme is made for (TerminalView), in light too: its words are pale */
   border: 2px solid transparent;
   border-radius: 0 0 10px 10px;
 }
