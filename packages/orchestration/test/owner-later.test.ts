@@ -377,6 +377,22 @@ test('the hour goes by: the owner who allowed it and the employee are told once 
   assert.match(notRunTold(o)[0]!, /do not count the step as done[\s\S]*run the same call again: it is asked about again\. If it is not, say so on the ticket/);
 });
 
+test('the ticket is finished before the owner looked: that it was not run stays until they put it away', async () => {
+  const o = await office();
+  const id = await allowedLate(o);
+  o.later(61);
+  const task = o.eng.core.tasks.get(o.q(id).taskId!)!;
+  // Something else about the same ticket goes with it, as before.
+  o.eng.comms.notify({ kind: 'blocked', severity: 'warning', title: 'Alex is blocked', body: 'on something', taskId: task.id });
+  await o.eng.tasks.finalize(task, { asItStands: true });
+  assert.equal(task.status, 'DONE');
+  assert.equal(o.eng.core.notifications.filter((n) => n.kind === 'blocked' && !n.resolvedAt).length, 0);
+  const [n] = news(o, id);
+  assert.ok(n && !n.readAt, 'still in front of the owner');
+  o.eng.comms.resolveNotifications((x) => x.id === n!.id); // what Dismiss does
+  assert.equal(news(o, id).length, 0);
+});
+
 test('a file changed: both are told once, and that it is asked about again', async () => {
   const o = await office();
   const id = await allowedLate(o);
