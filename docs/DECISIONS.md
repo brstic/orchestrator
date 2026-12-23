@@ -2,6 +2,9 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-23 — A long context goes in parts, one's own facts first
+Measured on the office's server: 31 of 72 employees had a pack over 10,000 characters (the largest 24,953), and 11,557 start contexts had been put into files by Claude Code, of which the model saw the first 2,000 characters. The pack also began with the office's facts, so an employee's own were what fell off. Rejected: a smaller hard cap (it hides facts from everybody to fit the longest), several hooks at the start (the limit is per text and all of them arrive, but the number of parts is not known when a session's settings are written), and telling the model to read the file (it costs a step, and nothing makes sure it happens).
+
 ## 2026-12-22 — The browsers are bounded, the number of sessions is not
 The server was slow with many employees at work, and an owner asked for a limit on sessions and browsers. The measurement said the disk was what everybody waited for (its write cache was off); with that fixed the same sessions are cheap, and a cap would only make people wait. What did take processors without being used were the browsers, so those close when idle and share a quarter of the machine, last in line. If sessions turn out to be too many after all, a cap is the next step.
 

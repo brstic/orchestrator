@@ -157,7 +157,9 @@ const contextSeen = [];
 /** Scripts in what a PostToolUse put in front of the model (a person's words mid-turn): carried out before the turn ends, as a model would act on them. */
 const midTurnScripts = [];
 function noteContext(out, when) {
-  const add = out?.hookSpecificOutput?.additionalContext;
+  let add = out?.hookSpecificOutput?.additionalContext;
+  // (Claude Code puts a text over 10,000 characters in a file and shows the model its first 2,000.)
+  if (typeof add === 'string' && add.length > 10_000) add = `${add.slice(0, 2000)}\n[the rest is in a file]`;
   if (typeof add === 'string' && add) {
     if (when === 'tool' && hasScript(add)) midTurnScripts.push(add);
     contextSeen.push(`[${when}]\n${add}`);

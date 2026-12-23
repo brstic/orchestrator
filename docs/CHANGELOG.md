@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-23
+- **Fixed: an employee with many facts saw only the beginning of the central context.** Claude Code shows a model 2,000 characters of a hook's text that is longer than 10,000. The context now goes in parts it shows whole, the employee's own, role's and project's facts first (`CONTEXT.md`, "Size").
 - **Fixed: an employee on another company's service (Z.AI, DeepSeek, OpenAI, a custom address) got MEN at a start**, so lines of the office's memory could be sent to that company. Now only sessions on a Claude account get it (`MEN.md`).
 
 ## 2026-12-22

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host } from '@orchestrator/contracts';
-import { CONTEXT_HARD_CAP_CHARS, renderContext, renderContextChange } from '@orchestrator/contracts';
+import type { ContextGiven, ContextPack, Host } from '@orchestrator/contracts';
+import { CONTEXT_HARD_CAP_CHARS, CONTEXT_PART_CHARS, nextContextPart, renderContext, renderContextChange } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
@@ -23,7 +23,7 @@ function office() {
   return { eng, shop, kira, lea };
 }
 
-test('a pack: the office first, then the project, the role and one\'s own notes — what applies to this employee only, and nothing on demand', () => {
+test('a pack: one\'s own notes first, then the role, the project and the office — what applies to this employee only, and nothing on demand', () => {
   const { eng, shop, kira, lea } = office();
   const c = eng.context;
   c.add({ layer: 'self', scope: kira.id, title: 'Doing', text: 'The cart.' }, 'owner');
@@ -32,10 +32,10 @@ test('a pack: the office first, then the project, the role and one\'s own notes 
   c.add({ layer: 'office', title: 'Deploy', text: 'From main.' }, 'owner');
   c.add({ layer: 'office', title: 'Archive', text: 'Old stuff.', always: false }, 'owner');
   const pack = c.packFor(kira);
-  assert.deepEqual(pack.items.map((i) => i.title), ['The team you can reach', 'Projects', 'Deploy', 'Stack', 'Backend', 'Doing']);
+  assert.deepEqual(pack.items.map((i) => i.title), ['Doing', 'Backend', 'Stack', 'Deploy', 'The team you can reach', 'Projects']);
   assert.equal(pack.onDemand, 1);
-  assert.match(renderContext(pack), /## The office\n- \*\*The team you can reach\*\* — Lea \(Frontend[^\n]*\n- \*\*Projects\*\* — Shop\n- \*\*Deploy\*\* — From main\.\n\n## Project Shop/);
-  assert.deepEqual(c.packFor(lea).items.map((i) => i.title), ['The team you can reach', 'Projects', 'Deploy'], "another's project, role and notes are not theirs");
+  assert.match(renderContext(pack), /## Project Shop[^\n]*\n- \*\*Stack\*\* — Next\.js\.\n\n## The office\n- \*\*Deploy\*\* — From main\.\n- \*\*The team you can reach\*\* — Lea \(Frontend[^\n]*\n- \*\*Projects\*\* — Shop/);
+  assert.deepEqual(c.packFor(lea).items.map((i) => i.title), ['Deploy', 'The team you can reach', 'Projects'], "another's project, role and notes are not theirs");
   // The version follows the content.
   const rev = pack.rev;
   assert.equal(c.packFor(kira).rev, rev);
@@ -70,6 +70,73 @@ test('after a compaction: the task in hand and the goal come with the pack — s
   eng.core.put('task', { ...eng.core.tasks.require(task.id), status: 'DONE' } as never);
   eng.context.pushAll();
   assert.equal(sent.filter((x) => x.method === 'session.context').at(-1)!.params.context.inHand ?? null, null);
+});
+
+/** What Claude Code lets a hook put in front of the model in one text. Above it the model sees the first 2,000 characters. */
+const CLAUDE_CODE_LIMIT = 10_000;
+/** All parts, one after the other, as a session gets them. */
+const parts = (pack: ContextPack, inHand = false, from: ContextGiven | null = null) => {
+  const texts: string[] = [];
+  let given = from;
+  for (let i = 0; i < 50; i++) {
+    const p = nextContextPart(given, pack, inHand && i === 0);
+    if (!p) return { texts, given };
+    texts.push(p.text);
+    given = p.given;
+  }
+  throw new Error('it never ends');
+};
+
+test("a context longer than Claude Code lets through at once: one's own, the role's and the project's facts are in the first text, the rest follows", () => {
+  const { eng, shop, kira } = office();
+  const c = eng.context;
+  for (let i = 0; i < 14; i++) c.add({ layer: 'office', title: `Rule ${i}`, text: `office-${i} ${'o'.repeat(900)}` }, 'owner');
+  c.add({ layer: 'project', scope: shop.id, title: 'Stack', text: 'Next.js.' }, 'owner');
+  c.add({ layer: 'role', scope: 'backend', title: 'Backend', text: 'Migrations go through review.' }, 'owner');
+  c.add({ layer: 'self', scope: kira.id, title: 'Doing', text: 'The cart.' }, 'owner');
+  const pack = c.packFor(kira);
+  assert.ok(renderContext(pack).length > CLAUDE_CODE_LIMIT, 'too long for one text');
+  const { texts, given } = parts(pack);
+  assert.ok(texts.length >= 2);
+  for (const t of texts) assert.ok(t.length <= CONTEXT_PART_CHARS && t.length < CLAUDE_CODE_LIMIT, String(t.length));
+  for (const own of ['The cart.', 'Migrations go through review.', 'Next.js.']) assert.ok(texts[0]!.includes(own), own);
+  assert.match(texts[0]!, /\(\d+ more facts of this context follow by themselves with the next message or tool result\.\)/);
+  assert.match(texts[1]!, new RegExp(`^# The office's central context, continued \\(version ${pack.rev}\\)`));
+  assert.doesNotMatch(texts.at(-1)!, /follow by themselves/);
+  for (let i = 0; i < 14; i++) assert.equal(texts.join('\n').split(`office-${i} `).length - 1, 1, `rule ${i} once`);
+  assert.deepEqual([given!.rev, given!.owed, given!.items.length], [pack.rev, undefined, pack.items.length]);
+});
+
+test('one that fits is one text, as before; with the task in hand after a compaction', () => {
+  const { eng, kira } = office();
+  eng.context.add({ layer: 'self', scope: kira.id, title: 'Doing', text: 'The cart.' }, 'owner');
+  const pack = { ...eng.context.packFor(kira), inHand: 'T-1: Cart total' };
+  assert.deepEqual(parts(pack).texts.map((t) => t.trim()), [renderContext(pack).trim()]);
+  assert.deepEqual(parts(pack, true).texts.map((t) => t.trim()), [renderContext(pack, true).trim()]);
+});
+
+test('a fact longer than a whole text is cut, and says where the rest is', () => {
+  const item = { id: 'a', layer: 'self' as const, section: 'You', title: 'Long', text: 'x'.repeat(12_000) };
+  const { texts } = parts({ rev: 'r1', items: [item, { ...item, id: 'b', title: 'Short', text: 'after it' }], onDemand: 0 });
+  assert.ok(texts.every((t) => t.length <= CONTEXT_PART_CHARS), texts.map((t) => t.length).join());
+  assert.match(texts[0]!, /x … \(cut: get_context has the whole of it\)/);
+  assert.match(texts[1]!, /after it/);
+});
+
+test('the facts change while the rest of them is still owed: the change is said, and nothing is lost or said twice', () => {
+  const item = (id: string, text: string) => ({ id, layer: 'office' as const, section: 'The office', title: id, text });
+  const old: ContextPack = { rev: 'r1', items: Array.from({ length: 12 }, (_, i) => item(`f${i}`, `one-${i}. ${'x'.repeat(1500)}`)), onDemand: 0 };
+  const first = nextContextPart(null, old)!;
+  assert.ok(first.given.owed! > 0);
+  const now: ContextPack = { rev: 'r2', items: [...old.items.filter((i) => i.id !== 'f0' && i.id !== 'f11').map((i) => (i.id === 'f1' ? item('f1', 'two-1.') : i)), item('new', 'brand new')], onDemand: 0 };
+  const { texts, given } = parts(now, false, first.given);
+  const all = texts.join('\n');
+  assert.match(all, /- No longer holds \(The office\): \*\*f0\*\*/);
+  assert.match(all, /- Changed \(The office\): \*\*f1\*\* — two-1\./);
+  assert.match(all, /brand new/);
+  assert.doesNotMatch(all, /one-11\.|\*\*f11\*\*/, 'what went before it was ever said is not mentioned');
+  for (let i = 2; i < 11; i++) assert.equal((first.text + all).split(`one-${i}.`).length - 1, 1, `f${i} once`);
+  assert.deepEqual([given!.rev, given!.owed, given!.items.map((i) => i.text).sort()], ['r2', undefined, now.items.map((i) => i.text).sort()]);
 });
 
 test('what a change says: new, changed, gone — and nothing when nothing changed', () => {

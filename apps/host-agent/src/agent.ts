@@ -20,11 +20,12 @@ import type {
   ServerToAgent,
   SessionCapabilities,
   RentFence,
+  ContextGiven,
   ContextPack,
   AccountProvider,
   CodexModel,
 } from '@orchestrator/contracts';
-import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
+import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
 import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin, NamedFiles } from '@orchestrator/contracts';
 import { codexAccountPath, codexAuth, hasNpm, installArgv, listCodexModels, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
@@ -118,7 +119,7 @@ interface Tracked {
   /** The central context as the office last sent it (`session.context`); absent: the one in `spec` (docs/CONTEXT.md). */
   context?: ContextPack | null;
   /** The pack this session's model was last given (whole, or as a change): what the next change is measured against. */
-  contextGiven?: ContextPack | null;
+  contextGiven?: ContextGiven | null;
   startedAt: string;
   transcriptPath: string | null;
   hooksSeen: boolean;
@@ -2659,15 +2660,20 @@ export class HostAgent {
     } else if (held === null && (payload.hook_event_name === 'SessionStart' || payload.hook_event_name === 'UserPromptSubmit')) {
       const pack = tracked.context !== undefined ? tracked.context : (tracked.spec?.context ?? null);
       const whole = payload.hook_event_name === 'SessionStart';
-      const text = pack ? (whole ? renderContext(pack, payload.source === 'compact' || payload.source === 'clear') : renderContextChange(tracked.contextGiven ?? null, pack)) : null;
-      if (pack && text) {
+      const summarised = payload.source === 'compact' || payload.source === 'clear';
+      // Claude Code shows a model only the beginning of a long text from a hook: a pack goes in parts it shows whole.
+      // Codex has no such limit, and its runner puts the start's answer into the first prompt itself.
+      const part = !pack ? null : tracked.mode === 'codex_managed' ? { text: renderContext(pack, summarised), given: pack } : nextContextPart(whole ? null : (tracked.contextGiven ?? null), pack, summarised);
+      if (part) {
+        this.giveContext(tracked, event, payload, part, res);
+        return;
+      }
+      // What was still owed no longer exists: the session holds all of it after all, and the office is told so.
+      if (pack && tracked.contextGiven?.owed) {
         tracked.contextGiven = pack;
         this.saveState();
-        event.payload = { ...payload, orch_context: pack.rev };
-        this.enqueue(event);
-        res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: text } }));
-        return;
+        payload = { ...payload, orch_context: pack.rev };
+        event.payload = payload;
       }
     }
     // A tool call came back in the middle of a turn: what a person said meanwhile is put in front of the model now.
@@ -2681,6 +2687,23 @@ export class HostAgent {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: midTurnNotes(notes.map((n) => n.text)) } }));
         return;
+      }
+    }
+    // The rest of a context too long for one text, in the middle of a turn too (a compaction comes there, and no prompt
+    // follows it). Not with a helper's tool call: that would tell the helper, not the employee.
+    if (held === null && payload.hook_event_name === 'PostToolUse' && tracked.mode !== 'codex_managed' && tracked.contextGiven?.owed && !payload.agent_id) {
+      const pack = tracked.context !== undefined ? tracked.context : (tracked.spec?.context ?? null);
+      const part = pack ? nextContextPart(tracked.contextGiven, pack) : null;
+      if (part) {
+        this.giveContext(tracked, event, payload, part, res);
+        return;
+      }
+      // What was still owed no longer exists: the session holds all of it after all, and the office is told so.
+      if (pack && tracked.contextGiven?.owed) {
+        tracked.contextGiven = pack;
+        this.saveState();
+        payload = { ...payload, orch_context: pack.rev };
+        event.payload = payload;
       }
     }
     // What only an owner may decide can be allowed long after it was asked: the files it names go with it, as they are now.
@@ -2754,6 +2777,16 @@ export class HostAgent {
       res.writeHead(200);
       res.end(() => this.send({ t: 'hook.settled', requestId, outcome: 'abandoned', detail: 'no decision in time; Claude Code falls back to its own prompt' }));
     }
+  }
+
+  /** A part of the central context as a hook's answer, and what the session holds with it. The office is told the version once it holds all of it. */
+  private giveContext(t: Tracked, event: RawHookEvent, payload: any, part: { text: string; given: ContextGiven }, res: http.ServerResponse): void {
+    t.contextGiven = part.given;
+    this.saveState();
+    event.payload = part.given.owed ? payload : { ...payload, orch_context: part.given.rev };
+    this.enqueue(event);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ hookSpecificOutput: { hookEventName: payload.hook_event_name, additionalContext: part.text } }));
   }
 
   private enqueue(event: RawHookEvent): void {

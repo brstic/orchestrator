@@ -51,13 +51,16 @@ export function query({ prompt, options }) {
   async function hook(event, extra = {}) {
     const input = { session_id: sessionId, transcript_path: transcriptPath, cwd, permission_mode: permissionMode, hook_event_name: event, ...extra };
     let result = null;
+    let also = null; // every callback's context reaches the model, each as a text of its own
     for (const matcher of options.hooks?.[event] ?? []) {
       for (const cb of matcher.hooks ?? []) {
         const out = await cb(input, extra.tool_use_id, { signal: abort.signal });
-        if (out && Object.keys(out).length && !result) result = out;
+        if (!out || !Object.keys(out).length) continue;
+        if (!result) result = out;
+        else (also ??= []).push(out);
       }
     }
-    return result;
+    return also ? { ...result, also } : result;
   }
 
   function ruleMatches(rule, tool, input) {
@@ -109,7 +112,7 @@ export function query({ prompt, options }) {
     const started = Date.now();
     try {
       const response = await run(input);
-      await hook('PostToolUse', { tool_name: tool, tool_input: input, tool_response: response ?? {}, tool_use_id: id, duration_ms: Date.now() - started });
+      noteContext(await hook('PostToolUse', { tool_name: tool, tool_input: input, tool_response: response ?? {}, tool_use_id: id, duration_ms: Date.now() - started }), 'tool');
       result(typeof response?.content === 'string' ? response.content : JSON.stringify(response ?? {}));
       return { response };
     } catch (e) {
@@ -142,8 +145,10 @@ export function query({ prompt, options }) {
   /** What this session was given as context (the hooks' additionalContext), as fake-claude keeps it. */
   const contextSeen = [];
   const noteContext = (out, when) => {
-    const add = out?.hookSpecificOutput?.additionalContext;
+    let add = out?.hookSpecificOutput?.additionalContext;
+    if (typeof add === 'string' && add.length > 10_000) add = `${add.slice(0, 2000)}\n[the rest is in a file]`; // as Claude Code does
     if (typeof add === 'string' && add) contextSeen.push(`[${when}]\n${add}`);
+    for (const other of out?.also ?? []) noteContext(other, when);
   };
 
   async function runDirectives(text) {

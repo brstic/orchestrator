@@ -476,11 +476,14 @@ export class CentralContext {
 
   /** The pack this employee holds now: their facts in order, within the hard cap, and its version. */
   packFor(e: Employee): ContextPack {
-    const order: ContextLayer[] = ['office', 'project', 'role', 'self'];
+    // The nearest to the employee first: a long pack is given in parts and cut at the hard cap, and what comes last
+    // comes later or not at all. Their own notes are in nobody else's hands; the office's list of its people is.
+    const order: ContextLayer[] = ['self', 'role', 'project', 'office'];
     const facts = this.theirs(e);
     const always = facts.filter((f) => f.always).sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer) || a.createdAt.localeCompare(b.createdAt));
-    const items: ContextItem[] = [...this.derived(e)];
-    let size = items.reduce((n, i) => n + i.title.length + i.text.length + 10, 0);
+    const items: ContextItem[] = [];
+    const derived = this.derived(e);
+    let size = derived.reduce((n, i) => n + i.title.length + i.text.length + 10, 0);
     let over = 0;
     for (const f of always) {
       const n = f.title.length + f.text.length + 10;
@@ -491,8 +494,7 @@ export class CentralContext {
       size += n;
       items.push({ id: f.id, layer: f.layer, section: this.sectionOf(f, e), title: f.title, text: f.text });
     }
-    // The office's own words first, then the team as the office sees it, then the rest by layer.
-    items.sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer));
+    items.push(...derived);
     const rev = crypto.createHash('sha1').update(JSON.stringify(items)).digest('hex').slice(0, 8);
     return { rev, items, onDemand: facts.length - always.length + over, inHand: this.inHand(e) };
   }

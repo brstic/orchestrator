@@ -123,17 +123,22 @@ export async function runManaged(specPath: string): Promise<void> {
       {
         timeout: timeout + 5,
         hooks: [
+          // The start's context as a text of its own, never joined to what the prompt brings: Claude Code measures
+          // each text and shows only the beginning of one that is too long (CONTEXT_PART_CHARS).
+          ...(event === 'UserPromptSubmit'
+            ? [
+                async () => {
+                  const text = startContext;
+                  startContext = null;
+                  return text ? { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } } : {};
+                },
+              ]
+            : []),
           async (payload: any) => {
             // The start and a resume are reported by this runner itself once Claude Code is up; the SDK's own
             // SessionStart is passed on only after a compaction (or /clear), when what the session held is gone.
             if (event === 'SessionStart' && payload?.source !== 'compact' && payload?.source !== 'clear') return {};
             const res: any = (await call('POST', '/hook', { ...payload, orch_runtime: 'sdk' }, timeout * 1000)) ?? {};
-            if (event === 'UserPromptSubmit' && startContext) {
-              const now = res?.hookSpecificOutput?.additionalContext;
-              const merged = [startContext, typeof now === 'string' ? now : ''].filter(Boolean).join('\n\n');
-              startContext = null;
-              return { ...res, hookSpecificOutput: { ...(res.hookSpecificOutput ?? {}), hookEventName: 'UserPromptSubmit', additionalContext: merged } };
-            }
             return res;
           },
         ],
