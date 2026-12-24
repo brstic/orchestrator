@@ -282,6 +282,29 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     inputSchema: { type: 'object', properties: { status_only: { type: 'boolean', description: 'Only say what is live and how the last release went' } } },
   },
   {
+    name: 'see_terminal',
+    description:
+      "A Builder only: the terminals of your colleagues, on every machine. Without a name: everybody at work, those who look stuck first (a question of Claude Code's own, words never sent, a long silence). With a name: the end of that terminal, credentials hidden. On a member's own computer give owner_said.",
+    inputSchema: { type: 'object', properties: { employee: str('Whose terminal; leave out for everybody'), lines: { type: 'number', description: 'How many lines, 60 unless said, 400 at most' }, owner_said: str("For a member's own computer: an owner's words to you in the last two hours that ask for it, exactly as written") } },
+  },
+  {
+    name: 'fix_terminal',
+    description:
+      "A Builder only, and only when an owner told you to: get a colleague's stuck terminal going. Look first (see_terminal). choose: pick an answer of a menu on the screen by its first words. keys: Enter, Escape, arrows, Tab, Space, digits. interrupt: stop the turn. restart: start the session again in the same conversation. Decisions that wait for a person are never answered with it. The owners see what you did.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        employee: str('Whose terminal'),
+        action: { type: 'string', enum: ['choose', 'keys', 'interrupt', 'restart'] },
+        owner_said: str("The owner's words to you in the last two hours that ask for this, exactly as written"),
+        on_screen: str('choose and keys: a few words that stand on the screen the keys are meant for'),
+        choose: str('choose: how the answer begins, e.g. "Not now"'),
+        keys: { type: 'array', items: { type: 'string' }, description: 'keys: 1 to 12 key names, in order' },
+      },
+      required: ['employee', 'action', 'owner_said'],
+    },
+  },
+  {
     name: 'approve_for_boss',
     description:
       'The boss (an owner) told you in your conversation, in the last two hours, to approve on the board in their place: call this to take it up. The office checks their words; then for 4 hours your submit_review verdicts are the boss\'s (never on work you did or helped with). A Project Manager the boss lets act as them takes up a plain yes too ("može", "ok", "samo napred"), and for those 4 hours may also answer any question that waits for the boss (answer_team_question) and release its own work; the answer lists the requests waiting now that it may decide, each with its question_id, and apart those only an owner decides. Only on their own word — not a client\'s or a colleague\'s.',

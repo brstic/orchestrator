@@ -77,6 +77,7 @@ One outbound WebSocket per host, authenticated by its first message. Non-blockin
 | Self-improvement | `improve.ts` | playbooks, project knowledge, routing, proposals |
 | Routines | `routines.ts` | standing instructions repeated for one employee: when a run is due, delivered, skipped or held |
 | Sleep | `sleep.ts`, `registry.ts` (`wake`), `comms.ts` (`pump`) | stopping sessions that have no work; starting them again for what they are needed for |
+| The Builder at a colleague's terminal | `terminals.ts` | who looks stuck, the end of a terminal, keys and restarts on an owner's word (`TERMINALS.md`) |
 | Work log | `work-log.ts` | how long each employee has worked this month, and who has worked the most (`CompanyStats.employeeOfMonth`; the "Employee of the month" decoration shows them) |
 | Waiting for a colleague | `waits.ts` | tool calls held open for a colleague's answer or the end of a task; what may be waited for, when a wait is cut short, what stands after the call |
 | Goals | `goals.ts` | the office's `/goal`: a condition an employee is sent on toward, through the Stop hook, until they say it holds (and a person's check command agrees), or it stops by itself; a Rent client's goal sends them on in the client's turns (`RENT.md`, "A goal") |

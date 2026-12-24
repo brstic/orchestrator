@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-24 — The Builder touches a colleague's terminal on an owner's word, and only with keys
+- **An owner asked for it**: see the others' terminals, and repair them "when I tell you". So looking on the office's machines is free, and touching needs an owner's words of the last two hours, quoted and checked.
+- **On a member's own computer looking needs the word too**: what stands there is that member's and the owners'.
+- **Not an extension of the Builder's exception** (2026-12-17): it runs no command there and gets no new rights; it presses what an owner could press themselves, and less.
+- **Rejected: typing words.** Text typed into a session looks like a person's prompt; words go with `send_message`, which says who they are from.
+- **Rejected: answering permissions with it**, also on an owner's word: the office has its own place for that, with its own record.
+- **Rejected: the office pressing by itself** when it sees a stuck terminal. It says who looks stuck; a person decides.
+
 ## 2026-12-24 — The sender says that a word asks nothing; the office does not guess
 - **`fyi` is the sender's**, checked only for a question mark. Rejected: judging from the text whether a colleague must act — a wrong guess would leave work lying with nobody told.
 - **It waits for a turn, not for a time.** Gathering for a minute (`gatherSec`) still ends in a turn of its own. After twelve hours beside somebody awake it is said anyway, so nothing waits for ever.

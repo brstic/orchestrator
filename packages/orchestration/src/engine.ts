@@ -18,6 +18,7 @@ import { buildMcpServer, type McpContext } from './mcp-tools.ts';
 import { EmployeeRegistry, HostRegistry, SessionRegistry, type EmployeeInput } from './registry.ts';
 import { Routines } from './routines.ts';
 import { RestSummary } from './rest-summary.ts';
+import { Terminals } from './terminals.ts';
 import { Sleeper } from './sleep.ts';
 import { WorkLog } from './work-log.ts';
 import { TaskManager } from './tasks.ts';
@@ -68,6 +69,7 @@ export class Engine {
   readonly lead: Lead;
   readonly routines: Routines;
   readonly restSummary: RestSummary;
+  readonly terminals: Terminals;
   readonly sleeper: Sleeper;
   readonly work: WorkLog;
   readonly waits: Waits;
@@ -119,6 +121,7 @@ export class Engine {
     this.lead = new Lead(this);
     this.routines = new Routines(this);
     this.restSummary = new RestSummary(this);
+    this.terminals = new Terminals(this);
     this.sleeper = new Sleeper(this);
     this.work = new WorkLog(this);
     this.waits = new Waits(this);
