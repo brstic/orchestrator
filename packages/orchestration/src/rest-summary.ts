@@ -67,7 +67,13 @@ export class RestSummary {
     if (at === undefined) return;
     this.asked.delete(session.id);
     if (!session.employeeId) return;
-    if (summarised) this.core.log('info', `summary at rest: ${this.core.employees.get(session.employeeId)?.name ?? session.id}, ${Math.round((Date.now() - at) / 1000)} s`);
+    if (summarised) {
+      this.core.log('info', `summary at rest: ${this.core.employees.get(session.employeeId)?.name ?? session.id}, ${Math.round((Date.now() - at) / 1000)} s`);
+      // (What was cached was the long conversation. The next step writes anew, about 90,000 tokens: not for a break.)
+      const now = this.core.sessions.get(session.id);
+      const held = now?.usage?.context;
+      if (now?.usage && held) this.core.put('session', { ...now, usage: { ...now.usage, context: { ...held, cachedUntil: held.at } } });
+    }
     this.eng.comms.schedulePump(session.employeeId);
   }
 

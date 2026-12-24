@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- **No break is asked of somebody whose conversation was just summarised at rest**: the first step after it writes about 90,000 tokens anew (`EFFICIENCY.md`).
 - **The Builder sees colleagues' terminals and gets a stuck one going when an owner says so** (`TERMINALS.md`): who looks stuck, on every machine; pick an answer, press a key, stop the turn, start the session again. Never a decision that waits for a person.
 - **Fixed: the office did not recognise the input box of a session whose name stands in the line above it**, which is every employee's. So no long conversation was summarised at rest, the first message after a start could wait up to 20 seconds, and a prompt left typed but not sent was not noticed (`EFFICIENCY.md`).
 - **"For your information" wakes nobody** (`EFFICIENCY.md`): an employee sends a comment or a message with `fyi: true` when it asks nothing. The colleague reads it in the turn they are in, or the next one they have; before, every such word cost them a turn of its own. A text with a question in it is brought as ever.

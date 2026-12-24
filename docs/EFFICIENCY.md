@@ -132,6 +132,10 @@ Code's own count. The summary read 173,877 from the cache, wrote 11 to it, sent 
 counted as input tokens, where writing that conversation anew costs about 348,000. The office's context and the ticket stand in
 what the employee was given afterwards. The next step still writes the shortened conversation and Claude Code's own part, so
 the saving is smaller than the difference of those two; an employee who is not written to again has cost the 47,000 for nothing.
+The first step after it came six minutes later, when an owner walked up: 19,019 read from the cache, 88,001 written, most of
+it not the conversation but Claude Code's own part (tools, skills) and the office's context. Within the hour the long
+conversation would still have been cached, so this one cost more than it saved. Since then a conversation just summarised counts as one no
+longer cached (`Mind.tooDear`): no break and no small talk is asked of it. A person or work wakes it as before.
 
 - How long a conversation is and until when it is cached comes from the transcript, with the usage
   (`SessionUsage.context`); a computer whose agent is older does not say it, and nothing is done there.

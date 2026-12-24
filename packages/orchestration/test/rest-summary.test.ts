@@ -45,6 +45,14 @@ test('a long conversation at rest is summarised once, after 50 minutes and befor
   assert.deepEqual(pasted, ['/compact']);
 });
 
+test('after the summary the cache of the long conversation is of no use: no break is asked of them for it', async () => {
+  const { eng, e, s, t } = office();
+  await eng.restSummary.tick(t + 51 * MIN);
+  assert.equal(eng.mind.tooDear(e, t + 52 * MIN), false, 'still cached');
+  eng.restSummary.over(s, true);
+  assert.equal(eng.mind.tooDear(e, t + 52 * MIN), true);
+});
+
 test('nothing is typed when the cache is gone, the conversation short, a turn on, the owner against it, or something stands in the box', async () => {
   const cases: Array<[string, (o: ReturnType<typeof office>) => void, number?]> = [
     ['the cache has run out', () => undefined, 58],
