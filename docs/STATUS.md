@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**The long memory finds by words first** (2026-12-24, the owner's efficiency goal; [MEMORY.md](MEMORY.md), "Measured"): 29 of 31 known records among the first six, before 12; about a millisecond, before five seconds; nothing unrelated with a new task. Unit tests, e2e 23 (6/6). Measured on the live records outside the office; whether employees do better with it is not known yet.
+**The long memory finds by words first** (2026-12-24, the owner's efficiency goal; [MEMORY.md](MEMORY.md), "Measured"): live since 2026-12-24; 29 of 31 known records among the first six, before 12; about a millisecond, before five seconds; nothing unrelated with a new task. Unit tests, e2e 23 (6/6). Asked in the live office after the release: the right decision came first, a question about nothing got "nothing". Whether employees do better with it is not known yet.
 
 **What every conversation carries** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)): measured; MEN's hand-over no longer comes twice at a start, the skill list is cut to the beginning of each description, `check_messages` and `vault_list` no longer bring back everything. Live since 2026-12-24, not yet seen in a newly started session. Unit tests.
 
