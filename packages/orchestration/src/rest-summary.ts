@@ -32,6 +32,8 @@ export class RestSummary {
   private asked = new Map<string, number>();
   /** The step after which it was last asked: never twice for the same one. */
   private askedFor = new Map<string, string>();
+  /** The step after which its input box kept it from being asked: said once in the log. */
+  private boxSaid = new Map<string, string>();
   private looking = false;
 
   constructor(eng: Engine) {
@@ -121,10 +123,17 @@ export class RestSummary {
       if (s?.employeeId) this.eng.comms.schedulePump(s.employeeId);
     }
     for (const id of this.askedFor.keys()) if (this.core.sessions.get(id)?.status !== 'running') this.askedFor.delete(id);
+    for (const id of this.boxSaid.keys()) if (this.core.sessions.get(id)?.status !== 'running') this.boxSaid.delete(id);
     let n = 0;
     for (const employee of this.core.employees.filter((e) => !e.archived)) {
       const s = this.core.runningSessionOf(employee.id);
-      if (!s || this.left(employee, s, now) || !(await this.boxEmpty(s))) continue;
+      if (!s || this.left(employee, s, now)) continue;
+      if (!(await this.boxEmpty(s))) {
+        const at = s.usage!.context!.at;
+        if (this.boxSaid.get(s.id) !== at) this.core.log('info', `summary at rest: left alone, ${employee.name}'s input box is not empty or cannot be read`);
+        this.boxSaid.set(s.id, at);
+        continue;
+      }
       // (Looking took a moment: something may have come meanwhile.)
       const still = this.core.runningSessionOf(employee.id);
       if (still?.id !== s.id || this.left(this.core.employees.require(employee.id), still, now)) continue;

@@ -121,7 +121,11 @@ cached for at least three minutes, and types Claude Code's own `/compact`. After
 summary. Left alone: a turn that is on, an approval that waits, a command in the background, something on its way to them, a
 meeting, a person at the terminal, a person's own session, an input box that is not empty or cannot be read, a cache
 of five minutes (extra usage, an API key), SDK and ChatGPT employees. What arrives meanwhile waits until the summary is
-there, four minutes at most. One line in the log for each: `summary at rest: <name>, 41 s`.
+there, four minutes at most. One line in the log for each: `summary at rest: <name>, 41 s`; and one when only the input box
+kept it from being done.
+
+In its first 45 minutes on the server it did nothing for anybody: Claude Code writes the session's name into the line above the
+input box (`────── Kira ─`), and `inputBox` (`comms.ts`) knew only a plain line. Read rightly since the same day.
 
 - How long a conversation is and until when it is cached comes from the transcript, with the usage
   (`SessionUsage.context`); a computer whose agent is older does not say it, and nothing is done there.

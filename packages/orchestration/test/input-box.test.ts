@@ -61,3 +61,15 @@ test('a dialog is not a box: Enter there would be an answer', () => {
   // A numbered list in what Claude wrote, above an ordinary box, is not a dialog.
   assert.deepEqual(inputBox(['Plan:', '1. Read the file', '2. Change it', '', RULE, '❯ ', RULE]), { text: '' });
 });
+
+test('the line above the box may carry the name of the session', () => {
+  // Claude Code writes the session's name (`--name`) into it, near its end.
+  const named = `${RULE} Kira Backend ─`;
+  assert.deepEqual(inputBox([' ready', named, '❯ ', RULE, '  Orchestrator · Kira Backend', '  ⏵⏵ bypass permissions on']), { text: '' });
+  assert.deepEqual(inputBox([' ready', `\x1b[37m${RULE}\x1b[39m \x1b[37mKira\x1b[39m \x1b[37m─`, '\x1b[39m❯\u00a0', `\x1b[37m${RULE}`]), { text: '' });
+  assert.deepEqual(inputBox([named, '❯ half a wo', RULE]), { text: 'half a wo' });
+  // On a narrow terminal little of the line is left before a long name.
+  assert.deepEqual(inputBox(['──── A very long name of an employee ─', '❯ ', RULE]), { text: '' });
+  // The line of a box further up is not taken for this one's.
+  assert.equal(inputBox([named, 'Do you want to go on?', '❯ Yes', RULE]), null);
+});

@@ -136,12 +136,14 @@ export function inputBox(lines: string[]): { text: string } | null {
   // A list of numbered answers is a dialog: Enter there is an answer, not a submission.
   if (tail.filter((l) => /^\s*(?:❯|>|›)?\s*\d+\.\s+\S/.test(l)).length >= 2 && tail.some((l) => /^\s*(?:❯|>|›)\s*\d+\.\s/.test(l))) return null;
   const rule = (l: string) => /^\s*[─━═╌-]{20,}\s*$/.test(l);
+  // (The line above the box carries the session's name: "────── Kira ─".)
+  const above = (l: string) => rule(l) || /^\s*[─━═╌]{3,}\s.*[─━═╌]\s*$/.test(l);
   const sign = /^\s*(?:❯|>)(?:\s|$)/;
   let bottom = -1;
   for (let i = tail.length - 1; i >= 0; i--) if (rule(tail[i]!)) { bottom = i; break; } // prettier-ignore
   if (bottom > 0) {
     let top = -1;
-    for (let i = bottom - 1; i >= 0; i--) if (rule(tail[i]!)) { top = i; break; } // prettier-ignore
+    for (let i = bottom - 1; i >= 0; i--) if (above(tail[i]!)) { top = i; break; } // prettier-ignore
     const inside = tail.slice(top + 1, bottom);
     if (top >= 0 && inside.length && sign.test(inside[0]!)) return { text: inside.join('\n').replace(sign, '').trim() };
   }

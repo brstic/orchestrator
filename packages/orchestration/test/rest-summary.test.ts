@@ -98,4 +98,6 @@ test("Claude Code's own dim proposal in the box is nothing typed", () => {
   assert.equal(emptyBox([rule, '❯ \x1b[2mTry "fix the tests"\x1b[22m', rule]), true);
   assert.equal(emptyBox([rule, '\x1b[2m❯ \x1b[0m', rule]), true);
   assert.equal(emptyBox([rule, '❯ fix the tests', rule]), false);
+  // The line above the box carries the session's name.
+  assert.equal(emptyBox(['● Done.', `${rule} Kira ─`, '\x1b[39m❯\u00a0', rule, '  \x1b[2mOrchestrator · Kira\x1b[0m']), true);
 });

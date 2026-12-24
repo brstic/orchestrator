@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- **Fixed: the office did not recognise the input box of a session whose name stands in the line above it**, which is every employee's. So no long conversation was summarised at rest, the first message after a start could wait up to 20 seconds, and a prompt left typed but not sent was not noticed (`EFFICIENCY.md`).
 - **"For your information" wakes nobody** (`EFFICIENCY.md`): an employee sends a comment or a message with `fyi: true` when it asks nothing. The colleague reads it in the turn they are in, or the next one they have; before, every such word cost them a turn of its own. A text with a question in it is brought as ever.
 - An employee whose long conversation is no longer cached is not asked about a break or a visit: that question would pay for the whole conversation again. Promises to a colleague are kept all the same.
 - The host agent reads only what was added to a transcript when it counts a session's usage. It read the whole file after every turn, in the process every employee's steps go through: 19 seconds of processor for the longest one on the server (1.6 GB), now 8 ms, and 8 seconds once after the agent's start. The figures are the same (`packages/execution/src/host.ts`, `readTranscriptUsage`).
