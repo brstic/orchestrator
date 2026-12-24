@@ -198,3 +198,15 @@ did. Promises, a hand offered to somebody stuck, and *Calm* (which asks no model
 (`check_messages`, `vault_list`), `packages/orchestration/test/compact-window.test.ts`, `rest-summary.test.ts`, `fyi.test.ts`, `packages/execution/test/transcript-usage.test.ts` (a summary at rest), `context.test.ts` (in hand), `task-spent.test.ts`,
 `learning-outcomes.test.ts`; `tests/e2e/61-context.test.ts` (a compaction in the middle of a task — fails without the
 agent's half).
+
+## What tools give back: measured and left as it is (2026-12-24)
+
+A week of conversations, each result counted as written once and then read from the cache in every later step until a summary:
+
+- **Command output: 9.7% of all usage.** Most commands give little; outputs over 10,000 characters are a tenth of them and cost 3.9%,
+  those over 20,000 cost 1.2%. Claude Code cuts at its own limit (the office sets none). A lower one was not set: a cut output that is
+  needed after all costs another whole step, by estimate about half of what the cut saves. This was reckoned, not tried.
+- **Reading a ticket (`get_task`): 1.9%**, 10,300 characters on average, half of it the conversation on the ticket. It is not shortened:
+  conditions of an approval often stand in a later comment. Only a tenth of the readings repeat one in the same conversation, so leaving
+  out what was already shown would save about 0.1%.
+- Every other tool is at 0.3% or less.
