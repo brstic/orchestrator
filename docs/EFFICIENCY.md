@@ -185,9 +185,10 @@ did. Promises, a hand offered to somebody stuck, and *Calm* (which asks no model
     first 200 characters of its description (`SKILL_WORDS_CHARS`, Claude Code's `skillListingMaxDescChars`, its own is
     1,536). A skill that is called is still loaded whole. A project's own skill should say in its first sentence when it
     is for.
-  - *Plugins of the Claude account* (sales, law, finance, design…): on the account most employees work on they were 29, and
-    337 skills in the list, about 8,000 tokens at every step, an estimated 3% of the usage; in the same 14 days none of their
-    skills was called. Since 2026-12-24, on an owner's word, a session on the office's machines starts without them: its own
+  - *Plugins of the Claude account* (sales, law, finance, design…): one of the account folders on the server holds 29 of them,
+    337 skills in the list, about 11,000 tokens at every step of a session there; in the same 14 days none of their skills was
+    called. **The saving is small for the office as a whole**: over seven days 9% of the steps carried that list, under half a
+    percent of the usage. The first estimate, 3%, counted every session as if it did, and was wrong. Since 2026-12-24, on an owner's word, a session on the office's machines starts without them: its own
     settings file names each as `"<name>@synced": false` (`syncedPlugins` in `packages/execution/src/claude.ts`, read from
     the account folder at the start). Nothing changes in the account or in the owner's own sessions. Claude Code's own
     skills and the account's document skills (`anthropic-skills`) stay. A plugin added to the account while a session runs may show in that
