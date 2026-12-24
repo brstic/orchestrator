@@ -59,8 +59,6 @@ by itself. Settings → Growth shows *Tokens per task* once both sides of the co
 ## Looked at and left alone
 
 - **Alive** (free time and Alive v2's questions): 2.4% of the usage, and 1 turn in 142 came after the cache had run out.
-- **Waking after the cache ran out**: about 5% of the usage. Claude Code already offers a summary when a long, old
-  conversation is resumed, and the office takes it.
 - **Messages between employees**: turns that a colleague's message starts are about half of the usage, but they are mostly
   work. Turns in which no tool was used at all — read, answered, nothing done — are under 5% of the usage, whoever or
   whatever started them. Gathering messages (`ProjectPolicy.gatherSec`, `TASKS.md`) stays a project's choice.
@@ -107,6 +105,31 @@ What it says, and what it does not:
   newer model nearly every employee moved to the same evening cannot be told from these figures. The two days' work was
   not the same either.
 
+## A summary at rest (2026-12-24)
+
+The provider keeps a conversation in its cache for an hour after its last step. Reading it from there costs a tenth of an
+input token each, writing it anew two. Whoever is written to after 61 minutes pays for the whole conversation again.
+
+**Measured**, seven days on the office's server: 485 rests of more than 50 minutes; 395 of them ended with new work, 231
+with the cache gone. In the last 24 hours 22 such wakings wrote about 135,000 tokens each, 38% of all that was written to
+the cache. (This page used to call it "about 5% of the usage" and leave it alone. The choice Claude Code offers when an old
+conversation is resumed comes only at a start, and its summary reads everything without the cache.)
+
+**What the office does** (`packages/orchestration/src/rest-summary.ts`): once a minute it looks for an employee who has
+rested for 50 minutes (less, if sessions are put to sleep sooner) in a conversation of 100,000 tokens or more that is still
+cached for at least three minutes, and types Claude Code's own `/compact`. Afterwards they are given what they get after any
+summary. Left alone: a turn that is on, an approval that waits, a command in the background, something on its way to them, a
+meeting, a person at the terminal, a person's own session, an input box that is not empty or cannot be read, a cache
+of five minutes (extra usage, an API key), SDK and ChatGPT employees. What arrives meanwhile waits until the summary is
+there, four minutes at most. One line in the log for each: `summary at rest: <name>, 41 s`.
+
+- How long a conversation is and until when it is cached comes from the transcript, with the usage
+  (`SessionUsage.context`); a computer whose agent is older does not say it, and nothing is done there.
+- The switch: Settings → Employees → *Summarise a long conversation while its employee rests* (`compactAtRest`, on).
+- **Expected: 5–7% of the usage**, from replaying those seven days with a conversation of 70,000 or 50,000 tokens after the
+  summary, the summaries nobody came back to (90 of 485) included. An estimate; to be measured after a few days.
+- **The price**: a summary keeps the thread and loses exact words, now also for those who only waited.
+
 ## What is put in front of every conversation (measured 2026-12-24, 24 hours, 115 conversations)
 
 - **MEN's hand-over came twice** at 34 of 42 starts and summaries: the account folder has MEN's hooks and the office adds
@@ -129,6 +152,6 @@ What it says, and what it does not:
 ## Tests
 
 `packages/execution/test/men-launch.test.ts` (hooks once, the skill list), `packages/orchestration/test/waits.test.ts`
-(`check_messages`, `vault_list`), `packages/orchestration/test/compact-window.test.ts`, `context.test.ts` (in hand), `task-spent.test.ts`,
+(`check_messages`, `vault_list`), `packages/orchestration/test/compact-window.test.ts`, `rest-summary.test.ts`, `packages/execution/test/transcript-usage.test.ts` (a summary at rest), `context.test.ts` (in hand), `task-spent.test.ts`,
 `learning-outcomes.test.ts`; `tests/e2e/61-context.test.ts` (a compaction in the middle of a task — fails without the
 agent's half).

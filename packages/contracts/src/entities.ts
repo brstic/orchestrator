@@ -648,6 +648,12 @@ export interface SessionUsage {
    * it an estimate, not a billing statement. Absent for interactive CLI workers, which expose no cost.
    */
   costUsdEstimate?: number | null;
+  /**
+   * What the conversation holds now, in tokens, when its last step was, and until when the provider keeps it in its
+   * cache (`docs/EFFICIENCY.md`, "A summary at rest"). null: just summarised, or nothing yet. Absent where its
+   * machine's agent is older.
+   */
+  context?: { tokens: number; at: ISODate; cachedUntil: ISODate } | null;
 }
 
 /** One step of a turn: a tool the agent began, in words ("Edit src/auth.ts", "Run the test suite"). */
@@ -2555,6 +2561,11 @@ export interface OwnerSettings {
    * session's next start. 0: Claude Code's own; otherwise 100 000 – 1 000 000.
    */
   compactWindow: number;
+  /**
+   * A long conversation whose employee rests is summarised before the provider's cache of it runs out (an hour), so that
+   * the next message does not pay for all of it again (`docs/EFFICIENCY.md`, "A summary at rest").
+   */
+  compactAtRest: boolean;
   quality: 'low' | 'medium' | 'high';
   keybindings: Record<string, string>;
   lastSeenAt: ISODate | null;

@@ -812,6 +812,16 @@ function CompactSetting({ settings }: { settings: OwnerSettings }) {
   );
 }
 
+function CompactAtRestSetting({ settings }: { settings: OwnerSettings }) {
+  // An older server has no such setting.
+  if (settings.compactAtRest === undefined) return null;
+  return (
+    <Toggle checked={settings.compactAtRest} onChange={(compactAtRest) => void save({ compactAtRest })} title="Summarise a long conversation while its employee rests">
+      Claude keeps a conversation at hand for an hour; the next message after that pays for all of it again. An employee who has rested for 50 minutes with more than 100,000 tokens gets the conversation summarised first. They keep the thread, not every word. Claude employees only.
+    </Toggle>
+  );
+}
+
 function AuditSection() {
   const load = useLoad<AuditEntry[]>('/audit?limit=200');
   const rows = load.data ?? [];
@@ -1113,6 +1123,7 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                   {settings.accountFailover !== false && <FailoverSetting settings={settings} />}
                   <SleepSetting settings={settings} />
                   <CompactSetting settings={settings} />
+                  <CompactAtRestSetting settings={settings} />
                   <div className="set-group-head">
                     <Glyph name="users" size={15} />
                     <span className="set-group-title">Who decides on the work</span>

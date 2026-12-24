@@ -86,6 +86,7 @@ export class Sleeper {
     if (core.questions.find((q) => q.employeeId === employee.id && (standsStill(q) || q.status === 'answered') && q.channel !== 'system')) return 'a question of theirs is open';
     if (s.waitingOn) return 'they are waiting for a colleague';
     if (this.eng.comms.pending(employee.id)) return 'something is on its way to them';
+    if (this.eng.restSummary.busy(s.id)) return 'their conversation is being summarised';
     if (this.eng.meetings.isBusy(employee.id) || this.eng.meetings.activeFor(employee.id)) return 'they are in a meeting';
     const since = Math.max(Date.parse(s.activitySince) || 0, Date.parse(s.lastEventAt ?? '') || 0, Date.parse(s.startedAt) || 0);
     if (now - since < idle) return 'it has not been idle long enough';

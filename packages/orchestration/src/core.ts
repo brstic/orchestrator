@@ -223,6 +223,7 @@ const DEFAULT_SETTINGS: OwnerSettings = {
   approachZoom: false,
   sleepAfterMinutes: 60,
   compactWindow: 250_000,
+  compactAtRest: true,
   tv: {
     home: 'https://www.youtube.com/',
     bookmarks: [
@@ -350,6 +351,7 @@ export class Core {
     // Offices from before the foreman was removed kept its settings: they are dropped.
     delete (this._settings as { foreman?: unknown }).foreman;
     this._settings.sleepAfterMinutes = sanitizeSleep(this._settings.sleepAfterMinutes, DEFAULT_SETTINGS.sleepAfterMinutes);
+    this._settings.compactAtRest = this._settings.compactAtRest !== false;
     this._settings.compactWindow = sanitizeCompactWindow(this._settings.compactWindow, DEFAULT_SETTINGS.compactWindow);
     this._layout = s.kvGet<OfficeLayout | null>('layout', null) ?? defaultLayout();
     this._milestones = s.kvGet<Milestone[] | null>('milestones', null) ?? initialMilestones();
@@ -475,6 +477,7 @@ export class Core {
       ...(patch.tv ? { tv: sanitizeTv(patch.tv, this._settings.tv) } : {}),
       selfImprovement: { ...this._settings.selfImprovement, ...(patch.selfImprovement ?? {}) },
       sleepAfterMinutes: patch.sleepAfterMinutes === undefined ? this._settings.sleepAfterMinutes : sanitizeSleep(patch.sleepAfterMinutes, this._settings.sleepAfterMinutes),
+      compactAtRest: typeof patch.compactAtRest === 'boolean' ? patch.compactAtRest : this._settings.compactAtRest,
       compactWindow: sanitizeCompactWindow(patch.compactWindow, this._settings.compactWindow),
       // A switch is on or off (anything that is not a plain "off" keeps the hold).
       ...(patch.unrestrictedAsksHighRisk === undefined ? {} : { unrestrictedAsksHighRisk: patch.unrestrictedAsksHighRisk !== false }),

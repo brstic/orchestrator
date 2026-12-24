@@ -489,6 +489,7 @@ export class HookReceiver {
       case 'SessionStart':
       case 'SessionEnd':
         session.inTurn = false;
+        this.eng.restSummary.over(session, payload.hook_event_name === 'SessionStart' && payload.source === 'compact');
         break;
       case 'Notification':
         // Claude Code only sends idle_prompt while it sits at an empty prompt.

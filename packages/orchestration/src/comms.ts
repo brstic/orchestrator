@@ -1735,6 +1735,7 @@ export class Comms {
     if (!this.core.agents.isOnline(session.hostId)) return 'host offline';
     if (this.core.gateway.isHumanControlled(session.id)) return 'the owner is controlling the terminal';
     if (this.core.gateway.isPaused(session.id)) return 'paused by the owner';
+    if (this.eng.restSummary.busy(session.id)) return 'its conversation is being summarised';
     // With hooks we know when Claude is between turns; without them we cannot tell.
     if (session.capabilities.hooks && session.inTurn !== false) return session.inTurn === null ? 'waiting for the session to report in' : `mid-turn (${session.activity})`;
     return null;

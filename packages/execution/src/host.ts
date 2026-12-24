@@ -72,6 +72,8 @@ export async function readTranscriptUsage(transcriptPath: string): Promise<Sessi
   }
   const perMessage = new Map<string, { i: number; o: number; cr: number; cc: number }>();
   let turns = 0;
+  let context: SessionUsage['context'] = null;
+  let hour = false;
   const rl = readline.createInterface({ input: createReadStream(transcriptPath, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line || line[0] !== '{') continue;
@@ -82,6 +84,8 @@ export async function readTranscriptUsage(transcriptPath: string): Promise<Sessi
       continue;
     }
     if (rec.type === 'user' && rec.message && typeof rec.message.content === 'string' && !rec.isMeta) turns++;
+    // What it held is gone; how much it holds now shows with the next step.
+    if (rec.type === 'system' && rec.subtype === 'compact_boundary') context = null;
     const usage = rec?.message?.usage;
     if (rec.type !== 'assistant' || !usage) continue;
     const id = String(rec.message.id ?? rec.uuid ?? perMessage.size);
@@ -92,8 +96,16 @@ export async function readTranscriptUsage(transcriptPath: string): Promise<Sessi
       cr: Number(usage.cache_read_input_tokens) || 0,
       cc: Number(usage.cache_creation_input_tokens) || 0,
     });
+    const at = Date.parse(rec.timestamp);
+    if (rec.isSidechain || rec.message.model === '<synthetic>' || !Number.isFinite(at)) continue;
+    const tokens = [usage.input_tokens, usage.cache_read_input_tokens, usage.cache_creation_input_tokens, usage.output_tokens].reduce((n: number, x) => n + (Number(x) || 0), 0);
+    // Claude Code keeps the cache an hour, or five minutes (on extra usage, with an API key): its own figures say which.
+    // A step that wrote nothing to it says nothing about that: as before.
+    if (Number(usage.cache_creation?.ephemeral_1h_input_tokens) > 0) hour = true;
+    else if (Number(usage.cache_creation?.ephemeral_5m_input_tokens) > 0) hour = false;
+    context = { tokens, at: new Date(at).toISOString(), cachedUntil: new Date(at + (hour ? 60 : 5) * 60_000).toISOString() };
   }
-  const total: SessionUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, turns, measuredAt: new Date().toISOString() };
+  const total: SessionUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, turns, measuredAt: new Date().toISOString(), context };
   for (const u of perMessage.values()) {
     total.inputTokens += u.i;
     total.outputTokens += u.o;

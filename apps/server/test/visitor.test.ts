@@ -46,7 +46,7 @@ const projects = [project('p-shared', 'h-shared'), project('p-jovan', 'h-jovan')
 const tasks = [task('t-shared', 'p-shared', 'e-shared'), task('t-jovan', 'p-jovan', 'e-jovan')];
 const settings = {
   tv: { bookmarks: [] }, radio: { stations: [] }, companyName: 'Acme', ownerName: 'Boss', gamification: true, nlFallback: true, selfImprovement: { enabled: true }, workersInheritMcp: true, employeesManageBoard: true, employeesBrowser: true, longMemory: true,
-  whipApproves: true, accountFailover: true, autoAsksHighRisk: false, unrestrictedAsksHighRisk: false, projectZones: true, approachZoom: true, sleepAfterMinutes: 45, compactWindow: 250_000, quality: 'high', keybindings: { tasks: 'T' }, lastSeenAt: 'yesterday',
+  whipApproves: true, accountFailover: true, autoAsksHighRisk: false, unrestrictedAsksHighRisk: false, projectZones: true, approachZoom: true, sleepAfterMinutes: 45, compactWindow: 250_000, compactAtRest: true, quality: 'high', keybindings: { tasks: 'T' }, lastSeenAt: 'yesterday',
 };
 const event = (over: Record<string, unknown>) => ({ id: 'ev', seq: 1, ts: 't', type: 'agent.message', source: { kind: 'hook', hostId: 'h-shared', detail: SECRET }, correlationId: SECRET, hostId: 'h-shared', sessionId: 's-shared', employeeId: 'e-shared', taskId: 't-shared', projectId: 'p-shared', summary: `${SECRET} said`, data: { text: SECRET, fromEmployeeId: 'e-shared', toEmployeeId: 'e-jovan' }, ...over });
 
