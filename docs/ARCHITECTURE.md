@@ -269,7 +269,7 @@ The server is one thread: whatever runs longer than some 50 ms in one go is felt
  └─────────────────────────────┘                   └──────────────────────────────────┘
 ```
 
-- `packages/orchestration/src/memory.ts` — the long memory: records of what was done, decided and learned, kept and searched by MemPalace on the server's machine through its command line ([MEMORY.md](MEMORY.md)).
+- `packages/orchestration/src/memory.ts` — the long memory: records of what was done, decided and learned, searched by their words first (`memory-words.ts`), and kept and searched by meaning by MemPalace on the server's machine through its command line ([MEMORY.md](MEMORY.md)).
 - `packages/orchestration/src/vault.ts`, `vault-detect.ts` — the vault ([VAULT.md](VAULT.md)): credentials encrypted in the office's store, found in text by format and by wording, used by sessions through a helper (`docs/SECURITY.md`, "The vault").
 - `apps/server/src/characters.ts`, `packages/office-3d/src/looks.ts`, `apps/desktop/src/hud/panels/character.tsx` — each person's own character ([CHARACTER.md](CHARACTER.md)): a look per member id in kv `characters`, cleaned on the way in (`cleanAppearance`), sent as `me.look` and `PersonPresence.look`; drawn by `Rig` (one's own) and `Humans` (the others), `defaultLook` when none was made.
 - `packages/orchestration/src/context.ts`, `packages/contracts/src/context.ts` — the central context ([CONTEXT.md](CONTEXT.md)): facts in layers (kv `context.facts`), a pack per employee with a version (`packFor`), sent to the machine (`LaunchSpec.context`, `session.context`) whose agent hands it to Claude Code through `SessionStart` and `UserPromptSubmit` (`additionalContext`) and reports the version back (`orch_context` → `AgentSession.contextRev`).

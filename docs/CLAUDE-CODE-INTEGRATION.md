@@ -148,7 +148,7 @@ The worker's environment also carries `EMAIL=<employee>@orchestrator.local`: git
 ### The long memory (MemPalace)
 Where MemPalace is installed beside the office program (`<install folder>/mempalace-venv`, or `ORCH_MEMPALACE_BIN`), the office keeps a long memory in it (`packages/orchestration/src/memory.ts`) and every employee is shown two more tools (`MEMORY_TOOLS`):
 
-- `recall { query }` — a question in plain words; the closest records come back (earlier tasks and how they went, the owner's answers, resolved blockers, lessons, meeting decisions, colleagues' notes), each with how close it is. Found by meaning, across languages.
+- `recall { query }` — a question in plain words; the closest records come back (earlier tasks and how they went, the owner's answers, resolved blockers, lessons, meeting decisions, colleagues' notes), each with how much of the question it covers. Found by words, and by meaning when the words do not settle it (`MEMORY.md`).
 - `remember { about?, note }` — a note for whoever works here later. A credential in it goes to the vault first.
 
 The office files by itself: a task when it is DONE (what was asked, what was reported, files, verification, review, friction), an answered question (never a permission request), a blocker when it is resolved, a lesson when it is in use, a meeting's decision. Nothing from a member's own computer is filed. A task is handed over with up to three records close to its subject ("From the office's memory — …"), if the memory answers within twelve seconds; otherwise without.

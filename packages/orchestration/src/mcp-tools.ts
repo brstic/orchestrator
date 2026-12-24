@@ -6,7 +6,6 @@ import type { Engine } from './engine.ts';
 import { LEAD_ROLE } from '@orchestrator/contracts';
 import { answerLine } from './prompts.ts';
 import { GOAL_IDLE_TURNS } from './goals.ts';
-import { RELEVANT } from './memory.ts';
 import { officeHelp } from './office-help.ts';
 import { slug } from './vault-detect.ts';
 
@@ -946,10 +945,12 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (!eng.memory.available()) return err('This office has no long memory (MemPalace is not installed on its machine, or the owner switched it off).');
       const query = String(a.query ?? '').trim();
       if (query.length < 3) return err('Ask a question, or give a few words to look for.');
-      const hits = await eng.memory.recall(query, { results: 6, timeoutMs: 45_000 });
-      const close = hits.filter((h) => h.score >= RELEVANT);
-      if (!close.length) return hits.length ? `Nothing in the office's memory is close to that. The nearest thing is about something else: "${truncate(hits[0]!.text.split('\n')[0] ?? '', 120)}".` : "The office's memory has nothing on that (or it did not answer in time).";
-      return [`From the office's memory, closest first. These are records of what happened and was said; they may be out of date.`, ...close.map((h, i) => `${i + 1}. (${h.room}, match ${h.score.toFixed(2)})\n${truncate(h.text, 1400)}`)].join('\n\n');
+      const hits = await eng.memory.recall(query, { results: 5, timeoutMs: 45_000 });
+      if (!hits.length) return "Nothing in the office's memory is close to that. Most records are in English: names, ticket keys and exact terms find best.";
+      return [
+        `From the office's memory, closest first. These are records of what happened and was said; they may be out of date.${hits.some((h) => h.room === 'tasks') ? ' All of a ticket: get_task with its key.' : ''}`,
+        ...hits.map((h, i) => `${i + 1}. (${h.room}, ${h.by === 'meaning' ? 'only near in meaning: may be about something else' : `match ${h.score.toFixed(2)}`})\n${truncate(h.text, 1000)}`),
+      ].join('\n\n');
     },
 
     remember: async (a, { employee }) => {

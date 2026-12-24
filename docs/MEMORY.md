@@ -1,6 +1,6 @@
-# The long memory (MemPalace)
+# The long memory
 
-What the office remembers, how, and how to work on it. Read this before touching `packages/orchestration/src/memory.ts`.
+What the office remembers, how, and how to work on it. Read this before touching `packages/orchestration/src/memory.ts` and `memory-words.ts`.
 
 _Built on 2026-11-11 on the owner's word ("install MemPalace on the server and give it to the agents"). Why it is built this way: `DECISIONS.md`, "The long memory is MemPalace, behind two tools of the office's own". What was and was not checked: `STATUS.md`._
 
@@ -8,7 +8,7 @@ _Built on 2026-11-11 on the owner's word ("install MemPalace on the server and g
 
 Growth (`improve.ts`, `learning/*`) keeps **rules** — lessons — and measures whether they help. It does not keep what was *said and done*. A session that is compacted or replaced forgets why the cache was removed, how the shop is deployed, what the owner answered last month.
 
-The long memory keeps the **record**, word for word, and finds in it by meaning:
+The long memory keeps the **record**, word for word, and finds in it by its words first and by meaning when the words do not settle it:
 
 - an employee asks it a question in plain words and is given what bears on it (`recall`);
 - an employee writes down what should outlive the session (`remember`);
@@ -61,13 +61,15 @@ Each record is one Markdown file, written once, under `<data folder>/palace/reco
 
 Two tools, shown only while the memory is available (`MEMORY_TOOLS` in `packages/integrations/src/mcp.ts`; handlers in `packages/orchestration/src/mcp-tools.ts`):
 
-- **`recall { query }`** → up to six records, closest first, each with its room and how close it is: `1. (answers, match 0.68)` and the text. Only records at or above `RELEVANT` (0.42 cosine similarity) are shown; below that the answer is "nothing close", naming the nearest thing so the employee can see it is about something else.
-  MemPalace files a long record in pieces and returns the piece that fits, so `wholeHits` puts the record's title (its first line: the task, whose, when) in front of a piece from the middle, and makes the pieces of one record one result (2026-12-21; before, 29 of 48 live results had no title and 9 were a second piece of the same record).
+- **`recall { query }`** → up to five records, best first, each with its room, how much of the question it covers (`1. (answers, match 0.68)`), its title and the part of it that bears on the question (`PASSAGE`, 700 characters). How it looks:
+  1. **By words** (`memory-words.ts`, about a millisecond): an index in memory of the office's own record files, BM25 with the title counting three times, letters without their marks (č = c, đ = dj), longer words by their beginning, ticket keys whole. A record that covers less than 0.34 of the question (`COVERS`; rare words count for more) is not shown.
+  2. **By meaning** (MemPalace, about five seconds), only when no record covers 0.6 (`ANSWERS`). At most two such records are added, at 0.6 cosine similarity or more (`RELEVANT`), marked "only near in meaning: may be about something else". `wholeHits` puts the record's title in front of a piece from the middle and makes the pieces of one record one result.
+  Nothing left: "Nothing in the office's memory is close to that", with the advice to use names, ticket keys and English.
 - **`remember { about?, note }`** → a note in `notes`. Refused when it is too short to be understood without the conversation, and for an employee on a member's own computer.
 
 The system prompt tells them when (`prompts.ts`, the `longMemory` lines): ask before starting something that may have been done, decided or tried before; write down a decision and its reason, how something really works, what was tried and dropped. It also says what they need not write down, because the office does.
 
-**A task's hand-over** (`tasks.ts`, where the task prompt is built): the office searches for the task's title and the start of its description and appends up to three records at or above `RELEVANT` under "From the office's memory — earlier work, answers and decisions that look related. They may be out of date…". It waits at most twelve seconds (`timings.memoryRecallMs`); if the memory has nothing, is slow or is down, the task goes out without the block. Not done for projects on a member's own computer.
+**A task's hand-over** (`tasks.ts`, where the task prompt is built; `Memory.forTask`): up to three records about the same subject, under "From the office's memory — earlier work, answers and decisions that look related. They may be out of date…". Words only, so the task does not wait. Ranked by the title and the start of the description; a record that covers less than half of the title (`SAME_SUBJECT`) is left out, and so is the task's own record. Of 274 recent tasks 72 would get none; before, every task got three, related or not. Not done for projects on a member's own computer.
 
 An employee on a member's own computer cannot write into the shared memory (`remember` refuses: what is said there
 stays there); the refusal points it to its own notes instead — `propose_context` with layer `self`, which go in at once
@@ -84,6 +86,17 @@ An employee has one conversation per folder, and work that moves folder moves th
 - **How it arrives**: as the first item of the central context (`CentralContext.forLaunch`), so by the same way for Claude Code in the terminal, the SDK worker and Codex, and with no new agent on a member's computer. It stays the same while that session runs, through an office restart too, and comes again after a summary.
 
 Code: `packages/orchestration/src/elsewhere.ts`. Tests: `packages/orchestration/test/elsewhere.test.ts`, `tests/e2e/97-elsewhere.test.ts` (the three runtimes with scripted stand-ins; not run with a real Claude or ChatGPT account).
+
+## Measured (2026-12-24)
+
+On the live memory (1,935 records): 31 questions whose record was known, written by hand, 3 of them in Serbian against English records or the other way round, and 6 about nothing the office ever did. The questions were written after reading the beginning of each record, which favours words over meaning; real questions (100 taken from sessions) are mostly names, ticket keys and terms as well.
+
+| | record first | among the first six | time |
+| --- | --- | --- | --- |
+| MemPalace alone (before) | 10 of 31 | 12 of 31 | about 5 s |
+| By words | 22 of 31 | 29 of 31 | about 1 ms |
+
+The six questions about nothing scored 0.53–0.67 in MemPalace, above the old limit of 0.42, so an employee was always given six records. By words they cover 0.17–0.24. Of the 100 real questions 65 are settled by words alone; an answer by words is about 3,800 characters on average, against 5,300 before.
 
 ## How MemPalace is run
 
@@ -103,7 +116,8 @@ The exact command lines, for trying by hand, are in `OPERATIONS.md` ("The long m
 
 | | |
 | --- | --- |
-| The engine side | `packages/orchestration/src/memory.ts` — `Memory` (run, start, remember, recall, the six record writers), `parseSearch` (MemPalace's output → results), `RELEVANT` |
+| The words | `packages/orchestration/src/memory-words.ts` — `WordIndex` (add, search, passage), built from the record files at every start (0.6 s for 1,900 records, a few at a time; 8 MB) and added to by `remember` |
+| The engine side | `packages/orchestration/src/memory.ts` — `Memory` (run, start, remember, recall, forTask, the six record writers), `parseSearch` (MemPalace's output → results), `RELEVANT` |
 | Wiring | `packages/orchestration/src/engine.ts` (created with the engine; files on every saved task, question, lesson, meeting; started in `start()`), `tasks.ts` (`unblock`, the hand-over block) |
 | Tools and prompt | `packages/integrations/src/mcp.ts` (`MEMORY_TOOLS`), `packages/orchestration/src/mcp-tools.ts` (`recall`, `remember`, listed only when available), `prompts.ts` |
 | Finding the program | `apps/server/src/server.ts` (`findMemPalace`): `ORCH_MEMPALACE_BIN` (`none` switches it off), else `<install folder>/mempalace-venv/bin/mempalace`. Not looked for on `PATH`: a MemPalace somebody installed for themselves is theirs |
@@ -125,6 +139,7 @@ The office finds it at start, sets the palace up, files its history and says in 
 
 ## Testing it
 
+- `packages/orchestration/test/memory-words.test.ts` — the search by words: keys, endings and marks, how much is covered, the part shown.
 - `packages/orchestration/test/memory.test.ts` — `parseSearch` against what MemPalace 3.11.0 really printed on the server.
 - `tests/e2e/23-long-memory.test.ts` — the whole path with real sessions and a **stand-in for the MemPalace program**, `tests/fixtures/fake-mempalace.mjs`: the same commands (`--version`, `init`, `mine`, `search`) and the same output, comparing words instead of meaning. It also writes every call to `calls.log`, which is how the test proves that two never ran at once. The harness takes the program as `createHarness({ memoryBin })`; every other test runs without a memory.
 - The real program is not part of any suite (it needs Python and a model). After a change to how it is called, try it by hand on a machine that has it — the commands are in `OPERATIONS.md` — and write into `STATUS.md` what you saw.
@@ -136,12 +151,13 @@ The office finds it at start, sets the palace up, files its history and says in 
 - **Changing what a record says** does not rewrite records already filed (they are written once per key). To refile everything: stop the office, delete `palace/` and the `memory.filed` key from the store, start it.
 - **Making it faster:** MemPalace has a daemon (`mempalace daemon start`, and `mine --daemon`) that keeps the model loaded. It was left out on purpose (memory on a shared server); if the wait is felt, that is the place to start, behind the same `Memory.run`.
 - **Its own MCP server** (`mempalace-mcp`, `mempalace serve`) exposes some 47 tools — diaries, a knowledge graph, navigation. Not given to employees (see DECISIONS). If one of those is wanted, wrap it as a tool of the office's own, like `recall`.
-- **Relevance:** `RELEVANT` is one number chosen from a handful of tries. If employees are handed unrelated records, raise it; if `recall` says "nothing close" too often, lower it. Both show in what real sessions do — which nobody has watched yet.
+- **Relevance:** the four numbers at the top of `memory.ts` were set by the measurement below. After changing them, or how words are compared, measure again on a live memory: questions in one's own words whose record is known, and questions about nothing the office ever did.
 
 ## Limits, plainly
 
 - It remembers what the office recorded, not what an employee thought. Whatever was only in a session's context and was not put into a task summary, an answer or a note is not there.
 - Records are not updated or withdrawn: a decision that was later reversed is still found, with its date. The hand-over and `recall` both say "may be out of date".
 - One palace for the whole shared office: no per-project memory, no per-employee diary. A colleague of the office can search all of it (`POST /api/memory/recall`).
-- A search takes seconds and they queue: ten employees asking at once wait for each other; the hand-over gives up after twelve seconds.
+- A search by meaning takes seconds and they queue: ten employees asking at once wait for each other. A search by words does not.
+- A question in Serbian about a record written in English is found only by the names in it.
 - Not verified with real Claude Code: whether employees ask before starting, what they write down, whether the hand-over block helps or distracts.

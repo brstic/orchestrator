@@ -75,8 +75,6 @@ export interface Timings {
   scheduleDebounceMs: number;
   /** How long records wait before the long memory files them (one run for everything that came in meanwhile). */
   memoryMineDelayMs?: number;
-  /** How long a task's hand-over waits for the long memory before going without it. */
-  memoryRecallMs?: number;
   /** How often the office looks for employees on a Claude account that has run out. */
   accountFailoverMs?: number;
   /** autopilot (trusted): approvals of one command shape, with no denial, before its allow rule is applied by itself. */

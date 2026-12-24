@@ -790,7 +790,7 @@ export const FILE_TOOLS: McpToolSpec[] = [
 export const MEMORY_TOOLS: McpToolSpec[] = [
   {
     name: 'recall',
-    description: 'Ask the office\'s long memory a question in plain words: earlier tasks and how they went, answers the boss gave, blockers and what resolved them, lessons, meeting decisions, colleagues\' notes. It finds by meaning, in any language. Use it before starting something that may have been done, decided or tried here before. What comes back may be out of date: check before relying on it.',
+    description: 'Ask the office\'s long memory a question in plain words: earlier tasks and how they went, answers the boss gave, blockers and what resolved them, lessons, meeting decisions, colleagues\' notes. Names, ticket keys and exact terms find best; most records are in English, so ask in English too when another language finds nothing. Use it before starting something that may have been done, decided or tried here before. What comes back may be out of date: check before relying on it.',
     inputSchema: { type: 'object', properties: { query: str('What you want to know, as a question or a few words') }, required: ['query'] },
   },
   {

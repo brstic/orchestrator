@@ -37,7 +37,7 @@ before(async () => {
   const dir = fs.mkdtempSync('/tmp/orch-fake-mp-');
   const bin = path.join(dir, 'mempalace');
   fs.writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${fileURLToPath(new URL('../fixtures/fake-mempalace.mjs', import.meta.url))}" "$@"\n`, { mode: 0o755 });
-  h = await createHarness({ memoryBin: bin, timings: { memoryMineDelayMs: 300, memoryRecallMs: 5000 } });
+  h = await createHarness({ memoryBin: bin, timings: { memoryMineDelayMs: 300 } });
   palace = path.join(h.tmp, 'server', 'palace', 'palace');
   projectId = (await h.project('Shop', h.makeRepo('shop'), { verifyCommand: 'npm test --silent' })).id;
   for (const [name, role] of [['Alex', 'backend'], ['Sarah', 'frontend']] as const) ids[name] = (await h.employee(name, role, { projectId, autonomy: 'auto' })).id;
@@ -106,9 +106,10 @@ test('a task is handed over with what the office already knows about its subject
 });
 
 test('only one MemPalace process runs at a time, and a credential never reaches the memory', async () => {
-  // Several questions at once: the calls are made one after another.
-  await Promise.all(['login attempts', 'reset mail', 'rate limit address', 'sandbox mailer'].map((query) => h.api('POST', '/memory/recall', { query })));
+  // Several questions the records' words do not answer, at once: MemPalace is asked, one call after another.
+  await Promise.all(['who waters the office plants', 'holiday plans of the team', 'colour of the new sofa', 'lunch on Fridays'].map((query) => h.api('POST', '/memory/recall', { query })));
   const calls = fs.readFileSync(path.join(palace, 'calls.log'), 'utf8').trim().split('\n').map((l) => l.split(' ').slice(1).join(' '));
+  assert.ok(calls.filter((c) => c.startsWith('start search')).length >= 4, 'asked for what the words did not answer');
   let open = 0;
   for (const c of calls) {
     if (c.startsWith('start')) open++;

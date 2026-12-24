@@ -21,6 +21,7 @@ import type { Employee, Lesson, Meeting, Question, Task } from '@orchestrator/co
 import { nowIso, redactSecrets, truncate } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 import { slug } from './vault-detect.ts';
+import { WordIndex } from './memory-words.ts';
 
 export interface MemoryOptions {
   /** The `mempalace` program. Null: there is no long memory here. */
@@ -35,8 +36,9 @@ const ROOMS: MemoryRoom[] = ['tasks', 'answers', 'blockers', 'lessons', 'meeting
 export interface MemoryHit {
   room: string;
   source: string;
-  /** How close in meaning (cosine similarity, 0…1), as MemPalace reports it. */
+  /** Found by its words: how much of the question the record covers (0…1). By its meaning: MemPalace's cosine similarity. */
   score: number;
+  by?: 'words' | 'meaning';
   text: string;
 }
 
@@ -51,8 +53,20 @@ export interface MemoryStatus {
 }
 
 const WING = 'office';
-/** Below this, a result is about something else. (MemPalace's multilingual model puts a clear match above 0.5.) */
-export const RELEVANT = 0.42;
+/**
+ * Below this similarity a result found by meaning is about something else. (Measured on the live memory, 2026-12-24: with
+ * the multilingual model a question about nothing the office ever did still scores 0.53–0.67, a right answer 0.6–0.8.)
+ */
+export const RELEVANT = 0.6;
+/** A record that has less than this of what the question asks about is not an answer to it (questions about nothing here: 0.17–0.24). */
+const COVERS = 0.34;
+/** One that has this much is: the slow comparison by meaning is not asked then. */
+const ANSWERS = 0.6;
+/** Results by meaning beside those by words, at most. */
+const BY_MEANING = 2;
+/** Of a task's title, for a record to be handed over with the task. */
+const SAME_SUBJECT = 0.5;
+const PASSAGE = 700;
 const FILED_KV = 'memory.filed';
 /** Which way of writing records the palace on disk was made with (2: every record passes through the vault's capture). */
 const SCHEMA_KV = 'memory.schema';
@@ -70,6 +84,8 @@ export class Memory {
   private lastFiledAt: string | null = null;
   private lastError: string | null = null;
   private mineTimer: NodeJS.Timeout | null = null;
+  private words = new WordIndex();
+  private indexed: Promise<void> = Promise.resolve();
 
   constructor(eng: Engine, opts: MemoryOptions) {
     this.eng = eng;
@@ -161,11 +177,27 @@ export class Memory {
       this.eng.core.store.kvSet(SCHEMA_KV, SCHEMA);
       this.ready = true;
       this.eng.core.log('info', `long memory: MemPalace ${this.version} (${this.bin}); records in ${this.records}`);
+      this.indexed = this.index();
       this.catchUp();
       if (this.filed.size) this.scheduleMine(5000);
     } catch (e) {
       this.lastError = (e as Error).message;
       this.eng.core.log('warn', `long memory is not available: ${this.lastError}`);
+    }
+  }
+
+  /** The words of the records on disk, a few at a time: the office goes on meanwhile. */
+  private async index(): Promise<void> {
+    const words = (this.words = new WordIndex());
+    let n = 0;
+    for (const room of ROOMS) {
+      const files = await fs.promises.readdir(path.join(this.records, room)).catch(() => [] as string[]);
+      for (const file of files) {
+        if (!file.endsWith('.md') || file === 'README.md') continue;
+        const text = await fs.promises.readFile(path.join(this.records, room, file), 'utf8').catch(() => null);
+        if (text) words.add(`${room}/${file}`, text);
+        if (++n % 20 === 0) await new Promise((r) => setImmediate(r));
+      }
     }
   }
 
@@ -195,6 +227,8 @@ export class Memory {
     this.mineTimer = null;
     await this.queue;
     this.ready = false;
+    await this.indexed;
+    this.words = new WordIndex();
     for (const sub of ['records', 'palace']) fs.rmSync(path.join(this.dir, sub), { recursive: true, force: true });
     this.filed.clear();
     this.eng.core.store.kvSet(FILED_KV, []);
@@ -222,8 +256,10 @@ export class Memory {
     const kept = this.eng.vault.capture(`# ${title.trim()}\n\n${body.trim()}\n`, { kind: 'office', id: null, name: 'The office' });
     const text = redactSecrets(kept.text);
     try {
-      const file = path.join(this.records, room, `${slug(key, 80) || 'record'}.md`);
-      fs.writeFileSync(file, truncate(text, 12_000), { mode: 0o600 });
+      const name = `${slug(key, 80) || 'record'}.md`;
+      const record = truncate(text, 12_000);
+      fs.writeFileSync(path.join(this.records, room, name), record, { mode: 0o600 });
+      this.words.add(`${room}/${name}`, record);
     } catch (e) {
       this.lastError = `a record could not be written: ${(e as Error).message}`;
       return false;
@@ -269,10 +305,44 @@ export class Memory {
 
   // ─────────────────────────── reading ───────────────────────────
 
-  /** What the memory holds that bears on a question, best first. Empty when there is nothing, no memory, or no time. */
+  /**
+   * What the memory holds that bears on a question, best first. Empty when there is nothing, no memory, or no time.
+   * By the words of the records first (at once); MemPalace's comparison by meaning, which takes seconds and one process
+   * at a time, is asked only when the words leave the question open, and adds at most `BY_MEANING` records.
+   */
   async recall(query: string, opts: { results?: number; timeoutMs?: number; room?: MemoryRoom } = {}): Promise<MemoryHit[]> {
     const q = query.replace(/\s+/g, ' ').trim().slice(0, 500);
     if (!this.available() || q.length < 3) return [];
+    const wanted = opts.results ?? 5;
+    const byWords = await this.byWords(q, wanted, opts.room);
+    if (byWords.some((h) => h.score >= ANSWERS)) return byWords;
+    const have = new Set(byWords.map((h) => `${h.room}/${h.source}`));
+    const byMeaning = (await this.byMeaning(q, wanted, opts)).filter((h) => h.score >= RELEVANT && !have.has(`${h.room}/${h.source}`)).slice(0, BY_MEANING);
+    return [...byWords.slice(0, wanted - byMeaning.length), ...byMeaning];
+  }
+
+  private async byWords(q: string, results: number, room?: MemoryRoom): Promise<MemoryHit[]> {
+    await this.indexed;
+    const found = this.words.search(q, results, room ? (id) => id.startsWith(`${room}/`) : undefined);
+    return found
+      .filter((f) => f.covered >= COVERS)
+      .flatMap((f) => {
+        const [in_, source] = f.id.split('/') as [MemoryRoom, string];
+        const text = this.passage(q, in_, source, PASSAGE);
+        return text ? [{ room: in_, source, score: f.covered, text, by: 'words' as const }] : [];
+      });
+  }
+
+  /** A record's title and the part of it that bears on the question. */
+  private passage(q: string, room: MemoryRoom, source: string, chars: number): string | null {
+    const record = this.record(room, source)?.trim();
+    if (!record) return null;
+    const end = record.indexOf('\n');
+    if (end < 0) return record;
+    return `${record.slice(0, end).trim()}\n${this.words.passage(q, record.slice(end).trim(), chars)}`;
+  }
+
+  private async byMeaning(q: string, wanted: number, opts: { timeoutMs?: number; room?: MemoryRoom }): Promise<MemoryHit[]> {
     const limit = opts.timeoutMs ?? 30_000;
     // The caller waits this long and no longer — also when other calls are ahead of this one in the queue.
     let timer: NodeJS.Timeout | undefined;
@@ -282,12 +352,11 @@ export class Memory {
     });
     // (A question that begins with a dash would be read by the program as one of its own options.)
     // (A few more than wanted: pieces of one record become one result.)
-    const wanted = opts.results ?? 5;
     const found = this.run(['search', q.replace(/^[-\s]+/, '') || '?', '--wing', WING, '--results', String(wanted + 3), ...(opts.room ? ['--room', opts.room] : [])], limit).then(
       (out) => {
         this.lastError = null;
         const hits = parseSearch(out).filter((h) => h.source !== 'README.md');
-        return wholeHits(hits, (room, source) => this.record(room, source)).slice(0, wanted);
+        return wholeHits(hits, (room, source) => this.record(room, source)).map((h) => ({ ...h, by: 'meaning' as const }));
       },
       (e) => {
         // Asked before anything was filed: MemPalace says "Run: mempalace mine". That is an empty memory, not a fault.
@@ -308,10 +377,25 @@ export class Memory {
     }
   }
 
-  /** The same, as a block of text for a prompt or a tool's answer: only what is close enough in meaning. */
-  async recallText(query: string, opts: { results?: number; timeoutMs?: number; chars?: number } = {}): Promise<string> {
-    const hits = (await this.recall(query, opts)).filter((h) => h.score >= RELEVANT);
-    return hits.map((h) => `• (${h.room}) ${truncate(h.text.replace(/\n{2,}/g, '\n').trim(), opts.chars ?? 700)}`).join('\n\n');
+  /**
+   * What goes with a task when it is handed over: records about the same subject, by their words, at once. The ranking
+   * looks at the title and how the description begins; a record that has less than half of the title is about something
+   * else and is left out, so most tasks get none.
+   */
+  async forTask(task: Pick<Task, 'id' | 'title' | 'description'>, opts: { results?: number; chars?: number } = {}): Promise<string> {
+    if (!this.available()) return '';
+    await this.indexed;
+    const about = `${task.title}. ${truncate(task.description, 300)}`;
+    const same = new Set(this.words.search(task.title, 200).filter((h) => h.covered >= SAME_SUBJECT).map((h) => h.id));
+    const hits = this.words.search(about, opts.results ?? 3, (id) => same.has(id) && !id.includes(task.id));
+    return hits
+      .map((h) => {
+        const [room, source] = h.id.split('/') as [MemoryRoom, string];
+        const text = this.passage(about, room, source, opts.chars ?? 400);
+        return text ? `• (${room}) ${text.replace(/\n{2,}/g, '\n')}` : '';
+      })
+      .filter(Boolean)
+      .join('\n\n');
   }
 
   // ─────────────────────────── what the office files by itself ───────────────────────────

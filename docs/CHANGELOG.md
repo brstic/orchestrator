@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- **The office's memory finds what is asked for** (`MEMORY.md`): `recall` looks at the words first, at once, and by meaning only when they do not settle it. In a trial on the live memory the right record was among the first six in 29 of 31 questions, before in 12. A question about nothing here gets "nothing", not six unrelated records, and a task is handed over only with records about its subject.
 - **Employees carry less with every step** (`EFFICIENCY.md`): the list of skills keeps every name and only the beginning of each description; `vault_list` of a large vault gives names, and the rest for what is asked about.
 - Fixed: `check_messages` brought every old message again, those already put into the conversation too.
 - Fixed: an employee on an account folder that has MEN's hooks itself got MEN's hand-over twice at every start and after every summary, and every hook of MEN's ran twice (`MEN.md`, `EFFICIENCY.md`). Taken by a session at its next start.
