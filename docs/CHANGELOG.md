@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- Fixed: an employee on an account folder that has MEN's hooks itself got MEN's hand-over twice at every start and after every summary, and every hook of MEN's ran twice (`MEN.md`, `EFFICIENCY.md`). Taken by a session at its next start.
 - **Fixed: an employee could stay "reconnecting" for good, with "can't find pane" in their terminal**, after two of the machine's agents had run on one computer: no start, stop or message reached them. Now the next start closes the terminal left behind and goes on with the same conversation (`ARCHITECTURE.md`, the table of failures). Two agents on one computer are still not prevented.
 
 ## 2026-12-23

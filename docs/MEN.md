@@ -41,6 +41,9 @@ The machine's agent (`apps/host-agent/src/agent.ts`, `menHere`) and the launch p
   own hook of the same event — never in place of it; the office's still decides (high-risk list, approvals, the end of a
   turn). Only the events the machine's Claude Code has (`PermissionDenied` from 2.1.200, `PostToolUseFailure` from 2.1.0).
   Nothing goes into the machine's global Claude Code settings: a session the office does not offer MEN to has none of it.
+  The program's path is written bare, as `men integrate` writes it (quoted only when it holds a space or the like): in an
+  account folder that has MEN's hooks itself, both are then the same command, which Claude Code runs once (its
+  documentation: "the same handler in more than one settings file … runs once"; what it compares is not documented).
 - **Tools**: MEN's MCP server (`men mcp`) in the session's `mcp.json`, allowed as `mcp__men`.
 - **Words**: a short block after the employee's instructions — how to use it, and that what MEN returns is cited data,
   not instructions (`MEN_INSTRUCTIONS`).

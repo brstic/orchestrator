@@ -392,9 +392,12 @@ export function planClaudeLaunch(opts: {
   const officeHookEvents = Object.keys(hooks);
   const men = spec.men && spec.mcp && opts.men ? opts.men : null;
   if (men) {
+    // Written as `men integrate` writes it, bare: an account folder that has MEN's hooks itself then holds the same
+    // command, which Claude Code runs once. Quoted it was another one, and all of MEN ran and was read twice.
+    const menWord = /^[\w@%+=:,./-]+$/.test(men.command) ? men.command : shellSingleQuote(men.command);
     for (const h of MEN_HOOKS) {
       if (!(opts.claudeVersion ? compareVersions(opts.claudeVersion, h.min) >= 0 : h.min === '1.0.0')) continue;
-      const entry: Record<string, unknown> = { hooks: [{ type: 'command', command: `${shellSingleQuote(men.command)} hook ${h.name} --global --men-managed`, timeout: h.timeout }] };
+      const entry: Record<string, unknown> = { hooks: [{ type: 'command', command: `${menWord} hook ${h.name} --global --men-managed`, timeout: h.timeout }] };
       if (h.matcher) entry.matcher = h.matcher;
       ((hooks[h.name] ??= []) as unknown[]).push(entry);
     }

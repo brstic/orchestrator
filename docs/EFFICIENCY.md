@@ -107,6 +107,15 @@ What it says, and what it does not:
   newer model nearly every employee moved to the same evening cannot be told from these figures. The two days' work was
   not the same either.
 
+## What is put in front of every conversation (measured 2026-12-24, 24 hours, 115 conversations)
+
+- **MEN's hand-over came twice** at 34 of 42 starts and summaries: the account folder has MEN's hooks and the office adds
+  its own, written differently. That was about 163,000 characters a day, a fifth of what the hooks add at a
+  start; a small part of the whole usage. Fixed in the launch plan (`MEN.md`, "How a session gets it"); a session takes
+  it at its next start. **Not yet seen in a real session.**
+- **Lists nobody asked for**, average per time given: the tools that can be loaded 16,400 characters, the skills
+  14,800, the instructions of MCP servers 7,700, the kinds of helpers 5,100. They are read again at every step.
+
 ## Tests
 
 `packages/orchestration/test/compact-window.test.ts`, `context.test.ts` (in hand), `task-spent.test.ts`,

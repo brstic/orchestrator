@@ -38,6 +38,16 @@ test('offered MEN on a machine that has it: its hooks beside the office\'s, its 
   assert.doesNotMatch(MEN_INSTRUCTIONS, /men_vault/, "MEN's vault is off on an office machine");
 });
 
+test("an account folder that has MEN's hooks itself: the office's are written the same, so Claude Code runs them once", () => {
+  // `men integrate` writes the path bare. Quoted, the same hook was another command: every one ran twice, and the
+  // handoff at a session's start was put into the conversation twice.
+  const bare = { command: '/home/someone/.local/bin/men', home: '/srv/agent/men' };
+  const settings = file(launch({ men: true }, '2.1.302', bare), 'settings.json');
+  for (const ev of ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'PreCompact']) {
+    assert.equal(settings.hooks[ev].at(-1).hooks[0].command, `/home/someone/.local/bin/men hook ${ev} --global --men-managed`);
+  }
+});
+
 test('not offered, or not on this machine: nothing of MEN', () => {
   for (const p of [launch({}), launch({ men: false }), launch({ men: true }, '2.1.302', null)]) {
     const settings = file(p, 'settings.json');
