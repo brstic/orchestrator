@@ -1,8 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
-import { createReadStream } from 'node:fs';
 import os from 'node:os';
-import readline from 'node:readline';
 import type { SessionUsage } from '@orchestrator/contracts';
 import { NESTED_SESSION_ENV } from './claude.ts';
 
@@ -59,60 +57,136 @@ export function runVerify(opts: { cwd: string; command: string; timeoutMs: numbe
 
 // ───────────────────────── Token usage ───────────────────────────
 
-/**
- * Sum token usage from a Claude Code transcript (JSONL). These are the numbers
- * Claude Code itself recorded, so they are reported as measured. Returns null
- * when the transcript cannot be read — never an estimate.
- */
-export async function readTranscriptUsage(transcriptPath: string): Promise<SessionUsage | null> {
+interface UsageRead {
+  ino: number;
+  /** How far it has been read, and the last bytes before that: a file written anew is read from its start. */
+  offset: number;
+  before: Buffer;
+  perMessage: Map<string, { i: number; o: number; cr: number; cc: number }>;
+  turns: number;
+  context: SessionUsage['context'];
+  hour: boolean;
+}
+
+/** What has been read of each transcript: they only grow, to hundreds of megabytes, and are asked about after every turn. */
+const usageReads = new Map<string, UsageRead>();
+const usageUnderWay = new Map<string, Promise<SessionUsage | null>>();
+const USAGE_READS = 100;
+const BEFORE_BYTES = 256;
+
+/** One line of a transcript; false when it is not whole. */
+function countUsage(r: UsageRead, line: Buffer): boolean {
+  // Most of a transcript is what tools gave back: nothing here needs it, and parsing it is what costs.
+  if (!line.includes('"usage"') && !line.includes('"compact_boundary"') && (!line.includes('"user"') || line.includes('"tool_result"'))) return true;
+  let rec: any;
   try {
-    await fs.access(transcriptPath);
+    rec = JSON.parse(line.toString('utf8'));
+  } catch {
+    return false;
+  }
+  if (rec?.type === 'user' && rec.message && typeof rec.message.content === 'string' && !rec.isMeta) r.turns++;
+  // What it held is gone; how much it holds now shows with the next step.
+  if (rec?.type === 'system' && rec.subtype === 'compact_boundary') r.context = null;
+  const usage = rec?.message?.usage;
+  if (rec?.type !== 'assistant' || !usage) return true;
+  const id = String(rec.message.id ?? rec.uuid ?? r.perMessage.size);
+  // A message can span several transcript lines; the last one carries the final usage.
+  r.perMessage.set(id, {
+    i: Number(usage.input_tokens) || 0,
+    o: Number(usage.output_tokens) || 0,
+    cr: Number(usage.cache_read_input_tokens) || 0,
+    cc: Number(usage.cache_creation_input_tokens) || 0,
+  });
+  const at = Date.parse(rec.timestamp);
+  if (rec.isSidechain || rec.message.model === '<synthetic>' || !Number.isFinite(at)) return true;
+  const tokens = [usage.input_tokens, usage.cache_read_input_tokens, usage.cache_creation_input_tokens, usage.output_tokens].reduce((n: number, x) => n + (Number(x) || 0), 0);
+  // Claude Code keeps the cache an hour, or five minutes (on extra usage, with an API key): its own figures say which.
+  // A step that wrote nothing to it says nothing about that: as before.
+  if (Number(usage.cache_creation?.ephemeral_1h_input_tokens) > 0) r.hour = true;
+  else if (Number(usage.cache_creation?.ephemeral_5m_input_tokens) > 0) r.hour = false;
+  r.context = { tokens, at: new Date(at).toISOString(), cachedUntil: new Date(at + (r.hour ? 60 : 5) * 60_000).toISOString() };
+  return true;
+}
+
+async function readUsage(transcriptPath: string): Promise<SessionUsage | null> {
+  let file: fs.FileHandle;
+  try {
+    file = await fs.open(transcriptPath, 'r');
   } catch {
     return null;
   }
-  const perMessage = new Map<string, { i: number; o: number; cr: number; cc: number }>();
-  let turns = 0;
-  let context: SessionUsage['context'] = null;
-  let hour = false;
-  const rl = readline.createInterface({ input: createReadStream(transcriptPath, { encoding: 'utf8' }), crlfDelay: Infinity });
-  for await (const line of rl) {
-    if (!line || line[0] !== '{') continue;
-    let rec: any;
-    try {
-      rec = JSON.parse(line);
-    } catch {
-      continue;
+  try {
+    const { ino, size } = await file.stat();
+    let r = usageReads.get(transcriptPath);
+    if (r) {
+      const now = Buffer.alloc(r.before.length);
+      if (r.ino !== ino || size < r.offset || (await file.read(now, 0, now.length, r.offset - now.length)).bytesRead < now.length || !now.equals(r.before)) r = undefined;
     }
-    if (rec.type === 'user' && rec.message && typeof rec.message.content === 'string' && !rec.isMeta) turns++;
-    // What it held is gone; how much it holds now shows with the next step.
-    if (rec.type === 'system' && rec.subtype === 'compact_boundary') context = null;
-    const usage = rec?.message?.usage;
-    if (rec.type !== 'assistant' || !usage) continue;
-    const id = String(rec.message.id ?? rec.uuid ?? perMessage.size);
-    // A message can span several transcript lines; the last one carries the final usage.
-    perMessage.set(id, {
-      i: Number(usage.input_tokens) || 0,
-      o: Number(usage.output_tokens) || 0,
-      cr: Number(usage.cache_read_input_tokens) || 0,
-      cc: Number(usage.cache_creation_input_tokens) || 0,
-    });
-    const at = Date.parse(rec.timestamp);
-    if (rec.isSidechain || rec.message.model === '<synthetic>' || !Number.isFinite(at)) continue;
-    const tokens = [usage.input_tokens, usage.cache_read_input_tokens, usage.cache_creation_input_tokens, usage.output_tokens].reduce((n: number, x) => n + (Number(x) || 0), 0);
-    // Claude Code keeps the cache an hour, or five minutes (on extra usage, with an API key): its own figures say which.
-    // A step that wrote nothing to it says nothing about that: as before.
-    if (Number(usage.cache_creation?.ephemeral_1h_input_tokens) > 0) hour = true;
-    else if (Number(usage.cache_creation?.ephemeral_5m_input_tokens) > 0) hour = false;
-    context = { tokens, at: new Date(at).toISOString(), cachedUntil: new Date(at + (hour ? 60 : 5) * 60_000).toISOString() };
+    r ??= { ino, offset: 0, before: Buffer.alloc(0), perMessage: new Map(), turns: 0, context: null, hour: false };
+    // (Out of the list while it is read: a read that fails half way is not gone on from.)
+    usageReads.delete(transcriptPath);
+    let rest: Buffer[] = [];
+    let at = r.offset;
+    const passed = (bytes: Buffer) => {
+      r.offset += bytes.length;
+      r.before = Buffer.from(bytes.length >= BEFORE_BYTES ? bytes.subarray(-BEFORE_BYTES) : Buffer.concat([r.before, bytes]).subarray(-BEFORE_BYTES));
+    };
+    while (at < size) {
+      const buf = Buffer.allocUnsafe(Math.min(256 * 1024, size - at));
+      const { bytesRead } = await file.read(buf, 0, buf.length, at);
+      if (!bytesRead) break;
+      at += bytesRead;
+      let from = 0;
+      for (let nl = buf.indexOf(10); nl >= 0 && nl < bytesRead; nl = buf.indexOf(10, from)) {
+        const line = rest.length ? Buffer.concat([...rest, buf.subarray(from, nl + 1)]) : buf.subarray(from, nl + 1);
+        rest = [];
+        from = nl + 1;
+        if (line[0] === 0x7b) countUsage(r, line);
+        passed(line);
+      }
+      if (from < bytesRead) rest.push(buf.subarray(from, bytesRead));
+    }
+    // The last line may still be being written: it counts once it is whole.
+    const last = Buffer.concat(rest);
+    if (last[0] === 0x7b && last[last.length - 1] === 0x7d) {
+      let whole = true;
+      try {
+        JSON.parse(last.toString('utf8'));
+      } catch {
+        whole = false;
+      }
+      if (whole && countUsage(r, last)) passed(last);
+    }
+    usageReads.set(transcriptPath, r);
+    if (usageReads.size > USAGE_READS) usageReads.delete(usageReads.keys().next().value!);
+    const total: SessionUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, turns: r.turns, measuredAt: new Date().toISOString(), context: r.context };
+    for (const u of r.perMessage.values()) {
+      total.inputTokens += u.i;
+      total.outputTokens += u.o;
+      total.cacheReadTokens += u.cr;
+      total.cacheCreationTokens += u.cc;
+    }
+    return total;
+  } catch {
+    return null;
+  } finally {
+    await file.close();
   }
-  const total: SessionUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreationTokens: 0, turns, measuredAt: new Date().toISOString(), context };
-  for (const u of perMessage.values()) {
-    total.inputTokens += u.i;
-    total.outputTokens += u.o;
-    total.cacheReadTokens += u.cr;
-    total.cacheCreationTokens += u.cc;
-  }
-  return total;
+}
+
+/**
+ * Sum token usage from a Claude Code transcript (JSONL). These are the numbers
+ * Claude Code itself recorded, so they are reported as measured. Returns null
+ * when the transcript cannot be read — never an estimate. Reads only what was
+ * added since it was last asked about the same file.
+ */
+export function readTranscriptUsage(transcriptPath: string): Promise<SessionUsage | null> {
+  const next = (usageUnderWay.get(transcriptPath) ?? Promise.resolve(null)).then(() => readUsage(transcriptPath));
+  usageUnderWay.set(transcriptPath, next);
+  void next.finally(() => {
+    if (usageUnderWay.get(transcriptPath) === next) usageUnderWay.delete(transcriptPath);
+  });
+  return next;
 }
 
 // ───────────────────────── Host resources ────────────────────────

@@ -24,3 +24,41 @@ test('the usage says how long the conversation is, and until when it is cached',
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('only what was added to a transcript is read again', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'usage-'));
+  const f = path.join(dir, 't.jsonl');
+  const step = (id: string, out: number) => JSON.stringify({ type: 'assistant', timestamp: '2026-01-01T10:00:00.000Z', message: { id, model: 'claude-x', usage: { input_tokens: 1, output_tokens: out } } }) + '\n';
+  const said = (content: unknown) => JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n';
+  const total = async () => { const u = (await readTranscriptUsage(f))!; return [u.turns, u.inputTokens, u.outputTokens]; };
+  try {
+    // Sixty megabytes of what tools gave back, with a word of two bytes across every boundary a reader could have.
+    const result = said([{ type: 'tool_result', content: 'č'.repeat(500_000) }]);
+    fs.writeFileSync(f, said('Say "tool_result", please') + step('m1', 10) + result.repeat(60));
+    assert.deepEqual(await total(), [1, 1, 10]);
+    const cpu = process.cpuUsage();
+    for (let i = 0; i < 20; i++) {
+      fs.appendFileSync(f, step(`n${i}`, 1));
+      await total();
+    }
+    const { user, system } = process.cpuUsage(cpu);
+    assert.ok((user + system) / 1000 < 400, `twenty more steps took ${Math.round((user + system) / 1000)} ms of processor`);
+    assert.deepEqual(await total(), [1, 21, 30]);
+    // The same message again, with its final figure: instead of the first, not added to it.
+    fs.appendFileSync(f, step('n19', 5));
+    assert.deepEqual(await total(), [1, 21, 34]);
+    // A line half written counts when it is whole; asked twice at once, it counts once.
+    const line = step('late', 100);
+    fs.appendFileSync(f, line.slice(0, 40));
+    assert.deepEqual(await total(), [1, 21, 34]);
+    fs.appendFileSync(f, line.slice(40));
+    assert.deepEqual(await Promise.all([total(), total()]), [[1, 22, 134], [1, 22, 134]]);
+    // Written anew: from the start.
+    fs.writeFileSync(f, step('x', 7));
+    assert.deepEqual(await total(), [0, 1, 7]);
+    fs.rmSync(f);
+    assert.equal(await readTranscriptUsage(f), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

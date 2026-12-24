@@ -4,7 +4,9 @@ _Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**A summary at rest** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)): an employee who has rested 50 minutes in a conversation over 100,000 tokens gets it summarised while it is still cached. Expected 5–7% less usage, an estimate. Unit tests with made-up sessions. **Not live, not yet seen in a real session.**
+**A summary at rest** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)): an employee who has rested 50 minutes in a conversation over 100,000 tokens gets it summarised while it is still cached. Expected 5–7% less usage, an estimate. Unit tests with made-up sessions. **Live since 24 December, 16:17 UTC; not yet seen in a real session.**
+
+**A session's usage is counted from what was added to its transcript** (2026-12-24): the host agent used to read the whole file after every turn. Measured on real transcripts, same figures; see the changelog.
 
 **The long memory finds by words first** (2026-12-24, the owner's efficiency goal; [MEMORY.md](MEMORY.md), "Measured"): live since 2026-12-24; 29 of 31 known records among the first six, before 12; about a millisecond, before five seconds; nothing unrelated with a new task. Unit tests, e2e 23 (6/6). Asked in the live office after the release: the right decision came first, a question about nothing got "nothing". Whether employees do better with it is not known yet.
 

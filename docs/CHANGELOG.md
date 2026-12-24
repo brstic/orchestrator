@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- The host agent reads only what was added to a transcript when it counts a session's usage. It read the whole file after every turn, in the process every employee's steps go through: 19 seconds of processor for the longest one on the server (1.6 GB), now 8 ms, and 8 seconds once after the agent's start. The figures are the same (`packages/execution/src/host.ts`, `readTranscriptUsage`).
 - **A long conversation is summarised while its employee rests** (`EFFICIENCY.md`, "A summary at rest"): after 50 minutes, before Claude's cache of it runs out, so the next message does not pay for all of it again. Settings → Employees, on.
 - **The office's memory finds what is asked for** (`MEMORY.md`): `recall` looks at the words first, at once, and by meaning only when they do not settle it. In a trial on the live memory the right record was among the first six in 29 of 31 questions, before in 12. A question about nothing here gets "nothing", not six unrelated records, and a task is handed over only with records about its subject.
 - **Employees carry less with every step** (`EFFICIENCY.md`): the list of skills keeps every name and only the beginning of each description; `vault_list` of a large vault gives names, and the rest for what is asked about.
