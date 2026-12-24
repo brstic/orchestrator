@@ -4,7 +4,7 @@ import type { SelfImprovementSettings } from '@orchestrator/contracts';
 import type { Employee, Host, Lesson, Project, Task } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
-import { DEFAULT_BUDGET_CHARS, MATCH_THRESHOLD, STALE_AFTER, clearerText, compareLessons, compareTexts, isStale, lessonLine, pathsIn, playbookSettings, selectLessons, stem, terms, type TaskContext } from '../src/learning/playbook.ts';
+import { DEFAULT_BUDGET_CHARS, MATCH_THRESHOLD, STALE_AFTER, clearerText, compareLessons, compareTexts, isStale, lessonLine, pathsIn, playbookSettings, selectLessons, WorkWords, stem, terms, type TaskContext } from '../src/learning/playbook.ts';
 
 // ───────────────────────── pure functions ─────────────────────────
 
@@ -58,6 +58,17 @@ test('a decision the boss gave once goes only into prompts about that matter', (
   // Asked again although the office knew it: it did not reach the session that needed it, so it goes in wherever.
   const missed = selectLessons({ lessons: [{ ...pushNow, captureMustInclude: 1 } as Lesson, habit], employeeId: 'alex', context: context({ title: 'Traffic chart draws page views as people', kind: 'bug' }) });
   assert.ok(ids(missed).includes('dec'));
+});
+
+test('small words and the words of every task do not make an old answer fit, in Serbian or in English', () => {
+  const decided = (id: string, text: string) => lesson({ id, scope: 'company', employeeId: null, text: `Decided by the boss — ${text}`, appliesWhen: 'this comes up again (first asked by Alex)', source: 'owner_answer' });
+  const hiring = decided('hire', '"Mogu da zaposlim radnike, ali ne znam gde je sve i da li je to isto kao pre za svakog. Da li da radim?": Da');
+  const push = decided('push', '"Two commits are ready for the release, run the script now and check the page?": Yes');
+  const stock = decided('stock', '"Upozorenje za zalihe: da li da stigne kad ostane pet komada?": Da');
+  const work = new WorkWords().add(Array.from({ length: 300 }, (_, i) => ({ id: `t${i}`, title: `Check page ${i}`, description: 'Run the script, commit, then the release is ready.', acceptance: '' })));
+  const give = (title: string, description: string) => ids(selectLessons({ lessons: [hiring, push, stock], employeeId: 'alex', work, context: context({ title, description }) }));
+  assert.deepEqual(give('Upozorenje za zalihe i kad ne radi noću', 'Da li je sve isto kao pre za svaki komad? Ne sme da se šalje dvaput, ali da stigne kad ostane malo zaliha.'), ['stock']);
+  assert.deepEqual(give('Traffic chart is empty', 'Run the script, check the page, commit; it goes with the next release when ready.'), []);
 });
 
 test('relevance: the lesson about migrations is chosen for a migration task over ten newer unrelated ones', () => {

@@ -29,6 +29,15 @@ const MAX_BUDGET_CHARS = 8000;
 export const NEWEST_OWN_QUOTA = 2;
 /** Text relevance at or above this counts as "the lesson fitted the task". */
 export const MATCH_THRESHOLD = 0.12;
+/**
+ * The same two lines where the office has enough tasks to know how common a word is in its own work (`WorkWords`),
+ * measured on its records (docs/learning/playbook.md, "Measured"). An answer the boss gave to one question needs clearly
+ * more in common with a task than a lesson does: read in the wrong task it can pass for a permission.
+ */
+export const WORK_MATCH_THRESHOLD = 0.2;
+export const WORK_DECISION_THRESHOLD = 0.39;
+/** Fewer tasks than this say nothing about which words are common. */
+export const WORK_ENOUGH_TASKS = 200;
 /** Included this many task prompts in a row without fitting the task: ranked down from then on. */
 export const STALE_AFTER = 8;
 const STALE_FACTOR = 0.5;
@@ -74,11 +83,15 @@ const STOP_WORDS = new Set(
   do does did done doing have has had having it its this that these those there here i you your yours we our us they them their he she his her me my
   who whom whose which what when where why how all any both each few more most other some such only own same than too very can will just should would
   could may might must shall also about again after before during while until against between through per via etc eg ie one get got make made makes
-  making need needs needed use used using uses let lets want wants sure please always ensure every thing things something anything`.split(/\s+/),
+  making need needs needed use used using uses let lets want wants sure please always ensure every thing things something anything
+  u na za da li je su sa se od iz po ni ili ali sto sta što šta kako ko koji koja koje koju kojim kad kada gde zasto zašto smo ste sam si bi bih
+  ce će cemo ćemo cu ću vec već jos još ima nema neko ta taj te ti tu toga tome tom ovo ova ovaj ove ono ona oni ga mu joj ih im mi vi nas vas
+  nam vam svi sve sav sva svaki svaka svako samo isti isto ista kao pa pri pre posle nakon kroz nad pod oko ako jer dok bio bila bilo biti budu
+  bude mogu može moze treba tako ovako onda sada sad`.split(/\s+/),
 );
 
 /** Words that turn an instruction into its opposite. Counted, not kept: an odd number makes the lesson a prohibition. */
-const NEGATIONS = new Set(['never', 'not', 'no', 'nor', 'neither', 'without', 'avoid', 'avoids', 'avoiding', 'stop', 'dont', 'doesnt', 'didnt', 'cannot', 'cant', 'wont', 'shouldnt', 'mustnt', 'isnt', 'arent', 'neednt']);
+const NEGATIONS = new Set(['never', 'not', 'no', 'nor', 'neither', 'without', 'avoid', 'avoids', 'avoiding', 'stop', 'dont', 'doesnt', 'didnt', 'cannot', 'cant', 'wont', 'shouldnt', 'mustnt', 'isnt', 'arent', 'neednt', 'ne', 'nije', 'nisu', 'nemoj', 'nemojte', 'nikad', 'nikada', 'bez']);
 
 /** Short forms developers write, as the word they stand for. */
 const ALIASES: Record<string, string> = {
@@ -175,6 +188,33 @@ function idfOf(docs: Array<Iterable<string>>): Idf {
   for (const d of docs) for (const t of new Set(d)) df.set(t, (df.get(t) ?? 0) + 1);
   const n = docs.length;
   return (t) => Math.log((n + 1) / ((df.get(t) ?? 0) + 1)) + 1;
+}
+
+/**
+ * How much a word says in this office's work, 0–1: one that stands in every fourth task ("ticket", "run") says nothing.
+ * Each task is counted once, as it was first seen; its later rewording changes nothing that matters here.
+ */
+export class WorkWords {
+  private seen = new Set<string>();
+  private inTasks = new Map<string, number>();
+
+  add(tasks: Iterable<Pick<Task, 'id' | 'title' | 'description' | 'acceptance'>>): this {
+    for (const t of tasks) {
+      if (this.seen.has(t.id)) continue;
+      this.seen.add(t.id);
+      for (const w of new Set(terms(`${t.title} ${t.description} ${t.acceptance}`))) this.inTasks.set(w, (this.inTasks.get(w) ?? 0) + 1);
+    }
+    return this;
+  }
+
+  get enough(): boolean {
+    return this.seen.size >= WORK_ENOUGH_TASKS;
+  }
+
+  rarity(term: string): number {
+    const n = this.seen.size;
+    return Math.max(0, Math.min(1, Math.log((n + 1) / ((this.inTasks.get(term) ?? 0) + 1)) / Math.log(n / 4)));
+  }
 }
 
 function overlap(a: Set<string>, b: Set<string>, idf: Idf): { similarity: number; contained: number } {
@@ -358,7 +398,7 @@ const round = (n: number) => Math.round(n * 1e4) / 1e4;
  * The employee's newest lessons are placed first, then the rest by score, until the budget is full.
  * A lesson that says the same as one already chosen is left out.
  */
-export function selectLessons(input: { lessons: Lesson[]; employeeId: string; context: TaskContext; facts?: (lesson: Lesson) => LessonFacts | undefined; budgetChars?: number; newestOwn?: number }): Selection {
+export function selectLessons(input: { lessons: Lesson[]; employeeId: string; context: TaskContext; facts?: (lesson: Lesson) => LessonFacts | undefined; budgetChars?: number; newestOwn?: number; work?: WorkWords }): Selection {
   const budget = input.budgetChars ?? DEFAULT_BUDGET_CHARS;
   const ctx = input.context;
   const lessons = [...input.lessons].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -395,6 +435,8 @@ export function selectLessons(input: { lessons: Lesson[]; employeeId: string; co
   const idf = idfOf(docs.map((d) => d.keys()));
   // Rarity on a 0–1 scale (1: only one lesson uses the word), so scores mean the same in a small playbook and a large one.
   const rarest = Math.log((docs.length + 1) / 2) + 1;
+  const work = input.work?.enough ? input.work : null;
+  const rarity = work ? (t: string) => work.rarity(t) : (t: string) => idf(t) / rarest;
   const averageLength = docs.reduce((n, d) => n + d.size, 0) / Math.max(1, docs.length);
   const similarityIdf = lessonIdf(lessons);
 
@@ -404,16 +446,18 @@ export function selectLessons(input: { lessons: Lesson[]; employeeId: string; co
     for (const [t, w] of docs[i]!) {
       const q = query.get(t);
       if (!q) continue;
-      const weight = (w * q * idf(t)) / rarest;
+      const weight = w * q * rarity(t);
+      if (!weight) continue;
       hit += weight;
       matched.push({ term: surface.get(t) ?? t, weight });
     }
     // A long lesson shares words with a task more easily than a short one: it needs somewhat more of them.
     const length = Math.min(1.5, Math.max(0.75, 0.5 + (0.5 * docs[i]!.size) / Math.max(1, averageLength)));
     const relevance = round(hit / (hit + SATURATION * length));
+    const enough = !work ? MATCH_THRESHOLD : isDecision(lesson) ? WORK_DECISION_THRESHOLD : WORK_MATCH_THRESHOLD;
     matched.sort((a, b) => b.weight - a.weight || (a.term < b.term ? -1 : 1));
     const reasons: string[] = [];
-    if (matched.length) reasons.push(`${relevance >= MATCH_THRESHOLD ? 'fits the task' : 'shares little with the task'}: ${matched.slice(0, 5).map((m) => m.term).join(', ')}`);
+    if (matched.length) reasons.push(`${relevance >= enough ? 'fits the task' : 'shares little with the task'}: ${matched.slice(0, 5).map((m) => m.term).join(', ')}`);
     let score = relevance;
     const own = lesson.scope === 'employee' && lesson.employeeId === input.employeeId;
     score += SCOPE_BOOST[lesson.scope];
@@ -445,7 +489,7 @@ export function selectLessons(input: { lessons: Lesson[]; employeeId: string; co
       score += PROVEN_BOOST;
       reasons.push('shown to help');
     }
-    const fits = relevance >= MATCH_THRESHOLD || !!sameFile || !!sameDir || missed > 0;
+    const fits = relevance >= enough || !!sameFile || !!sameDir || missed > 0;
     // A history of being included without fitting only counts against a lesson that does not fit this task either.
     const stale = !fits && isStale(lesson);
     if (stale) {
@@ -534,6 +578,7 @@ export class Playbook {
   private propose: Propose;
   /** What the lessons looked like when they were last tidied: nothing changed, nothing to do. */
   private tidied = '';
+  private work = new WorkWords();
 
   constructor(eng: Engine, propose: Propose) {
     this.eng = eng;
@@ -570,7 +615,7 @@ export class Playbook {
   /** The lessons a task prompt for this employee would carry, with scores and reasons. Records nothing. */
   select(employee: Employee, task: Task): Selection {
     const lessons = this.core.lessons.filter((l) => l.status === 'active' && ((l.scope === 'employee' && l.employeeId === employee.id) || (l.scope === 'project' && l.projectId === task.projectId) || l.scope === 'company'));
-    return selectLessons({ lessons, employeeId: employee.id, context: this.contextOf(task), facts: (l) => this.factsOf(l), budgetChars: playbookSettings(this.core.settings).budgetChars });
+    return selectLessons({ lessons, employeeId: employee.id, context: this.contextOf(task), facts: (l) => this.factsOf(l), budgetChars: playbookSettings(this.core.settings).budgetChars, work: this.work.add(this.core.tasks.all()) });
   }
 
   /**

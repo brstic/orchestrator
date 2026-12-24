@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- **Lessons that come with a task are about that task** (`learning/playbook.md`): words that stand in every task, and small words in Serbian, no longer make a lesson fit, and an answer the boss once gave comes only with work clearly about the same thing. In a replay of 359 real prompts 21 such answers are given instead of 128.
 - **A summary at rest is made from 120,000 tokens on, not 100,000**: below that it costs more than it saves. The expected saving is corrected from 5–7% to about 4% of the usage (`EFFICIENCY.md`).
 - **No break is asked of somebody whose conversation was just summarised at rest**: the first step after it writes about 90,000 tokens anew (`EFFICIENCY.md`).
 - **The Builder sees colleagues' terminals and gets a stuck one going when an owner says so** (`TERMINALS.md`): who looks stuck, on every machine; pick an answer, press a key, stop the turn, start the session again. Never a decision that waits for a person.

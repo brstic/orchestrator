@@ -14,6 +14,7 @@ Before, a task prompt carried the twelve newest active lessons by scope (the emp
 
 - **The candidates** are the same as before: active lessons that are the employee's own, the task's project's, or the company's.
 - **Text relevance (0–1).** The task is turned into weighted words: title 1, acceptance criteria 0.8, file paths it is known to touch 0.8, description 0.6, kind 0.5, project name 0.4, directories of what its dependencies changed 0.3. Each lesson is its `text` (weight 1) and its `appliesWhen` (weight 1.5). Words are lower-cased, stop-words dropped, lightly stemmed (plurals, -ing, -ed, -ion, a few developer short forms such as db → database). For every word a lesson shares with the task: rarity of the word among the candidate lessons (0–1, a small TF-IDF) × its weight in the lesson × its weight in the task. The sum `m` gives `relevance = m / (m + 2 × length factor)`, where the length factor (0.75–1.5) asks a little more of long lessons. One rare word of an "applies when" note found in a task title gives about 0.43; one common word from a description gives under 0.1.
+- **How rare a word is** is taken from the office's own work once it has 200 tasks (`WorkWords`, 2026-12-24): a word that stands in every fourth task ("ticket", "run") counts nothing, whatever the lessons look like. A smaller office still compares the lessons with each other. Serbian small words are skipped like the English ones.
 - **Boosts**, added to the relevance: the employee's own lesson +0.15, a project lesson +0.08, a company lesson +0; learned on a task of the same kind +0.08; learned on a task that changed the same file +0.20, or a file in the same directory +0.10 (a lesson's files are the `filesChanged` of the tasks it cites, plus paths written in its text).
 - **What a task is "known to touch":** `evidence.filesChanged` of its earlier attempts, the same of the task it reviews (a review is matched on the work under review: its title, description, acceptance and files), and file paths written in its title, description or acceptance. What its dependencies changed counts by directory only.
 - **Newest-own quota:** the employee's two newest lessons get a place whatever they score, so a lesson just learned is tried before it has matched anything. The single best-fitting lesson is always placed first; the quota never displaces it.
@@ -27,7 +28,7 @@ Before, a task prompt carried the twelve newest active lessons by scope (the emp
 
 Each task prompt that carries lessons records:
 
-- **On each lesson:** `appliedCount` +1 (this existing field is "times included"; it is not duplicated under another name), `playbook.lastIncludedAt`, and either `playbook.matchedCount` +1 (it fitted the task: relevance ≥ 0.12, or learned on the same file/directory) or `playbook.unmatchedStreak` +1.
+- **On each lesson:** `appliedCount` +1 (this existing field is "times included"; it is not duplicated under another name), `playbook.lastIncludedAt`, and either `playbook.matchedCount` +1 (it fitted the task: relevance ≥ 0.2, for an answer of the boss ≥ 0.39 — both 0.12 in an office with fewer than 200 tasks —, or learned on the same file/directory) or `playbook.unmatchedStreak` +1.
 - **On the task:** `Task.playbookLessonIds` — the ids of every lesson its prompts carried, over all deliveries of the task, in the order first given (best fit first). One line in the task's `history`: `Prompt carried N playbook lessons (best fit: "…")`.
 - **One event** `learning.lessons_delivered` (with `taskId`, `employeeId`, `projectId`; `quiet`, so it does not fill the office feed). `data`: `{ auto, area: 'playbook', what, why, evidence, undo: null, key, attempt, budgetChars, usedChars, considered, lessons: [{ id, score, relevance, matched: [task words], reasons: [plain sentences], fits, newestOwn }], leftOut: [{ id, score, why: 'budget' | 'duplicate', of? }] }`.
 
@@ -104,7 +105,7 @@ Nothing in `growth.tsx` / `settings.tsx` was changed. Everything below is alread
 
 - **Lexical, not semantic.** A deterministic word score costs nothing, is the same every time and can say why ("fits the task: migration"). It misses synonyms. Rejected: asking a session to pick lessons (spends turns on every task) and embeddings (a model dependency this office does not have).
 - **Relevance is "how much matched", not "what share of the lesson matched".** The first version divided by the lesson's length; a long lesson with the task's key word in its "applies when" then scored lower than a short lesson sharing a common word. Rarity is scaled 0–1 so scores mean the same in a playbook of five and of five hundred.
-- **Fill the budget, do not cut at a relevance threshold.** General lessons ("run the verification command yourself") share no words with any task and are still worth having. Relevance decides what falls off, not what is allowed in.
+- **Fill the budget, do not cut at a relevance threshold** (an answer of the boss is the exception: it must fit). General lessons ("run the verification command yourself") share no words with any task and are still worth having. Relevance decides what falls off, not what is allowed in.
 - **`appliedCount` stays the one count of inclusions.** The brief's `timesIncluded` is that field; a second counter would only be able to disagree with it.
 - **Merge conservatively.** A wrong merge silently drops a lesson's wording; a missed one costs a line in a prompt (and prompts already skip duplicates). Hence 72% on both counts, same polarity, same figures, exact match only for the boss's decisions — and every merge is an event that can be undone.
 - **A contradiction is a suggestion with action `advice`.** `growth.tsx` switches over every `ImprovementAction` type, so a new action type would not compile without editing a file this area must not touch; and choosing which lesson is wrong is the owner's call anyway. Nothing was added to `ImprovementAction`.
@@ -113,6 +114,17 @@ Nothing in `growth.tsx` / `settings.tsx` was changed. Everything below is alread
 - **Staleness only counts against a lesson on tasks it does not fit,** so being ranked down can never hide a lesson from the task it was written for.
 - **Settings are optional fields read through one function,** so `core.ts` (one line all five areas would have edited) stays untouched.
 - **`learning.${string}` was added to `EventType`** as one template type rather than a list, so every area's `learning.*` events type-check without each adding names to the same union.
+
+## Measured (2026-12-24)
+
+On the server's records: 931 lessons, 2,207 tasks, 1,079 prompts with lessons in seven days.
+
+- **Before**, 98% of the lessons given counted as fitting. Small words made them fit ("za", "je", "ne", or "run", "says", "new"): a task about invoices was given three old answers about hiring.
+- **Which order is right** was tested with 674 lessons whose task of origin is known: how often is a lesson among the first five for that task? 44% as it was, 42–45% with ten other ways of counting words. The order is about as good as words can make it. By meaning (the long memory's local model, embeddinggemma) it was 31%, and mixed with words 40–42%, so that was not built.
+- **What does not fit** is told apart better by the rarity of words in the office's work: 0.80 instead of 0.78 (1 is perfect, 0.5 is chance), at limits where 95% of the lessons that belong stay above 0.2.
+- **After**, on every third of those prompts: answers of the boss given fell from 128 to 21, and the number of lessons stayed about the same (their place goes to other lessons). Whether tasks go better for it is not measured yet.
+
+The lessons that name a task are mostly written from that task, which favours words over meaning.
 
 ## Shared files touched
 
@@ -126,8 +138,8 @@ Nothing in `growth.tsx` / `settings.tsx` was changed. Everything below is alread
 
 - **Never run against a real Claude session** (by the rules). Whether better-chosen lessons improve outcomes is not measured here — that is the "outcomes" area. Unit tests cover the functions and an engine without sessions; the existing `tests/e2e/05-self-improvement.test.ts` and `02-orchestration`, `08-postgres` pass with the scripted worker. A one-off end-to-end check (a real delivery through HTTP records `playbookLessonIds`, the event, the history line; a reworded lesson merges; revert works and answers 409 the second time) passed and was not kept as a file, since the brief asked for unit tests only.
 - **Wording, not meaning.** Synonyms and irregular forms are missed ("keep" / "stays", "write" / "written"), so some rewordings stay two lessons. Word order is ignored: "restore the database before migrating" and "migrate before restoring the database" read as the same lesson and would be merged. The polarity check counts negating words; "skip the linter" against "run the linter" is not seen as a contradiction, and a flagged pair may not conflict at all — the suggestion says it is a comparison of wording.
-- **English.** Stop-words, stemming and negations are English. Text in other languages (the owner's answers may be Serbian) is matched on exact words only.
-- **The thresholds are judgement, not measurement:** 0.72 / 0.9 for duplicates, 0.12 for "fits", 8 for stale, 2400 characters, the boost sizes. They are constants at the top of the module.
+- **English and Serbian.** Small words and negations are known in both; stemming is English, so a Serbian word is matched only in the same form.
+- **The thresholds are judgement, not measurement:** 0.72 / 0.9 for duplicates, 0.12 for "fits" in a small office, 8 for stale, 2400 characters, the boost sizes. They are constants at the top of the module.
 - **Size.** A consolidation pass over 500 lessons took about 50 ms and over 1800 about 400 ms on this machine (synthetic lessons), once per change to the lessons; choosing lessons for a task took 3–8 ms.
 - **`get_playbook` and the system prompt still use the old rule** (no task is passed). An employee asking for their playbook mid-task sees the newest twelve, not the task's selection.
 - **Undoing an old merge after later merges into the same lesson** restores only what that merge brought (wording, date, evidence, count); it was tested for the straightforward cases, not for long chains.
