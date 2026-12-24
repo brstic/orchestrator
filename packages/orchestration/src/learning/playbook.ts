@@ -36,6 +36,11 @@ export const MATCH_THRESHOLD = 0.12;
  */
 export const WORK_MATCH_THRESHOLD = 0.2;
 export const WORK_DECISION_THRESHOLD = 0.39;
+/**
+ * A rule of the whole company reaches every employee's tasks, so it needs the most: at 0.2 a third of them went into
+ * tasks they had nothing to do with (a sudo rule with the script of a children's film), at 0.45 a tenth.
+ */
+export const WORK_COMPANY_THRESHOLD = 0.45;
 /** Fewer tasks than this say nothing about which words are common. */
 export const WORK_ENOUGH_TASKS = 200;
 /** Included this many task prompts in a row without fitting the task: ranked down from then on. */
@@ -454,7 +459,7 @@ export function selectLessons(input: { lessons: Lesson[]; employeeId: string; co
     // A long lesson shares words with a task more easily than a short one: it needs somewhat more of them.
     const length = Math.min(1.5, Math.max(0.75, 0.5 + (0.5 * docs[i]!.size) / Math.max(1, averageLength)));
     const relevance = round(hit / (hit + SATURATION * length));
-    const enough = !work ? MATCH_THRESHOLD : isDecision(lesson) ? WORK_DECISION_THRESHOLD : WORK_MATCH_THRESHOLD;
+    const enough = !work ? MATCH_THRESHOLD : isDecision(lesson) ? WORK_DECISION_THRESHOLD : lesson.scope === 'company' ? WORK_COMPANY_THRESHOLD : WORK_MATCH_THRESHOLD;
     matched.sort((a, b) => b.weight - a.weight || (a.term < b.term ? -1 : 1));
     const reasons: string[] = [];
     if (matched.length) reasons.push(`${relevance >= enough ? 'fits the task' : 'shares little with the task'}: ${matched.slice(0, 5).map((m) => m.term).join(', ')}`);
@@ -520,7 +525,8 @@ export function selectLessons(input: { lessons: Lesson[]; employeeId: string; co
     // An answer the boss gave to one question ("Push now", "Yes, release both") is a decision about that matter. In a
     // prompt about something else it is noise at best, and at worst reads as a standing permission. It goes in only
     // where it fits the task — or where it was asked about again although the office knew it (`fits` covers both).
-    if (isDecision(s.lesson) && !s.fits) return void leftOut.push({ id: s.lesson.id, score: s.score, why: 'other_matter' });
+    // So is a rule of the whole company, once the office knows its own words well enough to tell.
+    if ((isDecision(s.lesson) || (work && s.lesson.scope === 'company')) && !s.fits) return void leftOut.push({ id: s.lesson.id, score: s.score, why: 'other_matter' });
     const twin = chosen.find((c) => compareLessons(c.lesson, s.lesson, similarityIdf).verdict === 'duplicate');
     if (twin) return void leftOut.push({ id: s.lesson.id, score: s.score, why: 'duplicate', of: twin.lesson.id });
     const length = lessonLine(s.lesson).length + 1;

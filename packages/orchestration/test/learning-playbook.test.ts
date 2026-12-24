@@ -71,6 +71,20 @@ test('small words and the words of every task do not make an old answer fit, in 
   assert.deepEqual(give('Traffic chart is empty', 'Run the script, check the page, commit; it goes with the next release when ready.'), []);
 });
 
+test('a rule of the whole company goes in only with work it is clearly about; their own and the project’s as before', () => {
+  const work = new WorkWords().add([
+    ...Array.from({ length: 300 }, (_, i) => ({ id: `t${i}`, title: `Check page ${i}`, description: 'Run the script and commit', acceptance: '' })),
+    ...Array.from({ length: 12 }, (_, i) => ({ id: `w${i}`, title: 'Write the lines', description: 'Read the list, reuse the key', acceptance: '' })),
+  ]);
+  const text = 'Never pipe content into a sudo helper that feeds the password on stdin: write a temporary file, then read its lines';
+  const rule = lesson({ id: 'rule', scope: 'company', employeeId: null, text, appliesWhen: 'writing a root-owned file through sudo' });
+  const pick = (l: ReturnType<typeof lesson>, title: string, description: string) => selectLessons({ lessons: [l], employeeId: 'alex', context: context({ title, description }), work });
+  const story = pick(rule, 'Scripts for two stories', 'Write short lines a child can read, and list the drawings');
+  assert.deepEqual([story.chosen.length, story.leftOut[0]?.why], [0, 'other_matter']);
+  assert.equal(pick(rule, 'Write the root-owned config through sudo', 'The password comes on stdin').chosen.length, 1);
+  assert.equal(pick({ ...rule, scope: 'employee', employeeId: 'alex' }, 'Scripts for two stories', 'Write short lines a child can read, and list the drawings').chosen.length, 1, 'their own');
+});
+
 test('relevance: the lesson about migrations is chosen for a migration task over ten newer unrelated ones', () => {
   // Room for about four lessons: under the old rule (own lessons first, newest first) the project's migration lesson came last.
   const s = selectLessons({ lessons: [...newer, migration], employeeId: 'alex', context: migrationTask, budgetChars: 400 });
