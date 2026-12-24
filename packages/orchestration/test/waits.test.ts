@@ -578,3 +578,27 @@ test('after a restart of the office the held call is gone, the wait is on record
   assert.match((await again.result).text, /^Ben answered your request "Across a restart" — Ben will do it as part of their current task: Still here\./);
   void pending;
 });
+
+test('check_messages brings what has not reached them, not what was already put into their conversation', async () => {
+  // A message handed over in the conversation was never marked as read, so the first look brought every old one again.
+  await call('Ben', 'send_message', { to: 'Cy', message: 'The orders route is on main.' });
+  const seen = eng.core.messages.find((m) => m.toEmployeeId === id.Cy && m.body.includes('orders route'))!;
+  const missed = { ...seen, id: 'not-handed-over', body: 'The build is red again.', readAt: null, delivery: { status: 'sent', via: 'terminal_paste', ts: seen.createdAt, detail: '' } };
+  eng.core.put('message', { ...seen, readAt: null, delivery: { status: 'confirmed', via: 'terminal_paste', ts: seen.createdAt, detail: '' } } as any);
+  eng.core.put('message', missed as any);
+  const { text } = await call('Cy', 'check_messages');
+  assert.match(text, /The build is red again\./, 'handed over, never confirmed: it may not have arrived');
+  assert.doesNotMatch(text, /orders route/);
+  assert.ok(eng.core.messages.get(seen.id)!.readAt, 'and it counts as read');
+  assert.equal((await call('Cy', 'check_messages')).text, 'No new messages.');
+});
+
+test('vault_list of a large vault: names first, the rest for what is asked about', async () => {
+  for (let i = 0; i < 45; i++) eng.vault.put({ name: `shop-${i}-token`, value: `v-${i}-abcdefgh`, kind: 'token', service: 'shop.example', username: 'deploy', description: `What number ${i} is for, at length` } as any, { kind: 'employee', id: id.Ava!, name: 'Ava' } as any, 'stored');
+  const all = (await call('Ava', 'vault_list')).text;
+  assert.match(all, /45 in the vault/);
+  assert.match(all, /shop-44-token/);
+  assert.doesNotMatch(all, /at length/);
+  assert.match(all, /query/);
+  assert.match((await call('Ava', 'vault_list', { query: 'shop-7-' })).text, /shop-7-token \(token\) · shop\.example · login deploy — What number 7 is for, at length/);
+});

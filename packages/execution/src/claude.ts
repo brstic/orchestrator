@@ -256,6 +256,13 @@ export interface MenForSession {
   home: string;
 }
 
+/**
+ * How much of each skill's description a session lists (Claude Code's own: 1,536). The list is read again at every step,
+ * and in two weeks of 690 conversations a skill was called seven times (`docs/EFFICIENCY.md`). Every name stays, and the
+ * beginning of the description, where it says what the skill is for; a skill that is called is loaded whole.
+ */
+export const SKILL_WORDS_CHARS = 200;
+
 /** A restart of the agent takes a few seconds (at a deploy: stop, unpack, start); a hook waits this long for it. */
 export const HOOK_RETRY_SECONDS = 45;
 
@@ -407,6 +414,7 @@ export function planClaudeLaunch(opts: {
   const settings = {
     permissions: { allow, deny, ask: spec.permissions.ask },
     hooks,
+    skillListingMaxDescChars: SKILL_WORDS_CHARS,
     // Refreshed after each answer, and once a minute while idle.
     statusLine: { type: 'command', command: statusLineCommand({ socketPath: opts.hookSocket, token: opts.hookToken, sessionId: opts.sessionId, label: `Orchestrator · ${spec.displayName}` }), refreshInterval: 60 },
   };

@@ -10,6 +10,9 @@ import { RELEVANT } from './memory.ts';
 import { officeHelp } from './office-help.ts';
 import { slug } from './vault-detect.ts';
 
+/** A vault with more entries than this is listed by name when nothing particular is asked for. */
+const VAULT_LIST_WHOLE = 40;
+
 /** Who is calling: resolved from the session's bearer token, never from tool arguments. */
 export interface McpContext {
   session: AgentSession;
@@ -857,6 +860,13 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     vault_list: async (a, _ctx) => {
       const entries = eng.vault.list(String(a.query ?? ''));
       if (!entries.length) return a.query ? `Nothing in the vault matches "${a.query}".` : 'The vault is empty.';
+      // The whole of a large vault was 42,000 characters in the conversation, to find one name.
+      if (!String(a.query ?? '').trim() && entries.length > VAULT_LIST_WHOLE) {
+        return [
+          `${entries.length} in the vault, by name. Call vault_list with a query (part of a name, a service or a login) for what one is for and its login. Use one in a command as $("$ORCH_VAULT" get NAME); the value is never shown.`,
+          entries.map((e) => `${e.name}${e.service && !e.name.includes(e.service.toLowerCase()) ? ` (${e.service})` : ''}${e.needsName ? ' (needs a name: vault_rename)' : ''}`).join('\n'),
+        ].join('\n');
+      }
       return [
         `${entries.length} in the vault. Use one in a command as $("$ORCH_VAULT" get NAME); the value is never shown.`,
         ...entries.map((e) => `- ${e.name} (${e.kind.replace('_', ' ')})${e.service ? ` · ${e.service}` : ''}${e.username ? ` · login ${e.username}` : ''}${e.description ? ` — ${e.description}` : ''}${e.needsName ? ' · needs a name (vault_rename)' : ''}`),

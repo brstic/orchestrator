@@ -1510,10 +1510,15 @@ export class Comms {
     );
   }
 
-  /** Messages an employee can pull with the check_messages tool. */
+  /**
+   * Messages an employee can pull with the check_messages tool: what has not reached them. One that is known to have been
+   * put into their conversation is only marked as read (nothing did that, so the first look brought every old one again,
+   * tens of thousands of characters); one handed over but never confirmed is given: it may not have arrived.
+   */
   pullMessages(employeeId: string): Message[] {
-    const pending = this.core.messages.filter((m) => m.toEmployeeId === employeeId && !m.readAt).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-    for (const m of pending) {
+    const unread = this.core.messages.filter((m) => m.toEmployeeId === employeeId && !m.readAt).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+    const pending = unread.filter((m) => m.delivery.status !== 'confirmed');
+    for (const m of unread) {
       m.readAt = nowIso();
       if (m.delivery.status === 'queued') {
         m.delivery = { status: 'confirmed', via: 'mcp_pull', ts: nowIso(), detail: 'Read by the agent with check_messages' };

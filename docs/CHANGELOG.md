@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- **Employees carry less with every step** (`EFFICIENCY.md`): the list of skills keeps every name and only the beginning of each description; `vault_list` of a large vault gives names, and the rest for what is asked about.
+- Fixed: `check_messages` brought every old message again, those already put into the conversation too.
 - Fixed: an employee on an account folder that has MEN's hooks itself got MEN's hand-over twice at every start and after every summary, and every hook of MEN's ran twice (`MEN.md`, `EFFICIENCY.md`). Taken by a session at its next start.
 - **Fixed: an employee could stay "reconnecting" for good, with "can't find pane" in their terminal**, after two of the machine's agents had run on one computer: no start, stop or message reached them. Now the next start closes the terminal left behind and goes on with the same conversation (`ARCHITECTURE.md`, the table of failures). Two agents on one computer are still not prevented.
 

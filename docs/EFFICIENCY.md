@@ -115,9 +115,20 @@ What it says, and what it does not:
   it at its next start. **Not yet seen in a real session.**
 - **Lists nobody asked for**, average per time given: the tools that can be loaded 16,400 characters, the skills
   14,800, the instructions of MCP servers 7,700, the kinds of helpers 5,100. They are read again at every step.
+  - *Skills*: in 14 days and 690 conversations a skill was called 7 times. A session now lists every skill by name with the
+    first 200 characters of its description (`SKILL_WORDS_CHARS`, Claude Code's `skillListingMaxDescChars`, its own is
+    1,536). A skill that is called is still loaded whole. A project's own skill should say in its first sentence when it
+    is for.
+  - *Tools and MCP instructions* that come from the owner's connectors (Settings → Employees → *Employees also get your MCP
+    servers and connectors*): the owner's choice; not changed.
+- **Answers of the office's own tools.** `check_messages` gave 27,000 characters on average: a message put into the
+  conversation was never marked as read, so the first look brought all the old ones again. Now it brings only what is not
+  known to have arrived. `vault_list` without a query, over 40 entries, gives names and says to ask with a query (it was
+  up to 42,000 characters).
 
 ## Tests
 
-`packages/orchestration/test/compact-window.test.ts`, `context.test.ts` (in hand), `task-spent.test.ts`,
+`packages/execution/test/men-launch.test.ts` (hooks once, the skill list), `packages/orchestration/test/waits.test.ts`
+(`check_messages`, `vault_list`), `packages/orchestration/test/compact-window.test.ts`, `context.test.ts` (in hand), `task-spent.test.ts`,
 `learning-outcomes.test.ts`; `tests/e2e/61-context.test.ts` (a compaction in the middle of a task — fails without the
 agent's half).

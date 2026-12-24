@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MEN_INSTRUCTIONS, findMen, planClaudeLaunch } from '../src/index.ts';
+import { MEN_INSTRUCTIONS, SKILL_WORDS_CHARS, findMen, planClaudeLaunch } from '../src/index.ts';
 
 /**
  * MEN in a session (`docs/MEN.md`): its hooks beside the office's own (never in place of them), its tools, its store
@@ -46,6 +46,11 @@ test("an account folder that has MEN's hooks itself: the office's are written th
   for (const ev of ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'Stop', 'PreCompact']) {
     assert.equal(settings.hooks[ev].at(-1).hooks[0].command, `/home/someone/.local/bin/men hook ${ev} --global --men-managed`);
   }
+});
+
+test('the list of skills every conversation carries keeps the names and the beginning of each description', () => {
+  assert.equal(file(launch({}), 'settings.json').skillListingMaxDescChars, SKILL_WORDS_CHARS);
+  assert.ok(SKILL_WORDS_CHARS >= 150 && SKILL_WORDS_CHARS <= 400);
 });
 
 test('not offered, or not on this machine: nothing of MEN', () => {

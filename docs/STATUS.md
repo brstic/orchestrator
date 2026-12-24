@@ -4,7 +4,7 @@ _Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**What every conversation carries** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)): measured; MEN's hand-over no longer comes twice at a start. Built, **not live**, and not yet seen in a real session. Next: the lists of tools and skills nobody uses.
+**What every conversation carries** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)): measured; MEN's hand-over no longer comes twice at a start, the skill list is cut to the beginning of each description, `check_messages` and `vault_list` no longer bring back everything. Built, **not live**, and not yet seen in a real session. Unit tests.
 
 **Employees stuck "reconnecting" after two agents on one computer** (2026-12-24, an owner's report): the next start closes what was left there and goes on. Server only, no new app needed. Live since 2026-12-24: five employees who had been stuck for a day were started again with it. Unit tests (6). Known and open: nothing stops a second agent from starting on the same computer, and the two then take the connection from each other.
 
