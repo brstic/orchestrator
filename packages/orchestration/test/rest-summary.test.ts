@@ -53,6 +53,21 @@ test('after the summary the cache of the long conversation is of no use: no brea
   assert.equal(eng.mind.tooDear(e, t + 52 * MIN), true);
 });
 
+test('a summary made is remembered with the session: not made again after the office restarted, nor after one Claude Code made itself', async () => {
+  for (const own of [false, true]) {
+    const { eng, s, t, pasted } = office();
+    if (!own) await eng.restSummary.tick(t + 51 * MIN);
+    eng.hooks.onHook('h1', { id: 'h-1', ts: new Date().toISOString(), hostSeq: 1, sessionId: s.id, tmuxPane: null, payload: { hook_event_name: 'SessionStart', source: 'compact', session_id: 'c1', cwd: '/work/kira' } } as never);
+    const kept = eng.core.sessions.get(s.id)!;
+    assert.equal(kept.usage!.context!.cachedUntil, kept.usage!.context!.at);
+    // (What a restart leaves: the stored session, and nothing the office held in memory.)
+    const { RestSummary } = await import('../src/rest-summary.ts');
+    pasted.length = 0;
+    assert.equal(await new RestSummary(eng).tick(t + 53 * MIN), 0);
+    assert.deepEqual(pasted, []);
+  }
+});
+
 test('nothing is typed when the cache is gone, the conversation short, a turn on, the owner against it, or something stands in the box', async () => {
   const cases: Array<[string, (o: ReturnType<typeof office>) => void, number?]> = [
     ['the cache has run out', () => undefined, 58],

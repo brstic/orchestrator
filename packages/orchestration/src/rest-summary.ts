@@ -63,16 +63,17 @@ export class RestSummary {
 
   /** The session began again: after the summary, or because it was started anew or ended. */
   over(session: AgentSession, summarised: boolean): void {
+    // What was cached was the long conversation: the next step writes anew, about 90,000 tokens, so not for a break; and
+    // there is nothing left to summarise, after a restart of the office too. (On the caller's own copy: it is the one
+    // that is stored when the hook has been dealt with. A summary Claude Code made itself counts the same.)
+    const held = session.usage?.context;
+    if (summarised && held) session.usage = { ...session.usage!, context: { ...held, cachedUntil: held.at } };
     const at = this.asked.get(session.id);
     if (at === undefined) return;
     this.asked.delete(session.id);
     if (!session.employeeId) return;
     if (summarised) {
       this.core.log('info', `summary at rest: ${this.core.employees.get(session.employeeId)?.name ?? session.id}, ${Math.round((Date.now() - at) / 1000)} s`);
-      // (What was cached was the long conversation. The next step writes anew, about 90,000 tokens: not for a break.)
-      const now = this.core.sessions.get(session.id);
-      const held = now?.usage?.context;
-      if (now?.usage && held) this.core.put('session', { ...now, usage: { ...now.usage, context: { ...held, cachedUntil: held.at } } });
     }
     this.eng.comms.schedulePump(session.employeeId);
   }

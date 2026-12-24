@@ -137,6 +137,8 @@ it not the conversation but Claude Code's own part (tools, skills) and the offic
 conversation would still have been cached, so this one cost more than it saved. Since then a conversation just summarised counts as one no
 longer cached (`Mind.tooDear`): no break and no small talk is asked of it. A person or work wakes it as before.
 
+That did not hold at first: the note was written on the stored session and then lost, because the hook that brought the news stored its own copy after it. Seen the same evening, when two employees were summarised a second time four minutes after a restart of the office. The note is now made on that copy, for every summary, Claude Code's own too. The fix is on main, not live yet.
+
 - How long a conversation is and until when it is cached comes from the transcript, with the usage
   (`SessionUsage.context`); a computer whose agent is older does not say it, and nothing is done there.
 - The switch: Settings → Employees → *Summarise a long conversation while its employee rests* (`compactAtRest`, on).
