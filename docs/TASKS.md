@@ -253,7 +253,7 @@ answerTo? }`.
 | `handoff`, `split`, `part_done` | passed to a colleague · divided into parts · a part was finished |
 
 - **People**: `POST /api/tasks/:id/comments { body }` (`TaskTalk.byPerson`). **Employees**: the tool
-  `comment_on_task { text, task?, to?, ask? }` (`TaskTalk.byEmployee`); without `task` it is the ticket they are
+  `comment_on_task { text, task?, to?, ask?, fyi? }` (`TaskTalk.byEmployee`); without `task` it is the ticket they are
   working on.
 - **Tags** (`TaskTalk.mentionsIn`): `@Name` in the text — an employee's name may have spaces, the longest name that
   matches wins, a first name is enough when it is nobody else's — and `@boss` / `@owner` / the owner's name for the

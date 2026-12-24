@@ -509,6 +509,7 @@ export class HookReceiver {
       this.eng.rent.turnStarted(employee.id, began, typeof payload.prompt === 'string' ? payload.prompt : '');
       this.eng.comms.turnBegan(employee.id, began, typeof payload.prompt === 'string' ? payload.prompt : '');
     }
+    if (employee && payload.hook_event_name === 'UserPromptSubmit') this.eng.comms.showWaiting(employee.id);
     // (What they send off — a command in the background, a helper — may come back in a turn of its own: noted as this turn's.)
     if (employee && payload.hook_event_name === 'PreToolUse') this.eng.rent.toolStarted(employee.id, payload.tool_use_id);
     const rentClientId = employee ? this.eng.rent.clientOfTurn(employee.id) : null;

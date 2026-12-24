@@ -21,6 +21,9 @@ import type { Engine } from './engine.ts';
  * (`OwnerSettings.freeTime`, absent = on).
  */
 
+/** From this many tokens on, a conversation whose cache has run out is not woken for a break (`Mind.tooDear`). */
+const DEAR_TOKENS = 50_000;
+
 /** Idle this long before its free time is its own to spend. */
 export const FREE_AFTER_MS = 4 * 60_000;
 /** An employee is asked about its free time at most this often. */
@@ -93,6 +96,15 @@ export class Mind {
    * Since when it has had nothing to do. Real Claude Code rests at its prompt as `waiting_input` (the turn ended): that
    * is free too — unless it waits on someone (`waitingOn`) or has a task going.
    */
+  /**
+   * A question to it now would pay for its whole conversation again: it is long, and Claude's cache of it has run out.
+   * Not worth that for how it spends its break (2026-12-24: such turns cost seven times what the others did).
+   */
+  tooDear(e: Employee, now = Date.now()): boolean {
+    const held = this.eng.core.runningSessionOf(e.id)?.usage?.context;
+    return !!held && held.tokens >= DEAR_TOKENS && now >= Date.parse(held.cachedUntil);
+  }
+
   /** It has nothing to do now (its session is up and resting, with no task going and nobody it waits on). */
   isFree(e: Employee): boolean {
     return this.idleSince(e) !== null;
@@ -135,6 +147,7 @@ export class Mind {
         asked.push(e.id);
         continue;
       }
+      if (this.tooDear(e, now)) continue;
       this.gaveFree(e.id, now);
       this.startedAt.push(now);
       this.eng.officeChat.tell(e, this.freeTimePrompt(e, now), now);

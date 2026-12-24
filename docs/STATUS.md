@@ -4,6 +4,8 @@ _Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**A word that asks nothing wakes nobody, and no break is asked of a long conversation that is no longer cached** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)). Unit tests with made-up sessions; not tried with a real employee and not measured yet.
+
 **A summary at rest** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)): an employee who has rested 50 minutes in a conversation over 100,000 tokens gets it summarised while it is still cached. Expected 5–7% less usage, an estimate. Unit tests with made-up sessions. **Live since 24 December, 16:17 UTC; not yet seen in a real session.**
 
 **A session's usage is counted from what was added to its transcript** (2026-12-24): the host agent used to read the whole file after every turn. Measured on real transcripts, same figures; see the changelog.

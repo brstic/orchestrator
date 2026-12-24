@@ -233,7 +233,12 @@ export interface Delivery {
   recovered?: number;
   /** Not typed to an idle session before this (ms): a colleague's message that is gathered with the next ones (`ProjectPolicy.gatherSec`). It still goes at once with whatever else is handed to the session. */
   holdUntil?: number;
+  /** Asks nothing of them (`Message.fyi`): shown in a turn they have anyway, never a turn of its own before `holdUntil`. */
+  fyi?: boolean;
 }
+
+/** A word that asks nothing is typed by itself only to someone awake who has had no turn for this long. */
+const FYI_ALONE_MS = 12 * 60 * 60_000;
 
 /**
  * What to type next into an idle session, from what waits for it: the first that is not being gathered — or, when
@@ -1385,7 +1390,7 @@ export class Comms {
   /** The language each person last wrote to each employee in (memory only: a restart starts from their next words). */
   private personLang = new Map<string, ChatLang>();
 
-  sendMessage(input: { from: Message['from']; fromOwner?: boolean; personId?: string; toEmployeeId: string; body: string; kind?: MessageKind; wake?: boolean; taskId?: string | null; threadId?: string | null; routineId?: string | null; returned?: boolean; files?: Message['files']; said?: string; channel?: Message['channel']; chat?: string; clientId?: string; visitorId?: string }): Message {
+  sendMessage(input: { from: Message['from']; fromOwner?: boolean; personId?: string; toEmployeeId: string; body: string; kind?: MessageKind; wake?: boolean; fyi?: boolean; taskId?: string | null; threadId?: string | null; routineId?: string | null; returned?: boolean; files?: Message['files']; said?: string; channel?: Message['channel']; chat?: string; clientId?: string; visitorId?: string }): Message {
     const to = this.core.employees.require(input.toEmployeeId);
     // The language a person writes in, so the employee answers in it (`answerInLanguage`): from their words, else as they
     // wrote last to this employee ("ok" decides nothing). Not a client's on the Rent portal: rent.ts says it there.
@@ -1415,6 +1420,7 @@ export class Comms {
       delivery: input.returned ? { status: 'sent', via: 'mcp_pull', ts: nowIso(), detail: RETURNED } : { status: 'queued', via: null, ts: nowIso(), detail: null },
       createdAt: nowIso(),
       readAt: input.returned ? nowIso() : null,
+      ...(input.fyi && input.from.kind === 'employee' ? { fyi: true } : {}),
       ...(input.routineId ? { routineId: input.routineId } : {}),
       // What the person said, as a window shows it, where the prompt the employee is given says more (files, a chat's context).
       ...(input.files?.length ? { files: input.files, said: input.said ?? input.body } : input.said !== undefined && input.said !== input.body ? { said: input.said } : {}),
@@ -1473,7 +1479,7 @@ export class Comms {
         // 2026-11-23: the boss's request to a manager who had never been started waited thirty minutes for nobody). A
         // colleague's word still starts only someone the office put to sleep, as before.
         wake: wake || !!msg.routineId || (msg.kind === 'collab_request' && !!collab?.waited) || msg.from.kind === 'owner',
-        ...(this.gathered(msg) ? { holdUntil: Date.now() + this.gathered(msg) * 1000 } : {}),
+        ...(msg.fyi ? { fyi: true, holdUntil: Date.parse(msg.createdAt) + FYI_ALONE_MS } : this.gathered(msg) ? { holdUntil: Date.now() + this.gathered(msg) * 1000 } : {}),
       }
     );
   }
@@ -1712,6 +1718,11 @@ export class Comms {
     return this.queue.get(employeeId) ?? [];
   }
 
+  /** A turn began: what asks nothing and has waited for one is shown in it. */
+  showWaiting(employeeId: string): void {
+    if (this.queue.get(employeeId)?.some((d) => d.fyi)) this.schedulePump(employeeId, 1500);
+  }
+
   schedulePump(employeeId: string, delayMs = this.core.timings.deliverySettleMs): void {
     const due = Date.now() + delayMs;
     const existing = this.pumpTimers.get(employeeId);
@@ -1809,6 +1820,8 @@ export class Comms {
    */
   pending(employeeId: string, exceptRoutines = false, exceptAlive = false): boolean {
     const counts = (d: Delivery) => {
+      // (A word that asks nothing keeps nobody from anything: it waits for whatever comes next.)
+      if (d.fyi && !d.sentAt) return false;
       if (d.ref.kind !== 'message') return true;
       const m = exceptRoutines || exceptAlive ? this.core.messages.get(d.ref.id) : undefined;
       // (Alive v2's own question — whether to go over to somebody — is not somebody it waits on.)
@@ -1832,7 +1845,7 @@ export class Comms {
     if (!this.queue.get(employeeId)?.length && !flying) return;
     const session = this.core.runningSessionOf(employeeId);
     if (!session) {
-      const waiting = this.queue.get(employeeId);
+      const waiting = this.queue.get(employeeId)?.filter((x) => !x.fyi);
       return waiting?.length ? this.wakeFor(employeeId, waiting) : undefined;
     }
     if (flying) {
@@ -1940,7 +1953,8 @@ export class Comms {
     if (session.mode !== 'interactive_cli' || !session.capabilities.hooks || this.noNotes.has(session.hostId)) return;
     // (A client's turn is theirs alone: somebody else's words wait for its end, or its answer would be theirs too.)
     if (this.turnPartyOf(employeeId)?.startsWith('rent:')) return;
-    const picked = list.filter((d) => this.saidByPerson(d) || this.holdsSomebody(d));
+    // (What asks nothing costs nothing here: it is read with the result of a tool they called anyway.)
+    const picked = list.filter((d) => d.fyi || this.saidByPerson(d) || this.holdsSomebody(d));
     if (!picked.length) return;
     const held = this.notes.get(employeeId);
     if (held && held.sessionId !== session.id) this.takeBackNotes(employeeId);
@@ -2065,7 +2079,11 @@ export class Comms {
     if (this.core.gateway.isHumanControlled(session.id) || this.core.gateway.isPaused(session.id)) return null;
     // One turn answers one party (rent.ts, "whose turn"): a client's or a website visitor's message is not handed over
     // in the same turn as somebody else's — the answer would go to only one of them. The rest waits for the next turn.
-    const first = this.partyOf(list[0]!);
+    // (What asks nothing does not keep a turn going by itself; where it cannot be shown in the middle of one, it goes now.)
+    const shown = session.mode === 'interactive_cli' && !this.noNotes.has(session.hostId);
+    const lead = list.find((d) => !d.fyi || !shown || d.holdUntil! <= Date.now());
+    if (!lead) return null;
+    const first = this.partyOf(lead);
     const batch = list.filter((d) => this.partyOf(d) === first);
     for (const d of batch) list.splice(list.indexOf(d), 1);
     // What is handed on makes the rest of the turn its party's: the office's work handed on in a client's or a Telegram

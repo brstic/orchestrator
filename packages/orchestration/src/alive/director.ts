@@ -188,9 +188,7 @@ export class AliveDirector {
   inspect(now = Date.now()): { on: boolean; active: Intent[]; candidates: Array<{ actorId: string; targetId: string; causeId: string; score: number; refused: string | null }>; commitments: Commitment[]; log: AliveLogLine[]; answers: Record<string, Record<string, Partial<Record<Answer['choice'], number>>>> } {
     const facts = this.factsOnce(now);
     const cands = this.candidates(now).map((c) => {
-      const a = this.eng.core.employees.get(c.actorId);
-      const b = this.eng.core.employees.get(c.targetId);
-      return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: a && b ? visitRefused(facts(a), facts(b)) : 'gone' };
+      return { actorId: c.actorId, targetId: c.targetId, causeId: c.causeId, score: Math.round(score(c)), refused: this.refusal(c, facts, now) };
     });
     const answers: Record<string, Record<string, Partial<Record<Answer['choice'], number>>>> = {};
     for (const [who, list] of this.answers)
@@ -558,7 +556,7 @@ export class AliveDirector {
       if (now - this.lastStart >= START_EVERY_MS) {
         this.lastStart = now;
         const facts = this.factsOnce(now);
-        for (const c of choose(this.candidates(now).filter((c) => this.refusal(c, facts) === null))) this.note({ what: 'would-visit', actorId: c.actorId, targetId: c.targetId, reason: c.kind }, now);
+        for (const c of choose(this.candidates(now).filter((c) => this.refusal(c, facts, now) === null))) this.note({ what: 'would-visit', actorId: c.actorId, targetId: c.targetId, reason: c.kind }, now);
       }
       return;
     }
@@ -582,10 +580,15 @@ export class AliveDirector {
     };
   }
 
-  private refusal(c: Candidate, facts: (e: Employee) => Facts): string | null {
+  private refusal(c: Candidate, facts: (e: Employee) => Facts, now: number): string | null {
     const a = this.eng.core.employees.get(c.actorId);
     const b = this.eng.core.employees.get(c.targetId);
-    return a && b ? visitRefused(facts(a), forCause(facts(b), c.causeId)) : 'gone';
+    if (!a || !b) return 'gone';
+    const no = visitRefused(facts(a), forCause(facts(b), c.causeId));
+    // (What was promised is kept, and a hand to somebody stuck is worth it; news and small talk are not. Calm asks no model.)
+    if (no || this.intensity === 'calm' || c.causeId.startsWith('c:') || c.causeId.startsWith('help:')) return no;
+    const dear = [a, b].find((e) => this.eng.mind.tooDear(e, now));
+    return dear ? `${dear.id}: a long conversation that is no longer cached` : null;
   }
 
   /** The colleague's facts for a visit about `causeId`: somebody stuck waits on an answer — they may still be offered a hand. */
@@ -604,7 +607,7 @@ export class AliveDirector {
       // (A promise is kept whatever they said lately: it is theirs.)
       if (c.kind !== 'promise' && ((this.rest.get(c.actorId) ?? 0) > now || (this.rest.get(pairKey(c.actorId, c.targetId)) ?? 0) > now)) return false;
       if (c.kind !== 'promise' && this.saysNo(c.actorId, c.kind, now)) return false;
-      const why = this.refusal(c, facts);
+      const why = this.refusal(c, facts, now);
       if (why) this.note({ what: 'refused', actorId: c.actorId, targetId: c.targetId, reason: why }, now);
       return !why;
     });

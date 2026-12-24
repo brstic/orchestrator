@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-24 — The sender says that a word asks nothing; the office does not guess
+- **`fyi` is the sender's**, checked only for a question mark. Rejected: judging from the text whether a colleague must act — a wrong guess would leave work lying with nobody told.
+- **It waits for a turn, not for a time.** Gathering for a minute (`gatherSec`) still ends in a turn of its own. After twelve hours beside somebody awake it is said anyway, so nothing waits for ever.
+
 ## 2026-12-24 — A session its machine has lost track of is closed at the next start, not at once
 - **Only when somebody needs the employee**: the terminal left behind may be in the middle of something, and the office cannot see it. Rejected: closing it as soon as the machine reports in.
 - **Closed first, then started**: two Claude Code processes on one conversation are never run side by side.

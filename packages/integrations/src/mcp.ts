@@ -207,6 +207,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
         text: str('What you have to say, or your question: specific, with the exact thing (file, command, option A or B) — whoever reads it is in the middle of their own work'),
         task: str('Key of the ticket, e.g. "T-12". Leave out for the ticket you are working on'),
         to: { type: 'array', items: { type: 'string' }, description: 'Who it is for: "boss", or colleagues by name. The same as tagging them in the text' },
+        fyi: { type: 'boolean', description: 'true = for the information of the colleagues you tag, nothing is asked of them: they read it in their next turn and are not woken for it. Use it for every result, confirmation or state that needs no action; without it each of them spends a whole turn' },
         ask: { type: 'boolean', description: 'true = a question you cannot go on without. Only on the ticket you are working on. Without "to" it goes to the boss' },
         options: {
           type: 'array',
@@ -332,7 +333,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'send_message',
     description: 'Send a message to a teammate. It is delivered to their real session when they can read it.',
-    inputSchema: { type: 'object', properties: { to: str('Teammate name'), message: str('The message') }, required: ['to', 'message'] },
+    inputSchema: { type: 'object', properties: { to: str('Teammate name'), message: str('The message'), fyi: { type: 'boolean', description: 'true = for their information, nothing is asked of them: read in their next turn, it does not wake them' } }, required: ['to', 'message'] },
   },
   {
     name: 'message_person',

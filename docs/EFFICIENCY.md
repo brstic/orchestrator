@@ -130,6 +130,29 @@ there, four minutes at most. One line in the log for each: `summary at rest: <na
   summary, the summaries nobody came back to (90 of 485) included. An estimate; to be measured after a few days.
 - **The price**: a summary keeps the thread and loses exact words, now also for those who only waited.
 
+## A word that asks nothing (`fyi`, 2026-12-24)
+Measured over seven days: turns begun by a colleague's comment were 30% of all usage, about half of that count of turns
+used no tool at all or only wrote a comment back (5% of all usage). So `comment_on_task` and `send_message` take
+`fyi: true` (`Message.fyi`):
+- **At rest or away**: nothing is typed and no session is started. It waits with the message's own state, `queued`, also
+  over a restart of the office. It does not count as something on its way (`pending`): sleep, a summary at rest and free
+  time go on as if it were not there.
+- **In a turn** (it began, or the message came during it): shown after the next tool call, as a person's words are
+  (`noteMidTurn`), but it never interrupts and never keeps the turn going. Whatever else is handed over at the turn's
+  end takes it along.
+- **Awake twelve hours without a turn**: typed by itself after all.
+- Where nothing can be shown in the middle of a turn (Codex, the SDK worker, an older agent on the machine), it goes at
+  the end of the turn, and at rest it waits in the same way.
+- **A text with a question mark is brought as ever**, and the sender is told (`asksSomething`). `ask: true`, an answer to
+  somebody's question, a request and anything a person writes are never `fyi`. The boss is notified as always.
+
+Whether it saves what is hoped depends on employees using it; the tools' descriptions and the start instructions ask for
+it. Not measured yet.
+
+**Breaks and visits** (`Mind.tooDear`): an employee with 50,000 tokens or more whose cache has run out is asked neither
+about its free time nor about a visit. In the same seven days 36 such questions cost about 9M of the 49M all of them
+did. Promises, a hand offered to somebody stuck, and *Calm* (which asks no model) are not held back.
+
 ## What is put in front of every conversation (measured 2026-12-24, 24 hours, 115 conversations)
 
 - **MEN's hand-over came twice** at 34 of 42 starts and summaries: the account folder has MEN's hooks and the office adds
@@ -152,6 +175,6 @@ there, four minutes at most. One line in the log for each: `summary at rest: <na
 ## Tests
 
 `packages/execution/test/men-launch.test.ts` (hooks once, the skill list), `packages/orchestration/test/waits.test.ts`
-(`check_messages`, `vault_list`), `packages/orchestration/test/compact-window.test.ts`, `rest-summary.test.ts`, `packages/execution/test/transcript-usage.test.ts` (a summary at rest), `context.test.ts` (in hand), `task-spent.test.ts`,
+(`check_messages`, `vault_list`), `packages/orchestration/test/compact-window.test.ts`, `rest-summary.test.ts`, `fyi.test.ts`, `packages/execution/test/transcript-usage.test.ts` (a summary at rest), `context.test.ts` (in hand), `task-spent.test.ts`,
 `learning-outcomes.test.ts`; `tests/e2e/61-context.test.ts` (a compaction in the middle of a task — fails without the
 agent's half).

@@ -1380,6 +1380,8 @@ export interface Message {
   delivery: DeliveryState;
   createdAt: ISODate;
   readAt: ISODate | null;
+  /** A colleague's word that asks nothing: it wakes nobody, it is read in the turn they are in or the next they have. */
+  fyi?: boolean;
   /** Set when the office sent this as one run of a routine (see `Routine`). */
   routineId?: ID | null;
   /** Files that went with it. Their paths on the employee's machine stand at the end of `body`, after `said`. */

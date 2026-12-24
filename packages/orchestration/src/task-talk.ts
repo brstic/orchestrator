@@ -27,6 +27,14 @@ export const PARTS_OPEN = 8;
 const actorOf = (p: Person) => (p.kind === 'owner' ? 'owner' : `member:${p.name}`);
 const said = (p: Person) => (p.kind === 'owner' ? 'the boss' : p.name);
 
+/** The end of what a colleague is told for their information (`Message.fyi`). */
+export const NOTHING_ASKED = 'For your information: nothing is asked of you. Do not answer; go on with what you are doing.';
+
+/** Does a text ask something of whoever reads it? (A question mark in an address is none.) */
+export function asksSomething(text: string): boolean {
+  return /\?(?=[\s"'”»)*_]|$)/.test(text.replace(/https?:\/\/\S+/g, '').replace(/`[^`]*`/g, ''));
+}
+
 /**
  * The conversation on a task, and what follows from it (`docs/TASKS.md`): comments by people and employees with
  * tags, questions the work waits for ("asking instead of blocking"), sending a task back, and a task divided into
@@ -168,13 +176,14 @@ export class TaskTalk {
     return null;
   }
 
-  private tell(to: Employee, task: Task, from: TaskComment['from'], text: string): void {
+  private tell(to: Employee, task: Task, from: TaskComment['from'], text: string, fyi = false): void {
     this.eng.comms.sendMessage({
       from: from.kind === 'employee' ? { kind: 'employee', id: from.id, name: from.name } : from.kind === 'office' ? { kind: 'system', id: null, name: 'the office' } : from.kind === 'script' ? { kind: 'system', id: null, name: `${from.name} (a script)` } : { kind: 'owner', id: null, name: from.name },
       toEmployeeId: to.id,
       kind: 'comment',
       taskId: task.id,
       body: text,
+      fyi,
     });
   }
 
@@ -293,7 +302,7 @@ export class TaskTalk {
    * `ask`: they cannot go on without the answer — the call waits for it for a while, and if none comes the task is
    * parked until it does.
    */
-  async byEmployee(employee: Employee, session: AgentSession, a: { task?: string; text: string; to?: string[]; ask?: boolean; options?: QuestionOption[]; context?: string; why?: string; files?: string[] }, signal?: AbortSignal): Promise<{ text: string; isError?: boolean }> {
+  async byEmployee(employee: Employee, session: AgentSession, a: { task?: string; text: string; to?: string[]; ask?: boolean; fyi?: boolean; options?: QuestionOption[]; context?: string; why?: string; files?: string[] }, signal?: AbortSignal): Promise<{ text: string; isError?: boolean }> {
     const err = (text: string) => ({ text, isError: true });
     const current = this.eng.tasks.currentTask(employee.id);
     let task = current;
@@ -376,6 +385,9 @@ export class TaskTalk {
     }
 
     const comment = this.add(task, { from, body, kind: 'note', mentions, attachmentIds });
+    // For their information: it wakes nobody (`Message.fyi`). A text that asks something is brought as ever.
+    const fyi = a.fyi === true && !asksSomething(body);
+    if (a.fyi === true && !fyi) notes.push('It asks something, so it was not sent as fyi.');
     const told: string[] = [];
     const reached = new Set<string>();
     // Work a Project Manager runs: what is said to the boss on it is the manager's to read first, as a question on it is
@@ -383,7 +395,7 @@ export class TaskTalk {
     // itself when it is the boss's to see.
     const manager = this.eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' });
     const toManager = (what: string) => {
-      this.tell(manager!, task, from, `${employee.name} (${employee.title}) ${what} on ${task.key} "${truncate(task.title, 100)}" — work you put on the board, so it is yours to read first, in the boss's place:\n${comment.body}\n\nAnswer it if you can (comment_on_task with task "${task.key}", tagging @${employee.name}). If it is the boss's to see or decide, tag @boss yourself and say why.`);
+      this.tell(manager!, task, from, `${employee.name} (${employee.title}) ${what} on ${task.key} "${truncate(task.title, 100)}" — work you put on the board, so it is yours to read first, in the boss's place:\n${comment.body}\n\nAnswer it if you can (comment_on_task with task "${task.key}", tagging @${employee.name}). If it is the boss's to see or decide, tag @boss yourself and say why.`, fyi);
       told.push(`${manager!.name} (who runs this work, in the boss's place)`);
       reached.add(manager!.id);
     };
@@ -398,7 +410,7 @@ export class TaskTalk {
         continue;
       }
       const to = this.core.employees.get(m.id)!;
-      this.tell(to, task, from, `${employee.name} (${employee.title}) tagged you on ${task.key} "${truncate(task.title, 100)}":\n${comment.body}\n\n${this.howToAnswer(task)} Then carry on with your own work.`);
+      this.tell(to, task, from, `${employee.name} (${employee.title}) tagged you on ${task.key} "${truncate(task.title, 100)}":\n${comment.body}\n\n${fyi ? NOTHING_ASKED : `${this.howToAnswer(task)} If it asks nothing of you, no answer is needed. Then carry on with your own work.`}`, fyi);
       told.push(to.name);
       reached.add(to.id);
     }
@@ -418,7 +430,7 @@ export class TaskTalk {
       this.eng.comms.notify({ kind: 'mention', severity: 'info', title: `${employee.name} answered on ${task.key}`, body: truncate(comment.body, 400), employeeId: employee.id, taskId: task.id, projectId: task.projectId });
       told.push('the boss');
     }
-    return { text: `Comment added to ${task.key}${told.length ? ` — ${told.join(', ')} ${told.length === 1 ? 'is' : 'are'} told` : ' (nobody was tagged, so nobody is told; tag @boss or a colleague when somebody should read it)'}.${notes.length ? ` ${notes.join(' ')}` : ''}` };
+    return { text: `Comment added to ${task.key}${told.length ? ` — ${told.join(', ')} ${told.length === 1 ? 'is' : 'are'} told${fyi ? ' without being woken' : ''}` : ' (nobody was tagged, so nobody is told; tag @boss or a colleague when somebody should read it)'}.${notes.length ? ` ${notes.join(' ')}` : ''}` };
   }
 
   /**

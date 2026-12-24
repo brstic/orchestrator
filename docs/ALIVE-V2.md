@@ -6,7 +6,7 @@ way when the colleague gets urgent work, turns back, and comes again later — t
 same in every window, without asking a model for every step. This page is what of that plan is built, how it works,
 and what is not built yet. `ALIVE.md` is v1 (free time, the body); v1 runs unchanged next to this.
 
-**State: in development, behind a switch that is off.** Settings → Employees → *Alive v2 (in development)*
+**State: in use, behind a switch that is off until an owner turns it on.** Settings → Employees → *Alive v2 (in development)*
 (`OwnerSettings.aliveV2`, absent = off). Off, v2 only watches: it works out what it would do and keeps a log without
 any text (`GET /api/alive`), and changes nothing in the office.
 
@@ -21,7 +21,8 @@ any text (`GET /api/alive`), and changes nothing in the office.
 2. **Who is free** is one check for everything (`alive/policy.ts`, `unavailable` / `visitRefused`): free time on,
    talking on breaks on, not let go, not rented, session up, not in a meeting, not working, no task going, not waiting
    on somebody, not on its way to a person, not already in a conversation, somebody in the office who would see it, and
-   both in the same room (the office's own, or one member's own computer). It answers with the reason why not.
+   both in the same room (the office's own, or one member's own computer). News and small talk also wait while either
+   holds a long conversation that is no longer cached (`Mind.tooDear`, `EFFICIENCY.md`; not on *Calm*). It answers with the reason why not.
 3. **What matters** (`alive/attention.ts`): each reason has points (a kept promise 80, news 60, a direct question 60, a topic 40, a pause
    15), staying quiet is worth 20 and always possible, the same pair lately −35, up to +12 for having waited long. Each
    employee weighs its best three free reasons; one meeting per pair, nobody in two; the office's list order never

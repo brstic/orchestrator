@@ -439,3 +439,13 @@ test('several due at once are not asked in the same moment: one at a time, a lit
   assert.equal(eng.mind.tick(T0 + 30_000).length, 0, 'not the next half minute');
   assert.equal(eng.mind.tick(T0 + 90_000).length, 1, 'the other a minute and a half later');
 });
+
+test('free time: a long conversation that is no longer cached is not woken for a break — short ones and cached ones are', () => {
+  const holds = (who: string, tokens: number, until: number) =>
+    eng.core.put('session', { ...eng.core.sessions.get(`s-${who}`)!, usage: { context: { tokens, at: new Date(until - 3600_000).toISOString(), cachedUntil: new Date(until).toISOString() } } } as any);
+  holds('Ava', 200_000, T0 - 1);
+  holds('Bo', 200_000, T0 + 60_000);
+  assert.deepEqual(eng.mind.tick(T0), [id.Bo]);
+  holds('Ava', 20_000, T0 - 1);
+  assert.deepEqual(eng.mind.tick(T0 + 1000), [id.Ava], 'and it was not taken for asked meanwhile');
+});

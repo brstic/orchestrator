@@ -445,3 +445,14 @@ test('no news the colleague has already: a finished review, or work ready for th
   eng.core.put('task', { ...eng.core.tasks.get('t1')!, reviewerId: null } as never);
   assert.equal(news().length, 1);
 });
+
+test('nobody is asked about a visit when it would pay for a long conversation again; without a model\'s turn (calm) it goes on', () => {
+  const cold = () => eng.core.put('session', { ...eng.core.sessions.get('s-Ava')!, usage: { context: { tokens: 200_000, at: new Date(T - 7200_000).toISOString(), cachedUntil: new Date(T - 3600_000).toISOString() } } } as any);
+  cold();
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'social' });
+  eng.alive.tick(T);
+  assert.equal(eng.alive.active().filter((i) => i.actorId === id.Ava).length, 0);
+  assert.match(eng.alive.inspect(T).candidates.find((c) => c.actorId === id.Ava)!.refused!, /no longer cached/);
+  eng.core.updateSettings({ aliveIntensity: 'calm' });
+  assert.equal(eng.alive.inspect(T).candidates.find((c) => c.actorId === id.Ava)!.refused, null);
+});

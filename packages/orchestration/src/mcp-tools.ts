@@ -5,6 +5,7 @@ import { BOARD_TOOLS, FILE_TOOLS, LEAD_TOOLS, MEMORY_TOOLS, ORCHESTRATOR_TOOLS, 
 import type { Engine } from './engine.ts';
 import { LEAD_ROLE } from '@orchestrator/contracts';
 import { answerLine } from './prompts.ts';
+import { NOTHING_ASKED, asksSomething } from './task-talk.ts';
 import { GOAL_IDLE_TURNS } from './goals.ts';
 import { officeHelp } from './office-help.ts';
 import { slug } from './vault-detect.ts';
@@ -198,7 +199,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     comment_on_task: async (a, { employee, session, signal }) => {
       const many = tooMany(employee, 'comment on a ticket', 120);
       if (many) return err(many);
-      return eng.talk.byEmployee(employee, session, { task: a.task ? String(a.task) : undefined, text: String(a.text ?? ''), to: Array.isArray(a.to) ? a.to.map(String) : typeof a.to === 'string' ? [a.to] : undefined, ask: a.ask === true, options: Array.isArray(a.options) ? a.options : undefined, context: a.context ? String(a.context) : undefined, why: a.why ? String(a.why) : undefined, files: Array.isArray(a.files) ? a.files.map(String) : typeof a.files === 'string' ? [a.files] : undefined }, signal);
+      return eng.talk.byEmployee(employee, session, { task: a.task ? String(a.task) : undefined, text: String(a.text ?? ''), to: Array.isArray(a.to) ? a.to.map(String) : typeof a.to === 'string' ? [a.to] : undefined, ask: a.ask === true, fyi: a.fyi === true, options: Array.isArray(a.options) ? a.options : undefined, context: a.context ? String(a.context) : undefined, why: a.why ? String(a.why) : undefined, files: Array.isArray(a.files) ? a.files.map(String) : typeof a.files === 'string' ? [a.files] : undefined }, signal);
     },
 
     split_task: async (a, { employee }) => {
@@ -403,8 +404,9 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (shut) return err(shut);
       const many = tooMany(employee, 'message', 120);
       if (many) return err(many);
-      eng.comms.sendMessage({ from: { kind: 'employee', id: employee.id, name: `${employee.name} (${employee.title})` }, toEmployeeId: to.id, body: String(a.message), taskId: eng.tasks.currentTask(employee.id)?.id ?? null });
-      return `Message queued for ${to.name}. It is delivered to their session when they can read it.`;
+      const fyi = a.fyi === true && !asksSomething(String(a.message));
+      eng.comms.sendMessage({ from: { kind: 'employee', id: employee.id, name: `${employee.name} (${employee.title})` }, toEmployeeId: to.id, body: `${String(a.message)}${fyi ? `\n\n${NOTHING_ASKED}` : ''}`, taskId: eng.tasks.currentTask(employee.id)?.id ?? null, fyi });
+      return fyi ? `${to.name} reads it in their next turn; it does not wake them.` : `Message queued for ${to.name}. It is delivered to their session when they can read it.${a.fyi === true ? ' (Not as fyi: it asks something.)' : ''}`;
     },
 
     hand_off_task: async (a, { employee }) => eng.tasks.handOff(employee, String(a.to), String(a.notes ?? '')),
