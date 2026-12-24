@@ -125,6 +125,8 @@ export interface LaunchSpec {
   mcp: { url: string; token: string } | null;
   /** Load only the MCP servers given here, ignoring the user's and the project's own. */
   strictMcp: boolean;
+  /** Leave out the plugins of the claude.ai account the session runs on, for this session only (`syncedPlugins`). */
+  noSyncedPlugins?: boolean;
   /** Regexes for shell commands that must always go through an approval. */
   highRiskPatterns: string[];
   /** Of those, what only the owner decides (money, credits, contacting people): held also where nothing else is (a rented employee who never waits). */

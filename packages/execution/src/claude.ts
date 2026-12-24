@@ -263,6 +263,34 @@ export interface MenForSession {
  */
 export const SKILL_WORDS_CHARS = 200;
 
+/**
+ * The plugins Claude Code brought down from the claude.ai account of this account folder (`plugins/synced/<account>/<name>`),
+ * by name. A folder may hold several versions of one (`name~g2`), and one being fetched is so far only in the manifest.
+ */
+export function syncedPlugins(accountDir: string): string[] {
+  const root = path.join(accountDir, 'plugins', 'synced');
+  const names = new Set<string>();
+  const list = (dir: string): fs.Dirent[] => {
+    try {
+      return fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+  };
+  for (const account of list(root)) {
+    if (!account.isDirectory()) continue;
+    const dir = path.join(root, account.name);
+    for (const p of list(dir)) if (p.isDirectory() && !p.name.startsWith('.')) names.add(p.name.replace(/~g\d+$/, ''));
+    try {
+      const plugins = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).plugins;
+      if (Array.isArray(plugins)) for (const p of plugins) if (typeof p?.name === 'string' && p.name) names.add(p.name);
+    } catch {
+      /* no manifest, or one we cannot read: the folders say enough */
+    }
+  }
+  return [...names].sort();
+}
+
 /** A restart of the agent takes a few seconds (at a deploy: stop, unpack, start); a hook waits this long for it. */
 export const HOOK_RETRY_SECONDS = 45;
 
@@ -379,6 +407,8 @@ export function planClaudeLaunch(opts: {
   browser?: { command: string; args: string[] } | null;
   /** MEN on this machine (see `findMen`); used only when the office offers it to the session (`spec.men`). */
   men?: MenForSession | null;
+  /** The plugins of the account's claude.ai (see `syncedPlugins`); switched off for this session when the office says so (`spec.noSyncedPlugins`). */
+  syncedPlugins?: string[] | null;
 }): ClaudeLaunchPlan {
   const { spec } = opts;
   const settingsPath = path.join(opts.sessionDir, 'settings.json');
@@ -415,6 +445,9 @@ export function planClaudeLaunch(opts: {
     permissions: { allow, deny, ask: spec.permissions.ask },
     hooks,
     skillListingMaxDescChars: SKILL_WORDS_CHARS,
+    // By name, in this session's own settings. Not `syncClaudeAiPlugins: false`: with that Claude Code also moves the
+    // account's plugins to its trash, away from the owner's own sessions.
+    ...(spec.noSyncedPlugins && opts.syncedPlugins?.length ? { enabledPlugins: Object.fromEntries(opts.syncedPlugins.map((n) => [`${n}@synced`, false])) } : {}),
     // Refreshed after each answer, and once a minute while idle.
     statusLine: { type: 'command', command: statusLineCommand({ socketPath: opts.hookSocket, token: opts.hookToken, sessionId: opts.sessionId, label: `Orchestrator · ${spec.displayName}` }), refreshInterval: 60 },
   };

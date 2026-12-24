@@ -1100,9 +1100,9 @@ function SettingsPanel({ arg, onClose }: PanelProps) {
                     <span className="set-group-title">What they work with</span>
                     <span className="set-group-note">tools, accounts, rest</span>
                   </div>
-                  <Toggle checked={settings.workersInheritMcp} onChange={(workersInheritMcp) => void save({ workersInheritMcp })} title="Employees also get your MCP servers and connectors">
-                    Off: employees get only the office's own tools — cheaper per request, and they reach their folder and the office, nothing else of yours. On: they also get your own MCP servers and connectors and whatever those can reach. Takes effect
-                    for a session the next time it starts.
+                  <Toggle checked={settings.workersInheritMcp} onChange={(workersInheritMcp) => void save({ workersInheritMcp })} title="Employees also get your MCP servers, connectors and plugins">
+                    Off: employees get only the office's own tools — cheaper per request, and they reach their folder and the office, nothing else of yours. On: they also get your own MCP servers and connectors, whatever those can reach, and the plugins
+                    of your Claude account. On a member's own computer the plugins of their account stay either way. Takes effect for a session the next time it starts.
                   </Toggle>
                   <Toggle checked={settings.employeesBrowser !== false} onChange={(employeesBrowser) => void save({ employeesBrowser })} title="Employees have a browser">
                     On: on machines where a browser for employees is installed (Machines shows which), every session gets one of its own — headless, empty at each start — to look at what it builds, read documentation and take the screenshots it

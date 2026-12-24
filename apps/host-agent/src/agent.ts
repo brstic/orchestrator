@@ -52,6 +52,7 @@ import {
   integrationStatus,
   promoteIntegration,
   planClaudeLaunch,
+  syncedPlugins,
   type ClaudeLaunchPlan,
   readMarkdown,
   readLastWords, readTranscriptUsage, readChat,
@@ -905,6 +906,7 @@ export class HostAgent {
           effortLevels: spec.effort ? (this.info?.claudeEffortLevels ?? (await claudeEffortLevels(this.cfg.claudeBin))) : null,
           browser: spec.browser ? this.browserMcp() : null,
           men: spec.men ? this.menHere() : null,
+          syncedPlugins: spec.noSyncedPlugins ? syncedPlugins(this.claudeBase(spec.env?.CLAUDE_CONFIG_DIR || null)) : null,
         });
     for (const f of plan.files) {
       writePrivate(f.path, f.content);

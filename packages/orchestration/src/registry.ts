@@ -3273,6 +3273,9 @@ export class SessionRegistry {
       // MEN, where the machine has it (docs/MEN.md): the office's own employees on the office's machines only.
       men: (session.men = this.menFor(employee, session.hostId, mode)),
       strictMcp: !this.core.settings.workersInheritMcp,
+      // The plugins of the account go with the connectors — on the office's machines. On a member's own computer the
+      // account is theirs, and so is what they put in it.
+      ...(!codex && !this.core.settings.workersInheritMcp && !this.eng.hosts.memberOfHost(session.hostId) ? { noSyncedPlugins: true } : {}),
       // On `auto` the owner can choose to leave even these to Claude Code's auto mode, and on `unrestricted` to
       // have nothing held at all (`asksHighRisk`).
       // (A rented employee whom the owner let never wait for the office is not held by it either — rent.ts.)

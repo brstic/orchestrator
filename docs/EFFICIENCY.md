@@ -137,7 +137,7 @@ it not the conversation but Claude Code's own part (tools, skills) and the offic
 conversation would still have been cached, so this one cost more than it saved. Since then a conversation just summarised counts as one no
 longer cached (`Mind.tooDear`): no break and no small talk is asked of it. A person or work wakes it as before.
 
-That did not hold at first: the note was written on the stored session and then lost, because the hook that brought the news stored its own copy after it. Seen the same evening, when two employees were summarised a second time four minutes after a restart of the office. The note is now made on that copy, for every summary, Claude Code's own too. The fix is on main, not live yet.
+That did not hold at first: the note was written on the stored session and then lost, because the hook that brought the news stored its own copy after it. Seen the same evening, when two employees were summarised a second time four minutes after a restart of the office. The note is now made on that copy, for every summary, Claude Code's own too. Live since the evening of 24 December.
 
 - How long a conversation is and until when it is cached comes from the transcript, with the usage
   (`SessionUsage.context`); a computer whose agent is older does not say it, and nothing is done there.
@@ -185,8 +185,15 @@ did. Promises, a hand offered to somebody stuck, and *Calm* (which asks no model
     first 200 characters of its description (`SKILL_WORDS_CHARS`, Claude Code's `skillListingMaxDescChars`, its own is
     1,536). A skill that is called is still loaded whole. A project's own skill should say in its first sentence when it
     is for.
-  - *Tools and MCP instructions* that come from the owner's connectors (Settings → Employees → *Employees also get your MCP
-    servers and connectors*): the owner's choice; not changed.
+  - *Plugins of the Claude account* (sales, law, finance, design…): on the account most employees work on they were 29, and
+    337 skills in the list, about 8,000 tokens at every step, an estimated 3% of the usage; in the same 14 days none of their
+    skills was called. Since 2026-12-24, on an owner's word, a session on the office's machines starts without them: its own
+    settings file names each as `"<name>@synced": false` (`syncedPlugins` in `packages/execution/src/claude.ts`, read from
+    the account folder at the start). Nothing changes in the account or in the owner's own sessions. Claude Code's own
+    skills and the account's document skills (`anthropic-skills`) stay. A plugin added to the account while a session runs may show in that
+    session until its next start. SDK-managed workers and members' own computers are not changed. **Not yet seen in a real session.**
+  - *Tools and MCP instructions* that come from the owner's connectors: off since 2026-12-24, by the owner's choice. The same
+    switch rules the plugins: Settings → Employees → *Employees also get your MCP servers, connectors and plugins*.
 - **Answers of the office's own tools.** `check_messages` gave 27,000 characters on average: a message put into the
   conversation was never marked as read, so the first look brought all the old ones again. Now it brings only what is not
   known to have arrived. `vault_list` without a query, over 40 entries, gives names and says to ask with a query (it was
@@ -194,7 +201,7 @@ did. Promises, a hand offered to somebody stuck, and *Calm* (which asks no model
 
 ## Tests
 
-`packages/execution/test/men-launch.test.ts` (hooks once, the skill list), `packages/orchestration/test/waits.test.ts`
+`packages/execution/test/men-launch.test.ts` (hooks once, the skill list), `synced-plugins.test.ts` and `packages/orchestration/test/plugins-off.test.ts` (plugins), `packages/orchestration/test/waits.test.ts`
 (`check_messages`, `vault_list`), `packages/orchestration/test/compact-window.test.ts`, `rest-summary.test.ts`, `fyi.test.ts`, `packages/execution/test/transcript-usage.test.ts` (a summary at rest), `context.test.ts` (in hand), `task-spent.test.ts`,
 `learning-outcomes.test.ts`; `tests/e2e/61-context.test.ts` (a compaction in the middle of a task — fails without the
 agent's half).

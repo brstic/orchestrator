@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-24
+- **Employees start without the plugins of the owner's Claude account** (`EFFICIENCY.md`), as they do without its connectors: hundreds of skills nobody called stood in every step. One switch for both: Settings → Employees → *Employees also get your MCP servers, connectors and plugins*. On the office's machines, from a session's next start; the owner's own sessions keep them.
 - **Lessons that come with a task are about that task** (`learning/playbook.md`): words that stand in every task, and small words in Serbian, no longer make a lesson fit, and an answer the boss once gave comes only with work clearly about the same thing. In a replay of 359 real prompts 21 such answers are given instead of 128.
 - **A summary at rest is made from 120,000 tokens on, not 100,000**: below that it costs more than it saves. The expected saving is corrected from 5–7% to about 4% of the usage (`EFFICIENCY.md`).
 - **Fixed: a conversation summarised at rest could be summarised again after a restart of the office**, and a break could still be asked of its employee right after the summary: the note that it was done was lost as the same hook was stored (`EFFICIENCY.md`).

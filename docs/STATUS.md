@@ -4,6 +4,8 @@ _Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**Employees without the plugins of the Claude account** (2026-12-24, an owner's word; [EFFICIENCY.md](EFFICIENCY.md)): off by name in each session's own settings, on the office's machines. Unit tests; **not yet seen in a real session**, which takes it at its next start.
+
 **The Builder sees and fixes colleagues' terminals** (2026-12-24, asked for by an owner; [TERMINALS.md](TERMINALS.md)): `see_terminal`, `fix_terminal`. Live since 2026.1224.1742. Seen working on the server: the list of everybody, and one terminal on the office's machine. `fix_terminal` has been tried only in unit tests with made-up sessions; not yet on a real employee.
 
 **A word that asks nothing wakes nobody, and no break is asked of a long conversation that is no longer cached** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)). Unit tests with made-up sessions; not tried with a real employee and not measured yet.

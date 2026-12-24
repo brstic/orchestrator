@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-24 — The account's plugins are switched off by name, for the session
+- **An owner's word**: employees do not need them. One switch with the connectors, because it is one question: does an employee get what is the owner's own.
+- **Rejected: `syncClaudeAiPlugins: false`.** Shorter, and it would catch a plugin added later; but Claude Code then moves the account's plugins to its trash, and the owner's own sessions on the same folder would lose them.
+- **Not on a member's own computer**: the account there is theirs.
+
 ## 2026-12-24 — The Builder touches a colleague's terminal on an owner's word, and only with keys
 - **An owner asked for it**: see the others' terminals, and repair them "when I tell you". So looking on the office's machines is free, and touching needs an owner's words of the last two hours, quoted and checked.
 - **On a member's own computer looking needs the word too**: what stands there is that member's and the owners'.
