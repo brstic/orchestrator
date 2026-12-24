@@ -127,6 +127,12 @@ kept it from being done.
 In its first 45 minutes on the server it did nothing for anybody: Claude Code writes the session's name into the line above the
 input box (`────── Kira ─`), and `inputBox` (`comms.ts`) knew only a plain line. Read rightly since the same day.
 
+**Seen** the same evening: two employees, 31 and 37 seconds. The one looked into went from 173,890 tokens to 33,645 by Claude
+Code's own count. The summary read 173,877 from the cache, wrote 11 to it, sent 2,158 new and answered with 5,541: about 47,000
+counted as input tokens, where writing that conversation anew costs about 348,000. The office's context and the ticket stand in
+what the employee was given afterwards. The next step still writes the shortened conversation and Claude Code's own part, so
+the saving is smaller than the difference of those two; an employee who is not written to again has cost the 47,000 for nothing.
+
 - How long a conversation is and until when it is cached comes from the transcript, with the usage
   (`SessionUsage.context`); a computer whose agent is older does not say it, and nothing is done there.
 - The switch: Settings → Employees → *Summarise a long conversation while its employee rests* (`compactAtRest`, on).
