@@ -116,7 +116,7 @@ the cache. (This page used to call it "about 5% of the usage" and leave it alone
 conversation is resumed comes only at a start, and its summary reads everything without the cache.)
 
 **What the office does** (`packages/orchestration/src/rest-summary.ts`): once a minute it looks for an employee who has
-rested for 50 minutes (less, if sessions are put to sleep sooner) in a conversation of 100,000 tokens or more that is still
+rested for 50 minutes (less, if sessions are put to sleep sooner) in a conversation of 120,000 tokens or more that is still
 cached for at least three minutes, and types Claude Code's own `/compact`. Afterwards they are given what they get after any
 summary. Left alone: a turn that is on, an approval that waits, a command in the background, something on its way to them, a
 meeting, a person at the terminal, a person's own session, an input box that is not empty or cannot be read, a cache
@@ -140,8 +140,12 @@ longer cached (`Mind.tooDear`): no break and no small talk is asked of it. A per
 - How long a conversation is and until when it is cached comes from the transcript, with the usage
   (`SessionUsage.context`); a computer whose agent is older does not say it, and nothing is done there.
 - The switch: Settings → Employees → *Summarise a long conversation while its employee rests* (`compactAtRest`, on).
-- **Expected: 5–7% of the usage**, from replaying those seven days with a conversation of 70,000 or 50,000 tokens after the
-  summary, the summaries nobody came back to (90 of 485) included. An estimate; to be measured after a few days.
+- **Expected: about 4% of the usage** (73M of 1,811M in seven days, counted as input tokens), from replaying seven days of
+  transcripts on the server with 107,000 tokens after the summary, as in the first case seen; the summaries nobody came
+  back to are included. The first estimate said 5–7%, with 50,000–70,000 left. At 75,000 it is 6%. Most of it comes from
+  the later steps reading a shorter conversation, less from the first one. An estimate, not a measured saving.
+- **Why 120,000**: the same replay with 75,000, 90,000, 107,000 and 120,000 left. From 120,000 to 140,000 it saves the most
+  or close to it in all four; from 100,000 it saves less in all four. It was 100,000 for its first evening.
 - **The price**: a summary keeps the thread and loses exact words, now also for those who only waited.
 
 ## A word that asks nothing (`fyi`, 2026-12-24)

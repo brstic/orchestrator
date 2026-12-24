@@ -817,7 +817,7 @@ function CompactAtRestSetting({ settings }: { settings: OwnerSettings }) {
   if (settings.compactAtRest === undefined) return null;
   return (
     <Toggle checked={settings.compactAtRest} onChange={(compactAtRest) => void save({ compactAtRest })} title="Summarise a long conversation while its employee rests">
-      Claude keeps a conversation at hand for an hour; the next message after that pays for all of it again. An employee who has rested for 50 minutes with more than 100,000 tokens gets the conversation summarised first. They keep the thread, not every word. Claude employees only.
+      Claude keeps a conversation at hand for an hour; the next message after that pays for all of it again. An employee who has rested for 50 minutes with more than 120,000 tokens gets the conversation summarised first. They keep the thread, not every word. Claude employees only.
     </Toggle>
   );
 }

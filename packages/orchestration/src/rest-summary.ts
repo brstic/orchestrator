@@ -3,7 +3,7 @@ import type { Engine } from './engine.ts';
 import { inputBox } from './comms.ts';
 
 /** Under this many tokens a summary saves too little for what it loses. */
-export const LONG_ENOUGH = 100_000;
+export const LONG_ENOUGH = 120_000;
 /** How long an employee rests before it: many come back sooner, and then nothing was to be saved. */
 export const RESTED_MS = 50 * 60_000;
 /** The summary reads the whole conversation: only while the cache still holds it for this long. */

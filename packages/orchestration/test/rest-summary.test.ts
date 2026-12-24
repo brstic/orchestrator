@@ -57,6 +57,7 @@ test('nothing is typed when the cache is gone, the conversation short, a turn on
   const cases: Array<[string, (o: ReturnType<typeof office>) => void, number?]> = [
     ['the cache has run out', () => undefined, 58],
     ['a short conversation', (o) => (o.s.usage!.context!.tokens = 60_000)],
+    ['not long enough to be worth it', (o) => (o.s.usage!.context!.tokens = 115_000)],
     ['just summarised', (o) => (o.s.usage!.context = null)],
     ['a five-minute cache', (o) => (o.s.usage!.context!.cachedUntil = o.iso(o.t + 5 * MIN))],
     ['a turn is on', (o) => (o.s.inTurn = true)],
