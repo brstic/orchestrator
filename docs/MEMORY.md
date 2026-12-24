@@ -98,6 +98,10 @@ On the live memory (1,935 records): 31 questions whose record was known, written
 
 The six questions about nothing scored 0.53–0.67 in MemPalace, above the old limit of 0.42, so an employee was always given six records. By words they cover 0.17–0.24. Of the 100 real questions 65 are settled by words alone; an answer by words is about 3,800 characters on average, against 5,300 before.
 
+**What employees really ask**, the same day: those 577 questions, put to the index as it is now. 350 are settled by words (0.6
+or more), 200 are covered in part, and those also go to MemPalace, 27 have no record by words. That says how much of a
+question the best record covers, not that it was the right one.
+
 ## How MemPalace is run
 
 Everything goes through `Memory.run` — read it first.
@@ -159,5 +163,5 @@ The office finds it at start, sets the palace up, files its history and says in 
 - Records are not updated or withdrawn: a decision that was later reversed is still found, with its date. The hand-over and `recall` both say "may be out of date".
 - One palace for the whole shared office: no per-project memory, no per-employee diary. A colleague of the office can search all of it (`POST /api/memory/recall`).
 - A search by meaning takes seconds and they queue: ten employees asking at once wait for each other. A search by words does not.
-- A question in Serbian about a record written in English is found only by the names in it.
+- A question in Serbian about a record written in English is found only by the names in it. Left so on purpose: of 577 questions employees asked in fourteen days (transcripts on the server, 2026-12-24) five were in Serbian.
 - Not verified with real Claude Code: whether employees ask before starting, what they write down, whether the hand-over block helps or distracts.
