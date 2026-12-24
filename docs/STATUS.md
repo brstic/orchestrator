@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-23. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**Employees stuck "reconnecting" after two agents on one computer** (2026-12-24, an owner's report): the next start closes what was left there and goes on. Server only, no new app needed. Unit tests (6). Known and open: nothing stops a second agent from starting on the same computer, and the two then take the connection from each other.
 
 **Notifications on a phone** (2026-12-23, T-2059, an owner's wish; [PUSH.md](PUSH.md)): web push from the office itself, no paid service. Built, **not live**. Unit tests, e2e 98 (12/12) against a stand-in for the push services; the service worker and the taps in Chromium. **Not tried on a real iPhone, and nothing has gone through Apple's or Google's real service yet.**
 

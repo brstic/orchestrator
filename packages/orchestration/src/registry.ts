@@ -378,6 +378,7 @@ export class HostRegistry {
     this.core.put('host', host);
     const sessions = this.core.sessions.filter((s) => s.hostId === hostId && (s.status === 'running' || s.status === 'starting'));
     for (const s of sessions) this.eng.sessions.hostWentOffline(s);
+    this.eng.sessions.forgetLostLaunches(hostId);
     this.core.company.hostDisconnects++;
     this.core.saveCompany();
     this.core.event({ type: 'worker.disconnected', source: 'server', summary: `Host "${host.name}" disconnected`, hostId, data: { sessions: sessions.length } });
@@ -1307,6 +1308,27 @@ export class SessionRegistry {
     return s;
   }
 
+  /**
+   * Sessions whose machine is back but knows only an earlier start of them, and since when. It happens when two agents
+   * ran on one computer and the one that started the session is gone: the terminal is still open there, but the agent
+   * that stayed holds a pane that no longer exists, and will never report this start.
+   */
+  private lostLaunches = new Map<string, number>();
+
+  /** The machine is away: what it said of its sessions counts no more until it says it again. */
+  forgetLostLaunches(hostId: string): void {
+    for (const id of this.lostLaunches.keys()) if (this.core.sessions.get(id)?.hostId === hostId) this.lostLaunches.delete(id);
+  }
+
+  /** This employee's session that its machine has lost track of (see `lostLaunches`): it can only be closed there. */
+  private lostLaunch(employeeId: string): AgentSession | undefined {
+    return this.core.sessions.find((s) => {
+      if (s.employeeId !== employeeId || s.status !== 'host_offline') return false;
+      const since = this.lostLaunches.get(s.id);
+      return since !== undefined && Date.now() - since >= this.core.timings.lostLaunchMs && this.core.agents.isOnline(s.hostId);
+    });
+  }
+
   /** Full sync after a host (re)connects: anything it no longer reports is gone. */
   onSync(hostId: string, reports: AgentSessionReport[]): void {
     const seen = new Set(reports.map((r) => r.sessionId));
@@ -1314,7 +1336,12 @@ export class SessionRegistry {
     const rejected = new Map<string, string[]>();
     for (const r of reports) {
       try {
-        this.onReport(hostId, r);
+        const s = this.onReport(hostId, r);
+        // (Counted from the latest sync: while two agents take the connection from each other, nothing is decided. The
+        // machine closes a terminal by the name it knows, so that must be the one the session has.)
+        const lost = s.status === 'host_offline' && s.origin === 'managed' && !!r.launchId && r.launchId !== s.launchId && r.tmuxSession === s.tmuxSession;
+        if (lost) this.lostLaunches.set(s.id, Date.now());
+        else this.lostLaunches.delete(s.id);
       } catch (e) {
         const other = this.core.sessions.get(r.sessionId)?.hostId;
         const why = other && other !== hostId ? `they belong to ${this.core.hosts.get(other)?.name ?? other} (${other.slice(0, 8)})` : (e as Error).message;
@@ -1361,6 +1388,7 @@ export class SessionRegistry {
     const wasRunning = s.status === 'running' || s.status === 'starting' || s.status === 'host_offline';
     // The office put this one to sleep itself: the host confirming that it is gone changes nothing about why.
     if (s.asleepSince && !wasRunning) return;
+    this.lostLaunches.delete(sessionId);
     s.status = 'lost';
     s.exitReason = reason;
     s.endedAt = nowIso();
@@ -3318,6 +3346,9 @@ export class SessionRegistry {
     // Their machine dropped off and is coming back: the session it had is very likely still running there, unseen. One
     // started now would run beside it — two Claude Code processes on one conversation's folder (2026-11-20: six of one
     // employee on a member's laptop that slept and woke, each started by a client's message meanwhile).
+    // One the machine has lost track of never comes back by itself: what is left of it is closed first.
+    const lost = this.lostLaunch(employee.id);
+    if (lost) await this.stopSession(lost, { actor: opts.actor ?? 'system', reason: 'its machine had lost track of it; started again' });
     const unseen = this.core.sessions.find((x) => x.employeeId === employee.id && x.status === 'host_offline');
     if (unseen) throw new EngineError(`${employee.name}'s session is still running on ${this.core.hosts.get(unseen.hostId)?.name ?? 'their machine'}, which is reconnecting`, 409);
     const project = this.core.projects.get(employee.projectId);
@@ -3411,7 +3442,7 @@ export class SessionRegistry {
   }
 
   async stop(employeeId: string, opts: { actor?: string; reason?: string; asleep?: boolean } = {}): Promise<void> {
-    const s = this.core.runningSessionOf(employeeId);
+    const s = this.core.runningSessionOf(employeeId) ?? this.lostLaunch(employeeId);
     if (!s) return;
     return this.stopSession(s, opts);
   }
@@ -3460,7 +3491,7 @@ export class SessionRegistry {
     }
     // A session that was running when its machine dropped off is still running there: it is reported again in a
     // moment, and a second one must not be started beside it meanwhile.
-    if (this.core.sessions.find((x) => x.employeeId === employee.id && x.status === 'host_offline')) return `${employee.name}'s session is still running on ${host.name}, which is reconnecting`;
+    if (!this.lostLaunch(employee.id) && this.core.sessions.find((x) => x.employeeId === employee.id && x.status === 'host_offline')) return `${employee.name}'s session is still running on ${host.name}, which is reconnecting`;
     const pressure = this.eng.hosts.exhausted(employee.hostId);
     if (pressure) return `${host.name} is out of resources (${pressure})`;
     if (!employee.workingDir && !this.core.projects.get(employee.projectId)?.repoPath && !this.wakeCwd(employee)) return `${employee.name} has no folder to work in`;

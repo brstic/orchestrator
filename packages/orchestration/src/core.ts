@@ -107,6 +107,8 @@ export interface Timings {
   wakeRetryMs: number;
   /** How long after a machine connects again those standing still on a task are told the office is back. */
   resumeAfterReconnectMs: number;
+  /** How long a machine must go on knowing only an earlier start of a session before that session counts as lost to it (`SessionRegistry.lostLaunch`). */
+  lostLaunchMs: number;
 }
 
 export const DEFAULT_TIMINGS: Timings = {
@@ -131,6 +133,7 @@ export const DEFAULT_TIMINGS: Timings = {
   sleepIdleMs: null,
   wakeRetryMs: 30_000,
   resumeAfterReconnectMs: 20_000,
+  lostLaunchMs: 45_000,
 };
 
 export interface EngineOptions {

@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-24 — A session its machine has lost track of is closed at the next start, not at once
+- **Only when somebody needs the employee**: the terminal left behind may be in the middle of something, and the office cannot see it. Rejected: closing it as soon as the machine reports in.
+- **Closed first, then started**: two Claude Code processes on one conversation are never run side by side.
+- **Rejected: taking the open terminal over as an attached session.** The office's hooks and tools in it belong to a start its machine no longer knows, so it would be seen but not worked with.
+
 ## 2026-12-23 — Notifications go straight to the browsers' push services, with fixed words
 - **No library and no paid service.** Encrypting a message (RFC 8291) and signing for it (RFC 8292) is a page of code on Node's own crypto, checked against the RFC's example. Rejected: a push company between the office and the phone (it would see who is told what, and when), and a dependency for that page.
 - **The lock screen says who and what kind, never what.** A question's text may hold a command, a customer or a key, and cutting out what looks secret is guessing. Rejected: showing the text to those who switch it on.

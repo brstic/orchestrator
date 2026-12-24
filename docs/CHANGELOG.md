@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-24
+- **Fixed: an employee could stay "reconnecting" for good, with "can't find pane" in their terminal**, after two of the machine's agents had run on one computer: no start, stop or message reached them. Now the next start closes the terminal left behind and goes on with the same conversation (`ARCHITECTURE.md`, the table of failures). Two agents on one computer are still not prevented.
+
 ## 2026-12-23
 - **README brought up to date**: the showcase of website previews is gone (none of them is online any more); in its place the four ways into the office (3D, chat view, phone, Telegram). New rows for ChatGPT employees, an employee on a website and what employees do on their own; the names of buttons and windows as they are now. The pictures are taken again from today's office (all but the whip), with two new ones: the chat view and the phone.
 - **Notifications on a phone, or any browser** (`PUSH.md`): Settings → Notifications. A question or a request that waits for you, an answer to what you wrote, a finished task you follow; only while you are not in the office. Each kind and each device can be switched off, a tap opens that very thing, and the lock screen never says what was written or run. On an iPhone the office must be on the Home Screen. With a Telegram bot as well: both, or one of the two.
