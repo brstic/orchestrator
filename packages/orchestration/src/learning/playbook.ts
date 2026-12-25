@@ -525,8 +525,9 @@ export function selectLessons(input: { lessons: Lesson[]; employeeId: string; co
     // An answer the boss gave to one question ("Push now", "Yes, release both") is a decision about that matter. In a
     // prompt about something else it is noise at best, and at worst reads as a standing permission. It goes in only
     // where it fits the task — or where it was asked about again although the office knew it (`fits` covers both).
-    // So is a rule of the whole company, once the office knows its own words well enough to tell.
-    if ((isDecision(s.lesson) || (work && s.lesson.scope === 'company')) && !s.fits) return void leftOut.push({ id: s.lesson.id, score: s.score, why: 'other_matter' });
+    // Once the office knows its own words well enough to tell, that holds for every lesson: room left over stays empty,
+    // it is read again at every step of the task. Only their newest own ones come along regardless.
+    if (!s.fits && (isDecision(s.lesson) || (work && !viaQuota))) return void leftOut.push({ id: s.lesson.id, score: s.score, why: 'other_matter' });
     const twin = chosen.find((c) => compareLessons(c.lesson, s.lesson, similarityIdf).verdict === 'duplicate');
     if (twin) return void leftOut.push({ id: s.lesson.id, score: s.score, why: 'duplicate', of: twin.lesson.id });
     const length = lessonLine(s.lesson).length + 1;

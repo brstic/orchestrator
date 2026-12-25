@@ -85,6 +85,16 @@ test('a rule of the whole company goes in only with work it is clearly about; th
   assert.equal(pick({ ...rule, scope: 'employee', employeeId: 'alex' }, 'Scripts for two stories', 'Write short lines a child can read, and list the drawings').chosen.length, 1, 'their own');
 });
 
+test('room left over is not filled with lessons about something else; their two newest still come', () => {
+  const work = new WorkWords().add(Array.from({ length: 300 }, (_, i) => ({ id: `t${i}`, title: `Check page ${i}`, description: 'Run the script and commit', acceptance: '' })));
+  const own = ['Compare the surcharge with the quote', 'Measure the canvas after coming back', 'Name the decision in the blocker', 'Draw the feather to full opacity', 'Colour the drawings after the outline']
+    .map((text, i) => lesson({ id: `l${i}`, text, appliesWhen: '', createdAt: day(i + 1) }));
+  const give = (lessons: typeof own, w?: WorkWords) => ids(selectLessons({ lessons, employeeId: 'alex', context: context({ title: 'Outline the drawings', description: 'New colour for each' }), work: w })).sort();
+  assert.deepEqual(give(own, work), ['l3', 'l4'], 'the two newest, one of which fits');
+  assert.deepEqual(give([{ ...own[4]!, createdAt: day(0) }, ...own.slice(0, 4)], work), ['l2', 'l3', 'l4'], 'the one that fits, however old');
+  assert.equal(give(own).length, 5, 'an office too young to know its words: as before');
+});
+
 test('relevance: the lesson about migrations is chosen for a migration task over ten newer unrelated ones', () => {
   // Room for about four lessons: under the old rule (own lessons first, newest first) the project's migration lesson came last.
   const s = selectLessons({ lessons: [...newer, migration], employeeId: 'alex', context: migrationTask, budgetChars: 400 });

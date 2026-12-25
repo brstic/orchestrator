@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-25
+- **Lessons about something else no longer fill the room left over in a task's prompt** (`learning/playbook.md`); an employee's two newest still come.
 - **An employee no longer looks busy for hours after a dropped connection**: the end of a turn that got no answer from the office is kept and sent again, and a Codex employee who has said nothing for five minutes since the connection came back is written to again (`CODEX.md`).
 
 ## 2026-12-24
