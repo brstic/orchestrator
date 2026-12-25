@@ -10,7 +10,7 @@ _Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUD
 
 **A word that asks nothing wakes nobody, and no break is asked of a long conversation that is no longer cached** (2026-12-24, the owner's efficiency goal; [EFFICIENCY.md](EFFICIENCY.md)). Unit tests with made-up sessions; not tried with a real employee and not measured yet.
 
-**The end of a turn that got lost** (2026-12-25; [CODEX.md](CODEX.md), "The end of a turn that got lost"): kept and sent again; a silent Codex employee is written to after five minutes. Unit tests; not yet seen with a real worker.
+**The end of a turn that got lost** (2026-12-25; [CODEX.md](CODEX.md), "The end of a turn that got lost"): kept and sent again; a silent Codex employee is written to after five minutes (seen live, 2026-12-25). Counting the five minutes from the last word heard is on main, not live yet; the resent end of a turn has only a unit test, and a member's computer needs the new agent for it.
 
 **Rules of the whole company with a task** (2026-12-24; [learning/playbook.md](learning/playbook.md), "Measured"): only where the task is clearly about them. Unit test and a replay of a week's prompts; live since 2026-12-25 00:55 UTC, not yet seen with a real task.
 

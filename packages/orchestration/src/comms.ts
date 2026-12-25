@@ -1766,7 +1766,11 @@ export class Comms {
    */
   private silentFor(session: AgentSession): number {
     if (session.mode !== 'codex_managed' || session.activity !== 'unknown' || session.inTurn === false) return -1;
-    return Date.now() - Date.parse(session.activitySince);
+    // Since it was last heard, not since the connection came back: one that drops every few minutes would start the wait
+    // anew each time. Half a minute after it is back all the same: what the machine kept comes first.
+    const back = Date.now() - Date.parse(session.activitySince);
+    const heard = Date.now() - Date.parse(session.lastEventAt ?? session.activitySince);
+    return back < 30_000 ? Math.min(heard, CODEX_SILENT_MS - 30_000 + back) : heard;
   }
 
   /** What a queued delivery is, in words, for the record of why someone was woken. */
