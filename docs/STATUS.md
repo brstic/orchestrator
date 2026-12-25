@@ -4,7 +4,7 @@ _Last updated: 2026-12-25. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**After a restart of a machine its employees go on** (2026-12-25; [ARCHITECTURE.md](ARCHITECTURE.md), the table of failures): the server was restarted and five employees stood six hours. Fixed with unit tests; not seen with a real restart.
+**After a restart of a machine its employees go on** (2026-12-25; [ARCHITECTURE.md](ARCHITECTURE.md), the table of failures): the server was restarted and five employees stood six hours. Fixed with unit tests, live since 2026.1225.1928; not seen with a real restart.
 
 **Employees without the plugins of the Claude account** (2026-12-24, an owner's word; [EFFICIENCY.md](EFFICIENCY.md)): off by name in each session's own settings, on the office's machines. Unit tests, and seen in one real session (2026-12-25); others take it at their next start.
 
