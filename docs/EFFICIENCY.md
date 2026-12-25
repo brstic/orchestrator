@@ -218,3 +218,7 @@ A week of conversations, each result counted as written once and then read from 
   conditions of an approval often stand in a later comment. Only a tenth of the readings repeat one in the same conversation, so leaving
   out what was already shown would save about 0.1%.
 - Every other tool is at 0.3% or less.
+
+## Looked at and left: moving a session to another folder (2026-12-25)
+
+An employee given a task in another folder is stopped and resumed there. The question was whether that throws the prompt cache away. It does not: of 69 such moves in a week that could be read, 20 came within an hour of the last step with more than 120,000 tokens in the conversation, and on average the next step read 133,000 tokens from the cache and wrote 23,000. What costs is a pause of more than an hour, with or without a move, and that is what the summary at rest is for. Nothing built.
