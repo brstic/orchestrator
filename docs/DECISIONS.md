@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-25 — A hand-in is not held up for an unanswered comment
+Reading why work came back suggested that people hand in without what a comment on the ticket had already asked. Before building a check into `complete_task`, all hand-ins since 8 December that got a verdict (799, of which 93 were sent back) were compared.
+- **Not built.** With a comment to the assignee still unanswered at hand-in, 35 of 256 came back (13.7%); without one, 58 of 543 (10.7%). The check would have stopped 221 good hand-ins to look at 35, and in the ones read the reason was mostly something else: a fault a reviewer found in the code.
+- **Nor for a comment that crosses with the hand-in**: 13.2% against 11.1%.
+- **What does stand out**: hand-ins with a summary over 2,000 characters came back in 26% of cases (26 of 101), shorter ones in 10%; security work in 19% (15 of 79). Probably the size and kind of the work, not the summary; not looked into. A second hand-in came back in 6%.
+- These are counts, not an experiment, and "approved" includes work approved without a close look.
+
 ## 2026-12-25 — One question of Claude Code's own is put off without an owner's word
 Two employees stood most of a day at *Teach auto mode about your environment?*; the Builder saw it and waited for a yes. The owner: "fix it, and don't ask me such things in future."
 - **Chosen: exactly that question, exactly "Not now", by the Builder.** It changes no setting and gives no permission; the offer may come again. On members' computers too, since that is where it happened.
