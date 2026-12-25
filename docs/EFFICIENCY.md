@@ -199,9 +199,12 @@ did. Promises, a hand offered to somebody stuck, and *Calm* (which asks no model
     settings file names each as `"<name>@synced": false` (`syncedPlugins` in `packages/execution/src/claude.ts`, read from
     the account folder at the start). Nothing changes in the account or in the owner's own sessions. Claude Code's own
     skills and the account's document skills (`anthropic-skills`) stay. A plugin added to the account while a session runs may show in that
-    session until its next start. SDK-managed workers and members' own computers are not changed. **Not yet seen in a real session.**
+    session until its next start. SDK-managed workers and members' own computers are not changed. **Seen in one real session** (2026-12-25, one that was resumed): all 29 named off,
+    no skill of theirs in the list it was given, the document skills there, the account's folder still with its 29 and nothing thrown away.
+    What it saves per step has not been measured on it: a resumed conversation still carries its old list until it is summarised.
   - *Tools and MCP instructions* that come from the owner's connectors: off since 2026-12-24, by the owner's choice. The same
-    switch rules the plugins: Settings → Employees → *Employees also get your MCP servers, connectors and plugins*.
+    switch rules the plugins: Settings → Employees → *Employees also get your MCP servers, connectors and plugins*. In the same session the connectors' tools (mail, documents) and their
+    instructions were gone.
 - **Answers of the office's own tools.** `check_messages` gave 27,000 characters on average: a message put into the
   conversation was never marked as read, so the first look brought all the old ones again. Now it brings only what is not
   known to have arrived. `vault_list` without a query, over 40 entries, gives names and says to ask with a query (it was
