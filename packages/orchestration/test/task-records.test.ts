@@ -72,7 +72,7 @@ test('review tasks, of which nothing is filed, do not take the place of older ti
   fs.writeFileSync(path.join(m.dir, 'records', 'tasks', `task-${o.task.id}.md`), '# old\n');
   m.written = {};
   const one = o.eng.core.tasks.require(o.task.id);
-  for (let i = 0; i < 1500; i++) o.eng.core.tasks.set(`r-${i}`, { ...one, id: `r-${i}`, key: `T-${5000 + i}`, kind: 'review', createdAt: '2027-01-01T00:00:00.000Z' } as Task);
+  for (let i = 0; i < 1500; i++) o.eng.core.put('task', { ...one, id: `r-${i}`, key: `T-${5000 + i}`, kind: 'review', createdAt: '2027-01-01T00:00:00.000Z' } as Task);
   m.catchUp();
   assert.match(o.file(), /Footer editor/);
 });
