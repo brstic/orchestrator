@@ -182,3 +182,11 @@ Not tried for real:
 - the runner's stop at a command — a real Codex never tried one; it said it had no shell.
 
 Automated checks use a fake App Server (`tests/fixtures/fake-codex.mjs`) and validate turn acceptance, thread resumption, host isolation, office tool authentication, the workspace tools end to end, and the stop at a command (`tests/e2e/64-codex-runtime.test.ts`); the file tools and the stop have unit tests (`apps/host-agent/test/codex-files.test.ts`, `codex-runner.test.ts`). See the [implementation plan](plans/CODEX-runtime.md).
+
+## The end of a turn that got lost (2026-12-25)
+
+An idle Codex worker reports nothing by itself (Claude Code does, a minute after it goes idle). So when the end of its turn was lost, the office took it for working and wrote nothing to it: seen once for three and a half hours, with two colleagues waiting. What was found: the connection had dropped a second after the prompt. An end of turn sent into a connection that is dead, before the machine knows it, got no answer in its five seconds and was thrown away. That this is what happened to that worker fits the times; it was not recorded.
+
+- The machine's agent keeps an unanswered `Stop` in its outbox and sends it again; the office ignores an event it already has. For every kind of employee. A computer needs the new agent for it.
+- The office writes to a Codex worker that has been out of sight in a turn for five minutes (`CODEX_SILENT_MS`, `comms.ts`): its runner keeps a prompt that comes in the middle of a turn for the next one. Works with an old agent too.
+- Tests: `apps/host-agent/test/turn-end-lost.test.ts`, `packages/orchestration/test/codex-silent.test.ts`.

@@ -306,6 +306,9 @@ export function choiceOf<T extends { label: string }>(options: T[], answer: stri
 /** Handed to a machine for after the next tool call this lately, it is looked after again after a restart (`restore`). */
 export const NOTES_RESTORE_MS = 2 * 3600_000;
 
+/** A Codex worker the office lost sight of in a turn is written to after this long without a word (see `silentFor`). */
+const CODEX_SILENT_MS = 5 * 60_000;
+
 export class Comms {
   private eng: Engine;
   private queue = new Map<string, Delivery[]>();
@@ -1750,8 +1753,20 @@ export class Comms {
     if (this.core.gateway.isPaused(session.id)) return 'paused by the owner';
     if (this.eng.restSummary.busy(session.id)) return 'its conversation is being summarised';
     // With hooks we know when Claude is between turns; without them we cannot tell.
+    if (this.silentFor(session) >= CODEX_SILENT_MS) return null;
     if (session.capabilities.hooks && session.inTurn !== false) return session.inTurn === null ? 'waiting for the session to report in' : `mid-turn (${session.activity})`;
     return null;
+  }
+
+  /**
+   * How long a Codex worker, in a turn when the office lost sight of it, has said nothing since; -1 when that is not so.
+   * An idle Codex worker never reports by itself (Claude Code does, after a minute), so an end of turn that was lost
+   * would leave it "busy" for good. Its runner keeps a prompt that comes in the middle of a turn for the next one, so
+   * writing to it disturbs nothing (`codex-runner.ts`, `enqueue`).
+   */
+  private silentFor(session: AgentSession): number {
+    if (session.mode !== 'codex_managed' || session.activity !== 'unknown' || session.inTurn === false) return -1;
+    return Date.now() - Date.parse(session.activitySince);
   }
 
   /** What a queued delivery is, in words, for the record of why someone was woken. */
@@ -1863,6 +1878,8 @@ export class Comms {
     if (blocked) {
       // In the middle of a turn: what a person said is not kept until the turn is over (docs/CLAUDE-CODE-INTEGRATION.md).
       if (session.inTurn === true && blocked.startsWith('mid-turn')) await this.noteMidTurn(employeeId, session, list);
+      const silent = this.silentFor(session);
+      if (silent >= 0 && silent < CODEX_SILENT_MS) this.schedulePump(employeeId, CODEX_SILENT_MS - silent + 50);
       return;
     }
     // A session that was only just started: what is typed before its input box is up arrives without its Enter.

@@ -2743,6 +2743,9 @@ export class HostAgent {
     const output = await new Promise<Record<string, unknown> | null>((resolve) => {
       const timer = setTimeout(() => {
         this.pendingHooks.delete(requestId);
+        // No answer to the end of a turn: the link may be dead without this machine knowing it yet. The event is kept
+        // and sent again (the office ignores one it already has) — lost, the employee would look busy for good.
+        if (payload.hook_event_name === 'Stop') this.enqueue(event);
         resolve(null);
       }, waitMs);
       this.pendingHooks.set(requestId, { resolve, timer, event, keep: payload.hook_event_name !== 'Stop' });

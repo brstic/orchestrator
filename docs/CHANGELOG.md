@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-25
+- **An employee no longer looks busy for hours after a dropped connection**: the end of a turn that got no answer from the office is kept and sent again, and a Codex employee who has said nothing for five minutes since the connection came back is written to again (`CODEX.md`).
+
 ## 2026-12-24
 - **A rule of the whole company comes with a task only when the task is clearly about it** (`learning/playbook.md`): before, a third of them came along with work they had nothing to do with.
 - **Employees start without the plugins of the owner's Claude account** (`EFFICIENCY.md`), as they do without its connectors: hundreds of skills nobody called stood in every step. One switch for both: Settings → Employees → *Employees also get your MCP servers, connectors and plugins*. On the office's machines, from a session's next start; the owner's own sessions keep them.
