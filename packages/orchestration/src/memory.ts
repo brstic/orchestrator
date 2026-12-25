@@ -62,6 +62,8 @@ export const RELEVANT = 0.6;
 const COVERS = 0.34;
 /** One that has this much is: the slow comparison by meaning is not asked then. */
 const ANSWERS = 0.6;
+/** So many of the tickets a question names by their key are given first, though their records may cover little of the rest. */
+const NAMED = 2;
 /** Results by meaning beside those by words, at most. */
 const BY_MEANING = 2;
 /** Of a task's title, for a record to be handed over with the task. */
@@ -323,9 +325,13 @@ export class Memory {
 
   private async byWords(q: string, results: number, room?: MemoryRoom): Promise<MemoryHit[]> {
     await this.indexed;
-    const found = this.words.search(q, results, room ? (id) => id.startsWith(`${room}/`) : undefined);
-    return found
-      .filter((f) => f.covered >= COVERS)
+    const found = this.words.search(q, Infinity, room ? (id) => id.startsWith(`${room}/`) : undefined);
+    // The tickets the question names come first, however little of the rest of it their records cover.
+    const keys = new Set(this.words.named(q));
+    const named = found.filter((f) => keys.has(f.id)).slice(0, NAMED);
+    const others = found.slice(0, results).filter((f) => f.covered >= COVERS && !named.includes(f));
+    return [...named, ...others]
+      .slice(0, results)
       .flatMap((f) => {
         const [in_, source] = f.id.split('/') as [MemoryRoom, string];
         const text = this.passage(q, in_, source, PASSAGE);

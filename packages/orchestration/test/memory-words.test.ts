@@ -19,6 +19,15 @@ test('a ticket is found by its key, and before a record that only mentions it', 
   assert.deepEqual(index().search('T-742', 3).map((h) => h.id).slice(0, 2), ['tasks/a.md', 'notes/d.md']);
 });
 
+test('a ticket named in a long question about more is still given', () => {
+  const ix = index();
+  const q = 'photos brand colours walls towels scene optional picture (after T-742, T-9999)';
+  assert.ok(ix.search(q, 5).find((h) => h.id === 'tasks/a.md')!.covered < 0.34, 'by its words alone it would be left out');
+  assert.deepEqual(ix.named(q), ['tasks/a.md'], 'its own record, not one that mentions it');
+  assert.deepEqual(ix.named('t-742 and T-743'), ['tasks/a.md', 'tasks/b.md']);
+  assert.deepEqual(ix.named('photos'), []);
+});
+
 test('words are found whatever their ending or marks, in Serbian and in English', () => {
   assert.equal(first('photo with brand colour in pictures'), 'tasks/b.md');
   assert.equal(first('da li je ukljucen kes za upis na diskovima'), 'lessons/c.md');

@@ -63,6 +63,7 @@ Two tools, shown only while the memory is available (`MEMORY_TOOLS` in `packages
 
 - **`recall { query }`** → up to five records, best first, each with its room, how much of the question it covers (`1. (answers, match 0.68)`), its title and the part of it that bears on the question (`PASSAGE`, 700 characters). How it looks:
   1. **By words** (`memory-words.ts`, about a millisecond): an index in memory of the office's own record files, BM25 with the title counting three times, letters without their marks (č = c, đ = dj), longer words by their beginning, ticket keys whole. A record that covers less than 0.34 of the question (`COVERS`; rare words count for more) is not shown.
+     A ticket the question names by its key comes first (two at most, `NAMED`), however little of the rest of the question its record covers. Of one that is not finished there is no record; `recall` then says so and points to `get_task`.
   2. **By meaning** (MemPalace, about five seconds), only when no record covers 0.6 (`ANSWERS`). At most two such records are added, at 0.6 cosine similarity or more (`RELEVANT`), marked "only near in meaning: may be about something else". `wholeHits` puts the record's title in front of a piece from the middle and makes the pieces of one record one result.
   Nothing left: "Nothing in the office's memory is close to that", with the advice to use names, ticket keys and English.
 - **`remember { about?, note }`** → a note in `notes`. Refused when it is too short to be understood without the conversation, and for an employee on a member's own computer.
@@ -101,6 +102,10 @@ The six questions about nothing scored 0.53–0.67 in MemPalace, above the old l
 **What employees really ask**, the same day: those 577 questions, put to the index as it is now. 350 are settled by words (0.6
 or more), 200 are covered in part, and those also go to MemPalace, 27 have no record by words. That says how much of a
 question the best record covers, not that it was the right one.
+
+**Questions that name a ticket** (2026-12-25; 74 of those 577 name one that had a record when they were asked): MemPalace gave at
+least one of the tickets named in 41, the words in 62, and with the rule that a named ticket comes first in 74. Another 24
+name at least one ticket without a record.
 
 ## How MemPalace is run
 

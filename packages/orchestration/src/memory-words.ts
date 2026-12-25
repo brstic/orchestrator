@@ -43,6 +43,8 @@ export class WordIndex {
   private known = new Set<string>();
   /** Per word: the record's number and how often, one after the other. */
   private postings = new Map<string, number[]>();
+  /** A ticket's key, as its own record's title begins with it, to that record. */
+  private tickets = new Map<string, string>();
 
   get size(): number {
     return this.ids.length;
@@ -52,6 +54,8 @@ export class WordIndex {
   add(id: string, text: string): void {
     if (this.known.has(id)) return;
     this.known.add(id);
+    const ticket = /^# ([a-z]+-\d+) /i.exec(text)?.[1];
+    if (ticket) this.tickets.set(ticket.toLowerCase(), id);
     const count = new Map<string, number>();
     for (const w of wordsOf(text)) count.set(w, (count.get(w) ?? 0) + 1);
     for (const w of wordsOf(text.split('\n', 1)[0]!)) count.set(w, (count.get(w) ?? 0) + TITLE_EXTRA);
@@ -65,6 +69,12 @@ export class WordIndex {
     }
     this.lengths.push(length);
     this.total += length;
+  }
+
+  /** The records of the tickets a question names by their key, in the question's order. */
+  named(question: string): string[] {
+    const keys = new Set(question.toLowerCase().match(/\b[a-z]+-\d+\b/g) ?? []);
+    return [...keys].flatMap((k) => this.tickets.get(k) ?? []);
   }
 
   /** How much a word says: one that is in few records says more. */

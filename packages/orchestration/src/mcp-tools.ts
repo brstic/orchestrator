@@ -959,10 +959,15 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const query = String(a.query ?? '').trim();
       if (query.length < 3) return err('Ask a question, or give a few words to look for.');
       const hits = await eng.memory.recall(query, { results: 5, timeoutMs: 45_000 });
-      if (!hits.length) return "Nothing in the office's memory is close to that. Most records are in English: names, ticket keys and exact terms find best.";
+      // Only a finished ticket has a record; one that is named and still open is on the board.
+      const given = hits.map((h) => h.text.split('\n', 1)[0]).join('\n');
+      const open = [...new Set(query.toUpperCase().match(/\bT-\d+\b/g) ?? [])].filter((k) => !given.includes(`# ${k} `) && eng.core.tasks.find((t) => t.key === k && t.status !== 'DONE'));
+      const board = open.length ? `${open.join(', ')}: not finished, so there is no record yet. get_task shows where it stands.` : '';
+      if (!hits.length) return board || "Nothing in the office's memory is close to that. Most records are in English: names, ticket keys and exact terms find best.";
       return [
         `From the office's memory, closest first. These are records of what happened and was said; they may be out of date.${hits.some((h) => h.room === 'tasks') ? ' All of a ticket: get_task with its key.' : ''}`,
         ...hits.map((h, i) => `${i + 1}. (${h.room}, ${h.by === 'meaning' ? 'only near in meaning: may be about something else' : `match ${h.score.toFixed(2)}`})\n${truncate(h.text, 1000)}`),
+        ...(board ? [board] : []),
       ].join('\n\n');
     },
 
