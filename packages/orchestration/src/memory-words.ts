@@ -37,7 +37,7 @@ const TITLE_EXTRA = 2;
 const SOME = 1000;
 
 export class WordIndex {
-  private ids: string[] = [];
+  private ids: Array<string | null> = [];
   private lengths: number[] = [];
   private total = 0;
   private known = new Set<string>();
@@ -47,7 +47,16 @@ export class WordIndex {
   private tickets = new Map<string, string>();
 
   get size(): number {
-    return this.ids.length;
+    return this.known.size;
+  }
+
+  /** A record written again: what it said before is not found any more. */
+  renew(id: string, text: string): void {
+    // (Its words stay in the lists under a number that has no record: they are skipped, and gone after a restart.)
+    const n = this.known.has(id) ? this.ids.indexOf(id) : -1;
+    if (n >= 0) this.ids[n] = null;
+    this.known.delete(id);
+    this.add(id, text);
   }
 
   /** A record, once: its first line is its title. */
@@ -95,6 +104,7 @@ export class WordIndex {
       const list = this.postings.get(w) ?? [];
       for (let i = 0; i < list.length; i += 2) {
         const n = list[i]!;
+        if (this.ids[n] === null) continue;
         const c = list[i + 1]!;
         const hit = found.get(n) ?? { score: 0, covered: 0 };
         hit.score += (weight * c * (K + 1)) / (c + K * (1 - B + (B * this.lengths[n]!) / average));

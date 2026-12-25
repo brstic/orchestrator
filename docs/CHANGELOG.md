@@ -3,7 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-25
-- **`recall` always gives the ticket a question names** (`MEMORY.md`): in a long question its record could be left out for covering too little of the rest. Of a ticket not finished it says that there is no record yet and that `get_task` shows it.
+- **`recall` always gives the ticket a question names** (`MEMORY.md`): in a long question its record could be left out for covering too little of the rest. Of a ticket not finished it says so and points to `get_task`.
+- **Fixed: the long memory called cancelled tickets done** (`MEMORY.md`): it now says who cancelled it and why, and a ticket opened again and finished has the record of what was done last. Before, a record was written once and stayed. Records already filed are put right at the first start.
 - **What colleagues write to somebody who sits idle comes in one turn** (`TASKS.md`, "Gathering what colleagues write"): gathered for 30 seconds in every project that chose nothing, and typed as one prompt. Before, each comment started a turn of its own, and where gathering was on the first started one and the rest another. A person's words, tasks and requests somebody waits on come at once, as ever.
 - **Fixed: after a restart of the server its employees stayed off** (`ARCHITECTURE.md`, the table of failures): whoever was in the middle of something is started again and goes on, a task in progress included; the others are woken by the next word, as after sleep. Before, a colleague's message to them waited for good. The same for those lost in the three days before this was fixed.
 - **Fixed: a long conversation at rest was often not summarised because Claude Code had proposed a next prompt in the empty input box** (`EFFICIENCY.md`): the proposal was taken for words somebody had typed. The Builder's list of terminals no longer calls it "not sent" either.

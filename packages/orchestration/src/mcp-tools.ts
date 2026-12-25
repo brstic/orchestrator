@@ -959,10 +959,9 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const query = String(a.query ?? '').trim();
       if (query.length < 3) return err('Ask a question, or give a few words to look for.');
       const hits = await eng.memory.recall(query, { results: 5, timeoutMs: 45_000 });
-      // Only a finished ticket has a record; one that is named and still open is on the board.
-      const given = hits.map((h) => h.text.split('\n', 1)[0]).join('\n');
-      const open = [...new Set(query.toUpperCase().match(/\bT-\d+\b/g) ?? [])].filter((k) => !given.includes(`# ${k} `) && eng.core.tasks.find((t) => t.key === k && t.status !== 'DONE'));
-      const board = open.length ? `${open.join(', ')}: not finished, so there is no record yet. get_task shows where it stands.` : '';
+      // A ticket that is named and still open has no record, or one from before it was opened again.
+      const open = [...new Set(query.toUpperCase().match(/\bT-\d+\b/g) ?? [])].filter((k) => eng.core.tasks.find((t) => t.key === k && t.status !== 'DONE'));
+      const board = open.length ? `${open.join(', ')}: not finished; get_task shows where it stands now.` : '';
       if (!hits.length) return board || "Nothing in the office's memory is close to that. Most records are in English: names, ticket keys and exact terms find best.";
       return [
         `From the office's memory, closest first. These are records of what happened and was said; they may be out of date.${hits.some((h) => h.room === 'tasks') ? ' All of a ticket: get_task with its key.' : ''}`,

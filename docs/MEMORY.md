@@ -38,11 +38,11 @@ The long memory keeps the **record**, word for word, and finds in it by its word
 
 ## What is filed, and what is not
 
-Each record is one Markdown file, written once, under `<data folder>/palace/records/<room>/`. The first line is a title that says what it is; MemPalace returns the text as filed.
+Each record is one Markdown file, written once (a task's again when it changed), under `<data folder>/palace/records/<room>/`. The first line is a title that says what it is; MemPalace returns the text as filed.
 
 | Room | Filed when | What the record says | Code |
 | --- | --- | --- | --- |
-| `tasks` | a task becomes DONE (not review tasks) | key, title, project, who, the date; what was asked; acceptance criteria; what the employee reported; files changed; how it was verified (and whether it changed its own checks); the review; what went wrong on the way | `Memory.task` |
+| `tasks` | a task becomes DONE (not review tasks), and again when what the record says has changed: opened again and done, reviewed afterwards | key, title, project, who, the date; what was asked; acceptance criteria; what the employee reported; files changed; how it was verified (and whether it changed its own checks); the review; what went wrong on the way. Of a **cancelled** one: "CANCELLED by …, not finished" and why | `Memory.task` |
 | `answers` | a question gets its answer | who answered whom, in which project and task; the question, its context, why it was asked; the answer | `Memory.answer` |
 | `blockers` | a blocked task is unblocked with a note | what it was blocked on; who resolved it and how | `Memory.unblocked` |
 | `lessons` | a lesson is in use (`active`) | the rule, when it applies, why, whose it is | `Memory.lesson` |
@@ -63,7 +63,7 @@ Two tools, shown only while the memory is available (`MEMORY_TOOLS` in `packages
 
 - **`recall { query }`** → up to five records, best first, each with its room, how much of the question it covers (`1. (answers, match 0.68)`), its title and the part of it that bears on the question (`PASSAGE`, 700 characters). How it looks:
   1. **By words** (`memory-words.ts`, about a millisecond): an index in memory of the office's own record files, BM25 with the title counting three times, letters without their marks (č = c, đ = dj), longer words by their beginning, ticket keys whole. A record that covers less than 0.34 of the question (`COVERS`; rare words count for more) is not shown.
-     A ticket the question names by its key comes first (two at most, `NAMED`), however little of the rest of the question its record covers. Of one that is not finished there is no record; `recall` then says so and points to `get_task`.
+     A ticket the question names by its key comes first (two at most, `NAMED`), however little of the rest of the question its record covers. Of one that is not finished `recall` says so and points to `get_task`.
   2. **By meaning** (MemPalace, about five seconds), only when no record covers 0.6 (`ANSWERS`). At most two such records are added, at 0.6 cosine similarity or more (`RELEVANT`), marked "only near in meaning: may be about something else". `wholeHits` puts the record's title in front of a piece from the middle and makes the pieces of one record one result.
   Nothing left: "Nothing in the office's memory is close to that", with the advice to use names, ticket keys and English.
 - **`remember { about?, note }`** → a note in `notes`. Refused when it is too short to be understood without the conversation, and for an employee on a member's own computer.
@@ -157,7 +157,7 @@ The office finds it at start, sets the palace up, files its history and says in 
 ## Extending it
 
 - **A new kind of record:** add the room to `ROOMS` and `ROOM_ABOUT`, write a method like `task()` that builds the title and body and calls `remember(room, key, title, body)` with a key that is stable for that thing, and call it from where the thing is saved (the `entity` listener in `engine.ts`, or the place itself). Add it to `catchUp()` if history should be filed. A room added later needs its folder made — `start()` makes all of `ROOMS` — and MemPalace's `mempalace.yaml` in `records/` was written at the first `init`; delete that file to have the rooms detected again.
-- **Changing what a record says** does not rewrite records already filed (they are written once per key). To refile everything: stop the office, delete `palace/` and the `memory.filed` key from the store, start it.
+- **Changing what a record says** rewrites the tasks' records at the next start (`rewrite`, compared by a hash in `memory.written`), not the other rooms' (they are written once per key). To refile everything: stop the office, delete `palace/` and the `memory.filed` key from the store, start it.
 - **Making it faster:** MemPalace has a daemon (`mempalace daemon start`, and `mine --daemon`) that keeps the model loaded. It was left out on purpose (memory on a shared server); if the wait is felt, that is the place to start, behind the same `Memory.run`.
 - **Its own MCP server** (`mempalace-mcp`, `mempalace serve`) exposes some 47 tools — diaries, a knowledge graph, navigation. Not given to employees (see DECISIONS). If one of those is wanted, wrap it as a tool of the office's own, like `recall`.
 - **Relevance:** the four numbers at the top of `memory.ts` were set by the measurement below. After changing them, or how words are compared, measure again on a live memory: questions in one's own words whose record is known, and questions about nothing the office ever did.

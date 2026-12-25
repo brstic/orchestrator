@@ -14,6 +14,7 @@
  * Kept light on purpose (the owner's server is shared): one MemPalace process at a time, never two; every call has
  * a time limit; and anything here that fails or is slow is skipped — the office never waits for its memory.
  */
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,11 +75,16 @@ const FILED_KV = 'memory.filed';
 const SCHEMA_KV = 'memory.schema';
 const SCHEMA = 2;
 const MAX_FILED = 20_000;
+/** What each task's record was last written from (a hash): a task closed, sent back and done again is written again. */
+const WRITTEN_KV = 'memory.written';
 
 export class Memory {
   private eng: Engine;
   private bin: string | null;
   private dir: string | null;
+  private written: Record<string, string>;
+  /** While what is on the record is gone through, what was written is noted once, at the end. */
+  private catching = false;
   private version: string | null = null;
   private ready = false;
   private queue: Promise<unknown> = Promise.resolve();
@@ -93,6 +99,7 @@ export class Memory {
     this.eng = eng;
     this.bin = opts.bin;
     this.dir = opts.dir;
+    this.written = eng.core.store.kvGet<Record<string, string>>(WRITTEN_KV, {});
     this.filed = new Set(eng.core.store.kvGet<string[]>(FILED_KV, []));
   }
 
@@ -173,6 +180,7 @@ export class Memory {
         this.eng.core.log('info', 'long memory: records are written again (they now pass through the vault first)');
         for (const sub of ['records', 'palace']) fs.rmSync(path.join(this.dir, sub), { recursive: true, force: true });
         this.filed.clear();
+        this.written = {};
         this.eng.core.store.kvSet(FILED_KV, []);
         return this.start();
       }
@@ -208,6 +216,7 @@ export class Memory {
     if (!this.available()) return;
     const core = this.eng.core;
     const newest = <T extends { createdAt?: string }>(list: T[]) => [...list].sort((a, b) => ((b.createdAt ?? '') > (a.createdAt ?? '') ? 1 : -1)).slice(0, 1500);
+    this.catching = true;
     try {
       for (const t of newest(core.tasks.filter((x) => x.status === 'DONE'))) this.task(t);
       for (const q of newest(core.questions.filter((x) => x.kind === 'question' && !!x.answer))) this.answer(q);
@@ -215,6 +224,9 @@ export class Memory {
       for (const m of newest(core.meetings.filter((x) => !!x.decisionDoc))) this.meeting(m);
     } catch (e) {
       core.log('warn', `long memory: catching up failed: ${(e as Error).message}`);
+    } finally {
+      this.catching = false;
+      core.store.kvSet(WRITTEN_KV, this.written);
     }
   }
 
@@ -233,6 +245,7 @@ export class Memory {
     this.words = new WordIndex();
     for (const sub of ['records', 'palace']) fs.rmSync(path.join(this.dir, sub), { recursive: true, force: true });
     this.filed.clear();
+    this.written = {};
     this.eng.core.store.kvSet(FILED_KV, []);
     this.lastFiledAt = null;
     await this.start();
@@ -251,15 +264,41 @@ export class Memory {
 
   // ─────────────────────────── writing ───────────────────────────
 
+  /** A record of something that can change after it was filed: written again when it says something else than before. */
+  private rewrite(room: MemoryRoom, key: string, title: string, body: string): void {
+    if (!this.available()) return;
+    const now = createHash('sha256').update(`${title}\n${body}`).digest('hex').slice(0, 16);
+    if (this.written[key] === now) return;
+    if (this.filed.has(key)) {
+      const { name, record } = this.compose(key, title, body);
+      const file = path.join(this.records, room, name);
+      try {
+        // (The same words as on the disk: left alone, so that MemPalace does not file it once more.)
+        if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== record) {
+          fs.writeFileSync(file, record, { mode: 0o600 });
+          this.words.renew(`${room}/${name}`, record);
+          this.scheduleMine();
+        }
+      } catch (e) {
+        this.lastError = `a record could not be written: ${(e as Error).message}`;
+        return;
+      }
+    } else if (!this.remember(room, key, title, body)) return;
+    this.written[key] = now;
+    if (!this.catching) this.eng.core.store.kvSet(WRITTEN_KV, this.written);
+  }
+
+  /** A record as it is written: a credential in it goes to the vault first, and the record carries its name. */
+  private compose(key: string, title: string, body: string): { name: string; record: string } {
+    const kept = this.eng.vault.capture(`# ${title.trim()}\n\n${body.trim()}\n`, { kind: 'office', id: null, name: 'The office' });
+    return { name: `${slug(key, 80) || 'record'}.md`, record: truncate(redactSecrets(kept.text), 12_000) };
+  }
+
   /** Write one record (once per `key`) and have it filed soon. Returns whether it was new. */
   remember(room: MemoryRoom, key: string, title: string, body: string): boolean {
     if (!this.available() || this.filed.has(key)) return false;
-    // A credential in what is about to be remembered goes to the vault first: the record carries its name.
-    const kept = this.eng.vault.capture(`# ${title.trim()}\n\n${body.trim()}\n`, { kind: 'office', id: null, name: 'The office' });
-    const text = redactSecrets(kept.text);
+    const { name, record } = this.compose(key, title, body);
     try {
-      const name = `${slug(key, 80) || 'record'}.md`;
-      const record = truncate(text, 12_000);
       fs.writeFileSync(path.join(this.records, room, name), record, { mode: 0o600 });
       this.words.add(`${room}/${name}`, record);
     } catch (e) {
@@ -415,7 +454,7 @@ export class Memory {
     return this.eng.core.employees.get(id ?? '');
   }
 
-  /** A finished task: what it was, who did it, how it went. */
+  /** A closed task: what it was, who did it, how it went; of a cancelled one, that it was not done and why. */
   task(t: Task): void {
     if (t.status !== 'DONE' || t.kind === 'review') return;
     const project = this.eng.core.projects.get(t.projectId);
@@ -427,18 +466,20 @@ export class Memory {
       t.friction.reviewRejections ? `${t.friction.reviewRejections} review${t.friction.reviewRejections === 1 ? '' : 's'} sent back` : '',
       t.friction.mergeConflicts ? `${t.friction.mergeConflicts} merge conflict${t.friction.mergeConflicts === 1 ? '' : 's'}` : '',
     ].filter(Boolean);
-    this.remember(
+    const gone = t.cancelled;
+    this.rewrite(
       'tasks',
       `task-${t.id}`,
-      `${t.key} ${t.title} (${project.name}) — done by ${by?.name ?? 'someone'} on ${(t.completedAt ?? nowIso()).slice(0, 10)}`,
+      `${t.key} ${t.title} (${project.name}) — ${gone ? `CANCELLED by ${gone.by}, not finished,` : `done by ${by?.name ?? 'someone'}`} on ${(gone?.at ?? t.completedAt ?? nowIso()).slice(0, 10)}`,
       [
+        gone ? `Why it was cancelled:\n${truncate(gone.reason, 2000)}` : '',
         t.description.trim() ? `What was asked:\n${truncate(t.description.trim(), 2500)}` : '',
         t.acceptance.trim() ? `Acceptance criteria:\n${truncate(t.acceptance.trim(), 1200)}` : '',
         t.evidence.summary ? `What ${by?.name ?? 'the employee'} reported:\n${truncate(t.evidence.summary, 2500)}` : '',
         t.evidence.filesChanged.length ? `Files changed: ${t.evidence.filesChanged.slice(0, 30).join(', ')}` : '',
         v?.command ? `Verified by: ${v.command} — ${v.passed ? 'passed' : v.passed === false ? 'failed' : 'not run'}${v.touchedChecks?.length ? ` (the task changed its own checks: ${v.touchedChecks.join(', ')})` : ''}` : '',
         t.evidence.review ? `Review (${t.evidence.review.verdict.replace('_', ' ')} by ${this.who(t.evidence.review.reviewerId)?.name ?? 'the boss'}): ${truncate(t.evidence.review.comments, 1200)}` : '',
-        friction.length ? `On the way: ${friction.join(', ')}.` : 'It went through without trouble.',
+        friction.length ? `On the way: ${friction.join(', ')}.` : gone ? '' : 'It went through without trouble.',
       ]
         .filter(Boolean)
         .join('\n\n'),
