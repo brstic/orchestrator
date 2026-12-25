@@ -152,6 +152,46 @@ export function inputBox(lines: string[]): { text: string } | null {
 }
 
 /**
+ * A screen with its colour codes, without what stands there in dim letters. Claude Code proposes a next prompt in the
+ * empty input box that way; in plain text it reads like words somebody typed and did not send. The prompt sign stays,
+ * dim or not. The first letter of a proposal may carry the cursor (drawn inverse) and not be dim itself: it goes with it.
+ * tmux does not repeat a colour at the start of a line, so it is followed from the top.
+ */
+export function withoutDim(lines: string[]): string[] {
+  let dim = false;
+  let inverse = false;
+  return lines.map((line) => {
+    let out = '';
+    let cursor = ''; // what the cursor stands on, until it is known whether dim letters follow
+    for (const part of line.slice(0, 8000).split(/(\x1b\[[0-9;?]*[A-Za-z])/)) {
+      const code = /^\x1b\[([0-9;]*)m$/.exec(part);
+      if (code) {
+        const n = (code[1] || '0').split(';').map(Number);
+        for (let i = 0; i < n.length; i++) {
+          if (n[i] === 38 || n[i] === 48) i += n[i + 1] === 2 ? 4 : 2; // a colour by number: its own numbers are not codes
+          else if (n[i] === 0) dim = inverse = false;
+          else if (n[i] === 2) dim = true;
+          else if (n[i] === 22) dim = false;
+          else if (n[i] === 7) inverse = true;
+          else if (n[i] === 27) inverse = false;
+        }
+        continue;
+      }
+      if (!part || part.startsWith('\x1b[')) continue;
+      if (dim) {
+        cursor = '';
+        out += part.replace(out.trim() ? /[^\s─━═╌]/g : /[^\s❯>─━═╌]/g, ' ');
+      } else if (inverse && [...part].length === 1) cursor = part;
+      else {
+        out += cursor + part;
+        cursor = '';
+      }
+    }
+    return out + cursor;
+  });
+}
+
+/**
  * One of Claude Code's own questions stands on the screen — a list of answers with one marked and "Enter to confirm"
  * under it — and no input box. Whatever is typed there is lost, and its Enter picks the marked answer, which is often
  * "No, exit" or "Exit Claude Code" (2026-12-09: a message waiting for a resumed session was typed into "This session

@@ -1,6 +1,6 @@
 import type { AgentSession, Employee } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
-import { inputBox } from './comms.ts';
+import { inputBox, withoutDim } from './comms.ts';
 
 /** Under this many tokens a summary saves too little for what it loses. */
 export const LONG_ENOUGH = 120_000;
@@ -15,7 +15,7 @@ const RESTING = new Set(['idle', 'waiting_input', 'task_complete', 'blocked', 'w
 
 /** An input box with nothing typed in it; what Claude Code proposes there itself, in dim letters, is nothing typed. */
 export function emptyBox(lines: string[]): boolean {
-  return inputBox(lines.map((l) => l.replace(/\x1b\[(?:0;)?2m[^\x1b❯>]*/g, '')))?.text === '';
+  return inputBox(withoutDim(lines))?.text === '';
 }
 
 /**
@@ -107,8 +107,15 @@ export class RestSummary {
    * Looked at now — a terminal that stands still sends no screens, and after a restart the office has none.
    */
   private async boxEmpty(s: AgentSession): Promise<boolean> {
-    const seen = (await this.core.agents.rpc(s.hostId, { method: 'term.history', params: { sessionId: s.id, lines: 60 } }).catch(() => null)) as { text?: unknown } | null;
-    return typeof seen?.text === 'string' && emptyBox(seen.text.split('\n'));
+    const seen = (await this.core.agents.rpc(s.hostId, { method: 'term.history', params: { sessionId: s.id, lines: 60, colours: true } }).catch(() => null)) as { text?: unknown; colours?: unknown } | null;
+    if (typeof seen?.text !== 'string') return false;
+    const now = seen.text.split('\n');
+    if (emptyBox(now)) return true;
+    if (seen.colours === true) return false;
+    // An agent from before `colours` sends plain text, where Claude Code's proposal looks typed. The last picture of the
+    // screen has the colours: it is believed when the same words stand in the box now.
+    const last = this.core.gateway.screens.get(s.id)?.lines;
+    return !!last && emptyBox(last) && inputBox(last)?.text === inputBox(now)?.text;
   }
 
   async tick(now = Date.now()): Promise<number> {

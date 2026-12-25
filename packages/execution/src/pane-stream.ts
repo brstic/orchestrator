@@ -396,7 +396,7 @@ export class PaneStream extends EventEmitter<PaneStreamEvents> {
     await this.refreshSize();
   }
 
-  async history(lines: number): Promise<string> {
-    return this.tmux.capture(this.paneId, { historyLines: Math.max(1, Math.min(20000, lines)) });
+  async history(lines: number, colours = false): Promise<string> {
+    return this.tmux.capture(this.paneId, { ansi: colours, historyLines: Math.max(1, Math.min(20000, lines)) });
   }
 }

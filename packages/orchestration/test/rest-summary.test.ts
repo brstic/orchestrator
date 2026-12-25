@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AgentSession, Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
-import { Engine, emptyBox, type AgentLink } from '../src/index.ts';
+import { Engine, emptyBox, withoutDim, type AgentLink } from '../src/index.ts';
 
 /** A summary at rest (docs/EFFICIENCY.md): a long conversation is summarised before the provider's cache of it runs out. */
 const MIN = 60_000;
@@ -11,11 +11,15 @@ const box = (text = '') => ['● Done.', '', rule, `❯ ${text}`, rule, '  ? for
 
 function office() {
   const pasted: string[] = [];
-  const seen = { screen: box() };
+  const seen: { screen: string; colours?: boolean } = { screen: box() };
   const link: AgentLink = {
     rpc: async (_h, rpc) => {
       if (rpc.method === 'session.paste') pasted.push(String((rpc.params as { text: string }).text));
-      if (rpc.method === 'term.history') return { text: seen.screen } as never;
+      if (rpc.method === 'term.history') {
+        // An agent of today gives the colours only when asked; one from before gives none (`colours: false`).
+        const asked = (rpc.params as { colours?: boolean }).colours === true && seen.colours !== false;
+        return { text: asked ? seen.screen : seen.screen.replace(/\x1b\[[0-9;]*m/g, ''), ...(asked ? { colours: true } : {}) } as never;
+      }
       return { ok: true, via: 'terminal' } as never;
     },
     isOnline: () => true,
@@ -124,4 +128,37 @@ test("Claude Code's own dim proposal in the box is nothing typed", () => {
   assert.equal(emptyBox([rule, '❯ fix the tests', rule]), false);
   // The line above the box carries the session's name.
   assert.equal(emptyBox(['● Done.', `${rule} Kira ─`, '\x1b[39m❯\u00a0', rule, '  \x1b[2mOrchestrator · Kira\x1b[0m']), true);
+});
+
+test('a proposal of its own in the box does not keep a conversation from being summarised', async () => {
+  const proposal = box('\x1b[7mm\x1b[0;2make the pictures too\x1b[0m');
+  const { eng, t, pasted, seen } = office();
+  seen.screen = proposal;
+  assert.equal(await eng.restSummary.tick(t + 51 * MIN), 1);
+  assert.deepEqual(pasted, ['/compact']);
+
+  // An agent from before: plain text. Only the last picture of the screen can tell, and only for the same words.
+  const at = (screen: string | null, now = proposal) => {
+    const o = office();
+    o.seen.screen = now;
+    o.seen.colours = false;
+    if (screen) o.eng.core.gateway.screens.set('s1', { cols: 80, rows: 24, lines: screen.split('\n'), cursor: { x: 2, y: 3, visible: true }, ts: o.iso(o.t), hash: 'a' } as never);
+    return o.eng.restSummary.tick(o.t + 51 * MIN);
+  };
+  assert.equal(await at(null), 0, 'no picture: left alone');
+  assert.equal(await at(proposal), 1);
+  assert.equal(await at(proposal, box('make the pictures blue')), 0, 'other words stand there now');
+  assert.equal(await at(box('make the pictures too')), 0, 'typed');
+});
+
+test('what is dim is taken out, and nothing else', () => {
+  const read = (...l: string[]) => withoutDim(l).map((x) => x.trimEnd());
+  assert.deepEqual(read('❯ \x1b[2mtry this'), ['❯']);
+  assert.deepEqual(read('❯ \x1b[38;5;2mgreen\x1b[39m words'), ['❯ green words'], 'a colour by number is not "dim"');
+  assert.deepEqual(read('❯ \x1b[38;2;2;2;2mdark\x1b[0m'), ['❯ dark']);
+  assert.deepEqual(read('❯ typed\x1b[7m \x1b[27m'), ['❯ typed']);
+  assert.deepEqual(read('❯ \x1b[7mx\x1b[27m'), ['❯ x'], 'one typed letter under the cursor');
+  assert.deepEqual(read('\x1b[2m dim', 'still dim', '\x1b[22mplain'), ['', '', 'plain'], 'followed over the lines');
+  assert.deepEqual(read('❯ \x1b[2ma > b'), ['❯']);
+  assert.deepEqual(read('❯ half \x1b[2ma sentence\x1b[0m'), ['❯ half']);
 });

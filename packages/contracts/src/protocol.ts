@@ -183,7 +183,8 @@ export type AgentRpc =
   | { method: 'term.unsubscribe'; params: { sessionId: ID } }
   | { method: 'term.input'; params: { sessionId: ID; data: string } }
   | { method: 'term.resize'; params: { sessionId: ID; cols: number; rows: number } }
-  | { method: 'term.history'; params: { sessionId: ID; lines: number } }
+  /** `colours`: with the terminal's own colour codes, and the answer says so; an agent from before this sends plain text. */
+  | { method: 'term.history'; params: { sessionId: ID; lines: number; colours?: boolean } }
   | { method: 'tmux.discover'; params: Record<string, never> }
   | { method: 'proc.claude'; params: Record<string, never> }
   | { method: 'fs.inspect'; params: { path: string } }

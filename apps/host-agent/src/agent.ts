@@ -1395,7 +1395,7 @@ export class HostAgent {
         await this.requireStream(rpc.params.sessionId).resize(rpc.params.cols, rpc.params.rows);
         return { ok: true };
       case 'term.history':
-        return { text: await this.requireStream(rpc.params.sessionId).history(rpc.params.lines) };
+        return { text: await this.requireStream(rpc.params.sessionId).history(rpc.params.lines, rpc.params.colours === true), ...(rpc.params.colours === true ? { colours: true } : {}) };
       case 'proc.claude':
         return { processes: await this.claudeProcesses() };
       case 'tmux.discover': {

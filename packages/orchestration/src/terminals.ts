@@ -1,5 +1,5 @@
 import { standsStill, truncate, type AgentSession, type Employee } from '@orchestrator/contracts';
-import { inputBox, menuKeys, permissionPrompt, plainScreen } from './comms.ts';
+import { inputBox, menuKeys, permissionPrompt, plainScreen, withoutDim } from './comms.ts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { hideSecrets } from './vault-detect.ts';
@@ -108,9 +108,9 @@ export class Terminals {
   }
 
   private async lines(s: AgentSession, history: number): Promise<string[]> {
-    const r = await this.core.agents.rpc<{ text?: unknown }>(s.hostId, { method: 'term.history', params: { sessionId: s.id, lines: history } }, 8000);
+    const r = await this.core.agents.rpc<{ text?: unknown }>(s.hostId, { method: 'term.history', params: { sessionId: s.id, lines: history, colours: true } }, 8000);
     const lines = String(r?.text ?? '').split('\n');
-    while (lines.length && !lines.at(-1)!.trim()) lines.pop();
+    while (lines.length && !plainScreen([lines.at(-1)!])[0]!.trim()) lines.pop();
     return lines;
   }
 
@@ -125,7 +125,7 @@ export class Terminals {
         const asks = words || teachOffer(lines) ? plainScreen(lines).map((l) => l.replace(/[│┃|]/g, '').trim()).filter((l) => /\?$/.test(l)).at(-1) : null;
         return { text: `stands at a question of Claude Code's own${asks ? `: "${truncate(hideSecrets(asks), 120)}"` : ''}${waiting}`, stuck: true };
       }
-      const box = s.inTurn === true ? null : inputBox(lines.map((l) => l.replace(/\x1b\[(?:0;)?2m[^\x1b❯>]*/g, '')));
+      const box = s.inTurn === true ? null : inputBox(withoutDim(lines));
       if (box?.text) return { text: `between turns, with words in the input box that were not sent${waiting}`, stuck: true };
     }
     if (s.inTurn === true) {
