@@ -7,7 +7,9 @@ import { Engine, type AgentLink } from '../src/index.ts';
 
 const RULE = '─'.repeat(80);
 const BOX = ['  Done.', RULE, '❯ ', RULE, '  ⏵⏵ bypass permissions on'].join('\n');
-const DIALOG = ['  Teach auto mode about your environment?', '', '  ❯ 1. Yes', '    2. Not now', "    3. Don't show again", ''].join('\n');
+// As it stands in a real terminal: under the last answer, over the prompt line with Claude Code's own proposal.
+const DIALOG = ['● The drafts are done.', '', RULE, '  Teach auto mode about your environment?', '', '  Auto mode works better when it knows your environment. Takes about a minute.', '', '  ❯ 1. Yes', '    2. Not now', "    3. Don't show again", '', '  enter to confirm · esc to cancel', `${'─'.repeat(74)} Mo ─`, '❯ make the pictures too', RULE, '  Orchestrator · Mo', '  ⏵⏵ auto mode on (shift+tab to cycle)'].join('\n');
+const OTHER = ['  Use the new renderer?', '', '  ❯ 1. Yes', '    2. Not now', ''].join('\n');
 const PERMISSION = ['  rm -r build', '', '  Do you want to proceed?', '  ❯ 1. Yes', '    2. No', ''].join('\n');
 const now = () => new Date().toISOString();
 
@@ -54,7 +56,7 @@ test('everybody at work, those who look stuck first; what stands on a member\'s 
   const { eng, make, run, builder } = office();
   run(make('Kira'));
   run(make('Lee'), DIALOG);
-  run(make('Mo', 'backend', 'host-2'), DIALOG);
+  run(make('Mo', 'backend', 'host-2'), OTHER);
   run(make('Vic'), BOX, { inTurn: true, lastEventAt: new Date(Date.now() - 40 * 60_000).toISOString() } as never);
   const all = await eng.terminals.overview(builder);
   const [stuck, fine] = all.split('Fine:') as [string, string];
@@ -80,8 +82,8 @@ test('a terminal is shown with credentials hidden; on a member\'s own computer o
 test('an answer is picked on an owner\'s word, and nothing without it', async () => {
   const { eng, make, run, say, pressed, builder } = office();
   const lee = make('Lee');
-  run(lee, DIALOG);
-  const how = { action: 'choose', choose: 'Not now', onScreen: 'Teach auto mode', ownerSaid: 'fix Lee' };
+  run(lee, OTHER);
+  const how = { action: 'choose', choose: 'Not now', onScreen: 'Use the new renderer', ownerSaid: 'fix Lee' };
   await assert.rejects(eng.terminals.fix(builder, 'Lee', how), /owner's word/);
   // A colleague's words, an old word and a client's are no owner's word.
   say(builder, 'fix Lee', { fromOwner: false, from: { kind: 'employee', id: 'x', name: 'Kira' } });
@@ -100,6 +102,56 @@ test('an answer is picked on an owner\'s word, and nothing without it', async ()
   await eng.terminals.fix(builder, 'Lee', how);
   assert.deepEqual(pressed(), [['Down', 'Enter']]);
   assert.deepEqual(noted, ['chose "Not now"']);
+});
+
+test('the offer to teach auto mode is put off without asking an owner; every other question still needs their word', async () => {
+  const { eng, make, run, screens, pressed, builder } = office();
+  const mo = make('Mo', 'backend', 'host-2');
+  const s = run(mo, DIALOG);
+  const how = { action: 'choose', choose: 'Not now', onScreen: 'Teach auto mode', ownerSaid: '' };
+  assert.match(await eng.terminals.overview(builder), /Mo .*Teach auto mode/, 'which question it is may be told');
+  for (const other of [{ choose: 'Yes' }, { choose: "Don't show again" }, { action: 'keys', keys: ['Enter'] }, { action: 'restart' }]) await assert.rejects(eng.terminals.fix(builder, 'Mo', { ...how, ...other }), /owner's word/);
+  screens.set(s.id, ['  Trust this server?', '', '  ❯ 1. Yes', '    2. Not now', ''].join('\n'));
+  await assert.rejects(eng.terminals.fix(builder, 'Mo', { ...how, onScreen: 'Trust this server' }), /owner's word/);
+  // The words in what somebody wrote, above another question.
+  screens.set(s.id, ['  Teach auto mode about your environment?', '  (from the log)', '', '  Trust this server?', '', '  ❯ 1. Yes', '    2. Not now', ''].join('\n'));
+  await assert.rejects(eng.terminals.fix(builder, 'Mo', how), /owner's word/);
+  assert.deepEqual(pressed(), []);
+  screens.set(s.id, DIALOG);
+  await eng.terminals.fix(builder, 'Mo', how);
+  assert.deepEqual(pressed(), [['Down', 'Enter']]);
+});
+
+test('the Builder is told once of a colleague who stands at it with something waiting', async () => {
+  const { eng, make, run, builder } = office();
+  run(builder);
+  const mo = make('Mo', 'backend', 'host-2');
+  const s = run(mo, DIALOG);
+  const told = () => eng.core.messages.filter((m) => m.toEmployeeId === builder.id);
+  const lines = DIALOG.split('\n');
+  eng.terminals.standing(s, lines, 1_000);
+  eng.terminals.standing(s, lines, 30_000);
+  assert.equal(told().length, 0, 'a person may be about to answer it');
+  eng.terminals.standing(s, lines, 62_000);
+  eng.terminals.standing(s, lines, 90_000);
+  assert.equal(told().length, 1);
+  assert.match(told()[0]!.body, /Mo .*Teach auto mode.*fix_terminal/s);
+  eng.terminals.standing(s, PERMISSION.split('\n'), 200_000);
+  eng.terminals.standing(s, PERMISSION.split('\n'), 300_000);
+  assert.equal(told().length, 1, 'another question is not the Builder\'s');
+});
+
+test('a message that waits behind that question is what makes the office look at it', async () => {
+  const { eng, make, run, builder } = office();
+  run(builder);
+  const mo = make('Mo');
+  const s = run(mo, DIALOG, { startedAt: new Date(Date.now() - 60_000).toISOString() } as never);
+  eng.core.gateway.screens.set(s.id, { sessionId: s.id, lines: DIALOG.split('\n'), ts: now(), hash: 'x' } as never);
+  let asked = 0;
+  eng.terminals.standing = (x) => void (x.id === s.id && asked++);
+  eng.comms.sendMessage({ from: { kind: 'owner', id: 'o', name: 'Ana' } as never, toEmployeeId: mo.id, body: 'And the menu?' });
+  await eng.comms.pump(mo.id);
+  assert.ok(asked > 0);
 });
 
 test('nothing is pressed at another screen, at a permission, with a person at the keyboard, or outside the keys', async () => {

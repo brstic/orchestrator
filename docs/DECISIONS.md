@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-25 — One question of Claude Code's own is put off without an owner's word
+Two employees stood most of a day at *Teach auto mode about your environment?*; the Builder saw it and waited for a yes. The owner: "fix it, and don't ask me such things in future."
+- **Chosen: exactly that question, exactly "Not now", by the Builder.** It changes no setting and gives no permission; the offer may come again. On members' computers too, since that is where it happened.
+- **Not chosen: that the owner's sentence lets the Builder press anything.** Other questions can trust, buy or allow something; they still need words said for them.
+- **Not chosen: the office answering by itself.** The office presses keys on a member's computer only where that was agreed (`acceptStartPrompts`); here somebody looks, and it is on the record.
+
 ## 2026-12-24 — The account's plugins are switched off by name, for the session
 - **An owner's word**: employees do not need them. One switch with the connectors, because it is one question: does an employee get what is the owner's own.
 - **Rejected: `syncClaudeAiPlugins: false`.** Shorter, and it would catch a plugin added later; but Claude Code then moves the account's plugins to its trash, and the owner's own sessions on the same folder would lose them.

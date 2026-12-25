@@ -1895,7 +1895,10 @@ export class Comms {
     // Never into one of Claude Code's own questions: its Enter would pick an answer (see `dialogOnScreen`).
     if (session.mode === 'interactive_cli') {
       const screen = this.core.gateway.screens.get(session.id);
-      if (screen && dialogOnScreen(screen.lines)) return this.schedulePump(employeeId, 2000);
+      if (screen && dialogOnScreen(screen.lines)) {
+        this.eng.terminals.standing(session, screen.lines);
+        return this.schedulePump(employeeId, 2000);
+      }
     }
     // What is being gathered waits; anything else goes first, and what was gathered rides behind it (the Stop hook).
     const next = nextToType(list, Date.now());

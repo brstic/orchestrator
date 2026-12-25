@@ -290,18 +290,18 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'fix_terminal',
     description:
-      "A Builder only, and only when an owner told you to: get a colleague's stuck terminal going. Look first (see_terminal). choose: pick an answer of a menu on the screen by its first words. keys: Enter, Escape, arrows, Tab, Space, digits. interrupt: stop the turn. restart: start the session again in the same conversation. Decisions that wait for a person are never answered with it. The owners see what you did.",
+      "A Builder only, on an owner's word: get a colleague's stuck terminal going. (Without one: only 'Not now' to 'Teach auto mode about your environment?'.) Look first (see_terminal). choose: pick an answer of a menu on the screen by its first words. keys: Enter, Escape, arrows, Tab, Space, digits. interrupt: stop the turn. restart: start the session again in the same conversation. Decisions that wait for a person are never answered with it. The owners see what you did.",
     inputSchema: {
       type: 'object',
       properties: {
         employee: str('Whose terminal'),
         action: { type: 'string', enum: ['choose', 'keys', 'interrupt', 'restart'] },
-        owner_said: str("The owner's words to you in the last two hours that ask for this, exactly as written"),
+        owner_said: str("The owner's words to you in the last two hours that ask for this, exactly as written; needed for everything but that one question"),
         on_screen: str('choose and keys: a few words that stand on the screen the keys are meant for'),
         choose: str('choose: how the answer begins, e.g. "Not now"'),
         keys: { type: 'array', items: { type: 'string' }, description: 'keys: 1 to 12 key names, in order' },
       },
-      required: ['employee', 'action', 'owner_said'],
+      required: ['employee', 'action'],
     },
   },
   {

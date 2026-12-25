@@ -21,6 +21,17 @@ function bypassWarning(lines: string[]): boolean {
   return plainScreen(lines).some((l) => /Yes, I accept/.test(l));
 }
 
+/** Claude Code's offer, in the middle of a session, to learn the environment for its auto mode. Its answer changes nothing by "Not now". */
+const TEACH = 'Teach auto mode about your environment?';
+/** How long somebody stands at it, with something waiting, before the Builder is told. */
+const TOLD_AFTER_MS = 60_000;
+
+/** That offer, and no other question: it is the last question above the answers. */
+function teachOffer(lines: string[]): boolean {
+  if (!menu(lines) || !menuKeys(lines, (l) => /^Not now$/i.test(l.trim()))) return false;
+  return plainScreen(lines).map((l) => l.replace(/[│┃|]/g, '').trim()).filter((l) => /\?$/.test(l)).at(-1) === TEACH;
+}
+
 export interface Fix {
   action: string;
   ownerSaid: string;
@@ -62,6 +73,24 @@ export class Terminals {
     return word;
   }
 
+  private standingAt = new Map<string, { since: number; told: boolean }>();
+
+  /**
+   * Something waits for somebody whose terminal stands at one of Claude Code's own questions (`Comms.pump`). Of the one
+   * the Builder may put off by itself it is told, once: before, two colleagues stood there for most of a day.
+   */
+  standing(s: AgentSession, lines: string[], now = Date.now()): void {
+    if (!teachOffer(lines)) return void this.standingAt.delete(s.id);
+    const at = this.standingAt.get(s.id) ?? { since: now, told: false };
+    this.standingAt.set(s.id, at);
+    if (at.told || now - at.since < TOLD_AFTER_MS) return;
+    const e = this.core.employees.get(s.employeeId);
+    const builder = this.core.employees.find((b) => !b.archived && b.id !== s.employeeId && this.eng.sessions.unheldBuilder(b) && !!this.core.runningSessionOf(b.id));
+    if (!e || !builder || !this.eng.rent.reaches(builder, e) || this.eng.hosts.isClosed(this.eng.hosts.memberOfHost(e.hostId))) return;
+    at.told = true;
+    this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: builder.id, kind: 'system', body: `${e.name} stands at Claude Code's own "${TEACH}", and what is sent to them waits behind it. Put it off, no owner needed: fix_terminal with employee "${e.name}", action "choose", choose "Not now", on_screen "Teach auto mode". Then go on with your own work.` });
+  }
+
   /** The colleague, if their terminal may be looked at at all. */
   private whose(by: Employee, name: string): { e: Employee; onMembers: boolean } {
     const wanted = name.trim().toLowerCase();
@@ -93,7 +122,7 @@ export class Terminals {
     if (lines && s.mode === 'interactive_cli') {
       if (permissionPrompt(lines)) return { text: `Claude Code asks for a permission in the terminal${waiting}`, stuck: true };
       if (menu(lines)) {
-        const asks = words ? plainScreen(lines).map((l) => l.replace(/[│┃|]/g, '').trim()).filter((l) => /\?$/.test(l)).at(-1) : null;
+        const asks = words || teachOffer(lines) ? plainScreen(lines).map((l) => l.replace(/[│┃|]/g, '').trim()).filter((l) => /\?$/.test(l)).at(-1) : null;
         return { text: `stands at a question of Claude Code's own${asks ? `: "${truncate(hideSecrets(asks), 120)}"` : ''}${waiting}`, stuck: true };
       }
       const box = s.inTurn === true ? null : inputBox(lines.map((l) => l.replace(/\x1b\[(?:0;)?2m[^\x1b❯>]*/g, '')));
@@ -143,12 +172,14 @@ export class Terminals {
   /** Get a colleague going again, on an owner's word. */
   async fix(by: Employee, name: string, how: Fix): Promise<string> {
     const { e, onMembers } = this.whose(by, name);
-    const word = this.needWord(by, how.ownerSaid, "Somebody's terminal is touched");
+    const s = this.core.runningSessionOf(e.id);
+    // One question is put off without asking anybody (the owner, 2026-12-25: "fix it, and don't ask me such things").
+    const putOff = how.action === 'choose' && /^not now$/i.test((how.choose ?? '').trim()) && s?.mode === 'interactive_cli' && teachOffer(await this.lines(s, 1));
+    const word = putOff ? { by: 'the owners', quote: `standing: "${TEACH}" is put off without asking`, id: 'standing' } : this.needWord(by, how.ownerSaid, "Somebody's terminal is touched");
     const note = (what: string, sessionId: string | null) => {
       this.core.audit(`builder:${by.name}`, 'terminal.fixed', sessionId ?? e.id, { employee: e.name, action: what, said: word.by, word: word.quote, wordId: word.id });
       this.core.event({ type: 'terminal.interrupt', source: 'server', summary: `${by.name} got ${e.name}'s terminal going (${what}), on ${word.by}'s word`, employeeId: e.id, sessionId, hostId: e.hostId, data: { by: by.id, action: what } });
     };
-    const s = this.core.runningSessionOf(e.id);
     if (s && this.core.gateway.isHumanControlled(s.id)) throw new EngineError(`a person is working in ${e.name}'s terminal right now`);
 
     if (how.action === 'restart') {
@@ -172,6 +203,7 @@ export class Terminals {
 
     // Read now, and pressed only at what was looked at: a screen that has moved on would take the keys for something else.
     const lines = await this.lines(s, 1);
+    if (putOff && !teachOffer(lines)) throw new EngineError('their screen has moved on: nothing was pressed');
     if (permissionPrompt(lines) || this.core.questions.find((q) => q.sessionId === s.id && standsStill(q) && (q.kind === 'permission' || q.ownerOnly === true))) throw new EngineError(`${e.name} waits for a person's decision: that is answered in the office by whom it was asked of, never by you`);
     if (onMembers && bypassWarning(lines)) throw new EngineError('that warning is accepted by the person whose computer it is, at the terminal');
     const flat = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase();
