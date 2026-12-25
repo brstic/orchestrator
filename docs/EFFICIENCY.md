@@ -134,6 +134,8 @@ now (`term.history`, `colours`) and takes dim text out (`withoutDim` in `comms.t
 last picture of the screen decides, when the same words stand in the box now; without one the conversation is left alone.
 Checked with a real tmux and a made-up screen; that a proposal was what stood there in all ten was not seen. The Builder's
 `see_terminal` read it wrongly in the same way.
+The first summary after the fix (2026-12-25): 213,670 tokens became 28,463. Whether a proposal stood in that box is not known.
+A summary that takes one or two seconds is a real one: Claude Code had prepared it beforehand (`precomputed` in its record).
 
 **Seen** the same evening: two employees, 31 and 37 seconds. The one looked into went from 173,890 tokens to 33,645 by Claude
 Code's own count. The summary read 173,877 from the cache, wrote 11 to it, sent 2,158 new and answered with 5,541: about 47,000
