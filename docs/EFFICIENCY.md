@@ -136,6 +136,14 @@ Checked with a real tmux and a made-up screen; that a proposal was what stood th
 `see_terminal` read it wrongly in the same way.
 The first summary after the fix (2026-12-25): 213,670 tokens became 28,463. Whether a proposal stood in that box is not known.
 A summary that takes one or two seconds is a real one: Claude Code had prepared it beforehand (`precomputed` in its record).
+**Seen at work** the same day: from the fix until the evening all four employees who rested 50 minutes over 120,000 tokens were
+summarised, and nobody was left alone because of the input box (before: 10 of 29). The others who rested had 89,000 to 118,000.
+
+**A routine that keeps the cache warm: looked into and left as it is (2026-12-25).** A routine every 30 minutes with nothing
+to do is one step, about 20,000 (counted as input tokens) in a conversation of 180,000; its employee never rests 50 minutes,
+so never gets a summary. One in between would cost about 230,000 (reading it, writing it, and the first step afterwards)
+and save about 9,000 a run: 25 empty runs until it pays. Running it every hour or two is dearer still: the cache is gone
+each time, and the conversation is written anew.
 
 **Seen** the same evening: two employees, 31 and 37 seconds. The one looked into went from 173,890 tokens to 33,645 by Claude
 Code's own count. The summary read 173,877 from the cache, wrote 11 to it, sent 2,158 new and answered with 5,541: about 47,000
