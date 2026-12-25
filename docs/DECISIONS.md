@@ -6,7 +6,9 @@ Newest first. Each entry: what was decided, why, and what was rejected. Add one 
 Reading why work came back suggested that people hand in without what a comment on the ticket had already asked. Before building a check into `complete_task`, all hand-ins since 8 December that got a verdict (799, of which 93 were sent back) were compared.
 - **Not built.** With a comment to the assignee still unanswered at hand-in, 35 of 256 came back (13.7%); without one, 58 of 543 (10.7%). The check would have stopped 221 good hand-ins to look at 35, and in the ones read the reason was mostly something else: a fault a reviewer found in the code.
 - **Nor for a comment that crosses with the hand-in**: 13.2% against 11.1%.
-- **What does stand out**: hand-ins with a summary over 2,000 characters came back in 26% of cases (26 of 101), shorter ones in 10%; security work in 19% (15 of 79). Probably the size and kind of the work, not the summary; not looked into. A second hand-in came back in 6%.
+- **What does stand out**: hand-ins with a summary over 2,000 characters came back in 26% of cases (26 of 101), shorter ones in 10%; security work in 19% (15 of 79). See the next point for the size. A second hand-in came back in 6%.
+- **Nor smaller tickets or an earlier look.** First hand-ins judged by a colleague (673, 87 sent back) do not come back more often with more criteria (fewer than 3: 15%; 3 to 5: 12%; 6 to 9: 14%; 10 or more: 1 of 16) or a longer ticket. Where others had commented before the hand-in it was 12%, where nobody had, 14%. Work of half an hour to three hours came back in 20% (33 of 166), shorter in 11%, longer in 9% (6 of 67): no straight line to act on.
+- **What a return costs in time**: half were handed in again within 16 minutes, nine in ten within about two hours.
 - These are counts, not an experiment, and "approved" includes work approved without a close look.
 
 ## 2026-12-25 — One question of Claude Code's own is put off without an owner's word
