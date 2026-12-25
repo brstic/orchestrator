@@ -58,7 +58,7 @@ export function chatEntries(lines: string[]): ChatEntry[] {
       const t = textOf(content).trim();
       // (Claude Code's own notes to itself in a user record — a command's output, a reminder — are not the person.)
       // (The office's own envelope around a message — its id — is not shown: "Message from the boss: …" is.)
-      if (t && !/^<(command-|local-command|system-reminder|task-notification)/.test(t)) out.push({ kind: 'user', at, text: cut(redactSecrets(t.replace(/^\[ORCH:[A-Z]+:[^\]]*\]\s*/, '')), CUT.text), side });
+      if (t && !/^<(command-|local-command|system-reminder|task-notification)/.test(t)) out.push({ kind: 'user', at, text: cut(redactSecrets(t.replace(/^\[ORCH:[A-Z]+:[^\]]*\]\s*/gm, '')), CUT.text), side });
       continue;
     }
     for (const c of Array.isArray(content) ? content : []) {

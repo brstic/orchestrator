@@ -372,7 +372,7 @@ function ProjectPolicyTab({ project }: { project: Project }) {
         api('PATCH', `/projects/${project.id}`, {
           verifyCommand: draft.verifyCommand.trim() || null,
           verifyTimeoutSec: timeout,
-          policy: { allow, deny, highRiskPatterns: highRisk, autoAssign: draft.autoAssign, requireReview: draft.requireReview, review: draft.review || null, gatherSec: Number(draft.gatherSec) || null, autoMerge: draft.autoMerge, integrationTests: draft.integrationTests, oneAtATime: draft.oneAtATime },
+          policy: { allow, deny, highRiskPatterns: highRisk, autoAssign: draft.autoAssign, requireReview: draft.requireReview, review: draft.review || null, gatherSec: Number(draft.gatherSec), autoMerge: draft.autoMerge, integrationTests: draft.integrationTests, oneAtATime: draft.oneAtATime },
         }),
       'Policy saved',
     );

@@ -61,7 +61,7 @@ by itself. Settings → Growth shows *Tokens per task* once both sides of the co
 - **Alive** (free time and Alive v2's questions): 2.4% of the usage, and 1 turn in 142 came after the cache had run out.
 - **Messages between employees**: turns that a colleague's message starts are about half of the usage, but they are mostly
   work. Turns in which no tool was used at all — read, answered, nothing done — are under 5% of the usage, whoever or
-  whatever started them. Gathering messages (`ProjectPolicy.gatherSec`, `TASKS.md`) stays a project's choice.
+  whatever started them. Gathering messages (`ProjectPolicy.gatherSec`, `TASKS.md`): a project's choice, 30 seconds where none was made.
 - **A fresh session for every ticket**: saves more on paper, but loses what the employee knows of the code.
 
 ## Limits, plainly
@@ -104,6 +104,18 @@ What it says, and what it does not:
 - **A tool call costs 28% less because more of them share a step.** Whether that is the instruction of point 3 or the
   newer model nearly every employee moved to the same evening cannot be told from these figures. The two days' work was
   not the same either.
+
+## Colleagues' words in one turn (2026-12-25)
+
+**Measured**, seven days on the office's server: 14,071 comments on tickets made 20,136 messages to colleagues; 10,515 times
+something was typed to an employee who sat idle, each time a turn that reads the whole conversation. Replayed with the
+times the words were written: gathered for 30 seconds, 1,331 of those turns would not have been needed; for 60, 1,992. And
+433 times what was handed over at a turn's end had been waiting before that turn began.
+
+**What the office does**: it gathers colleagues' words for 30 seconds in every project that chose nothing (before: only in the
+four that asked for it), and types what waits as one prompt (`takeRiders`). Thirty and not sixty: two thirds of the gain, for
+half the wait. A request somebody stands still for, a person's words and a task go at once. How much it saves in tokens is not
+measured. Not looked at as worth it: joining tool calls that only read (at most 44M of about 1,800M a week).
 
 ## A summary at rest (2026-12-24)
 

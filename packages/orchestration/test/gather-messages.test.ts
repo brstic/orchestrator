@@ -20,11 +20,16 @@ async function office(gatherSec?: number) {
   return { eng, shop, alex, sarah, fromAlex, held: () => eng.comms.queued(sarah.id).map((d) => (d.holdUntil ? Math.round((d.holdUntil - Date.now()) / 1000) : 0)) };
 }
 
-test('nothing is gathered unless the project chose it', async () => {
+test('half a minute where the project chose nothing; at once where it chose that, and for words said out loud', async () => {
   const o = await office();
-  assert.equal(gatherSecOf(o.shop), 0);
+  assert.equal(gatherSecOf(o.shop), 30);
   o.eng.comms.sendMessage({ from: o.fromAlex, toEmployeeId: o.sarah.id, body: 'The seed data is in.' });
-  assert.deepEqual(o.held(), [0]);
+  o.eng.comms.sendMessage({ from: o.fromAlex, toEmployeeId: o.sarah.id, body: 'Morning!', channel: 'office' });
+  assert.deepEqual(o.held(), [30, 0]);
+  const at = await office(0);
+  assert.equal(gatherSecOf(at.shop), 0);
+  at.eng.comms.sendMessage({ from: at.fromAlex, toEmployeeId: at.sarah.id, body: 'The seed data is in.' });
+  assert.deepEqual(at.held(), [0]);
 });
 
 test('in a project that gathers: a message and a comment from a colleague wait; a person, the office and a waited request do not', async () => {
@@ -54,5 +59,5 @@ test('the number is checked where a project is saved', async () => {
   o.eng.tasks.updateProject(o.shop.id, { policy: { gatherSec: 120 } });
   assert.equal(gatherSecOf(o.eng.core.projects.require(o.shop.id)), 120);
   o.eng.tasks.updateProject(o.shop.id, { policy: { gatherSec: null } });
-  assert.equal(gatherSecOf(o.eng.core.projects.require(o.shop.id)), 0);
+  assert.equal(gatherSecOf(o.eng.core.projects.require(o.shop.id)), 30);
 });

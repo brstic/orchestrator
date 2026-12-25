@@ -67,7 +67,7 @@ before(async () => {
   eng.core.put('host', host);
   eng.core.put('host', { ...host, id: 'pc', name: "Mila's computer", local: false, memberId: 'm1', memberName: 'Mila' } as Host);
   id.host = host.id;
-  id.shop = (await eng.tasks.createProject({ name: 'Shop' })).id;
+  id.shop = (await eng.tasks.createProject({ name: 'Shop', policy: { gatherSec: 0 } })).id;
   for (const name of ['Ava', 'Ben', 'Cy', 'Dee']) id[name] = eng.employees.create({ name, roleKey: 'backend', projectId: id.shop, hostId: host.id, workingDir: `/tmp/${name.toLowerCase()}` }).id;
   id.Mil = eng.employees.create({ name: 'Mil', roleKey: 'backend', hostId: 'pc', workingDir: '/tmp/mil' }).id;
 });

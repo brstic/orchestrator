@@ -858,7 +858,7 @@ export interface ProjectPolicy {
   /**
    * Seconds for which what one employee writes to another of this project (a message, a comment on a ticket) is
    * kept before it is typed to a recipient who sits idle, so that several arrive in one turn of their session
-   * instead of one turn each. Absent, null or 0: at once, as before. Never applied to a person's words, a task, an
+   * instead of one turn each. Absent or null: `GATHER_SEC_USUAL`; 0: at once. Never applied to a person's words, a task, an
    * answer, a routine, or a request somebody waits on (`gatherSecOf`).
    */
   gatherSec?: number | null;
@@ -988,10 +988,13 @@ export const REVIEW_BY: ReviewBy[] = ['both', 'boss', 'peer', 'none'];
  * not sent back again: it waits for the boss, who approves it as it is or sends it back themself.
  */
 export const REVIEW_SEND_BACKS = 2;
-/** The longest a project may gather its employees' messages for, and what it gathers for when nothing is set (not at all). */
+/** The longest a project may gather its employees' messages for, and what it gathers for when nothing is set. */
 export const GATHER_SEC_MAX = 600;
+export const GATHER_SEC_USUAL = 30;
 export function gatherSecOf(project: { policy?: { gatherSec?: unknown } | null } | null | undefined): number {
-  const n = Number(project?.policy?.gatherSec);
+  const set = project?.policy?.gatherSec;
+  if (set === undefined || set === null) return GATHER_SEC_USUAL;
+  const n = Number(set);
   return Number.isFinite(n) && n > 0 ? Math.min(GATHER_SEC_MAX, Math.floor(n)) : 0;
 }
 /** What a task is reviewed by when nobody chose: the office's setting, else a colleague and then the boss. */

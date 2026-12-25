@@ -277,6 +277,20 @@ export interface Delivery {
   holdUntil?: number;
   /** Asks nothing of them (`Message.fyi`): shown in a turn they have anyway, never a turn of its own before `holdUntil`. */
   fyi?: boolean;
+  /** What other colleagues' words were typed in the same prompt: sent, confirmed and lost together with this one. */
+  riders?: Delivery[];
+}
+
+/** Colleagues' words typed as one prompt come to no more than this many characters. */
+const TOGETHER_CHARS = 24_000;
+const BETWEEN = '\n\n---\n\n';
+/** All that is typed for a delivery, its riders' words included. */
+const typedText = (d: Delivery): string => [d, ...(d.riders ?? [])].map((x) => x.text).join(BETWEEN);
+/** A delivery that goes back to the queue, and what rode with it: each waits for itself again. */
+function apart(d: Delivery): Delivery[] {
+  const riders = d.riders ?? [];
+  delete d.riders;
+  return [d, ...riders];
 }
 
 /** A word that asks nothing is typed by itself only to someone awake who has had no turn for this long. */
@@ -1536,10 +1550,34 @@ export class Comms {
    * turns where one would do. Never a person's words, a routine, or a request somebody waits on.
    */
   private gathered(msg: Message): number {
-    if (msg.from.kind !== 'employee' || msg.routineId || (msg.kind !== 'chat' && msg.kind !== 'comment')) return 0;
-    if (msg.threadId && this.core.collabs.get(msg.threadId)) return 0;
+    if (!this.inPassing(msg)) return 0;
     const to = this.core.employees.get(msg.toEmployeeId);
     return gatherSecOf(to?.projectId ? this.core.projects.get(to.projectId) : null);
+  }
+
+  /** What one employee says to another in writing, and nobody stands still for. (Said out loud, `channel`, it is a conversation.) */
+  private inPassing(msg: Message | undefined): boolean {
+    if (!msg || msg.from.kind !== 'employee' || msg.routineId || msg.channel || (msg.kind !== 'chat' && msg.kind !== 'comment')) return false;
+    return !(msg.threadId && this.core.collabs.get(msg.threadId));
+  }
+
+  /**
+   * Colleagues' words that wait behind the one about to be typed go with it, due or not: handed over at the end of its
+   * turn they would cost a second one. Nothing rides with a person's words, a task or the office's own.
+   */
+  private takeRiders(d: Delivery, list: Delivery[]): void {
+    const passing = (x: Delivery) => x.ref.kind === 'message' && this.inPassing(this.core.messages.get(x.ref.id));
+    if (!passing(d)) return;
+    let room = TOGETHER_CHARS - d.text.length;
+    const riders: Delivery[] = [];
+    for (const x of list.filter(passing)) {
+      room -= x.text.length + BETWEEN.length;
+      if (room < 0) break;
+      riders.push(x);
+    }
+    if (!riders.length) return;
+    for (const x of riders) list.splice(list.indexOf(x), 1);
+    d.riders = riders;
   }
 
   private enqueueAnswer(q: Question, pump: boolean): void {
@@ -1953,8 +1991,9 @@ export class Comms {
     // Tracked before it is sent: the acknowledging hook can arrive in the same network read as the
     // host's reply to the send, i.e. before the code after the await below has run.
     if (hooks) this.inflight.set(employeeId, d);
+    if (hooks && session!.mode === 'interactive_cli') this.takeRiders(d, list);
     try {
-      const sent = await this.core.agents.rpc<{ via?: string }>(session!.hostId, { method: 'session.paste', params: { sessionId: session!.id, text: d.text, submit: true } }, 15000);
+      const sent = await this.core.agents.rpc<{ via?: string }>(session!.hostId, { method: 'session.paste', params: { sessionId: session!.id, text: typedText(d), submit: true } }, 15000);
       d.sentAt = Date.now();
       this.wakes.delete(employeeId);
       if (sent?.via === 'terminal') d.via = 'terminal_paste';
@@ -1979,7 +2018,7 @@ export class Comms {
       if (this.taken.has(d)) return this.schedulePump(employeeId, 200);
       if (this.inflight.get(employeeId) === d) this.inflight.delete(employeeId);
       if (d.attempts < 3) {
-        list.unshift(d);
+        list.unshift(...apart(d));
         this.schedulePump(employeeId, 2000);
       } else this.markFailed(d, (e as Error).message);
     }
@@ -2229,6 +2268,7 @@ export class Comms {
   }
 
   private applyState(d: Delivery, status: 'queued' | 'sent' | 'confirmed' | 'failed', via: Delivery['via'], detail: string): void {
+    for (const r of d.riders ?? []) this.applyState(r, status, via, detail);
     const state = { status, via, ts: nowIso(), detail };
     if (d.ref.kind === 'message') {
       const m = this.core.messages.get(d.ref.id);
@@ -2295,7 +2335,7 @@ export class Comms {
       return false;
     }
     d.recovered = (d.recovered ?? 0) + 1;
-    if (boxHolds(box, d.text)) {
+    if (boxHolds(box, typedText(d))) {
       try {
         await this.core.agents.rpc(session.hostId, { method: 'session.keys', params: { sessionId: session.id, keys: ['Enter'] } });
       } catch {
@@ -2309,7 +2349,7 @@ export class Comms {
       return true;
     }
     // Not in the box: it never arrived. Typed again, ahead of whatever else waits.
-    this.queue.set(d.employeeId, [d, ...(this.queue.get(d.employeeId) ?? [])]);
+    this.queue.set(d.employeeId, [...apart(d), ...(this.queue.get(d.employeeId) ?? [])]);
     this.core.log('info', `delivery ${d.marker}:${d.markerId} to ${name} did not arrive: typed again`);
     this.schedulePump(d.employeeId, 300);
     return true;
@@ -2334,6 +2374,8 @@ export class Comms {
       this.markConfirmed(flying, 'The worker acknowledged the prompt');
       return;
     }
+    // It rode with the one just confirmed (`riders`): said once.
+    if (kind === 'MSG' && this.core.messages.get(id)?.delivery.status === 'confirmed') return;
     // Confirmation for something we no longer track in memory (e.g. after a restart).
     const mode = this.core.runningSessionOf(employeeId)?.mode;
     const ghost: Delivery = { id: newId(), employeeId, marker: kind as Delivery['marker'], markerId: id, ref: { kind: 'message', id }, text: '', createdAt: Date.now(), attempts: 1, sentAt: Date.now(), via: mode === 'codex_managed' ? 'codex' : mode === 'managed_sdk' ? 'sdk' : 'terminal_paste', stopRequestId: null };
@@ -2356,8 +2398,9 @@ export class Comms {
     // (Only words — a message, an answer. A task's prompt is not: the next session is told its task anyway, when it is
     // started again for it, and it would have it twice.)
     if (flying.marker !== 'MSG' && flying.marker !== 'ANSWER') return;
-    this.queue.set(employeeId, [flying, ...(this.queue.get(employeeId) ?? []).filter((d) => d !== flying)]);
-    this.applyState(flying, 'queued', null, 'Its session ended before it was taken: it waits for the next one');
+    const back = apart(flying);
+    this.queue.set(employeeId, [...back, ...(this.queue.get(employeeId) ?? []).filter((d) => d !== flying)]);
+    for (const d of back) this.applyState(d, 'queued', null, 'Its session ended before it was taken: it waits for the next one');
   }
 
   marker(kind: Delivery['marker'], id: string): string {

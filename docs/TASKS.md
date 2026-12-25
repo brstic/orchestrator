@@ -318,20 +318,22 @@ answerTo? }`.
 
 ### Gathering what colleagues write (`ProjectPolicy.gatherSec`)
 Every prompt typed into an idle session is a whole turn of its model over everything the session holds. Three notes
-from a colleague a minute apart are three such turns. A project can have them gathered: *Project → Policy →
-"Colleagues' messages reach an idle employee"* — at once (the default: nothing changes for a project that does not
-choose), or after 30 seconds, one, two or five minutes (`gatherSecOf`, at most 600 seconds).
+from a colleague a minute apart are three such turns. So they are gathered: *Project → Policy →
+"Colleagues' messages reach an idle employee"* — for 30 seconds where a project chose nothing (`GATHER_SEC_USUAL`,
+since 2026-12-25; before, at once), or at once, or for one, two or five minutes (`gatherSecOf`, at most 600 seconds).
 - **What waits**: a message (`send_message`) or a comment on a ticket that one employee writes to another employee
   of a project that gathers (`Comms.gathered`; the recipient's project decides). The delivery carries `holdUntil`.
 - **What never waits**: anything a person wrote (the boss, a member, a Telegram chat), a task, a review request, an
-  answer, a meeting, a routine, the office's own notices, and a request for help — waited on or not.
+  answer, a meeting, a routine, the office's own notices, a request for help — waited on or not — and what colleagues
+  standing together say out loud.
 - **How it goes**: an idle session is not typed into while everything that waits for it is being gathered
-  (`nextToType`); when the first is due it is typed, and the others are handed over at the end of that turn through
-  the Stop hook, as queued prompts always are. A session that is working is not affected at all: what is queued for
-  it reaches it at the end of its turn, as before, gathered or not.
-- *Checked:* `packages/orchestration/test/gather-messages.test.ts` — what waits and what does not, the choice of what
-  is typed next, the bounds of the number. *Not checked:* in a running office with real sessions (the two paths it
-  rides on — typing into an idle session, and the Stop hook — are covered by the e2e suite as they were).
+  (`nextToType`); when the first is due, it and the other colleagues' words that wait are typed as **one prompt**
+  (`takeRiders`, up to 24,000 characters; Claude Code sessions). Until 2026-12-25 only the first was typed and the
+  rest came at the end of its turn: two turns instead of one. They are confirmed, sent again or put back together. A
+  person's words, a task and the office's own are never in a prompt with anything else. A session that is working is
+  not affected: what is queued for it reaches it at the end of its turn, as before.
+- *Checked:* `packages/orchestration/test/gather-messages.test.ts` and `gathered-together.test.ts` (one prompt, each
+  confirmed once, a failed send, a session that ended, the limit). *Not checked:* with real sessions.
 
 ## 3. Sending back
 

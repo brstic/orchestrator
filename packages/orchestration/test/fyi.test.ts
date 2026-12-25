@@ -23,7 +23,7 @@ async function pair() {
   const o = await office(store);
   const host: Host = { id: 'host-1', name: 'box', status: 'online', info: null, resources: null, enrolledAt: new Date().toISOString(), lastSeenAt: null, revokedAt: null, local: true };
   o.eng.core.put('host', host);
-  const shop = await o.eng.tasks.createProject({ name: 'Shop', policy: { autoAssign: false } });
+  const shop = await o.eng.tasks.createProject({ name: 'Shop', policy: { autoAssign: false, gatherSec: 0 } });
   const [alex, sarah] = (['Alex', 'Sarah'] as const).map((name) => o.eng.employees.create({ name, roleKey: 'backend', projectId: shop.id, hostId: host.id, workingDir: '/tmp/x' })) as [Employee, Employee];
   const session = (inTurn: boolean) => o.eng.core.put('session', { id: 's-1', employeeId: sarah.id, hostId: host.id, mode: 'interactive_cli', status: 'running', activity: inTurn ? 'thinking' : 'waiting_input', activitySince: new Date().toISOString(), startedAt: new Date(Date.now() - 3600_000).toISOString(), inTurn, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false } } as never);
   const tell = (body: string, fyi: boolean) => o.eng.comms.sendMessage({ from: { kind: 'employee', id: alex.id, name: 'Alex' }, toEmployeeId: sarah.id, body, kind: 'comment', fyi });

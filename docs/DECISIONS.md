@@ -21,6 +21,11 @@ Two employees stood most of a day at *Teach auto mode about your environment?*; 
 - **Rejected: answering permissions with it**, also on an owner's word: the office has its own place for that, with its own record.
 - **Rejected: the office pressing by itself** when it sees a stuck terminal. It says who looks stuck; a person decides.
 
+## 2026-12-25 — Colleagues' words are gathered for half a minute unless a project says otherwise
+- **On by default.** As a choice only four projects had made it, and those had no two such turns within a minute; the busiest had a third or more of theirs. "At once" stays a choice and is kept as one (0; nothing chosen is no longer the same).
+- **30 seconds**, not 60: two colleagues who answer each other wait each time. Rejected: the first at once and only the next held, which saves nothing when there are two.
+- **One prompt for all of them**, colleagues' words only. Rejected: a person's words or a task in the same prompt; they are to be answered for themselves.
+
 ## 2026-12-24 — The sender says that a word asks nothing; the office does not guess
 - **`fyi` is the sender's**, checked only for a question mark. Rejected: judging from the text whether a colleague must act — a wrong guess would leave work lying with nobody told.
 - **It waits for a turn, not for a time.** Gathering for a minute (`gatherSec`) still ends in a turn of its own. After twelve hours beside somebody awake it is said anyway, so nothing waits for ever.
