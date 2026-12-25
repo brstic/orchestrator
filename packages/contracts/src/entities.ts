@@ -745,9 +745,10 @@ export interface AgentSession {
   /**
    * What the session was doing when the office lost sight of it (its machine went away, or the office was started
    * again), and when. If sight comes back within a few minutes and the session was between turns, that is still
-   * what it is doing — instead of "unknown" on every desk after every restart.
+   * what it is doing — instead of "unknown" on every desk after every restart. `command`: a command of its own ran in
+   * the background.
    */
-  activityBefore?: { state: ActivityState; detail: string | null; at: ISODate } | null;
+  activityBefore?: { state: ActivityState; detail: string | null; at: ISODate; command?: boolean } | null;
   /** The Claude account folder this session's process was started with (null: the machine's default login). Absent on older records. */
   claudeConfigDir?: string | null;
   /** Which version of the hook commands the session runs with, as its machine's agent reports it (see `HOOKS_VERSION`). */
@@ -774,7 +775,7 @@ export interface AgentSession {
   contextRev?: string | null;
   exitReason: string | null;
   /**
-   * Set when the office itself stopped this session because it sat idle (see `OwnerSettings.sleepAfterMinutes`):
+   * Set when the office itself stopped this session because it sat idle (see `OwnerSettings.sleepAfterMinutes`), or it ended with a restart of its machine:
    * the conversation is kept and anything that needs the employee starts it again. Cleared when it is started.
    */
   asleepSince?: ISODate | null;

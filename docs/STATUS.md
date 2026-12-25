@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-25. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**After a restart of a machine its employees go on** (2026-12-25; [ARCHITECTURE.md](ARCHITECTURE.md), the table of failures): the server was restarted and five employees stood six hours. Fixed with unit tests; not seen with a real restart.
 
 **Employees without the plugins of the Claude account** (2026-12-24, an owner's word; [EFFICIENCY.md](EFFICIENCY.md)): off by name in each session's own settings, on the office's machines. Unit tests, and seen in one real session (2026-12-25); others take it at their next start.
 
@@ -38,7 +40,7 @@ _Last updated: 2026-12-24. Update this file with every piece of work (see `CLAUD
 
 **A central context longer than Claude Code shows at once goes in parts** (2026-12-23, T-2145; `CONTEXT.md` "Size"): the employee's own, role's and project's facts first, the rest with the next prompts and tool results. Checked with the scripted stand-ins (terminal and SDK worker), not with a real session. Not live yet; members' computers need a newer app.
 
-**The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. Not tried: a reboot, the real memory limit. With the version that carries this page: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 10/10, twice; used once on the live office, 16 sessions on 2026-12-22).
+**The server comes before the employees** (2026-12-22, an owner's rule; `OPERATIONS.md` "The server comes first"): all sessions and what they start are in one bounded group; set up on the server and measured under load. The limits were in place again after a reboot (2026-12-25). Not tried: the real memory limit. With the version that carries this page: a voice message written down with at most 16 threads at a lower priority. All sessions can be renewed with `scripts/renew-sessions.mjs` (tmux update; e2e 96, 10/10, twice; used once on the live office, 16 sessions on 2026-12-22).
 
 **Browsers bounded** (2026-12-22; `ATTACHMENTS.md` "What the browsers may take"): closed after 10 idle minutes, a quarter of the processors for all of them together. Applies to sessions started after the update. Unit tests, e2e 28 and a real Chrome on the server; not tried on a Mac or on a member's Windows computer.
 

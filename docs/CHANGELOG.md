@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-25
+- **Fixed: after a restart of the server its employees stayed off** (`ARCHITECTURE.md`, the table of failures): whoever was in the middle of something is started again and goes on, a task in progress included; the others are woken by the next word, as after sleep. Before, a colleague's message to them waited for good.
 - **Fixed: a long conversation at rest was often not summarised because Claude Code had proposed a next prompt in the empty input box** (`EFFICIENCY.md`): the proposal was taken for words somebody had typed. The Builder's list of terminals no longer calls it "not sent" either.
 - **A colleague who stands at Claude Code's "Teach auto mode about your environment?" no longer waits for an owner** (`TERMINALS.md`): the office tells its Builder, who answers "Not now".
 - **Lessons about something else no longer fill the room left over in a task's prompt** (`learning/playbook.md`); an employee's two newest still come.

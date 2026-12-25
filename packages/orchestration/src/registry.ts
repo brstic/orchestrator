@@ -91,6 +91,8 @@ const notALevel = (value: unknown): string => `"${truncate(String(value), 40)}" 
 /** A session that ends in the middle of a task is started again by the office at most this many times in this window. */
 const RESTARTS_PER_WINDOW = 2;
 const RESTART_WINDOW_MS = 30 * 60_000;
+/** A session cut off by a restart of its machine is gone on with by itself only when it had been heard from this lately. */
+const GO_ON_WITHIN_MS = 6 * 60 * 60_000;
 
 export class HostRegistry {
   private eng: Engine;
@@ -1171,7 +1173,7 @@ export class SessionRegistry {
 
   /** Kept for the moment sight of the session comes back (see `AgentSession.activityBefore`). */
   private rememberActivity(s: AgentSession): void {
-    if (s.activity !== 'unknown' && s.activity !== 'offline') s.activityBefore = { state: s.activity, detail: s.activityDetail ?? null, at: nowIso() };
+    if (s.activity !== 'unknown' && s.activity !== 'offline') s.activityBefore = { state: s.activity, detail: s.activityDetail ?? null, at: nowIso(), ...(s.background?.length ? { command: true } : {}) };
   }
 
   hostWentOffline(s: AgentSession): void {
@@ -1292,6 +1294,7 @@ export class SessionRegistry {
       s.background = null;
       this.eng.background.forget(s.id);
       if (wasRunning) this.sessionDied(s, employee, s.exitReason);
+      else if (wasOffline) this.goneWhileAway(s, employee, s.exitReason);
     }
     this.core.put('session', s);
     this.core.gateway.refresh(s.id);
@@ -1385,7 +1388,8 @@ export class SessionRegistry {
     if (!s || s.hostId !== hostId) return;
     const meant = this.onPurpose.get(sessionId);
     if (meant) reason = meant;
-    const wasRunning = s.status === 'running' || s.status === 'starting' || s.status === 'host_offline';
+    const wasAway = s.status === 'host_offline';
+    const wasRunning = s.status === 'running' || s.status === 'starting' || wasAway;
     // The office put this one to sleep itself: the host confirming that it is gone changes nothing about why.
     if (s.asleepSince && !wasRunning) return;
     this.lostLaunches.delete(sessionId);
@@ -1399,7 +1403,49 @@ export class SessionRegistry {
     this.eng.background.forget(s.id);
     this.core.put('session', s);
     this.core.gateway.sessionClosed(sessionId, reason);
-    if (wasRunning) this.sessionDied(s, this.core.employees.get(s.employeeId), reason, !!meant);
+    const employee = this.core.employees.get(s.employeeId);
+    if (wasAway && !meant) this.goneWhileAway(s, employee, reason);
+    else if (wasRunning) this.sessionDied(s, employee, reason, !!meant);
+  }
+
+  /**
+   * A session that ended while the office could not see its machine: the machine was restarted. (Before 2026-12-25
+   * nothing happened here: whoever had been in the middle of something stood six hours, and a colleague's word woke
+   * nobody, because they counted as gone.) A task in hand is gone on with as after any lost session; who was in a turn
+   * or waited for a command of theirs is told to go on, if that was not long ago; everybody else is asleep, and the
+   * next word wakes them.
+   */
+  private goneWhileAway(s: AgentSession, employee: Employee | undefined, reason: string): void {
+    const before = s.activityBefore;
+    s.activityBefore = null;
+    if (!employee || employee.archived || s.origin !== 'managed') return this.sessionDied(s, employee, reason);
+    const inTurn = s.inTurn === true;
+    s.inTurn = null;
+    s.asleepSince = nowIso();
+    this.core.put('session', s);
+    if (this.eng.tasks.currentTask(employee.id)) return this.sessionDied(s, employee, reason);
+    // (A rented employee's turn is their client's: it is not begun again by the office.)
+    const recent = !!s.lastEventAt && Date.now() - Date.parse(s.lastEventAt) < GO_ON_WITHIN_MS;
+    const goOn = (inTurn || !!before?.command) && recent && !this.eng.rent.isRented(employee.id);
+    this.core.event({
+      type: 'session.stopped',
+      source: 'server',
+      summary: `${employee.name}'s session ended while their machine was away (${reason}) — ${goOn ? 'started again to go on' : 'asleep until they are needed'}`,
+      hostId: s.hostId,
+      sessionId: s.id,
+      employeeId: employee.id,
+      data: { reason, whileAway: true, goOn },
+    });
+    this.eng.comms.sessionEnded(s.id);
+    this.eng.comms.employeeSessionGone(employee.id);
+    if (!goOn) return;
+    this.eng.comms.sendMessage({
+      from: { kind: 'system', id: null, name: 'the office' },
+      toEmployeeId: employee.id,
+      kind: 'system',
+      wake: true,
+      body: `Your machine was restarted and your session ended with it, ${inTurn ? 'in the middle of a turn' : 'while a command of yours ran in the background'}. The office started it again. What you had running (commands, dev servers, temporary files) is gone, and so is a request that waited for approval. Look first at what is already done, then go on with it; if nothing was left to do, say so in one line.`,
+    });
   }
 
   /** A session the office stopped because it sat idle: ended cleanly, nothing lost, nobody alerted. */
@@ -3475,7 +3521,7 @@ export class SessionRegistry {
     }
   }
 
-  /** Asleep: their last session was stopped by the office for sitting idle, and nothing has started them since. */
+  /** Asleep: their last session was stopped by the office for sitting idle, or ended with a restart of its machine (`goneWhileAway`), and nothing has started them since. */
   asleep(employeeId: string | null | undefined): boolean {
     const s = this.core.sessionOf(employeeId);
     return !!s && !!s.asleepSince && s.status !== 'running' && s.status !== 'starting';
