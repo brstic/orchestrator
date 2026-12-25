@@ -75,7 +75,7 @@ test('a lead is a member’s: on their own computer, one each, on the lightest m
 test('a lead is shown its own tools and how to ask; nobody else is shown a lead’s', () => {
   const server = buildMcpServer(h.server.engine);
   const shown = (as: string) => server.tools.filter((t) => server.listed!(t, { employee: h.server.engine.core.employees.require(ids[as]!), session: {} as any })).map((t) => t.name);
-  assert.deepEqual(shown('Lea').sort(), ['ask_boss', 'check_messages', 'choose_alive_action', 'gesture', 'get_task_files', 'go', 'message_person', 'promise_to_tell', 'report_status', 'respond_to_request', 'send_message', 'team_assign', 'team_folders', 'team_hire', 'team_look', 'team_overview', 'team_task', 'team_tell', 'wait_for_answer', 'who_is_here']);
+  assert.deepEqual(shown('Lea').sort(), ['ask_boss', 'check_messages', 'choose_alive_action', 'gesture', 'get_task_files', 'get_usage', 'go', 'message_person', 'office_help', 'promise_to_tell', 'report_status', 'respond_to_request', 'send_message', 'team_assign', 'team_folders', 'team_hire', 'team_look', 'team_overview', 'team_task', 'team_tell', 'wait_for_answer', 'who_is_here']);
   assert.ok(!shown('Ana').some((t) => t.startsWith('team_')) && shown('Ana').includes('complete_task'));
 });
 
@@ -140,7 +140,11 @@ test('it finds where things are on its member’s machines, and hires there — 
   const state = await h.state();
   const cy = state.employees.find((e) => e.name === 'Cy')!;
   assert.deepEqual([cy.hostId, cy.hiredBy, cy.autonomy === 'unrestricted', cy.executionMode, state.projects.find((p) => p.id === cy.projectId)?.name], [mine.hostId, ids.Lea, false, 'interactive_cli', 'billing-api']);
-  assert.ok(state.notifications.some((n) => n.title === 'Lea hired Cy (Senior Backend Engineer)' && /Nobody on the team works on billing/.test(n.body)), 'the member is told, with the reason');
+  // (What an employee brings goes to the people it works for, 2026-12-18: the member is told, an owner is not.)
+  const news = 'Lea hired Cy (Senior Backend Engineer)';
+  const theirs = await fetch(`${h.url}/api/state`, { headers: { authorization: `Bearer ${ids.fenixToken}` } }).then((r) => r.json() as Promise<typeof state>);
+  assert.ok(theirs.notifications.some((n) => n.title === news && /Nobody on the team works on billing/.test(n.body)), 'the member is told, with the reason');
+  assert.ok(!state.notifications.some((n) => n.title === news), 'an owner is not');
   assert.ok((await h.api<any[]>('GET', '/audit?limit=50')).some((a) => a.action === 'lead.hired' && a.actor === 'lead:Lea'));
   // Up to the limit, and not one more — until somebody the lead hired is gone.
   for (let i = 2; i <= LEAD_HIRE_LIMIT; i++) assert.ok(!(await call('Lea', 'team_hire', { name: `Extra ${i}`, role: 'qa', project: 'billing-api', why: 'more hands' })).isError, `hire ${i}`);
