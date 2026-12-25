@@ -167,7 +167,14 @@ used no tool at all or only wrote a comment back (5% of all usage). So `comment_
   somebody's question, a request and anything a person writes are never `fyi`. The boss is notified as always.
 
 Whether it saves what is hoped depends on employees using it; the tools' descriptions and the start instructions ask for
-it. Not measured yet.
+it. **Used from the first evening** (15 hours to 25 December, morning): 118 of 307 messages between employees, by seven
+senders. 117 were read: 90 in the middle of a turn that was running anyway, 25 with a Codex worker's next prompt, 2 by
+`check_messages`; half within 5 minutes, nine in ten within an hour, the longest after 6 hours. One still waited for
+somebody away.
+
+What it saves is not settled. On the server's own sessions, turns begun by a colleague's message were 33% of usage in the
+night before and 5% in the night after, but these are two nights with different work (154 and 121 turns), and most
+of the 118 went to members' computers, whose usage is not in that count. To be measured again over whole weeks.
 
 **Breaks and visits** (`Mind.tooDear`): an employee with 50,000 tokens or more whose cache has run out is asked neither
 about its free time nor about a visit. In the same seven days 36 such questions cost about 9M of the 49M all of them
