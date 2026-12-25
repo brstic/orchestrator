@@ -3,6 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-25
+- **Measured: what is written to the prompt cache and why** (`EFFICIENCY.md`): half is new results, a third is summaries, a seventh conversations picked up after more than an hour; the cache itself is not being lost.
 - **Fixed: a cancelled ticket was taken for finished work** (`TASKS.md`, "Cancelled is not done"): the next task was told it was "completed and merged", a waiting colleague that it is DONE, and what the office learns from finished work counted it. Sending a cancelled ticket back to work now takes the cancellation off.
 - **`recall` always gives the ticket a question names** (`MEMORY.md`): in a long question its record could be left out for covering too little of the rest. Of a ticket not finished it says so and points to `get_task`.
 - **Fixed: the long memory called cancelled tickets done** (`MEMORY.md`): it now says who cancelled it and why, and a ticket opened again and finished has the record of what was done last. Before, a record was written once and stayed. Records already filed are put right at the first start.

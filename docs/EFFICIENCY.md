@@ -245,6 +245,31 @@ did. Promises, a hand offered to somebody stuck, and *Calm* (which asks no model
   known to have arrived. `vault_list` without a query, over 40 entries, gives names and says to ask with a query (it was
   up to 42,000 characters).
 
+## What is written to the cache, by cause (measured 2026-12-25, 72 hours)
+
+13,095 steps, 414.5M as input tokens (32k a step): 48% read from the cache, 39% written to it, 12% written by the model.
+59% of the steps that call a tool call one (90% on 21 December), 1.59 calls a step. The conversation is 160k at a
+step (224k then). The cost of a step has not gone down with it (30k then, a busier mix of summaries now).
+
+| Why it was written | Steps | Share of what is written |
+|---|---|---|
+| The conversation grew by a step's own results | 12,420 | 50% |
+| A summary: what is left is written anew | 599 (about 375 summaries) | 35% |
+| More than an hour of rest, the cache had run out | 91 | 14% |
+| Anything else (a changed model or version, a cache lost for no reason) | under 10 | under 1% |
+
+- **The cache is not being lost.** What looked like 218 losses within five minutes were the first steps after a summary.
+- **A summary is dear**: about 215k read, 9k written by the model, some 75k written anew. By that estimate all of them
+  together are near a fifth of the usage. A larger window means fewer of them and a longer conversation at every step;
+  the two about cancel out (the replay above), so the window stays the owner's choice.
+- **After a summary a conversation starts at 102k** (median of 373), not at the summary's 9k: the fixed part, the
+  lists of tools and skills, the instructions, the office's context and the last messages Claude Code keeps come with it.
+- **Without the owner's plugins and connectors the lists are half as long** (characters, median, listings of 24 December
+  after noon against 25 December after noon): skills 21,540 → 11,109, tools to load 17,392 → 10,937, servers'
+  instructions 6,849 → 3,501. Together about 20,000 characters, roughly 5,000 tokens less in every step of every
+  conversation, some 3% of its length. Few listings yet after the change (8 to 13), and the tokens are estimated from
+  the characters.
+
 ## Tests
 
 `packages/execution/test/men-launch.test.ts` (hooks once, the skill list), `synced-plugins.test.ts` and `packages/orchestration/test/plugins-off.test.ts` (plugins), `packages/orchestration/test/waits.test.ts`
