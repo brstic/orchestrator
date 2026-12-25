@@ -54,6 +54,7 @@ A refused lesson costs the session one more tool call inside the same turn, not 
 It is a **wording match, not an understanding of the message**, and it is conservative:
 
 - counts: "don't / do not …", "never …", "always …" at the start of a sentence, "from now on", "going forward", "next time" (at either end), "stop using/adding/…", "avoid …", "no more …", "use X, not Y / instead of Y", "prefer X over Y", "we don't use / we never commit / we use X not Y", "everyone must …"; in other languages only phrases that cannot mean anything else (Serbian *od sada*, *ubuduće*, *nemoj nikad(a)*, *koristimo X a ne Y*; German *ab jetzt*, *ab sofort*; Spanish *a partir de ahora*; French *désormais*);
+- does not count: a rule whose content is outside the sentence ("from now on don't ask me questions like that", "ubuduće me ne pitaj ovakve stvari"): on its own it tells nobody what to do, and stood in a prompt just so (2026-12-25). Whoever it was said to knows what was meant and can record it with `record_lesson`;
 - does not count: questions; "don't forget / worry / bother"; a bare "don't…" or "stop…" tied to the moment or to the thing at hand ("yet", "for now", "this", "that", "just", "it"); remarks ("never seen this", "always fails on CI"); the speaker talking about themselves ("I'll handle deployments from now on"); statements that are not about practice ("we don't have a staging server"); anything inside `@@…@@` or a code fence.
 
 The unit test holds a table of 22 corrections and 31 instructions.

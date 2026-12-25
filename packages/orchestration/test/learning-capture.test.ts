@@ -196,6 +196,9 @@ test('which messages read as a correction or a standing preference, and which ar
     'Nemoj još da spajaš, hoću da pogledam.',
     'Test uvek pada na CI.',
     'Nikad nisam video ovu grešku.',
+    // A rule whose only content is outside the sentence: kept on its own it says nothing.
+    'Popravljaj, ubuduće me ne pitaj ovakve stvari',
+    'From now on, do not ask me questions like that.',
   ];
   for (const text of instructions) assert.equal(detectCorrection(text), null, `not a correction: ${text}`);
 });

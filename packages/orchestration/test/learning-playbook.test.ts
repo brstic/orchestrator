@@ -4,7 +4,7 @@ import type { SelfImprovementSettings } from '@orchestrator/contracts';
 import type { Employee, Host, Lesson, Project, Task } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
-import { DEFAULT_BUDGET_CHARS, MATCH_THRESHOLD, STALE_AFTER, clearerText, compareLessons, compareTexts, isStale, lessonLine, pathsIn, playbookSettings, selectLessons, WorkWords, stem, terms, type TaskContext } from '../src/learning/playbook.ts';
+import { givenOnce, DEFAULT_BUDGET_CHARS, MATCH_THRESHOLD, STALE_AFTER, clearerText, compareLessons, compareTexts, isStale, lessonLine, pathsIn, playbookSettings, selectLessons, WorkWords, stem, terms, type TaskContext } from '../src/learning/playbook.ts';
 
 // ───────────────────────── pure functions ─────────────────────────
 
@@ -45,7 +45,7 @@ test('words are reduced to what they mean: stems, aliases, no filler', () => {
 test('a decision the boss gave once goes only into prompts about that matter', () => {
   // What happened in the office (2026-11-12/13): "Push now", the answer to one question about two commits of one
   // task, was put into 33 later prompts — as the best fit for a bug in a traffic chart, too.
-  const pushNow = lesson({ id: 'dec', scope: 'project', employeeId: null, projectId: 'shop', source: 'owner_answer', text: 'Decided by the boss — "Panel asks me to push the two T-82 commits to master (fast-forward). May I push?": Push now', appliesWhen: 'this comes up again (first asked by Panel)' });
+  const pushNow = lesson({ id: 'dec', scope: 'project', employeeId: null, projectId: 'shop', source: 'owner_answer', text: 'Decided by the boss — "The two T-82 commits: into master as they are, or squashed into one before the push?": Squashed into one', appliesWhen: 'this comes up again (first asked by Panel)' });
   const habit = lesson({ id: 'hab', scope: 'project', employeeId: null, projectId: 'shop', text: 'Log request ids on every API error so support can trace a complaint' });
   const chart = selectLessons({ lessons: [pushNow, habit], employeeId: 'alex', context: context({ title: 'Traffic chart draws page views as people', description: 'Days counted before the people-only filter must not show as people.', kind: 'bug' }) });
   assert.deepEqual(ids(chart), ['hab'], 'room in the budget is not a reason to repeat a decision about something else');
@@ -58,6 +58,17 @@ test('a decision the boss gave once goes only into prompts about that matter', (
   // Asked again although the office knew it: it did not reach the session that needed it, so it goes in wherever.
   const missed = selectLessons({ lessons: [{ ...pushNow, captureMustInclude: 1 } as Lesson, habit], employeeId: 'alex', context: context({ title: 'Traffic chart draws page views as people', kind: 'bug' }) });
   assert.ok(ids(missed).includes('dec'));
+});
+
+test('leave given once is never handed on as a decision, whatever the next task is about; a no and a choice are', () => {
+  const said = (q: string, a: string) => ({ source: 'owner_answer' as const, text: `Decided by the boss — "${q}": ${a}` });
+  for (const [q, a] of [['May I push the two commits?', 'Push now'], ['Deleting an image works on dev. May it go to production?', 'Release to production'], ['Da li da objavim novu cenu?', 'Da'], ['Da li da restartujem server?', 'može'], ['The layout is ready, should I deploy it?', 'Yes'], ['Refused again: needs an approval.', 'Approved in the office'], ['The two routes are fixed on dev.', 'Yes, to production now'], ['Verzija čeka tvoj go.', 'Go: objavi 2.4.1'], ['It goes to a private folder of another team.', 'Allow it']])
+    assert.equal(givenOnce(said(q!, a!)), true, `${q} → ${a}`);
+  for (const [q, a] of [['May I push the two commits?', 'No, wait for the review'], ['May I push to master?', 'Yes, always after a review'], ['Smem li da objavim sam?', 'Da, ubuduće uvek'], ['Which date format do we use?', 'ISO'], ['Tabs or spaces?', 'Tabs'], ['Is the compact layout right?', 'Yes'], ['Upozorenje: da li da stigne kad ostane pet komada?', 'Da']])
+    assert.equal(givenOnce(said(q!, a!)), false, `${q} → ${a}`);
+  assert.equal(givenOnce({ source: 'retrospective', text: 'Push now' }), false);
+  const once = lesson({ id: 'once', scope: 'project', employeeId: null, projectId: 'shop', appliesWhen: '', captureMustInclude: 1, ...said('May I push the two T-82 commits to master?', 'Push now') } as Parameters<typeof lesson>[0]);
+  assert.deepEqual(ids(selectLessons({ lessons: [once], employeeId: 'alex', context: context({ title: 'Push the T-82 commits to master', kind: 'ops' }) })), []);
 });
 
 test('small words and the words of every task do not make an old answer fit, in Serbian or in English', () => {

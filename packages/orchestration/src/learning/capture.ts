@@ -1,6 +1,7 @@
 import type { CaptureOrigin, Employee, EvidenceRef, Lesson, MeasuredSkill, Message, Project, Question, Task } from '@orchestrator/contracts';
 import { correlationMarker, redactSecrets, truncate, stripEnd, isFinished } from '@orchestrator/contracts';
 import { EngineError } from '../core.ts';
+import { givenOnce } from './playbook.ts';
 import type { Engine } from '../engine.ts';
 
 /**
@@ -151,6 +152,8 @@ const SWAP = /^(?:use (?:\S+ ){1,4}?(?:not|instead of|rather than) |prefer (?:\S
 const NOT_A_RULE = /^(?:do not|don'?t) (?:forget|worry|bother|mind|panic|hesitate|be afraid|stop|wait|rush)\b/i;
 /** A directive tied to the moment or to the thing in front of us is an instruction for this task, not a rule. */
 const ONE_OFF = /\b(this time|for now|right now|just|now|yet|today|tonight|tomorrow|until|till|for the moment|at the moment|this|that|these|those|it|them|here|there)\b/i;
+/** Points at something outside the sentence ("ubuduće me ne pitaj ovakve stvari"): on its own it tells nobody what to do. */
+const POINTS_AWAY = /\b(?:(?:things?|stuff|questions?) like (?:this|that|these|those)|(?:such|these|those) (?:things|questions|stuff)|(?:this|that) kind of (?:things?|stuff|questions?))\b|(?<!\p{L})(?:ovakv\p{L}*|takv\p{L}*|ovak[ao]|tak[ao] nešto|tako nesto)(?!\p{L})/iu;
 /** Somebody talking about themselves is not giving a rule. */
 const ABOUT_ME = /^(?!i (?:want|need|expect) you to|i'd like you to|i would like you to)(?:i|i'll|i'm|i've|i'd|we'll|we're|we've|let me|let's)\b/i;
 /** Openers that are not part of the rule. */
@@ -177,6 +180,7 @@ export function detectCorrection(text: string): Correction | null {
   const hits: Array<{ sentence: string; general: boolean; matched: string }> = [];
   for (const raw of sentences(text)) {
     if (/\?\s*$/.test(raw)) continue;
+    if (POINTS_AWAY.test(raw)) continue;
     const s = raw.replace(LEAD_IN, '').replace(ADDRESS, '').replace(LEAD_IN, '').trim();
     if (s.split(/\s+/).length < 2 || s.length < 10) continue;
     const house = HOUSE_RULE.exec(s) ?? HOUSE_RULE_ELSEWHERE.exec(s);
@@ -719,7 +723,7 @@ export class Capture {
       const have = new Set((included ?? this.eng.improver.lessonsFor(employee, project.id)).map((l) => l.id));
       const lines: string[] = [];
       const knowledge = this.core.lessons
-        .filter((l) => l.status === 'active' && !have.has(l.id) && ((l.scope === 'project' && l.projectId === project.id) || l.scope === 'company'))
+        .filter((l) => l.status === 'active' && !have.has(l.id) && !givenOnce(l) && ((l.scope === 'project' && l.projectId === project.id) || l.scope === 'company'))
         .sort((a, b) => (b.captureMustInclude ?? 0) - (a.captureMustInclude ?? 0) || b.appliedCount - a.appliedCount || (a.createdAt < b.createdAt ? 1 : -1));
       for (const l of knowledge) lines.push(`- ${truncate(l.text, 220)}${l.appliesWhen ? ` (applies ${l.appliesWhen})` : ''}`);
 

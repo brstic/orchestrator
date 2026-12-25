@@ -4,7 +4,7 @@ import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { Autopilot, AUTOPILOT_ACTOR, commandShape } from './learning/autopilot.ts';
 import { DEFAULT_HIGH_RISK_PATTERNS } from './prompts.ts';
-import { Playbook } from './learning/playbook.ts';
+import { Playbook, givenOnce } from './learning/playbook.ts';
 import { Capture, type LessonArgs } from './learning/capture.ts';
 import { Outcomes, routingEvidence } from './learning/outcomes.ts';
 import { applyDetectAction, detectInSteps, mayPropose } from './learning/detect.ts';
@@ -276,11 +276,14 @@ export class Improver {
     // Strip any test/automation directives the answer may carry; knowledge is the decision itself.
     const clean = answer.replace(/@@[\s\S]*?@@/g, '').trim();
     if (!clean) return;
+    const text = `Decided by the boss — "${truncate(q.text, 180)}": ${truncate(clean, 200)}`;
+    // (Leave given once is no knowledge; `recall` still finds the question and its answer.)
+    if (givenOnce({ source: 'owner_answer', text })) return;
     this.saveLesson({
       scope: q.projectId ? 'project' : 'company',
       employeeId: null,
       projectId: q.projectId,
-      text: `Decided by the boss — "${truncate(q.text, 180)}": ${truncate(clean, 200)}`,
+      text,
       appliesWhen: asker ? `this comes up again (first asked by ${asker.name})` : '',
       source: 'owner_answer',
       evidence: [{ kind: 'question', id: q.id, note: truncate(q.text, 120) }],

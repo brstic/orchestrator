@@ -287,6 +287,28 @@ const isDecision = (l: { source: LessonSource }) => l.source === 'owner_answer';
 /** The question of a captured answer (`Decided by the boss — "question": answer`). */
 const questionOf = (text: string) => /^Decided by the boss — "([\s\S]*?)": /.exec(text)?.[1] ?? null;
 
+/** Said for good, not for this once. */
+const FOR_GOOD = /\b(always|never|from now on|every time|whenever|by default|in future|going forward)\b|(?<!\p{L})(uvek|uvijek|nikad|nikada|od sada|ubudu[cć]e|svaki put|po defaultu|standardno)(?!\p{L})/iu;
+/** An answer that is itself the go-ahead: "Release now", "Pusti". */
+const GO_AHEAD = /^(?:yes,? |da,? |ok,? )?(?:approved?|allow|release|push|publish|deploy|ship|apply|merge|restart|odobreno|odobravam|odobri|pusti|pustaj|puštaj|objavi|primeni|spoji)(?!\p{L})/iu;
+const YES = /^(?:yes|yep|ok|okay|sure|go|do it|da|može|moze|važi|vazi|u redu|kreni|uradi)(?!\p{L})/iu;
+/** A question that asks to be let do something once. */
+const MAY_I = /\b(?:may|can|shall|should|do) (?:i|we|it)\b|(?<!\p{L})(?:smem|smemo|sme|mogu|možemo|mozemo|da li da|da)(?!\p{L})/iu;
+const DEED = /\b(?:releas\w*|production|prod|push|deploy\w*|publish\w*|go live|merge|restart|delete|drop|apply|commit)\b|(?<!\p{L})(?:produkcij\p{L}*|objav\p{L}*|pusti\p{L}*|restart\p{L}*|obri\p{L}*|uživo|uzivo)(?!\p{L})/iu;
+
+/**
+ * A permission given once ("May I push these two commits?": "Push now"). It was for that push. Kept as knowledge it
+ * read, under "already decided, do not ask again", as leave to push whenever something similar came up; on the live
+ * office such answers had gone into up to 86 prompts (2026-12-25). A no holds on, and so does a choice between ways.
+ */
+export function givenOnce(l: { source: LessonSource; text: string }): boolean {
+  const q = isDecision(l) ? questionOf(l.text) : null;
+  if (q === null) return false;
+  const answer = l.text.slice(l.text.indexOf(`"${q}": `) + q.length + 4).trim();
+  if (FOR_GOOD.test(answer)) return false;
+  return GO_AHEAD.test(answer) || (YES.test(answer) && (DEED.test(answer) || (MAY_I.test(q) && DEED.test(q))));
+}
+
 /** Compare two lessons; `idf` (from `lessonIdf`) makes rare words count for more than common ones. */
 export function compareLessons(a: Pick<Lesson, 'text' | 'source'>, b: Pick<Lesson, 'text' | 'source'>, idf?: Idf): Comparison {
   if (!isDecision(a) && !isDecision(b)) return compareTexts(a.text, b.text, { idf });
@@ -406,7 +428,7 @@ const round = (n: number) => Math.round(n * 1e4) / 1e4;
 export function selectLessons(input: { lessons: Lesson[]; employeeId: string; context: TaskContext; facts?: (lesson: Lesson) => LessonFacts | undefined; budgetChars?: number; newestOwn?: number; work?: WorkWords }): Selection {
   const budget = input.budgetChars ?? DEFAULT_BUDGET_CHARS;
   const ctx = input.context;
-  const lessons = [...input.lessons].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const lessons = input.lessons.filter((l) => !givenOnce(l)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   // The task as weighted terms: where a word appears decides how much it says about the task.
   const query = new Map<string, number>();

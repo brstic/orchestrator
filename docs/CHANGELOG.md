@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-25
+- **A permission the boss gave once is no longer handed to later tasks as a decision** (`learning/playbook.md`): "May I push these commits?" "Push now" stood in later prompts under "already decided, do not ask again". A no, a choice and a rule said for good stay.
+- **A rule that only points at something ("don't ask me such things again") no longer becomes a lesson** (`learning/capture.md`).
 - **Measured: what is written to the prompt cache and why** (`EFFICIENCY.md`): half is new results, a third is summaries, a seventh conversations picked up after more than an hour; the cache itself is not being lost.
 - **Fixed: a cancelled ticket was taken for finished work** (`TASKS.md`, "Cancelled is not done"): the next task was told it was "completed and merged", a waiting colleague that it is DONE, and what the office learns from finished work counted it. Sending a cancelled ticket back to work now takes the cancellation off.
 - **`recall` always gives the ticket a question names** (`MEMORY.md`): in a long question its record could be left out for covering too little of the rest. Of a ticket not finished it says so and points to `get_task`.
