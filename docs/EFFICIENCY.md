@@ -115,7 +115,12 @@ times the words were written: gathered for 30 seconds, 1,331 of those turns woul
 **What the office does**: it gathers colleagues' words for 30 seconds in every project that chose nothing (before: only in the
 four that asked for it), and types what waits as one prompt (`takeRiders`). Thirty and not sixty: two thirds of the gain, for
 half the wait. A request somebody stands still for, a person's words and a task go at once. How much it saves in tokens is not
-measured. Not looked at as worth it: joining tool calls that only read (at most 44M of about 1,800M a week).
+measured.
+
+**Two things that are not worth it** (the same week, about 1,800M in all): joining tool calls that only read (44M at the very
+most), and keeping the office's most used tools loaded. Employees look tools up 2,500 times a week, 1,095 times in a step of
+its own (43M); but a description that always stands there is read in every step: the ten most asked would cost 13M and save 8M,
+and the best choice of tools gains 2.4M.
 
 ## A summary at rest (2026-12-24)
 

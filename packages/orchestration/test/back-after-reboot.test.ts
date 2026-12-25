@@ -66,3 +66,14 @@ test('the machine was restarted: a ticket in progress is gone on with, and told 
   assert.equal(o.told(e.id).length, 1);
   assert.match(o.told(e.id)[0]!.body, new RegExp(`Continue ${t.key}`));
 });
+
+test('lost with their machine before the office kept that: the next word wakes them too, if it was not long ago', async () => {
+  const o = office();
+  const lost = { status: 'exited', activity: 'offline', endedAt: ago(HOUR), exitReason: 'tmux session no longer exists' } as Partial<AgentSession>;
+  const ana = o.at('Ana', lost);
+  const old = o.at('Bo', { ...lost, lastEventAt: ago(8 * 24 * HOUR) });
+  const closed = o.at('Cy', { ...lost, exitReason: 'tmux session ended' });
+  for (const e of [ana, old, closed]) o.eng.comms.sendMessage({ from: { kind: 'employee', id: 'x', name: 'Di' }, toEmployeeId: e.id, body: 'The alarm rang.' });
+  await soon();
+  assert.deepEqual(o.woken, ['Ana']);
+});

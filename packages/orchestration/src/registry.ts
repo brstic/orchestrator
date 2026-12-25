@@ -93,6 +93,8 @@ const RESTARTS_PER_WINDOW = 2;
 const RESTART_WINDOW_MS = 30 * 60_000;
 /** A session cut off by a restart of its machine is gone on with by itself only when it had been heard from this lately. */
 const GO_ON_WITHIN_MS = 6 * 60 * 60_000;
+/** A session lost with its machine before that was noted counts as asleep only when it had been heard from this lately. */
+const LOST_LATELY_MS = 3 * 24 * 3_600_000;
 
 export class HostRegistry {
   private eng: Engine;
@@ -3524,7 +3526,11 @@ export class SessionRegistry {
   /** Asleep: their last session was stopped by the office for sitting idle, or ended with a restart of its machine (`goneWhileAway`), and nothing has started them since. */
   asleep(employeeId: string | null | undefined): boolean {
     const s = this.core.sessionOf(employeeId);
-    return !!s && !!s.asleepSince && s.status !== 'running' && s.status !== 'starting';
+    if (!s || s.status === 'running' || s.status === 'starting') return false;
+    if (s.asleepSince) return true;
+    // Found gone when the machine reported again, before `goneWhileAway` noted it. Not from long ago: what has piled up
+    // for somebody away for weeks is not begun by itself when their computer comes back.
+    return s.origin === 'managed' && s.exitReason === 'tmux session no longer exists' && !!s.lastEventAt && Date.now() - Date.parse(s.lastEventAt) < LOST_LATELY_MS;
   }
 
   /** Why this employee's session cannot be started right now, in words; null when it can. */
