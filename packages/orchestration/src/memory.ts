@@ -46,16 +46,22 @@ export interface MemoryHit {
   once?: boolean;
 }
 
-/** Is this record (an answer, or a lesson made of one) leave that was given for one occasion? */
+/** Is this record (an answer, a lesson made of one, or how a blocker was resolved) leave that was given for one occasion? */
 export function leaveGivenOnce(room: string, record: string): boolean {
   if (room === 'lessons') return givenOnce({ source: 'owner_answer', text: /^Decided by the boss — .*$/m.exec(record)?.[0] ?? '' });
+  const said = (question: string, answer: string) => givenOnce({ source: 'owner_answer', text: `Decided by the boss — "${truncate(question.replaceAll('"', "'"), 180)}": ${answer}` });
+  if (room === 'blockers') {
+    // (Only what the boss said: a colleague's word on how it was resolved is a report.)
+    const m = /\n\nBlocked on: ([\s\S]*?)\n\nResolved by the boss on \d{4}-\d\d-\d\d: ([\s\S]*)$/i.exec(record);
+    return !!m && said(m[1]!, m[2]!.trim());
+  }
   if (room !== 'answers') return false;
   const from = record.indexOf('\n\nQuestion: ');
   const at = record.lastIndexOf('\n\nAnswer: ');
   if (from < 0 || at < from) return false;
   const question = record.slice(from + 12, at).split(/\n\n(?:Context|Why it was asked): /)[0]!;
   const answer = record.slice(at + 10).split('\n\nAnswered on ')[0]!;
-  return givenOnce({ source: 'owner_answer', text: `Decided by the boss — "${truncate(question.replaceAll('"', "'"), 180)}": ${answer}` });
+  return said(question, answer);
 }
 
 export interface MemoryStatus {

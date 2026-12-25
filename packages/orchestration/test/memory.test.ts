@@ -83,5 +83,9 @@ test('leave the boss gave once does not come with a later task about the same su
 
   const found = await memory.recall('release invoice export to production');
   assert.deepEqual(found.map((h) => [h.source, !!h.once]).sort(), [['answer-1.md', true], ['answer-2.md', false], ['lesson-1.md', true]]);
+  const unblocked = (by: string, how: string) => `# T-9 Invoice export (Shop) was blocked, and how it was resolved\n\nBlocked on: It is ready on dev. May it go to production?\n\nResolved by ${by} on 2026-12-01: ${how}\n`;
+  assert.equal(leaveGivenOnce('blockers', unblocked('the boss', 'Yes, to production now')), true);
+  assert.equal(leaveGivenOnce('blockers', unblocked('the boss', 'No, first the paid column')), false);
+  assert.equal(leaveGivenOnce('blockers', unblocked('Alex', 'Release 2.4 is live, the wait is over.')), false);
   assert.equal(leaveGivenOnce('tasks', answered('May I release it?', 'Release now')), false);
 });
