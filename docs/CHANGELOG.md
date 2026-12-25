@@ -3,7 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-25
-- **Leave given once does not come back through the long memory either** (`MEMORY.md`): it is left out of what goes with a new task, and `recall` says what it is. A precaution: of 686 tasks since 15 December none would have got one. Not live yet.
+- **Leave given once does not come back through the long memory either** (`MEMORY.md`): it is left out of what goes with a new task, and `recall` says what it is. A precaution: of 686 tasks since 15 December none would have got one. Live since 2026.1225.2113.
 - **A permission the boss gave once is no longer handed to later tasks as a decision** (`learning/playbook.md`): "May I push these commits?" "Push now" stood in later prompts under "already decided, do not ask again". A no, a choice and a rule said for good stay.
 - **A rule that only points at something ("don't ask me such things again") no longer becomes a lesson** (`learning/capture.md`).
 - **Measured: what is written to the prompt cache and why** (`EFFICIENCY.md`): half is new results, a third is summaries, a seventh conversations picked up after more than an hour; the cache itself is not being lost.
