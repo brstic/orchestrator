@@ -1,5 +1,5 @@
 import type { AutonomyLevel, CollabRequest, CommunicationStyle, Employee, Meeting, Message, Project, Question, Task } from '@orchestrator/contracts';
-import { answerInLanguage, chatLanguage, correlationMarker, roleByKey, LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
+import { answerInLanguage, chatLanguage, correlationMarker, roleByKey, LEAD_HIRE_LIMIT, truncate } from '@orchestrator/contracts';
 
 const STYLE_GUIDE: Record<CommunicationStyle, string> = {
   concise: 'Communicate briefly: lead with the result, skip preamble.',
@@ -333,7 +333,10 @@ export function taskPrompt(task: Task, project: Project, deps: Task[], feedback:
   if (project.workspace === 'in_place') lines.push(`You work directly in this folder${task.branch ? ` on its current branch "${task.branch}"` : ''}. Commit your work here; do not push or switch branches.${task.baseDirty?.length ? ` ${task.baseDirty.length} file${task.baseDirty.length === 1 ? ' was' : 's were'} already uncommitted here before this task (${task.baseDirty.slice(0, 6).join(', ')}${task.baseDirty.length > 6 ? ', …' : ''}): they are the owner's — do not commit, change or delete them; stage only your own files.` : ''}`);
   else if (task.branch) lines.push(branchPush ? `Your task branch "${task.branch}" is checked out in your worktree. Commit there; push only this branch, and do not switch branches.` : `Your task branch "${task.branch}" is checked out in your worktree. Commit there; do not push or switch branches.`);
   if (sharing.length) lines.push(`${sharing.join(', ')} ${sharing.length === 1 ? 'is' : 'are'} working in this same folder right now, on other tasks. Stage only the files you changed yourself, by path (never \`git add -A\`, \`git add .\` or \`git commit -a\`); do not change, revert, stash or delete files you did not touch; if git says another git process is running (index.lock), wait a few seconds and try again. If your work needs a file they are changing, talk to them (send_message).`);
-  if (deps.length) lines.push(`Already completed and merged dependencies: ${deps.map((d) => `${d.key} (${d.title})`).join('; ')}.`);
+  const done = deps.filter((d) => !d.cancelled);
+  const dropped = deps.filter((d) => d.cancelled);
+  if (done.length) lines.push(`Already completed and merged dependencies: ${done.map((d) => `${d.key} (${d.title})`).join('; ')}.`);
+  if (dropped.length) lines.push(`Cancelled, so its work does not exist although this task was to build on it: ${dropped.map((d) => `${d.key} (${d.title}) — ${truncate(d.cancelled!.reason, 200)}`).join('; ')}. If you cannot do this task without it, ask on the ticket.`);
   const verify = task.verifyCommand ?? project.verifyCommand;
   if (verify) lines.push(`Completion is verified by running: ${verify}`);
   for (const paragraph of more) lines.push('', paragraph);

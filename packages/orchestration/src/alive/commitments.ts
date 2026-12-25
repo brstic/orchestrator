@@ -22,7 +22,7 @@ export interface Commitment {
   createdAt: number;
   /** When the condition was met, and what came of it (said in the line). */
   readyAt?: number;
-  outcome?: 'done' | 'passed';
+  outcome?: 'done' | 'passed' | 'cancelled';
   /** The intent carrying it while queued. */
   intentId?: string;
 }
@@ -32,6 +32,8 @@ export interface TaskFacts {
   status: string;
   /** The task's own check passed (`Task.verification.passed`). */
   checkPassed: boolean;
+  /** Closed without being done (`Task.cancelled`). */
+  cancelled?: boolean;
 }
 
 /** An open promise is kept this long; a met one waits this long to be said. */
@@ -48,6 +50,8 @@ export function watch(c: Commitment, task: TaskFacts | null, now: number): Commi
   if (!task) return { ...c, status: 'cancelled' };
   if (c.status === 'open') {
     if (now - c.createdAt > OPEN_MS) return { ...c, status: 'expired' };
+    // Cancelled: it will not happen, and that is what the colleague who waits for it needs to hear.
+    if (task.status === 'DONE' && task.cancelled) return { ...c, status: 'ready', readyAt: now, outcome: 'cancelled' };
     const done = task.status === 'DONE';
     if (c.condition === 'task_closed' && done) return { ...c, status: 'ready', readyAt: now, outcome: 'done' };
     // A finished task has passed its checks; a check that passed while it is still in review counts too.
@@ -64,8 +68,9 @@ export const requeue = (c: Commitment): Commitment => (c.status === 'queued' ? {
 export const delivered = (c: Commitment): Commitment => (c.status === 'queued' || c.status === 'ready' ? { ...c, status: 'delivered' } : c);
 
 /** What the promiser says when it gets there. */
-export function promiseLine(toName: string, title: string, outcome: 'done' | 'passed'): string {
+export function promiseLine(toName: string, title: string, outcome: 'done' | 'passed' | 'cancelled'): string {
   const first = toName.split(' ')[0] ?? toName;
   const t = title.length > 80 ? `${title.slice(0, 79)}…` : title;
+  if (outcome === 'cancelled') return `${first}, as promised: "${t}" was cancelled, so it will not be done.`;
   return outcome === 'passed' ? `${first}, as promised: "${t}" passed its check.` : `${first}, as promised: "${t}" is done.`;
 }

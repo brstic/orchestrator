@@ -1,5 +1,5 @@
 import type { AgentSession, Employee, QuestionOption, Task, TaskComment, TaskMention } from '@orchestrator/contracts';
-import { TASK_COMMENTS_MAX, newId, nowIso, optionsIn, redactSecrets, truncate } from '@orchestrator/contracts';
+import { TASK_COMMENTS_MAX, newId, nowIso, optionsIn, redactSecrets, truncate, isFinished } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 
@@ -717,9 +717,11 @@ export class TaskTalk {
         this.core.put('task', parent);
         return;
       }
-      const done = parts.filter((p) => p.status === 'DONE');
+      const done = parts.filter(isFinished);
+      const dropped = [...this.partsOf(parent).filter((p) => p.status === 'DONE' && p.cancelled)];
+      const gone = dropped.length ? ` Cancelled, so not done: ${dropped.map((p) => `${p.key} "${truncate(p.title, 80)}" (${truncate(p.cancelled!.reason, 200)})`).join('; ')}.` : '';
       const merge = project && project.workspace !== 'in_place' && parent.branch ? ` The parts are merged into ${project.integrationBranch}: bring them into your branch first (git merge ${project.integrationBranch}).` : '';
-      this.eng.tasks.unblock(parent.id, `${done.length ? `All parts of ${parent.key} are done:\n${done.map((p) => `- ${p.key} (${this.core.employees.get(p.assigneeId)?.name ?? 'somebody'}): ${truncate(p.evidence.summary ?? p.title, 300)}`).join('\n')}\n` : `${parent.key} has no open parts any more. `}${merge} Bring the whole together, check that it works as one, and call complete_task.`, 'office', undefined, { threaded: true, from: { kind: 'system', id: null, name: 'the office' } });
+      this.eng.tasks.unblock(parent.id, `${done.length ? `${dropped.length ? 'The other parts' : 'All parts'} of ${parent.key} are done:\n${done.map((p) => `- ${p.key} (${this.core.employees.get(p.assigneeId)?.name ?? 'somebody'}): ${truncate(p.evidence.summary ?? p.title, 300)}`).join('\n')}\n` : `${parent.key} has no open parts any more. `}${gone}${merge} Bring the whole together, check that it works as one, and call complete_task.`, 'office', undefined, { threaded: true, from: { kind: 'system', id: null, name: 'the office' } });
       return;
     }
     if (how === 'done' && parent.status === 'IN_PROGRESS' && lead && lead.id !== part.assigneeId) {

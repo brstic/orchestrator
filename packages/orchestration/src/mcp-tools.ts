@@ -1,5 +1,5 @@
 import type { AgentSession, Employee, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, FOR_OWNERS, MODEL_CHOICES, MODEL_VERSIONS, modelIdOf, modelLabel, reviewByOf, truncate } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, FOR_OWNERS, MODEL_CHOICES, MODEL_VERSIONS, modelIdOf, modelLabel, reviewByOf, statusWord, truncate } from '@orchestrator/contracts';
 import type { McpServerOptions, McpToolHandler } from '@orchestrator/integrations';
 import { BOARD_TOOLS, FILE_TOOLS, LEAD_TOOLS, MEMORY_TOOLS, ORCHESTRATOR_TOOLS, VAULT_TOOLS } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
@@ -29,11 +29,11 @@ function describeTask(eng: Engine, t: Task): string {
   const thread = eng.talk.threadText(t, 15);
   const lines = [
     `${t.key}: ${t.title}`,
-    `Status: ${t.status}${t.status === 'BACKLOG' && !t.released ? ' (not released)' : ''} · Kind: ${t.kind} · Priority: ${t.priority}`,
+    `Status: ${statusWord(t)}${t.status === 'DONE' && t.cancelled ? ` (${t.cancelled.by}: ${truncate(t.cancelled.reason, 300)})` : ''}${t.status === 'BACKLOG' && !t.released ? ' (not released)' : ''} · Kind: ${t.kind} · Priority: ${t.priority}`,
     `Assigned to: ${core.employees.get(t.assigneeId)?.name ?? 'nobody'}`,
     t.status === 'BLOCKED' ? (t.waitingFor ? (t.blockedReason ?? 'Waiting') : `Blocked on: ${t.blockedReason ?? 'not said'}`) : '',
     t.parentId ? `A part of: ${core.tasks.get(t.parentId)?.key ?? 'a task that is gone'}` : '',
-    parts.length ? `Parts: ${parts.map((p) => `${p.key} [${p.status}] ${truncate(p.title, 60)}${p.assigneeId ? ` — ${core.employees.get(p.assigneeId)?.name}` : ''}`).join('; ')}` : '',
+    parts.length ? `Parts: ${parts.map((p) => `${p.key} [${statusWord(p)}] ${truncate(p.title, 60)}${p.assigneeId ? ` — ${core.employees.get(p.assigneeId)?.name}` : ''}`).join('; ')}` : '',
     t.helperIds?.length ? `On it with the assignee: ${t.helperIds.map((id) => core.employees.get(id)?.name).filter(Boolean).join(', ')}` : '',
     t.requiresReview ? `Reviewed by: ${{ both: 'a colleague, then the boss', boss: 'the boss', peer: 'a colleague', none: 'nobody' }[reviewByOf(t)]}${t.status === 'REVIEW' ? ` (now: ${t.reviewStage === 'boss' ? 'the boss' : 'a colleague'})` : ''}` : '',
     `Project: ${project?.name ?? 'unknown'}`,
@@ -42,7 +42,7 @@ function describeTask(eng: Engine, t: Task): string {
     '',
     t.description || '(no description)',
     t.acceptance ? `\nAcceptance criteria:\n${t.acceptance}` : '',
-    deps.length ? `\nDependencies: ${deps.map((d) => `${d.key} [${d.status}] ${d.title}`).join('; ')}` : '',
+    deps.length ? `\nDependencies: ${deps.map((d) => `${d.key} [${statusWord(d)}] ${d.title}`).join('; ')}` : '',
     (t.verifyCommand ?? project?.verifyCommand) ? `\nVerified by: ${t.verifyCommand ?? project?.verifyCommand}` : '',
     t.evidence.review?.verdict === 'changes_requested' ? `\nReview feedback to address: ${t.evidence.review.comments}` : '',
     t.evidence.verification && t.evidence.verification.passed === false ? `\nLast verification failed:\n${truncate(t.evidence.verification.outputTail, 1500)}` : '',
@@ -104,8 +104,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const goal = eng.goals.describe(employee.id);
       if (!task) {
         const next = core.tasks.filter((t) => t.assigneeId === employee.id && (t.status === 'READY' || t.status === 'REVIEW' || t.status === 'BLOCKED'));
-        if (goal) return `You have no task in progress${next.length ? ` (assigned to you: ${next.map((t) => `${t.key} [${t.status}] ${t.title}`).join('; ')})` : ''}.\n\n${goal}`;
-        return next.length ? `You have no task in progress. Assigned to you: ${next.map((t) => `${t.key} [${t.status}] ${t.title}`).join('; ')}. Wait until one is handed to you.` : 'You have no task right now. Wait for one; do not invent work.';
+        if (goal) return `You have no task in progress${next.length ? ` (assigned to you: ${next.map((t) => `${t.key} [${statusWord(t)}] ${t.title}`).join('; ')})` : ''}.\n\n${goal}`;
+        return next.length ? `You have no task in progress. Assigned to you: ${next.map((t) => `${t.key} [${statusWord(t)}] ${t.title}`).join('; ')}. Wait until one is handed to you.` : 'You have no task right now. Wait for one; do not invent work.';
       }
       return goal ? `${describeTask(eng, task)}\n\n${goal}` : describeTask(eng, task);
     },
@@ -126,7 +126,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
         project.dependsOn?.length ? `Builds on these projects:\n${project.dependsOn.map((d) => core.projects.get(d)).filter((d): d is NonNullable<typeof d> => !!d).map((d) => `- ${d.name}${d.deliveredAt ? ' (delivered)' : ` (${d.status}, not delivered yet)`}${d.repoPath ? ` — ${d.repoPath}` : ''}`).join('\n')}` : '',
         project.verifyCommand ? `Verification command: ${project.verifyCommand}` : 'No verification command is configured.',
         `Team: ${team.map((e) => `${e.name} (${e.title})`).join(', ') || 'none'}`,
-        tasks.length ? `Tasks:\n${tasks.map((t) => `- ${t.key} [${t.status}] ${t.title}${t.assigneeId ? ` — ${core.employees.get(t.assigneeId)?.name}` : t.roleHint ? ` — unassigned (${t.roleHint})` : ''}`).join('\n')}` : 'No tasks yet.',
+        tasks.length ? `Tasks:\n${tasks.map((t) => `- ${t.key} [${statusWord(t)}] ${t.title}${t.assigneeId ? ` — ${core.employees.get(t.assigneeId)?.name}` : t.roleHint ? ` — unassigned (${t.roleHint})` : ''}`).join('\n')}` : 'No tasks yet.',
       ]
         .filter(Boolean)
         .join('\n\n');
@@ -657,7 +657,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (core.settings.employeesManageBoard === false && Array.isArray(a.tasks)) a = { ...a, tasks: a.tasks.map((t: any) => (t && typeof t === 'object' ? { ...t, assignee: undefined } : t)) };
       const { created, existing } = eng.tasks.propose(employee, projectId, a.tasks, a.rationale ? String(a.rationale) : undefined, 'planning');
       // Items a repeating check has already reported: nothing is added, and the employee is told so.
-      const already = existing.length ? `Already on the board, so not added again: ${existing.map((t) => `${t.key} [${t.status}]`).join(', ')}.` : '';
+      const already = existing.length ? `Already on the board, so not added again: ${existing.map((t) => `${t.key} [${statusWord(t)}]`).join(', ')}.` : '';
       if (!created.length) return `Nothing new was added. ${already}`;
       const waiting = created.filter((t) => !t.released);
       const fate = !waiting.length ? 'They are scheduled automatically as dependencies complete.' : waiting.length === created.length ? 'They wait in the backlog for the boss to release them.' : `${waiting.map((t) => t.key).join(', ')} wait in the backlog for the boss to release them; the rest are scheduled automatically.`;

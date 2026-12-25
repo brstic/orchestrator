@@ -1,5 +1,5 @@
 import type { Employee, Host, Project, Task, TaskKind, TaskPriority } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, LEAD_HIRE_LIMIT, LEAD_ROLE, ROLE_CATALOGUE, formatDuration, matchRole, redactSecrets, roleByKey, truncate } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, LEAD_HIRE_LIMIT, LEAD_ROLE, ROLE_CATALOGUE, formatDuration, matchRole, redactSecrets, roleByKey, truncate, isFinished } from '@orchestrator/contracts';
 import type { McpToolHandler, McpToolResult } from '@orchestrator/integrations';
 import { plainScreen } from './comms.ts';
 import { EngineError } from './core.ts';
@@ -155,7 +155,7 @@ export class Lead {
       const task = this.eng.tasks.currentTask(e.id);
       const queued = core.tasks.filter((t) => t.assigneeId === e.id && (t.status === 'READY' || t.status === 'BLOCKED' || t.status === 'REVIEW')).length;
       const done = core.tasks
-        .filter((t) => t.assigneeId === e.id && t.status === 'DONE')
+        .filter((t) => t.assigneeId === e.id && isFinished(t))
         .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
         .slice(0, 3)
         .map((t) => `"${truncate(t.title, 50)}"`);

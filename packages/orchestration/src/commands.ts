@@ -1,5 +1,5 @@
 import type { CommandPlan, CommandResult, Employee, Operation, Project, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, matchRole, newId, nowIso, truncate, stripEnd } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, matchRole, newId, nowIso, truncate, stripEnd, statusWord } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { reportPrompt } from './prompts.ts';
@@ -101,7 +101,7 @@ export class CommandCenter {
         .slice(0, 6);
       if (!tasks.length) continue;
       lines.push(`${o.name}'s recent work:`);
-      for (const t of tasks) lines.push(`- ${t.key} "${t.title}" [${t.status}]${t.branch ? ` on branch ${t.branch}` : ''}${t.evidence.filesChanged.length ? ` — files: ${t.evidence.filesChanged.slice(0, 8).join(', ')}` : ''}`);
+      for (const t of tasks) lines.push(`- ${t.key} "${t.title}" [${statusWord(t)}]${t.branch ? ` on branch ${t.branch}` : ''}${t.evidence.filesChanged.length ? ` — files: ${t.evidence.filesChanged.slice(0, 8).join(', ')}` : ''}`);
     }
     return lines.join('\n');
   }

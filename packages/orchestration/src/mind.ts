@@ -360,7 +360,7 @@ export class Mind {
     const task = lastOf(pick);
     const about = [
       same(pick) && project ? `${pick.name} also works on ${project} and is free` : `${pick.name} is free`,
-      task ? `; the last thing they worked on was "${task.title.slice(0, 80)}" (${task.status === 'DONE' ? 'done' : task.status.toLowerCase().replace(/_/g, ' ')})` : '',
+      task ? `; the last thing they worked on was "${task.title.slice(0, 80)}" (${task.status === 'DONE' ? (task.cancelled ? 'cancelled' : 'done') : task.status.toLowerCase().replace(/_/g, ' ')})` : '',
       same(pick) ? ' — go over (`go` with their name) and talk: what comes next on it, what could be better, who does what.' : ' — go over (`go` with their name) and ask how it went, or tell them something you learned.',
     ];
     return about.join('');

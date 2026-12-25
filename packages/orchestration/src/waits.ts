@@ -1,5 +1,5 @@
 import type { AgentSession, CollabRequest, Employee, SessionWait, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, nowIso, truncate } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, nowIso, truncate, statusWord } from '@orchestrator/contracts';
 import type { McpToolResult } from '@orchestrator/integrations';
 import type { Engine } from './engine.ts';
 
@@ -207,6 +207,7 @@ export class Waits {
     if (!t) return err('The task you were waiting for was removed from the board, so it will not be finished.');
     const who = this.core.employees.get(t.assigneeId);
     const by = who ? ` (${who.name})` : '';
+    if (t.status === 'DONE' && t.cancelled) return { text: `${t.key} "${truncate(t.title, 100)}" is ${statusWord(t)}: ${t.cancelled.by} closed it (${truncate(t.cancelled.reason, 600)}). What you were waiting for will not come from it: carry on without it, or say what you need with ask_boss.` };
     if (t.status === 'DONE') {
       const byHand = /^Marked done manually/.test(t.history[t.history.length - 1]?.note ?? '');
       return {

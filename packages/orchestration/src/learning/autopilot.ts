@@ -1,5 +1,5 @@
 import type { AutonomyLevel, AutopilotMode, AutopilotUndo, Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, OrchestratorEvent, Project, Question, Task } from '@orchestrator/contracts';
-import { AUTONOMY_LEVELS, isAutonomyLevel, nowIso, truncate } from '@orchestrator/contracts';
+import { AUTONOMY_LEVELS, isAutonomyLevel, nowIso, truncate, isFinished } from '@orchestrator/contracts';
 import { EngineError } from '../core.ts';
 import type { Engine } from '../engine.ts';
 import { DEFAULT_HIGH_RISK_PATTERNS } from '../prompts.ts';
@@ -386,7 +386,7 @@ export class Autopilot {
     if (personal) return no("It is on a member's own computer; switching review off there is for that member or an owner.");
     const need = Math.max(1, this.core.timings.autopilotReviewOffTasks);
     const last = this.core.tasks
-      .filter((x) => x.projectId === project.id && x.status === 'DONE' && x.kind !== 'review' && !!x.evidence.review)
+      .filter((x) => x.projectId === project.id && isFinished(x) && x.kind !== 'review' && !!x.evidence.review)
       .sort((x, y) => (x.completedAt ?? '').localeCompare(y.completedAt ?? ''))
       .slice(-need);
     if (last.length < need) return no(`${last.length} of the ${need} reviewed tasks needed are on record.`);

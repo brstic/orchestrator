@@ -2553,6 +2553,7 @@ export class TaskManager {
     const author = this.core.employees.get(task.assigneeId);
     if (!author || author.archived) task.assigneeId = null;
     task.status = 'READY';
+    task.cancelled = null;
     task.released = true;
     task.completedAt = null;
     task.attempts++;

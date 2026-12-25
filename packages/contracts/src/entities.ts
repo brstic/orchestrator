@@ -1007,6 +1007,12 @@ export function reviewUsualOf(settings: { reviewDefault?: unknown } | null | und
   return REVIEW_BY.includes(own as ReviewBy) ? (own as ReviewBy) : reviewDefaultOf(settings);
 }
 /** Who reviews this task (tasks from before `reviewBy` existed: a colleague when there is one, as it was). */
+/** Its work was done: closed, and not closed by being cancelled (a cancelled task is DONE too, see `Task.cancelled`). */
+export const isFinished = (task: { status: TaskStatus; cancelled?: unknown }): boolean => task.status === 'DONE' && !task.cancelled;
+
+/** A task's status as a colleague is told it: a cancelled one is never just "DONE". */
+export const statusWord = (task: { status: TaskStatus; cancelled?: unknown }): string => (task.status === 'DONE' && task.cancelled ? 'CANCELLED, not done' : task.status);
+
 export function reviewByOf(task: { reviewBy?: ReviewBy; requiresReview: boolean }): ReviewBy {
   if (!task.requiresReview) return 'none';
   return task.reviewBy && task.reviewBy !== 'none' ? task.reviewBy : 'peer';

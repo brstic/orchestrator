@@ -1,4 +1,4 @@
-import { ALIVE_PACE, familiarity, personalityOf, type AliveCue, type AliveIntensity, type Employee, type Task } from '@orchestrator/contracts';
+import { ALIVE_PACE, familiarity, isFinished, personalityOf, type AliveCue, type AliveIntensity, type Employee, type Task } from '@orchestrator/contracts';
 import { chatLineOf } from '../office-chat.ts';
 import type { Engine } from '../engine.ts';
 import { choose, pairKey, score, type Candidate } from './attention.ts';
@@ -216,7 +216,7 @@ export class AliveDirector {
           : kind === 'pause'
             ? `You and ${b.name} have both had nothing to do for a while: you could ask them for a coffee (then you both go to the break room).`
             : kind === 'promise'
-        ? `You promised ${b.name} to tell them when "${task?.title ?? 'a task'}" ${this.commitmentOf(i)?.condition === 'check_passed' ? 'passed its check' : 'was done'} — and it has.`
+        ? `You promised ${b.name} to tell them when "${task?.title ?? 'a task'}" ${this.commitmentOf(i)?.condition === 'check_passed' ? 'passed its check' : 'was done'} — ${this.commitmentOf(i)?.outcome === 'cancelled' ? 'it was cancelled instead, so it will not be done' : 'and it has'}.`
         : `"${task?.title ?? 'A task of yours'}" ${task?.status === 'DONE' ? 'is done' : 'is ready for review'} — ${b.name} works on the same project.`;
     const style = p.conciseness > 0.65 ? ' (you are a person of few words)' : p.conciseness < 0.35 ? ' (you may say a little more, as you like to)' : '';
     const body = [
@@ -322,7 +322,7 @@ export class AliveDirector {
     const task = this.eng.core.tasks.get(ref) ?? this.eng.core.tasks.find((t) => t.id.startsWith(ref) && ref.length >= 6) ?? this.eng.core.tasks.find((t) => t.title.toLowerCase() === ref.toLowerCase());
     if (!task) throw new Error(`No task "${taskRef}". Give its id or its exact title.`);
     const condition: Condition = /check|test|pass/i.test(when) ? 'check_passed' : 'task_closed';
-    if (task.status === 'DONE' || (condition === 'check_passed' && task.evidence?.verification?.passed === true)) throw new Error(`"${task.title}" ${task.status === 'DONE' ? 'is done' : 'passed its check'} already: tell ${to.name} now (send_message, or go over: go).`);
+    if (task.status === 'DONE' || (condition === 'check_passed' && task.evidence?.verification?.passed === true)) throw new Error(`"${task.title}" ${task.status === 'DONE' ? (task.cancelled ? 'was cancelled' : 'is done') : 'passed its check'} already: tell ${to.name} now (send_message, or go over: go).`);
     const mine = this.promises().filter((c) => c.ownerId === owner.id);
     if (mine.some((c) => c.toId === to.id && c.taskId === task.id && c.condition === condition)) return `You promised that already: when "${task.title}" ${condition === 'check_passed' ? 'passes its check' : 'is done'}, you go over to ${to.name} and tell them.`;
     if (mine.length >= MAX_OPEN) throw new Error(`You have ${MAX_OPEN} promises open already; keep those first.`);
@@ -397,7 +397,7 @@ export class AliveDirector {
     // (Not a finished review — its verdict reaches the author through the office anyway — and not "ready for review" to
     // the colleague who reviews it, who was asked already: seen live, 2026-12-19, such news was skipped three times to
     // every once it was taken.)
-    const recent = tasks.filter((t) => (t.status === 'DONE' || t.status === 'REVIEW') && t.kind !== 'review' && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
+    const recent = tasks.filter((t) => (isFinished(t) || t.status === 'REVIEW') && t.kind !== 'review' && !!t.assigneeId && now - Date.parse(t.updatedAt) < NEWS_MS);
     // (One walk over the board, not one for every piece of news: it is asked every few seconds, and a board has thousands.)
     const reviewers = new Set<string>();
     const lately = new Map<string, Set<string>>();
@@ -542,7 +542,7 @@ export class AliveDirector {
     for (const c of this.commitments.values()) {
       if (!isLive(c)) continue;
       const t = this.eng.core.tasks.get(c.taskId);
-      const next = watch(c, t ? { status: t.status, checkPassed: t.evidence?.verification?.passed === true } : null, now);
+      const next = watch(c, t ? { status: t.status, checkPassed: t.evidence?.verification?.passed === true, cancelled: !!t.cancelled } : null, now);
       if (next !== c) {
         this.commitments.set(c.id, next);
         this.dirty = true;

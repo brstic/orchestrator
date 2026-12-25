@@ -17,7 +17,7 @@ import type {
   TaskKind,
   TaskOutcome,
 } from '@orchestrator/contracts';
-import { newId, nowIso, truncate } from '@orchestrator/contracts';
+import { newId, nowIso, truncate, isFinished } from '@orchestrator/contracts';
 import type { Engine } from '../engine.ts';
 
 /**
@@ -165,7 +165,7 @@ export function frictionScore(o: Pick<TaskOutcome, keyof typeof FRICTION_WEIGHTS
  * reported, the office checked), by someone, and not a review. The same tasks `performance()` counts.
  */
 export function measurable(task: Task): boolean {
-  return task.status === 'DONE' && !!task.completedAt && !!task.assigneeId && task.kind !== 'review' && !!task.evidence?.summary;
+  return isFinished(task) && !!task.completedAt && !!task.assigneeId && task.kind !== 'review' && !!task.evidence?.summary;
 }
 
 const byCompletion = (a: TaskOutcome, b: TaskOutcome): number => ms(a.completedAt) - ms(b.completedAt) || (a.taskId < b.taskId ? -1 : a.taskId > b.taskId ? 1 : 0);

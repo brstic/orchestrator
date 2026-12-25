@@ -1,5 +1,5 @@
 import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, OrchestratorEvent, OwnerSettings, Project, Question, Task, TaskKind, TaskStatus } from '@orchestrator/contracts';
-import { matchRole, nowIso, roleByKey, truncate, stripEnd } from '@orchestrator/contracts';
+import { matchRole, nowIso, roleByKey, truncate, stripEnd, isFinished } from '@orchestrator/contracts';
 import { EngineError } from '../core.ts';
 import type { Engine } from '../engine.ts';
 
@@ -234,7 +234,7 @@ function taskSize(eng: Engine, now: number): Proposal[] {
     const tasks = eng.core.tasks.filter((t) => t.projectId === project.id && t.kind !== 'review' && at(t.updatedAt) >= since);
 
     // Large tasks that kept coming back → split them.
-    const tried = tasks.filter((t) => t.status === 'DONE' || t.attempts > 0);
+    const tried = tasks.filter((t) => isFinished(t) || t.attempts > 0);
     const large = tried.filter(isLarge);
     const small = tried.filter((t) => !isLarge(t));
     const hit = large.filter(neededRework);
@@ -257,7 +257,7 @@ function taskSize(eng: Engine, now: number): Proposal[] {
     }
 
     // Tiny tasks handed over one after another → batch them.
-    const done = tasks.filter((t) => t.status === 'DONE' && t.kind !== 'research' && t.kind !== 'planning' && at(t.completedAt) >= since);
+    const done = tasks.filter((t) => isFinished(t) && t.kind !== 'research' && t.kind !== 'planning' && at(t.completedAt) >= since);
     const tiny = done.filter((t) => {
       const f = t.friction;
       const ms = workedMs(t, now);
@@ -400,7 +400,7 @@ function routing(eng: Engine, now: number): Proposal[] {
   const clean = (t: Task) => t.friction.failedVerifications === 0 && t.friction.reviewRejections === 0;
   for (const project of eng.core.projects.filter((p) => p.status !== 'archived')) {
     // (Work somebody gave themselves does not count for who is good at what: it can be made to order.)
-    const done = eng.core.tasks.filter((t) => t.projectId === project.id && t.status === 'DONE' && !!t.assigneeId && t.kind !== 'review' && !!t.evidence.summary && at(t.completedAt) >= since && !selfMade(eng, t));
+    const done = eng.core.tasks.filter((t) => t.projectId === project.id && isFinished(t) && !!t.assigneeId && t.kind !== 'review' && !!t.evidence.summary && at(t.completedAt) >= since && !selfMade(eng, t));
     for (const kind of new Set(done.map((t) => t.kind))) {
       const rows = new Map<string, Task[]>();
       for (const t of done.filter((x) => x.kind === kind)) rows.set(t.assigneeId!, [...(rows.get(t.assigneeId!) ?? []), t]);

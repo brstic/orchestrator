@@ -1,5 +1,5 @@
 import type { CaptureOrigin, Employee, EvidenceRef, Lesson, MeasuredSkill, Message, Project, Question, Task } from '@orchestrator/contracts';
-import { correlationMarker, redactSecrets, truncate, stripEnd } from '@orchestrator/contracts';
+import { correlationMarker, redactSecrets, truncate, stripEnd, isFinished } from '@orchestrator/contracts';
 import { EngineError } from '../core.ts';
 import type { Engine } from '../engine.ts';
 
@@ -763,7 +763,7 @@ export class Capture {
 
   /** What an employee's finished work shows: counted from task records and hook events, nothing declared. */
   measuredSkills(employeeId: string): MeasuredSkill[] {
-    const done = this.core.tasks.filter((t) => t.assigneeId === employeeId && t.status === 'DONE' && t.kind !== 'review' && !!t.evidence.summary);
+    const done = this.core.tasks.filter((t) => t.assigneeId === employeeId && isFinished(t) && t.kind !== 'review' && !!t.evidence.summary);
     const kinds = new Map<string, { count: number; firstPass: number }>();
     const types = new Map<string, number>();
     const dirs = new Map<string, number>();

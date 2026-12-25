@@ -1,5 +1,5 @@
 import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, Lesson, LessonSource, PerformanceStat, Project, Question, Task, TaskKind } from '@orchestrator/contracts';
-import { correlationMarker, newId, nowIso, releaseRisks, truncate } from '@orchestrator/contracts';
+import { correlationMarker, newId, nowIso, releaseRisks, truncate, isFinished } from '@orchestrator/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { Autopilot, AUTOPILOT_ACTOR, commandShape } from './learning/autopilot.ts';
@@ -320,7 +320,7 @@ export class Improver {
   performance(): PerformanceStat[] {
     const table = new Map<string, PerformanceStat>();
     for (const t of this.core.tasks.all()) {
-      if (t.status !== 'DONE' || !t.assigneeId || t.kind === 'review' || !t.evidence.summary) continue;
+      if (!isFinished(t) || !t.assigneeId || t.kind === 'review' || !t.evidence.summary) continue;
       const key = `${t.assigneeId}:${t.kind}`;
       let row = table.get(key);
       if (!row) table.set(key, (row = { employeeId: t.assigneeId, kind: t.kind, completed: 0, firstPass: 0, failedVerifications: 0, reviewRejections: 0, mergeConflicts: 0 }));
@@ -623,7 +623,7 @@ export class Improver {
               key: `review:${project.id}:${e.id}`,
               title: `Require review on ${project.name}`,
               rationale: `Only ${firstPass} of ${e.name}'s ${completed} completed tasks passed first time (${perf.reduce((n, r) => n + r.failedVerifications, 0)} failed verifications, ${perf.reduce((n, r) => n + r.reviewRejections, 0)} review rejections). Requiring review before merge would catch problems earlier.`,
-              evidence: this.core.tasks.filter((t) => t.assigneeId === e.id && t.status === 'DONE' && t.friction.failedVerifications + t.friction.reviewRejections > 0).slice(-8).map((t) => ({ kind: 'task' as const, id: t.id, note: `${t.key} ${t.title}` })),
+              evidence: this.core.tasks.filter((t) => t.assigneeId === e.id && isFinished(t) && t.friction.failedVerifications + t.friction.reviewRejections > 0).slice(-8).map((t) => ({ kind: 'task' as const, id: t.id, note: `${t.key} ${t.title}` })),
               projectId: project.id,
               employeeId: e.id,
               action: { type: 'project.requireReview', projectId: project.id, value: true },
@@ -637,7 +637,7 @@ export class Improver {
       yield;
       const tasks = this.core.tasks.filter((t) => t.projectId === project.id);
       // 4. Code tasks are being completed with nothing to verify them against.
-      const unverified = tasks.filter((t) => t.status === 'DONE' && t.kind !== 'review' && t.kind !== 'research' && t.kind !== 'planning' && t.evidence.commits.length > 0 && (t.evidence.verification?.provenance !== 'measured' || t.evidence.verification.kind === 'syntax'));
+      const unverified = tasks.filter((t) => isFinished(t) && t.kind !== 'review' && t.kind !== 'research' && t.kind !== 'planning' && t.evidence.commits.length > 0 && (t.evidence.verification?.provenance !== 'measured' || t.evidence.verification.kind === 'syntax'));
       if (!project.verifyCommand && unverified.length >= 3) {
         add(
           this.propose({
@@ -687,7 +687,7 @@ export class Improver {
       }
       // 7. Tasks without acceptance criteria fail verification more.
       const vague = tasks.filter((t) => t.kind !== 'review' && !t.acceptance.trim() && t.friction.failedVerifications + t.friction.reviewRejections >= 1);
-      const clear = tasks.filter((t) => t.kind !== 'review' && !!t.acceptance.trim() && t.status === 'DONE');
+      const clear = tasks.filter((t) => t.kind !== 'review' && !!t.acceptance.trim() && isFinished(t));
       if (vague.length >= 4 && vague.length > clear.filter((t) => t.friction.failedVerifications + t.friction.reviewRejections >= 1).length * 2) {
         add(
           this.propose({
