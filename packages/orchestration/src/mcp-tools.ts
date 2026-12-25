@@ -965,7 +965,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (!hits.length) return board || "Nothing in the office's memory is close to that. Most records are in English: names, ticket keys and exact terms find best.";
       return [
         `From the office's memory, closest first. These are records of what happened and was said; they may be out of date.${hits.some((h) => h.room === 'tasks') ? ' All of a ticket: get_task with its key.' : ''}`,
-        ...hits.map((h, i) => `${i + 1}. (${h.room}, ${h.by === 'meaning' ? 'only near in meaning: may be about something else' : `match ${h.score.toFixed(2)}`})\n${truncate(h.text, 1000)}`),
+        ...hits.map((h, i) => `${i + 1}. (${h.room}, ${h.by === 'meaning' ? 'only near in meaning: may be about something else' : `match ${h.score.toFixed(2)}`}${h.once ? '; leave given for that one occasion: it is not leave to do it again' : ''})\n${truncate(h.text, 1000)}`),
         ...(board ? [board] : []),
       ].join('\n\n');
     },

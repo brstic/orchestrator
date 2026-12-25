@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSearch, wholeHits, type MemoryHit } from '../src/memory.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { leaveGivenOnce, Memory, parseSearch, wholeHits, type MemoryHit } from '../src/memory.ts';
 
 // Exactly what MemPalace 3.11.0 printed on the office's server for a search (2026-11-11).
 const REAL = `
@@ -52,4 +55,33 @@ test('a piece from the middle of a record says which record it is from, and one 
   assert.equal(out[1]!.text, 'gone from disk', 'a record that cannot be read: as it was found');
   // A piece that begins with the title is left as it is.
   assert.equal(wholeHits([hit(record.trim(), 0.8)], read)[0]!.text, record.trim());
+});
+
+const answered = (q: string, a: string) => `# The boss answered Alex (Shop, T-9): ${q.slice(0, 100)}\n\nQuestion: ${q}\n\nWhy it was asked: it goes to customers\n\nAnswer: ${a}\n\nAnswered on 2026-12-01.\n`;
+
+test('leave the boss gave once does not come with a later task about the same subject, and recall says what it was', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-mem-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bin = path.join(dir, 'mempalace');
+  fs.writeFileSync(bin, '#!/bin/sh\necho "MemPalace 3.11.0"\n', { mode: 0o755 });
+  const put = (room: string, name: string, text: string) => {
+    fs.mkdirSync(path.join(dir, 'records', room), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'records', room, `${name}.md`), text);
+  };
+  put('answers', 'answer-1', answered('Export of invoices works on dev. May I release invoice export to production?', 'Release now'));
+  put('lessons', 'lesson-1', '# A lesson for Shop: Decided by the boss — invoice export\n\nDecided by the boss — "May I release invoice export to production?": Release now\n\nLearned on 2026-12-01 (Boss).\n');
+  put('answers', 'answer-2', answered('Invoice export to production: with or without the "paid" column?', 'Without it'));
+  const kv = new Map<string, unknown>();
+  const core = { settings: {}, log() {}, store: { kvGet: (k: string, d: unknown) => kv.get(k) ?? d, kvSet: (k: string, v: unknown) => void kv.set(k, v) }, tasks: { all: () => [], list: () => [] }, questions: { all: () => [], list: () => [] }, lessons: { all: () => [], list: () => [] }, meetings: { all: () => [], list: () => [] } };
+  const memory = new Memory({ core } as never, { bin, dir });
+  await memory.start();
+  assert.ok(memory.available(), memory.status().lastError ?? '');
+
+  const given = await memory.forTask({ id: 'new', title: 'Release invoice export to production', description: 'The next version of the export.' });
+  assert.match(given, /Without it/, 'a choice still comes along');
+  assert.doesNotMatch(given, /Release now/);
+
+  const found = await memory.recall('release invoice export to production');
+  assert.deepEqual(found.map((h) => [h.source, !!h.once]).sort(), [['answer-1.md', true], ['answer-2.md', false], ['lesson-1.md', true]]);
+  assert.equal(leaveGivenOnce('tasks', answered('May I release it?', 'Release now')), false);
 });

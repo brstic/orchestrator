@@ -23,6 +23,7 @@ import { nowIso, redactSecrets, truncate } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
 import { slug } from './vault-detect.ts';
 import { WordIndex } from './memory-words.ts';
+import { givenOnce } from './learning/playbook.ts';
 
 export interface MemoryOptions {
   /** The `mempalace` program. Null: there is no long memory here. */
@@ -41,6 +42,20 @@ export interface MemoryHit {
   score: number;
   by?: 'words' | 'meaning';
   text: string;
+  /** Leave the boss gave for one occasion: history, not leave to do it again. */
+  once?: boolean;
+}
+
+/** Is this record (an answer, or a lesson made of one) leave that was given for one occasion? */
+export function leaveGivenOnce(room: string, record: string): boolean {
+  if (room === 'lessons') return givenOnce({ source: 'owner_answer', text: /^Decided by the boss — .*$/m.exec(record)?.[0] ?? '' });
+  if (room !== 'answers') return false;
+  const from = record.indexOf('\n\nQuestion: ');
+  const at = record.lastIndexOf('\n\nAnswer: ');
+  if (from < 0 || at < from) return false;
+  const question = record.slice(from + 12, at).split(/\n\n(?:Context|Why it was asked): /)[0]!;
+  const answer = record.slice(at + 10).split('\n\nAnswered on ')[0]!;
+  return givenOnce({ source: 'owner_answer', text: `Decided by the boss — "${truncate(question.replaceAll('"', "'"), 180)}": ${answer}` });
 }
 
 export interface MemoryStatus {
@@ -356,10 +371,11 @@ export class Memory {
     if (!this.available() || q.length < 3) return [];
     const wanted = opts.results ?? 5;
     const byWords = await this.byWords(q, wanted, opts.room);
-    if (byWords.some((h) => h.score >= ANSWERS)) return byWords;
+    const marked = (hits: MemoryHit[]) => hits.map((h) => (leaveGivenOnce(h.room, this.record(h.room, h.source) ?? '') ? { ...h, once: true } : h));
+    if (byWords.some((h) => h.score >= ANSWERS)) return marked(byWords);
     const have = new Set(byWords.map((h) => `${h.room}/${h.source}`));
     const byMeaning = (await this.byMeaning(q, wanted, opts)).filter((h) => h.score >= RELEVANT && !have.has(`${h.room}/${h.source}`)).slice(0, BY_MEANING);
-    return [...byWords.slice(0, wanted - byMeaning.length), ...byMeaning];
+    return marked([...byWords.slice(0, wanted - byMeaning.length), ...byMeaning]);
   }
 
   private async byWords(q: string, results: number, room?: MemoryRoom): Promise<MemoryHit[]> {
@@ -425,14 +441,18 @@ export class Memory {
   /**
    * What goes with a task when it is handed over: records about the same subject, by their words, at once. The ranking
    * looks at the title and how the description begins; a record that has less than half of the title is about something
-   * else and is left out, so most tasks get none.
+   * else and is left out, so most tasks get none. So is leave the boss once gave: beside a new task it reads as leave for it.
    */
   async forTask(task: Pick<Task, 'id' | 'title' | 'description'>, opts: { results?: number; chars?: number } = {}): Promise<string> {
     if (!this.available()) return '';
     await this.indexed;
     const about = `${task.title}. ${truncate(task.description, 300)}`;
     const same = new Set(this.words.search(task.title, 200).filter((h) => h.covered >= SAME_SUBJECT).map((h) => h.id));
-    const hits = this.words.search(about, opts.results ?? 3, (id) => same.has(id) && !id.includes(task.id));
+    const once = (id: string) => {
+      const [room, source] = id.split('/') as [string, string];
+      return leaveGivenOnce(room, this.record(room, source) ?? '');
+    };
+    const hits = this.words.search(about, opts.results ?? 3, (id) => same.has(id) && !id.includes(task.id) && !once(id));
     return hits
       .map((h) => {
         const [room, source] = h.id.split('/') as [MemoryRoom, string];
