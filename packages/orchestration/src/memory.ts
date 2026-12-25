@@ -218,7 +218,7 @@ export class Memory {
     const newest = <T extends { createdAt?: string }>(list: T[]) => [...list].sort((a, b) => ((b.createdAt ?? '') > (a.createdAt ?? '') ? 1 : -1)).slice(0, 1500);
     this.catching = true;
     try {
-      for (const t of newest(core.tasks.filter((x) => x.status === 'DONE'))) this.task(t);
+      for (const t of newest(core.tasks.filter((x) => x.status === 'DONE' && x.kind !== 'review'))) this.task(t);
       for (const q of newest(core.questions.filter((x) => x.kind === 'question' && !!x.answer))) this.answer(q);
       for (const l of newest(core.lessons.filter((x) => x.status === 'active'))) this.lesson(l);
       for (const m of newest(core.meetings.filter((x) => !!x.decisionDoc))) this.meeting(m);

@@ -64,3 +64,15 @@ test('a record from before this was right is put right at the next start, and on
   m.catchUp();
   assert.equal(o.filings(), before);
 });
+
+test('review tasks, of which nothing is filed, do not take the place of older tickets at the start', async (t) => {
+  const o = await office(t);
+  const m = o.eng.memory as any;
+  o.save({ status: 'DONE', completedAt: '2026-12-01T10:00:00.000Z' });
+  fs.writeFileSync(path.join(m.dir, 'records', 'tasks', `task-${o.task.id}.md`), '# old\n');
+  m.written = {};
+  const one = o.eng.core.tasks.require(o.task.id);
+  for (let i = 0; i < 1500; i++) o.eng.core.tasks.set(`r-${i}`, { ...one, id: `r-${i}`, key: `T-${5000 + i}`, kind: 'review', createdAt: '2027-01-01T00:00:00.000Z' } as Task);
+  m.catchUp();
+  assert.match(o.file(), /Footer editor/);
+});
