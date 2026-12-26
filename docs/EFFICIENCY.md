@@ -117,6 +117,10 @@ four that asked for it), and types what waits as one prompt (`takeRiders`). Thir
 half the wait. A request somebody stands still for, a person's words and a task go at once. How much it saves in tokens is not
 measured.
 
+**Seen with real sessions** (2026-12-25 21:14 to 2026-12-26 13:15 UTC): of what employees wrote to each other, 190 messages were typed
+to an idle colleague, as 119 prompts; 42 prompts carried two to six messages. On 2026-12-22, before it, 2,795 were typed as
+2,678. "One prompt" is counted as the same recipient confirming within 1.5 seconds. Fewer turns, then; what that saves in tokens is not measured.
+
 **Two things that are not worth it** (the same week, about 1,800M in all): joining tool calls that only read (44M at the very
 most), and keeping the office's most used tools loaded. Employees look tools up 2,500 times a week, 1,095 times in a step of
 its own (43M); but a description that always stands there is read in every step: the ten most asked would cost 13M and save 8M,
