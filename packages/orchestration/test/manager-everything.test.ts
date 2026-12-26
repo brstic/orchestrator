@@ -89,8 +89,30 @@ test("a member's own computer keeps its tickets to itself, and a rented manager 
   o.eng.core.put('project', { ...o.eng.core.projects.require(own), hostId: 'ana-pc' });
   const ivo = o.mk('Ivo', 'backend', own, 'ana-pc');
   assert.equal(o.handedIn(own, ivo, 'member:Ana')().approverId, null);
-  o.eng.rent.isRented = (id: string) => id === o.mia.id;
+  o.eng.rent.create({ name: 'Bea', employeeIds: [o.mia.id] }, 'owner', () => false);
   assert.equal(o.handedIn(o.blog, o.zed, 'owner')().approverId, null);
+  assert.equal(o.eng.mcp.listed!({ name: 'delete_task' } as never, { employee: o.mia, session: {} } as never), false);
+});
+
+test('a manager who is rented out with Office work on is still the office\'s manager — but deletes nothing on a client\'s word', async () => {
+  const o = await office();
+  const client = o.eng.rent.create({ name: 'Bea', employeeIds: [o.mia.id], perms: { office: true } }, 'owner', () => false);
+  o.eng.rent.create({ name: 'Cid', employeeIds: [o.alex.id], perms: { office: true } }, 'owner', () => false);
+  assert.equal(o.eng.rent.isRented(o.mia.id), true);
+  // Its own project, another one, and the work of a colleague rented out in the same way.
+  for (const [project, who] of [[o.shop, o.alex], [o.blog, o.zed]] as const) assert.equal(o.handedIn(project, who, 'owner')().approverId, o.mia.id);
+  const t = o.task(o.blog, o.zed, 'owner');
+  o.eng.tasks.blockFromAgent(o.zed, 'The build machine has no key for the registry.', undefined);
+  assert.equal(o.inbox(t().id).length, 0);
+  for (const name of ['what_waits', 'delete_task']) assert.equal(o.eng.mcp.listed!({ name } as never, { employee: o.mia, session: {} } as never), true, name);
+  assert.match(o.text(await o.tool(o.mia, 'what_waits', {})), new RegExp(t().key));
+  // In a turn a client began, nothing is deleted and what an owner blocked stays blocked.
+  const held = o.task(o.shop, o.alex, 'owner', { status: 'BLOCKED', blockedReason: 'Blocked by the owner' });
+  o.eng.rent.clientOfTurn = (id) => (id === o.mia.id ? client.id : null);
+  assert.match(o.text(await o.tool(o.mia, 'delete_task', { tasks: [t().key], reason: 'The client says nobody needs it.' })), /client/);
+  assert.match(o.text(await o.tool(o.mia, 'unblock_task', { task: held().key, note: 'The client says it can go on.' })), /The boss blocked/);
+  o.eng.rent.clientOfTurn = () => null;
+  assert.match(o.text(await o.tool(o.mia, 'delete_task', { tasks: [t().key], reason: 'A double of another ticket.' })), /1 of 1 deleted/);
 });
 
 test('every blocked ticket is the manager\'s to clear, not a line in the boss\'s Inbox', async () => {

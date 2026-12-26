@@ -119,6 +119,24 @@ test('"the boss alone" asks no colleague, and a ticket is sent back — from rev
   await until(t.id, (x) => x.status === 'DONE', 'done again');
 });
 
+test('a finished task opened again is not handed in by a hand-in that comes late: its new work has not begun', async () => {
+  const t = await h.task({ projectId: shop, title: 'Add the sidebar', assigneeId: ids.Alex, reviewBy: 'boss', description: '@@fake: write sidebar.txt draft; commit sidebar; complete sidebar added@@' });
+  await until(t.id, (x) => x.status === 'REVIEW', 'the sidebar is in review');
+  await h.api('POST', `/tasks/${t.id}/review`, { verdict: 'approve', comments: 'Good.' });
+  await until(t.id, (x) => x.status === 'DONE', 'the sidebar is done');
+  const { tasks, core } = h.server.engine;
+  // Opened again, and in the same moment the hand-in of the turn they are still in arrives (before the new hand-over).
+  tasks.reopen(t.id, 'It also needs a title. @@fake-retry: write title.txt ok; commit title; complete title added@@', { kind: 'owner', id: null, name: 'The boss' });
+  const late = await tasks.completeFromAgent(core.employees.require(ids.Alex!), { summary: 'sidebar added' });
+  assert.equal(late.isError, true, late.text);
+  assert.match(late.text, new RegExp(`${t.key} was opened again`));
+  const next = await until(t.id, (x) => x.status === 'REVIEW' && x.attempts === 1, 'in review with its new work');
+  assert.match(next.branch ?? '', /-r1-/);
+  assert.deepEqual(next.evidence.commits.map((c) => c.subject), ['title'], 'what is reviewed is the new work');
+  await h.api('POST', `/tasks/${t.id}/review`, { verdict: 'approve', comments: '' });
+  await until(t.id, (x) => x.status === 'DONE', 'done again');
+});
+
 test('in review the ticket is a conversation: the boss writes, its author is told and answers there, and the boss hears back', async () => {
   const t = await h.task({ projectId: shop, title: 'Add the sidebar', assigneeId: ids.Alex, reviewBy: 'boss', description: '@@fake: write sidebar.txt ok; commit sidebar; complete sidebar added@@' });
   await until(t.id, (x) => x.status === 'REVIEW' && x.reviewStage === 'boss', 'the sidebar waits for the boss');

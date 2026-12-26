@@ -1452,11 +1452,13 @@ export class TaskManager {
    * Work of theirs that was sent back (READY, still theirs, started before) and waits for their turn to end — while they
    * do the change in that very turn, having read the reviewer's words. Taken up again where it was: same folder and
    * branch (2026-12-20: three tasks in one night could not be handed in — "no task in progress").
+   * Not a finished task that was opened again (`reopen`): it has no folder or branch until it is handed over anew, and a
+   * late hand-in took it up and handed it in with the evidence of the work that was done already.
    */
   takeUpSentBack(employee: Employee, taskId?: string): Task | undefined {
     if (this.currentTask(employee.id)) return undefined;
     const task = this.core.tasks
-      .filter((t) => (!taskId || t.id === taskId) && t.assigneeId === employee.id && t.status === 'READY' && !!t.startedAt && !t.personId && this.depsDone(t))
+      .filter((t) => (!taskId || t.id === taskId) && t.assigneeId === employee.id && t.status === 'READY' && !!t.startedAt && !(t.reopened && !t.worktree) && !t.personId && this.depsDone(t))
       .sort((a, b) => ((b.updatedAt ?? '') > (a.updatedAt ?? '') ? 1 : -1))[0];
     if (!task) return undefined;
     task.status = 'IN_PROGRESS';
@@ -1475,6 +1477,8 @@ export class TaskManager {
       const since = new Date(Date.now() - 6 * 3600_000).toISOString();
       const reviewed = this.core.tasks.filter((t) => t.kind === 'review' && t.assigneeId === employee.id && t.status === 'DONE' && (t.completedAt ?? '') >= since && /^Finished with .*'s verdict/.test(t.evidence.summary ?? '')).sort((a, b) => ((a.completedAt ?? '') < (b.completedAt ?? '') ? 1 : -1))[0];
       if (reviewed) return { text: `${reviewed.key} was already finished with your verdict — nothing more to do for it.` };
+      const again = this.core.tasks.find((t) => t.assigneeId === employee.id && t.status === 'READY' && !!t.reopened && !t.worktree);
+      if (again) return { text: `${again.key} was opened again and its new work has not begun: nothing was handed in. It is handed to you when this turn ends; do what is asked there, then call complete_task.`, isError: true };
       return { text: 'You have no task in progress. Use get_current_task or get_available_tasks.', isError: true };
     }
     if (this.verifying.has(task.id)) return { text: `Verification of ${task.key} is already running; wait for its result.`, isError: true };
@@ -2173,17 +2177,17 @@ export class TaskManager {
    * "project managers approve everything, always … and resolve what is blocked"): the one who made it, else the
    * project's own, else one who works in the project, else another of the office — before the others the one who last
    * gave a verdict in that project, and one whose machine is there before one whose machine is away. Never somebody who
-   * did the work or asks about it, one who cannot see it, or one rented out; and beyond the first two only on their own
+   * did the work or asks about it, one who cannot see it, or one rented out without *Office work*; and beyond the first two only on their own
    * side: a member's own computer keeps its tickets to itself. Null: the boss.
    */
   managerOn(task: Task, not: Array<string | null | undefined> = []): Employee | null {
     const project = this.core.projects.get(task.projectId);
     const maker = /^employee:/.test(task.createdBy ?? '') ? this.core.employees.find((e) => e.name === task.createdBy!.slice('employee:'.length) && !e.archived) : undefined;
     const ok = (e: Employee | undefined): e is Employee =>
-      !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && !not.includes(e.id) && e.id !== task.assigneeId && e.id !== task.authorId && !task.helperIds?.includes(e.id) && !this.eng.rent.isRented(e.id) && this.canSee(e, task);
+      !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && !not.includes(e.id) && e.id !== task.assigneeId && e.id !== task.authorId && !task.helperIds?.includes(e.id) && !this.eng.rent.isWalled(e.id) && this.canSee(e, task);
     const found = [maker, project?.ownerEmployeeId ? this.core.employees.get(project.ownerEmployeeId) : undefined].filter(ok);
-    // (A client's work is the client's; and where the owner keeps the board, a manager has only what it was given.)
-    if (this.core.settings.employeesManageBoard !== false && !this.eng.rent.isRented(task.assigneeId)) {
+    // (The work of an employee who works for a client only is the client's; and where the owner keeps the board, a manager has only what it was given.)
+    if (this.core.settings.employeesManageBoard !== false && !this.eng.rent.isWalled(task.assigneeId)) {
       const side = this.eng.hosts.memberOfHost(project?.hostId) ?? null;
       const others = this.core.employees.filter((e) => ok(e) && (this.eng.hosts.memberOfHost(e.hostId) ?? null) === side);
       const inIt = (e: Employee) => e.projectId === task.projectId || !!e.alsoProjectIds?.includes(task.projectId);
@@ -2324,7 +2328,7 @@ export class TaskManager {
     const owner = project?.ownerEmployeeId ? this.core.employees.get(project.ownerEmployeeId) : undefined;
     // (None in the project: another manager of the office, on the same side — somebody always decides.)
     const side = this.eng.hosts.memberOfHost(asker.hostId) ?? null;
-    const near = (e: Employee) => ok(e) && !this.eng.rent.isRented(e.id) && !this.eng.rent.isRented(asker.id) && (this.eng.hosts.memberOfHost(e.hostId) ?? null) === side;
+    const near = (e: Employee) => ok(e) && !this.eng.rent.isWalled(e.id) && !this.eng.rent.isWalled(asker.id) && (this.eng.hosts.memberOfHost(e.hostId) ?? null) === side;
     return ok(owner) ? owner : (this.core.employees.find((e) => e.projectId === asker.projectId && ok(e)) ?? this.core.employees.find((e) => near(e) && !!e.alsoProjectIds?.includes(asker.projectId!)) ?? this.core.employees.find(near) ?? null);
   }
 
