@@ -87,6 +87,10 @@ export function usePacedLoop(): void {
         if (gaps.length > 120) gaps.shift();
         if (gaps.length >= 20 && tick % 30 === 0) display = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length * 0.2)]!;
       }
+      if (paceView.hold > 0) {
+        paceView.hold--;
+        return;
+      }
       tick++;
       if (tick % every !== 0) return;
       const cap = drawCap({ shown: paceView.shown && !document.hidden, focused, idleMs: t - touched, covered: paceView.covered, saving: paceView.saving });

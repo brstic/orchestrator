@@ -1,0 +1,54 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * The picture of the start as a piece of HTML, for index.html (vite.config.ts) and for the desktop app's own page before
+ * it (scripts/start-drawing.ts). Runs when the app is built, never in the page. How it all goes: docs/START.md.
+ */
+const here = (name: string): string => fs.readFileSync(path.join(import.meta.dirname, 'src/start', name), 'utf8');
+
+const tight = (css: string): string =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\s*\n\s*/g, '')
+    .trim();
+
+/** `say`: the first words. `more`: what else stands under them. `lit`: with the lights on from the beginning. */
+export function startBox(say: string, more: string, lit = false): string {
+  return `<div id="start"${lit ? ' data-lit' : ''}><style>${tight(here('start.css'))}</style><div class="back"></div>${here('drawing.svg').trim()}<div class="word"><b>ORCHESTRATOR</b><p role="status"><span id="start-say">${say}</span><i aria-hidden="true"></i></p>${more}</div></div>`;
+}
+
+/** The inline script of index.html, to the letter the policy of the page allows. */
+export const bootScript = (): string => `\n${here('boot.js')}`;
+
+/** index.html with the picture in it. The page's policy lets exactly this one inline script run, by its hash. */
+export function withStart(html: string): string {
+  const script = bootScript();
+  const hash = createHash('sha256').update(script).digest('base64');
+  // The app's stylesheet is asked for behind the picture: in the head it would hold back the first paint.
+  const sheets: string[] = [];
+  const rest = html.replace(/\s*<link rel="stylesheet"[^>]*>/g, (tag) => (sheets.push(tag.trim()), ''));
+  const box = startBox('Loading the app', '<button id="start-again" type="button" hidden>Try again</button>');
+  const out = rest.replace("script-src 'self'", `script-src 'self' 'sha256-${hash}'`).replace('<!--start-->', () => `${box}\n    <script>${script}</script>${sheets.map((tag) => `\n    ${tag}`).join('')}`);
+  if (!out.includes('id="start"') || !out.includes(hash)) throw new Error('index.html has no place for the picture of the start');
+  return out;
+}
+
+/** electron/starting.html: the desktop app's window while it reaches the office, with the same picture (main.cjs, `openStarting`). */
+export function startingPage(): string {
+  return `<!doctype html>
+<!-- Written by scripts/start-drawing.ts: change apps/desktop/src/start and run it again. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'" />
+    <title>ORCHESTRATOR</title>
+  </head>
+  <body>
+    ${startBox('Connecting to the office', '<button id="start-other" type="button">Choose another office</button>', true)}
+    <script src="starting.js"></script>
+  </body>
+</html>
+`;
+}

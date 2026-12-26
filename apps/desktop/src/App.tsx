@@ -23,6 +23,7 @@ import './redesign.css';
 import { useTheme } from './lib/theme.ts';
 import { focusOnControl, windowKeyApplies } from './lib/window-keys.ts';
 import { useMemorialViews } from './lib/memorials.ts';
+import { starting, startOver, startStill, useStart } from './start/start.ts';
 
 function typing(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
@@ -466,11 +467,15 @@ export function App() {
     return { forward: kb.forward ?? 'KeyW', back: kb.back ?? 'KeyS', left: kb.left ?? 'KeyA', right: kb.right ?? 'KeyD', strafeLeft: kb.strafeLeft ?? 'KeyQ', strafeRight: kb.strafeRight ?? 'KeyE' };
   }, [prefs.keybindings]);
 
+  const opened = s.ready && !!s.layout && !!s.settings && prefsReady;
+  useStart(s.conn, opened, 'rooms');
+
   if (s.conn === 'unauthorized') return <Entrance />;
   if (!s.ready || !s.layout || !s.settings || !prefsReady) {
     return (
       <div className="login">
-        <div className="glass login-card col">
+        {/* (While the picture of the start is in front it says the same: docs/START.md.) */}
+        <div className="glass login-card col" style={{ visibility: starting() ? 'hidden' : undefined }}>
           <h1>ORCHESTRATOR</h1>
           <p className="muted">{s.conn === 'offline' ? 'Cannot reach the Orchestrator server. Retrying…' : 'Opening your office…'}</p>
         </div>
@@ -483,6 +488,8 @@ export function App() {
     <div className="app">
       <div className="scene">
         <OfficeScene
+          onFirstFrame={startOver}
+          onSoftware={startStill}
           onBreakPair={s.me?.role === 'visitor' ? undefined : breakPair}
           clientId={s.clientId}
           onAliveArrived={aliveArrived}

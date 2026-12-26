@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Boundary, PageFailed } from './hud/boundary.tsx';
 import { onAPhone } from './phone/on-a-phone.ts';
+import { startFailed, startStage } from './start/start.ts';
 import './styles.css';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 5000 } } });
@@ -19,6 +20,9 @@ const chat = phone || /^\/chat\/?$/.test(window.location.pathname);
 const embed = /^\/embed\/[A-Za-z0-9_-]{8,80}\/?$/.test(window.location.pathname);
 /** A one-time link to a vault value an owner asked an employee for (docs/VAULT.md): a page of its own, fine on a phone. */
 const reveal = /^\/reveal\/?$/.test(window.location.pathname);
+
+// The app is here: what is shown meanwhile (index.html, docs/START.md) says so.
+startStage('connect');
 
 if (reveal) {
   void import('./reveal/RevealPage.tsx').then(({ RevealPage }) =>
@@ -57,7 +61,7 @@ if (reveal) {
         </Boundary>
       </StrictMode>,
     ),
-  );
+  ).catch(startFailed);
 } else
   // (Loaded only for the office itself: the portal does not need the 3D room and what comes with it.)
   void import('./App.tsx').then(({ App }) =>
@@ -70,4 +74,4 @@ if (reveal) {
         </Boundary>
       </StrictMode>,
     ),
-  );
+  ).catch(startFailed);

@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { withStart } from './start-page.ts';
 
 const server = process.env.ORCH_SERVER_URL ?? 'http://127.0.0.1:4600';
 // To work on the page a stranger gets (docs/ENTRANCE-PAGE.md) the development server has to stand at an office's
@@ -58,6 +59,14 @@ function arcadeFrame(): Plugin {
 }
 
 /**
+ * What is seen while the office starts is part of index.html itself (docs/START.md): it plays before a line of the
+ * app's own code has arrived. Written in last, when Vite's own tags are in the page too.
+ */
+function startPage(): Plugin {
+  return { name: 'start-page', transformIndexHtml: { order: 'post', handler: (html) => withStart(html) } };
+}
+
+/**
  * React and what every page needs (Vite's own helper for loading a part later among it) apart from the 3D: otherwise the
  * bundler leaves them in the 3D's chunk, and a page without the 3D room — a phone's, the portal's — downloads three.js.
  */
@@ -73,7 +82,7 @@ function chunkOf(id: string): string | undefined {
 }
 
 export default defineConfig({
-  plugins: [react(), arcadeFrame()],
+  plugins: [react(), arcadeFrame(), startPage()],
   base: './',
   server: {
     host: '127.0.0.1',

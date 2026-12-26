@@ -11,6 +11,7 @@ import { sceneProbe } from './Environment.tsx';
 import type { CameraMode, NearbyTarget, PersonView } from './types.ts';
 import { deskSeat, moveWithCollision, type Box, type Seat, type World } from './world.ts';
 import { JUMP_AIR, JUMP_OFF } from './character/motion.ts';
+import { OPENING } from './opening.ts';
 import { STREET_Y, blocked, solidsNear, type Solid } from './city/blocks.ts';
 import { alight, board, leap, step as cityStep, type Explorer, type Keys as CityKeys } from './city/explorer.ts';
 import { CityGear, type CarAt, type Gear } from './city/gear.tsx';
@@ -196,9 +197,9 @@ export function Rig({
   const avatar = useRef<THREE.Group>(null);
   const keys = useRef(new Set<string>());
   const st = useRef({
-    yaw: 0.95,
-    pitch: 0.5,
-    dist: 11,
+    yaw: OPENING.yaw,
+    pitch: OPENING.pitch,
+    dist: OPENING.dist,
     playerRot: world.spawn.rot,
     walking: false,
     mgmt: new THREE.Vector3(-4, 0, 3),
@@ -242,7 +243,7 @@ export function Rig({
     sceneProbe().camera = camera;
   }, [camera]);
   const camLook = useMemo(() => new THREE.Vector3(), []);
-  const curLook = useRef(new THREE.Vector3(world.spawn.x, 1.4, world.spawn.z));
+  const curLook = useRef(new THREE.Vector3(world.spawn.x, OPENING.eye, world.spawn.z));
   // How the avatar's body moved this frame, in its own frame of reference. Read by the character every frame; never React state.
   const motion = useRef<Motion>({ vx: 0, vz: 0, turn: 0, run: false });
   const desks = useMemo(() => new Map(world.layout.desks.map((d) => [d.id, d])), [world]);

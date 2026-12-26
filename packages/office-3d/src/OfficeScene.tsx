@@ -22,7 +22,8 @@ import type { AwardView, BuildersBoardView, UsageClockView, BoardView, CameraMod
 import { buildWorld } from './world.ts';
 import { STUDIO, Surroundings as SurroundingsPart } from './surroundings/index.tsx';
 import { CityWalkers } from './city/CityWalkers.tsx';
-import { usePacedLoop } from './pace.ts';
+import { paceView, usePacedLoop } from './pace.ts';
+import { OPENING, openingCamera } from './opening.ts';
 import { StableFrame } from './stable-frame.tsx';
 import { PartBatches } from './batch.tsx';
 import { Memorials, type MemorialView } from './Memorial.tsx';
@@ -139,6 +140,10 @@ export interface OfficeSceneProps {
   /** Two employees stand to talk in the break room: let them talk in the office chat (docs/OFFICE-CHAT.md). */
   onBreakPair?: (a: string, b: string) => void;
   /** Alive v2: this window's id, and how it says a walker it holds the lease for is there (docs/ALIVE-V2.md). */
+  /** Once, when the office has been drawn for the first time. */
+  onFirstFrame?: () => void;
+  /** This computer draws the office without a graphics card: whatever else moves on the page takes from it. Said before the first frame. */
+  onSoftware?: () => void;
   clientId?: string;
   onAliveArrived?: (intentId: string, revision: number, leaseId: string) => void;
   /** Employees on their way to a person, and where that person stands (docs/OFFICE-CHAT.md, "Coming to you"). */
@@ -249,11 +254,17 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       frameloop="never"
       shadows={props.quality !== 'low'}
       dpr={dpr}
-      camera={{ fov: 50, near: 0.1, far: 260, position: [world.spawn.x + 2, 9, world.spawn.z + 10] }}
+      // (Where the camera behind the person will stand: the office opens at rest, not with a swing.)
+      camera={{ fov: OPENING.fov, near: 0.1, far: 260, position: openingCamera(world.spawn) }}
       // No antialiasing of the canvas's own: the office is drawn multisampled into a picture of its own and put on
       // the canvas in one piece (`StableFrame`) — drawn straight in, its edges were not the same from frame to frame.
       gl={{ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }}
       onCreated={({ gl, scene }) => {
+        if (props.onSoftware && drawnInSoftware(gl.getContext())) {
+          props.onSoftware();
+          // (A turn for the page to take that in before the long first frame.)
+          paceView.hold = 2;
+        }
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.05;
         gl.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -300,6 +311,7 @@ export const OfficeScene = memo(function OfficeScene(props: OfficeSceneProps) {
       ))}
       <Rig positions={positions} walkers={walkers} moving={!!props.freeSeats} whipAt={props.whipAt} ouchAt={props.ouchAt} emote={props.emote} approachZoom={props.approachZoom} seatAsk={props.seatAsk} jumpAsk={props.jumpAsk} onSeated={props.onSeated} onJumped={props.onJumped} world={world} mode={props.cameraMode} people={props.people} workstationId={props.workstationId} focus={props.focus} keymap={props.keymap} player={player} onNearby={props.onNearby} onLeaveWorkstation={props.onLeaveWorkstation} city={surroundings === 'skyline'} outside={props.outside} cityJoin={props.cityJoin} onOutside={props.onOutside} onOutsideHint={props.onOutsideHint} look={props.selfLook} />
       </PartBatches>
+      <FirstFrame onDrawn={props.onFirstFrame} />
     </Canvas>
   );
 });
@@ -323,6 +335,24 @@ function SceneProbe({ zones, surroundings }: { zones: ZoneView[]; surroundings: 
       return { x: Math.round(((v.x + 1) / 2) * size.width), y: Math.round(((1 - v.y) / 2) * size.height), visible: v.z > -1 && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 };
     };
   }, [zones, surroundings, camera, size, gl, scene]);
+  return null;
+}
+
+/** Is the 3D drawn by the processor (a virtual machine, a computer whose graphics card is not used)? */
+function drawnInSoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return !!info && /swiftshader|llvmpipe|softpipe|basic render/i.test(String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)));
+}
+
+/** Says once that the office has been drawn: what was shown while it started goes away (docs/START.md). */
+function FirstFrame({ onDrawn }: { onDrawn?: () => void }) {
+  const told = useRef(false);
+  useFrame(() => {
+    if (told.current) return;
+    told.current = true;
+    // (The frame is drawn after everybody's `useFrame`, in the same turn: a microtask comes right behind it.)
+    queueMicrotask(() => onDrawn?.());
+  });
   return null;
 }
 

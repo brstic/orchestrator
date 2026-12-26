@@ -12,7 +12,7 @@
  * is newer than the Node inside Electron, so it runs as a normal `node`
  * process next to the app rather than inside it.
  */
-const { app, BrowserWindow, shell, dialog, Menu, ipcMain, safeStorage, session, powerMonitor } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, ipcMain, safeStorage, session, powerMonitor, nativeTheme } = require('electron');
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,6 +27,9 @@ if (process.env.ORCH_USER_DATA) app.setPath('userData', process.env.ORCH_USER_DA
 let backend = null;
 let win = null;
 let connectWin = null;
+// Shown while the office opened at every start is being reached (`openStarting`), and whether the person closed it.
+let startWin = null;
+let startClosed = false;
 let connectContext = { url: '', reason: '' };
 
 /**
@@ -378,7 +381,7 @@ ipcMain.on('orch:boot', (event) => {
   const frame = event.senderFrame;
   const url = frame ? frame.url : '';
   const top = !!frame && frame === event.sender.mainFrame;
-  event.returnValue = boot && top && staysInOffice(url, boot.inOffice) ? { serverUrl: boot.serverUrl, token: boot.token, tvPartition: boot.tvPartition } : {};
+  event.returnValue = boot && top && staysInOffice(url, boot.inOffice) ? { serverUrl: boot.serverUrl, token: boot.token, tvPartition: boot.tvPartition, startedAt: boot.startedAt } : {};
 });
 
 // ───────────── this person's own servers in someone else's office ─────────────
@@ -486,10 +489,12 @@ ipcMain.handle('orch:servers-remove', async (_e, id) => {
 });
 
 /** Try the addresses of an invitation in turn and open the first office that answers as itself. */
-async function joinOffice(invite, remember) {
+async function joinOffice(invite, remember, wanted = () => true) {
   const problems = [];
   for (const address of invite.addresses) {
     const res = await askAsGuest(address, invite.token, invite.fingerprint);
+    // (Another office was asked for meanwhile, or the window was closed.)
+    if (!wanted()) return { dropped: true };
     if (res.me) {
       if (remember) {
         const encrypted = useKeychain();
@@ -560,11 +565,51 @@ function openConnect(reason, url) {
     webPreferences: { preload: path.join(__dirname, 'connect-preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   connectWin.on('closed', () => (connectWin = null));
+  // (After the new window exists, so the app does not quit in between.)
+  if (startWin) startWin.destroy();
   connectWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   connectWin.webContents.on('will-navigate', (e) => e.preventDefault());
   void connectWin.loadFile(path.join(__dirname, 'connect.html')).then(() => smokeConnect());
   return connectWin;
 }
+
+/** The app's own light or dark (Settings → Appearance), for the windows there are before the office's page is. */
+function themeNow() {
+  let theme = '';
+  try {
+    theme = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')).theme;
+  } catch {}
+  return theme === 'light' || theme === 'dark' ? theme : nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+}
+const groundNow = () => (themeNow() === 'light' ? '#f5f5f7' : '#151517');
+
+/**
+ * While the office this person opens at every start is being reached: the picture index.html shows while it opens
+ * (starting.html, made of the same parts by scripts/start-drawing.ts), in a window of the office's own size. The
+ * office's window takes its place and goes on from the same moment (`startedAt`, docs/START.md).
+ */
+function openStarting(office) {
+  connectContext = { url: '', reason: '', office };
+  startWin = new BrowserWindow({
+    ...OFFICE_SIZE,
+    backgroundColor: groundNow(),
+    title: 'ORCHESTRATOR',
+    ...(WINDOW_ICON && fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
+    autoHideMenuBar: true,
+    show: !process.env.ORCH_HIDDEN,
+    webPreferences: { preload: path.join(__dirname, 'connect-preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  const mine = startWin;
+  mine.startedAt = Date.now();
+  mine.on('closed', () => startWin === mine && (startWin = null));
+  mine.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mine.webContents.on('will-navigate', (e) => e.preventDefault());
+  mine.webContents.once('dom-ready', () => (mine.startedAt = Date.now()));
+  void mine.loadFile(path.join(__dirname, 'starting.html'), { query: { theme: themeNow() } }).catch(() => undefined);
+  return mine;
+}
+// "Choose another office": the start screen instead, and the one being reached is not opened any more.
+ipcMain.handle('orch:start-other', () => void openConnect(''));
 
 /**
  * A folder picked in the system's dialog, as the machine that will work in it names it. On Windows the sessions of
@@ -849,18 +894,20 @@ ipcMain.handle('orch:start-local', async () => {
 
 // ───────────── the office window ─────────────
 
+const OFFICE_SIZE = { width: 1680, height: 1050, minWidth: 1100, minHeight: 700 };
+
 async function openOffice(target) {
+  // The window of the start stays in front until this one has something to show, and this one opens in its place.
+  const before = startWin;
   const next = new BrowserWindow({
-    width: 1680,
-    height: 1050,
-    minWidth: 1100,
-    minHeight: 700,
-    backgroundColor: '#0d1118',
+    ...OFFICE_SIZE,
+    ...(before ? before.getBounds() : {}),
+    backgroundColor: groundNow(),
     title: 'ORCHESTRATOR',
     ...(WINDOW_ICON && fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
     autoHideMenuBar: true,
     // ORCH_HIDDEN: tests drive the windows without putting them on the person's screen.
-    show: !process.env.ORCH_SMOKE_SCREENSHOT && !process.env.ORCH_HIDDEN,
+    show: !before && !process.env.ORCH_SMOKE_SCREENSHOT && !process.env.ORCH_HIDDEN,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -893,6 +940,47 @@ async function openOffice(target) {
     }
   });
   for (const w of old) w.destroy();
+  if (before) {
+    let done = false;
+    const takeOver = (drawn) => {
+      if (done) return;
+      done = true;
+      if (!next.isDestroyed() && !process.env.ORCH_HIDDEN) {
+        if (!before.isDestroyed() && before.isFullScreen()) next.setFullScreen(true);
+        else if (!before.isDestroyed() && before.isMaximized()) next.maximize();
+        else if (!before.isDestroyed()) next.setBounds(before.getBounds());
+        if (!before.isDestroyed() && before.isMinimized()) next.minimize();
+        else {
+          // A window has nothing in it for its first frame: it is shown behind this one, which goes when that is painted.
+          if (drawn && !before.isDestroyed()) {
+            before.setAlwaysOnTop(true);
+            setTimeout(leave, 400);
+            next.webContents.executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))').then(leave, leave);
+          }
+          next.show();
+          if (drawn) return;
+        }
+      }
+      leave();
+    };
+    const leave = () => {
+      if (before.isDestroyed()) return;
+      before.destroy();
+      if (!next.isDestroyed() && next.isVisible()) next.focus();
+    };
+    next.once('ready-to-show', () => takeOver(true));
+    // (A page that does not come is said by whoever opened it; this window must not stay in front of that.)
+    next.webContents.once('did-fail-load', () => takeOver(false));
+    next.once('closed', () => takeOver(false));
+    // Closed meanwhile by the person: they do not want the office either.
+    before.once('close', () => {
+      if (done) return;
+      done = true;
+      startClosed = true;
+      next.forceClose = true;
+      if (!next.isDestroyed()) next.close();
+    });
+  }
   // A guest's office has a certificate made by its owner's computer: accept exactly the one the
   // invitation named, for that host only. Everything else is judged the normal way.
   const pinned = target.pin ? { host: new URL(target.url).hostname, print: `sha256/${Buffer.from(target.pin.replace(/:/g, ''), 'hex').toString('base64')}` } : null;
@@ -959,7 +1047,7 @@ async function openOffice(target) {
   ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => pageMay(permission, requestingOrigin || (wc && !wc.isDestroyed() ? wc.getURL() : ''), details, inOffice));
   // What the preload hands the page (see `orch:boot`).
   const wcId = next.webContents.id;
-  boots.set(wcId, { serverUrl: target.url, token: target.token, tvPartition: tvPartition(target.url, target.pin), inOffice });
+  boots.set(wcId, { serverUrl: target.url, token: target.token, tvPartition: tvPartition(target.url, target.pin), inOffice, startedAt: before ? before.startedAt : 0 });
   next.webContents.once('destroyed', () => boots.delete(wcId));
   setupTv(next, target);
   keepUpdated(target, next);
@@ -1131,8 +1219,9 @@ async function start() {
   const usual = readJoined().find((j) => j.atStart === true);
   const token = usual ? tokenOfJoined(usual) : null;
   if (usual && token) {
-    openConnect(`Connecting to ${usual.office}…`);
-    const res = await joinOffice({ office: usual.office, guest: usual.guest, role: usual.role, token, addresses: usual.addresses, fingerprint: usual.fingerprint }, false);
+    const starting = openStarting(usual.office);
+    const res = await joinOffice({ office: usual.office, guest: usual.guest, role: usual.role, token, addresses: usual.addresses, fingerprint: usual.fingerprint }, false, () => startWin === starting);
+    if (res.dropped) return;
     if (res.ok) {
       writeJoined(readJoined().map((x) => (x.id === usual.id ? { ...x, lastUsedAt: new Date().toISOString() } : x)));
       return;
@@ -1175,6 +1264,8 @@ if (process.platform === 'win32') app.setAppUserModelId('local.orchestrator.desk
 
 app.whenReady().then(() =>
   start().catch((e) => {
+    // (Closed by the person while the office was still loading: nothing went wrong.)
+    if (startClosed) return;
     dialog.showErrorBox('Orchestrator could not start', e.message);
     app.quit();
   }),

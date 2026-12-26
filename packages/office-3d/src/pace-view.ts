@@ -8,11 +8,12 @@ export type PowerSaving = 'battery' | 'warm' | 'chosen' | null;
 
 /**
  * Whether the window can be seen at all, as the app tells it (`shown`); whether a window of the app's own covers most
- * of the office (`covered`, `App.tsx`); why it is drawn at the saving pace (`saving`).
+ * of the office (`covered`, `App.tsx`); why it is drawn at the saving pace (`saving`); how many turns to leave to the page before the next
+ * drawing (`hold`, `OfficeScene`).
  * Electron's window keeps running in the background (the
  * terminals need it), and then the page is never told it was minimized or hidden — the app is (`main.cjs`).
  */
-export const paceView: { shown: boolean; covered: boolean; saving: PowerSaving } = { shown: true, covered: false, saving: null };
+export const paceView: { shown: boolean; covered: boolean; saving: PowerSaving; hold: number } = { shown: true, covered: false, saving: null, hold: 0 };
 
 /** Without a touch of the mouse or the keyboard for this long, a window in front is drawn as one in the background. */
 export const IDLE_AFTER = 90_000;

@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld(
     serverUrl: String(boot.serverUrl || ''),
     token: String(boot.token || ''),
     platform: process.platform,
+    /** When the window before this one began to show the start of the office; the page goes on from there (docs/START.md). 0: there was none. */
+    startedAt: Number(boot.startedAt) || 0,
     /** The system's folder dialog; resolves to the chosen path, or null when cancelled. */
     pickFolder: () => ipcRenderer.invoke('orch:pick-folder'),
     pickFolders: () => ipcRenderer.invoke('orch:pick-folders'),

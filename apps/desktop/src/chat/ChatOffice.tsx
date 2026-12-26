@@ -18,6 +18,7 @@ import { PanelHost } from '../hud/panels/index.tsx';
 import '../hud/panels/all.ts';
 import '../redesign.css';
 import { PhoneTabs, usePhoneOffice, type PhoneView } from '../phone/PhoneOffice.tsx';
+import { starting, useStart } from '../start/start.ts';
 import './chat.css';
 
 /**
@@ -273,11 +274,12 @@ export function ChatOffice({ phone = false }: { phone?: boolean } = {}) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  useStart(conn, ready && prefsReady, 'page');
   if (conn === 'unauthorized') return <ChatEntrance />;
   if (!ready || !prefsReady)
     return (
       <div className="login">
-        <div className="glass login-card col">
+        <div className="glass login-card col" style={{ visibility: starting() ? 'hidden' : undefined }}>
           <h1>ORCHESTRATOR</h1>
           <p className="muted">{conn === 'offline' ? 'Cannot reach the office. Retrying…' : 'Opening the office…'}</p>
         </div>

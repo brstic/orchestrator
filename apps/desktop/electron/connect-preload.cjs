@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld(
     knockCancel: () => ipcRenderer.invoke('orch:knock-cancel'),
     joinSaved: (id) => ipcRenderer.invoke('orch:join-saved', { id: String(id ?? '') }),
     joinedAtStart: (id, on) => ipcRenderer.invoke('orch:joined-at-start', { id: String(id ?? ''), on: on === true }),
+    // While the usual office is being opened (starting.html): choose another one after all.
+    other: () => ipcRenderer.invoke('orch:start-other'),
     forgetJoined: (id) => ipcRenderer.invoke('orch:forget-joined', { id: String(id ?? '') }),
   }),
 );
