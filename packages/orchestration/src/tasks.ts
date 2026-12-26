@@ -16,10 +16,15 @@ const PROJECT_COLORS = ['#4f8cff', '#ff8c5a', '#5ad67d', '#c58cff', '#f5c542', '
 /** What a colleague asks that a project manager may answer in the boss's place. */
 export const MANAGER_ANSWERS = new Set(['question', 'decision', 'priority']);
 /** What else a manager decides when the boss lets managers act as them (`OwnerSettings.managersAsBoss`). */
-export const BOSS_ANSWERS = new Set([...MANAGER_ANSWERS, 'deployment', 'permission']);
+export const BOSS_ANSWERS = new Set([...MANAGER_ANSWERS, 'deployment', 'permission', 'merge_conflict']);
+/** What waits for a manager is brought to it again after this long, and once more after the second; then never again. */
+const REMIND_AFTER_MS = [2 * 3600_000, 8 * 3600_000];
+const REMINDED = 'managers.reminded';
+const BY_HAND = 'Blocked by the owner';
 /** A commit found on top of a folder this long before the command that made it returned is not that command's. */
 const COMMIT_JUST_NOW_MS = 5 * 60_000;
 const NON_CODE_KINDS = new Set<TaskKind>(['review', 'research', 'planning']);
+const CLEAR_IT = (key: string) => `Clear it now (get_task ${key}): unblock_task and say how it goes on; or give_task to somebody who can; or delete_task / cancel_task when nobody needs it any more. Only what costs money, contacts somebody outside or changes the boss's direction goes to them (ask_boss).`;
 
 const GENERIC = new Set(['engineer', 'developer', 'senior', 'junior', 'full', 'stack', 'fullstack', 'full-stack', 'backend', 'frontend', 'project', 'manager', 'team', 'work', 'task', 'with', 'from', 'that', 'this', 'the', 'and', 'for', 'code', 'server', 'admin', 'test', 'tests', 'docs', 'home', 'users', 'projects', 'src', 'app', 'apps', 'office', 'claude']);
 const words = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !GENERIC.has(w));
@@ -180,7 +185,7 @@ export function policyShaped(policy: Partial<ProjectPolicy> | undefined): void {
 }
 
 /** How the reason of a task begins that is approved and waits only for its merge (its machine was away). */
-const WAITS_FOR_MERGE = 'Waiting to be merged into';
+export const WAITS_FOR_MERGE = 'Waiting to be merged into';
 
 /** Who an owner lets approve in their place, until when (`TaskManager.standIn`). */
 const STAND_INS = 'board.standIns';
@@ -610,7 +615,7 @@ export class TaskManager {
       if (!this.depsDone(task)) throw new EngineError(`${task.key} still has unfinished dependencies`);
     }
     if (status === 'BACKLOG') task.released = false;
-    if (status === 'BLOCKED') task.blockedReason = task.blockedReason ?? 'Blocked by the owner';
+    if (status === 'BLOCKED') task.blockedReason = task.blockedReason ?? BY_HAND;
     else {
       task.blockedReason = null;
       task.waitingFor = null;
@@ -802,6 +807,23 @@ export class TaskManager {
     return { ...task, told };
   }
 
+  /** `delete_task`: a Project Manager takes a ticket off the board — also one somebody is in the middle of (stopped first). Who, what and why stay in the feed and the audit log. */
+  async deleteAsManager(by: Employee, task: Task, reason: string): Promise<void> {
+    const actor = `employee:${by.name}`;
+    if (this.verifying.has(task.id)) throw new EngineError('it is being checked right now; try again when that has finished');
+    const { key, title, projectId, assigneeId, status } = task;
+    for (const q of this.core.questions.filter((x) => x.taskId === task.id && x.status === 'open' && !(x.employeeId === by.id && x.channel !== 'system'))) this.eng.comms.supersede(q.id, `${key} was deleted.`);
+    if (status === 'IN_PROGRESS') await this.stopTask(task.id, { then: 'delete', note: reason }, actor);
+    else {
+      this.eng.comms.cancelFor({ kind: 'task', id: task.id });
+      this.deleteTask(task.id, actor);
+    }
+    this.eng.comms.resolveNotifications((n) => n.taskId === task.id);
+    this.closeStaleReviews();
+    this.core.audit(actor, 'task.deleted_by_manager', task.id, { key, title: truncate(title, 200), status, reason });
+    this.core.event({ type: 'task.updated', source: 'mcp', summary: `${by.name} deleted ${key} "${truncate(title, 80)}": ${truncate(reason, 200)}`, projectId, employeeId: assigneeId, data: { key, deleted: true, by: by.name, reason } });
+  }
+
   deleteTask(id: string, actor = 'owner'): void {
     const task = this.core.tasks.require(id);
     if (task.status === 'IN_PROGRESS') throw new EngineError('cannot delete a task that is in progress');
@@ -985,7 +1007,7 @@ export class TaskManager {
     this.core.put('task', task);
     const emp = this.core.employees.get(task.assigneeId);
     this.core.event({ type: 'task.blocked', source: 'server', summary: `${task.key} is blocked: ${truncate(reason, 140)}`, taskId: task.id, projectId: task.projectId, employeeId: task.assigneeId, data: { key: task.key, reason } });
-    this.eng.comms.notify({ kind: 'blocked', severity: 'critical', title: `${task.key} is blocked`, body: reason, taskId: task.id, projectId: task.projectId, employeeId: emp?.id ?? null });
+    this.tellBlocked(task, emp ?? null, `${task.key} is blocked`, reason);
   }
 
   /** Other employees' code tasks in progress in the same folder, or in the same git repository, on the same machine. */
@@ -1311,9 +1333,7 @@ export class TaskManager {
     this.eng.talk.blocked(task, employee, needs ? `I cannot go on: ${reason}\nWhat I need: ${needs}` : `I cannot go on: ${reason}`);
     this.core.put('task', task);
     this.core.event({ type: 'task.blocked', source: 'mcp', summary: `${employee.name} is blocked on ${task.key}: ${truncate(reason, 140)}`, taskId: task.id, projectId: task.projectId, employeeId: employee.id, data: { key: task.key, reason, needs: needs ?? null } });
-    // Work a project manager runs: its to clear first (it is told, `follow-up.ts`), as a question on it is; it tags the
-    // boss when it cannot. Otherwise the boss's Inbox.
-    if (!this.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' })) this.eng.comms.notify({ kind: 'blocked', severity: 'critical', title: `${employee.name} is blocked on ${task.key}`, body: task.blockedReason, employeeId: employee.id, taskId: task.id, projectId: task.projectId });
+    this.tellBlocked(task, employee, `${employee.name} is blocked on ${task.key}`, task.blockedReason);
     this.schedule();
     return task;
   }
@@ -1941,7 +1961,7 @@ export class TaskManager {
     this.eng.comms.resolveNotifications((n) => n.taskId === task.id && n.kind !== 'task_completed' && !n.notRun);
     // (Work a project manager runs is reported by the manager — it hears each piece is done, `follow-up.ts`, and tells the
     // boss when the whole is delivered: a line for each ticket as well was 34 a week on the live office.)
-    if (task.kind !== 'review' && !this.managerForQuestion({ taskId: task.id, employeeId: task.assigneeId, kind: 'question' })) {
+    if (task.kind !== 'review' && !this.managerForQuestion({ taskId: task.id, employeeId: task.assigneeId, kind: 'question' }, { run: true })) {
       this.eng.comms.notify({
         kind: 'task_completed',
         severity: 'success',
@@ -2148,8 +2168,128 @@ export class TaskManager {
     return this.core.employees.filter((e) => e.name === name && !e.archived && e.roleKey === 'pm').length > 0;
   }
 
-  /** The Project Manager who answers this question first, in the boss's place: the one who put its task on the board. */
-  managerForQuestion(q: { taskId: string | null; employeeId: string | null; kind: string; text?: string }): Employee | null {
+  /**
+   * The Project Manager who sees to a task in the boss's place, whoever put it on the board (the owner, 2026-12-26:
+   * "project managers approve everything, always … and resolve what is blocked"): the one who made it, else the
+   * project's own, else one who works in the project, else another of the office — before the others the one who last
+   * gave a verdict in that project, and one whose machine is there before one whose machine is away. Never somebody who
+   * did the work or asks about it, one who cannot see it, or one rented out; and beyond the first two only on their own
+   * side: a member's own computer keeps its tickets to itself. Null: the boss.
+   */
+  managerOn(task: Task, not: Array<string | null | undefined> = []): Employee | null {
+    const project = this.core.projects.get(task.projectId);
+    const maker = /^employee:/.test(task.createdBy ?? '') ? this.core.employees.find((e) => e.name === task.createdBy!.slice('employee:'.length) && !e.archived) : undefined;
+    const ok = (e: Employee | undefined): e is Employee =>
+      !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && !not.includes(e.id) && e.id !== task.assigneeId && e.id !== task.authorId && !task.helperIds?.includes(e.id) && !this.eng.rent.isRented(e.id) && this.canSee(e, task);
+    const found = [maker, project?.ownerEmployeeId ? this.core.employees.get(project.ownerEmployeeId) : undefined].filter(ok);
+    // (A client's work is the client's; and where the owner keeps the board, a manager has only what it was given.)
+    if (this.core.settings.employeesManageBoard !== false && !this.eng.rent.isRented(task.assigneeId)) {
+      const side = this.eng.hosts.memberOfHost(project?.hostId) ?? null;
+      const others = this.core.employees.filter((e) => ok(e) && (this.eng.hosts.memberOfHost(e.hostId) ?? null) === side);
+      const inIt = (e: Employee) => e.projectId === task.projectId || !!e.alsoProjectIds?.includes(task.projectId);
+      found.push(...others.filter(inIt));
+      if (others.length > 1) {
+        const last = this.core.tasks
+          .filter((t) => t.projectId === task.projectId && others.some((e) => e.id === t.evidence.review?.reviewerId))
+          .sort((a, b) => b.evidence.review!.ts.localeCompare(a.evidence.review!.ts))[0]?.evidence.review?.reviewerId;
+        found.push(...others.filter((e) => e.id === last));
+      }
+      found.push(...others);
+    }
+    return found.find((e) => this.core.agents.isOnline(e.hostId!)) ?? found[0] ?? null;
+  }
+
+  /** A task is blocked: its manager's to clear (told what to do), and only without one a line in the boss's Inbox. */
+  private tellBlocked(task: Task, employee: Employee | null, title: string, reason: string): void {
+    const manager = this.managerOn(task, [employee?.id]);
+    if (!manager) {
+      this.eng.comms.notify({ kind: 'blocked', severity: 'critical', title, body: reason, employeeId: employee?.id ?? null, taskId: task.id, projectId: task.projectId });
+      return;
+    }
+    this.eng.comms.sendMessage({
+      from: { kind: 'system', id: null, name: 'the office' },
+      toEmployeeId: manager.id,
+      kind: 'system',
+      taskId: task.id,
+      body: `${title} "${truncate(task.title, 100)}" — yours to clear, in the boss's place:\n${truncate(reason, 1500)}\n${CLEAR_IT(task.key)}`,
+    });
+  }
+
+  /**
+   * What waits for managers, looked at every few minutes: a verdict nobody was given (or whose manager's machine is
+   * away) goes to one; and what has waited two hours — a verdict, a blocked task, a question — is brought to its manager
+   * again, all of it in one message, and once more after eight hours. Not again after that: each message is a turn.
+   */
+  bringWaiting(now = Date.now()): void {
+    const seen = this.core.store.kvGet<Record<string, { since: number; n: number }>>(REMINDED, {});
+    const next: typeof seen = {};
+    const due = new Map<string, string[]>();
+    const look = (key: string, manager: Employee, line: string) => {
+      const at = (next[key] = { ...(seen[key] ?? { since: now, n: 0 }) });
+      if (at.n >= REMIND_AFTER_MS.length || now - at.since < REMIND_AFTER_MS[at.n]!) return;
+      while (at.n < REMIND_AFTER_MS.length && now - at.since >= REMIND_AFTER_MS[at.n]!) at.n++;
+      due.set(manager.id, [...(due.get(manager.id) ?? []), line]);
+    };
+    for (const { task, manager, key, line } of this.waitingForManagers()) {
+      if (task.status === 'REVIEW') {
+        const theirs = this.core.employees.get(task.approverId);
+        const away = !!theirs?.hostId && !this.core.agents.isOnline(theirs.hostId);
+        const long = !!seen[key] && now - seen[key]!.since >= REMIND_AFTER_MS[0]!;
+        if (manager.id !== theirs?.id && (!theirs || theirs.archived || theirs.roleKey !== 'pm' || (away && long))) {
+          this.eng.comms.resolveNotifications((n) => n.kind === 'review' && n.taskId === task.id);
+          this.waitForBoss(task, `${this.core.employees.get(task.authorId ?? task.assigneeId)?.name ?? 'An employee'} finished it.`);
+          next[key] = { since: now, n: 0 };
+          continue;
+        }
+        look(key, theirs ?? manager, line);
+      } else look(key, manager, line);
+    }
+    for (const q of this.core.questions.filter((x) => x.status === 'open' && !!x.managerId && !x.escalated && !x.ownerOnly)) {
+      const manager = this.core.employees.get(q.managerId);
+      if (manager && !manager.archived) look(`q:${q.id}`, manager, `- a question of ${this.core.employees.get(q.employeeId)?.name ?? 'a colleague'}'s (question_id "${q.id}")${q.taskId ? ` on ${this.core.tasks.get(q.taskId)?.key ?? 'a ticket'}` : ''}: answer_team_question`);
+    }
+    if (JSON.stringify(next) !== JSON.stringify(seen)) this.core.store.kvSet(REMINDED, next);
+    for (const [id, lines] of due)
+      this.eng.comms.sendMessage({
+        from: { kind: 'system', id: null, name: 'the office' },
+        toEmployeeId: id,
+        kind: 'system',
+        body: `Still waiting for you, in the boss's place (${lines.length}):\n${lines.slice(0, 30).join('\n')}${lines.length > 30 ? `\n- and ${lines.length - 30} more (what_waits)` : ''}\nDecide each now: approve or send back (submit_review), clear what blocks (unblock_task, give_task), delete what nobody needs (delete_task). The boss is not asked about them.`,
+      });
+  }
+
+  /** Every verdict and blocked task that is a manager's now, with the manager and a line that says what it is. */
+  private waitingForManagers(): Array<{ task: Task; manager: Employee; key: string; line: string }> {
+    const out: Array<{ task: Task; manager: Employee; key: string; line: string }> = [];
+    for (const task of this.core.tasks.filter((t) => t.status === 'REVIEW' || t.status === 'BLOCKED')) {
+      if (task.personId || (this.core.projects.get(task.projectId)?.status ?? 'active') !== 'active') continue;
+      const review = task.status === 'REVIEW';
+      // (One a manager handed to the boss is the boss's to answer; a colleague's review is the colleague's.)
+      if (review && (task.reviewStage !== 'boss' || task.escalated)) continue;
+      if (!review && (task.waitingFor || task.blockedReason?.startsWith(WAITS_FOR_MERGE) || task.blockedReason === BY_HAND)) continue;
+      const manager = review ? this.managerFor(task) : this.managerOn(task);
+      if (!manager) continue;
+      const who = this.core.employees.get(task.assigneeId)?.name;
+      out.push({ task, manager, key: `${task.id}:${task.status}:${task.attempts}`, line: `- ${task.key} "${truncate(task.title, 80)}"${who ? ` (${who})` : ''}: ${review ? 'finished, waits for your verdict' : `blocked — ${truncate(task.blockedReason ?? 'no reason given', 200)}`}` });
+    }
+    return out;
+  }
+
+  /** `what_waits`: all that is this manager's to decide or to clear now, as text. */
+  whatWaits(manager: Employee): string {
+    const mine = this.waitingForManagers().filter((x) => (x.task.approverId ?? x.manager.id) === manager.id);
+    const others = this.waitingForManagers().filter((x) => !mine.some((m) => m.task.id === x.task.id) && this.canSee(manager, x.task));
+    const questions = this.eng.comms.waitingFor(manager);
+    const parts = [
+      mine.length ? `Yours to decide or to clear (${mine.length}):\n${mine.map((x) => x.line).join('\n')}` : '',
+      others.length ? `With another manager; you may decide these too, except work you did (${others.length}):\n${others.slice(0, 40).map((x) => `${x.line} — ${this.core.employees.get(x.task.approverId)?.name ?? x.manager.name}`).join('\n')}` : '',
+      questions,
+    ].filter(Boolean);
+    return parts.join('\n\n') || 'Nothing waits: no verdict, no blocked task, no question.';
+  }
+
+  /** The Project Manager who answers this question first, in the boss's place (`managerOn`). `run`: only of work a manager put on the board. */
+  managerForQuestion(q: { taskId: string | null; employeeId: string | null; kind: string; text?: string }, opts: { run?: boolean } = {}): Employee | null {
     // (A deployment is a release and a permission is the boss's — unless the boss lets managers act as them.)
     if (!(this.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) return null;
     // Asked with no ticket, about one it names ("Release Bundle B: T-663 + T-676"): that ticket's — with managers acting as the boss.
@@ -2158,6 +2298,7 @@ export class TaskManager {
     // No ticket a manager put on the board: a permission request goes to the manager of the asker's project, who
     // decides as the boss would (the owner, 2026-12-06: "the project manager approves the other agents' requests, always").
     if ((!task || !/^employee:/.test(task.createdBy ?? '')) && q.kind === 'permission') return this.projectManagerOf(q.employeeId);
+    if (task && !opts.run) return this.managerOn(task, [q.employeeId]);
     if (!task || !/^employee:/.test(task.createdBy ?? '')) return null;
     const name = task.createdBy!.slice('employee:'.length);
     const project = this.core.projects.get(task.projectId);
@@ -2181,7 +2322,10 @@ export class TaskManager {
     const ok = (e: Employee | undefined): e is Employee => !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && e.id !== asker.id;
     const project = this.core.projects.get(asker.projectId);
     const owner = project?.ownerEmployeeId ? this.core.employees.get(project.ownerEmployeeId) : undefined;
-    return ok(owner) ? owner : (this.core.employees.find((e) => e.projectId === asker.projectId && ok(e)) ?? null);
+    // (None in the project: another manager of the office, on the same side — somebody always decides.)
+    const side = this.eng.hosts.memberOfHost(asker.hostId) ?? null;
+    const near = (e: Employee) => ok(e) && !this.eng.rent.isRented(e.id) && !this.eng.rent.isRented(asker.id) && (this.eng.hosts.memberOfHost(e.hostId) ?? null) === side;
+    return ok(owner) ? owner : (this.core.employees.find((e) => e.projectId === asker.projectId && ok(e)) ?? this.core.employees.find((e) => near(e) && !!e.alsoProjectIds?.includes(asker.projectId!)) ?? this.core.employees.find(near) ?? null);
   }
 
   /**
@@ -2193,7 +2337,9 @@ export class TaskManager {
     return [
       'You are a Project Manager: you act as the boss — nearly with their powers — so decide in their place, do not wait for them.',
       '- Questions that wait for the boss come to you with a question_id — deployments and permission requests of every employee included: answer_team_question (a permission: decision "allow" or "deny"; a deployment: the choice that opens the release gate lets them release for an hour). You may answer any such question that waits for the boss, not only on your own work. Never ask the boss to click something you may decide yourself.',
-      '- You give the verdict on reviews, whatever the release touches (database, payments, security, servers): look at it as the boss would and decide (submit_review with "checked"). Never on work you did or helped with.',
+      '- You give the verdict on reviews, whatever the release touches (database, payments, security, servers): look at it as the boss would and decide (submit_review with "checked"). Any ticket, whoever made it, also one colleagues could not agree on. Never on work you did or helped with: another manager does those.',
+      '- What is blocked is yours to clear, on every ticket: find out what stands in the way, then unblock_task, give_task to somebody who can, or answer what is asked. A ticket nobody needs any more — a double, overtaken — you delete (delete_task, several at once) or close (cancel_task). what_waits lists everything that waits for you: go through it whenever you have a moment, so that nothing stands in Blocked or Review.',
+      '- What an owner alone decides, also when you are asked: what spends money or credits, and what contacts somebody outside the office.',
       '- Your own permission requests and releases go through: the office lets them pass on your authority, and writes each one down. Use that as the boss would: carefully.',
       '- You still answer to the boss and consult them: money, the direction of the work, and what cannot be undone and nobody asked for go to them (ask_boss, escalate_question / escalate_review). Otherwise: decide, and say what you decided.',
     ].join('\n');
@@ -2206,31 +2352,28 @@ export class TaskManager {
     return releaseRisks(`${task.title}\n${task.description}\n${task.release.plan}`).filter((r) => !theirs.has(r));
   }
 
+  /**
+   * The manager who gives the boss's verdict on this task (`managerOn`). Null — the boss — where a manager handed it to
+   * them, and where a person made the ticket and chose themselves as its reviewer ("Me").
+   */
   managerFor(task: Task): Employee | null {
-    if (this.releaseRisksOf(task).length || task.evidence.contested || task.escalated) return null;
-    const project = this.core.projects.get(task.projectId);
-    const maker = /^employee:/.test(task.createdBy ?? '') ? this.core.employees.find((e) => e.name === task.createdBy!.slice('employee:'.length) && !e.archived) : undefined;
-    const candidates = [maker, project?.ownerEmployeeId ? this.core.employees.get(project.ownerEmployeeId) : undefined];
-    return (
-      candidates.find(
-        (e): e is Employee =>
-          !!e && !e.archived && e.roleKey === 'pm' && !!e.hostId && e.id !== task.assigneeId && e.id !== task.authorId && !task.helperIds?.includes(e.id) && this.canSee(e, task),
-      ) ?? null
-    );
+    if (this.releaseRisksOf(task).length || task.escalated) return null;
+    if (reviewByOf(task) === 'boss' && !/^employee:|^orchestrator$/.test(task.createdBy ?? '')) return null;
+    return this.managerOn(task);
   }
 
   /**
    * The work waits for the boss's verdict: given to its manager in the boss's place (told what to do, and that it may
    * hand it to the boss), or else to the boss (`body` in their Inbox).
    */
-  private waitForBoss(task: Task, body: string): void {
+  private waitForBoss(task: Task, body: string, title = `${task.key} needs your review`): void {
     const manager = this.managerFor(task);
     task.reviewStage = 'boss';
     task.approverId = manager?.id ?? null;
     this.core.put('task', task);
     if (!manager) {
       const risks = this.releaseRisksOf(task);
-      this.eng.comms.notify({ kind: 'review', severity: 'warning', title: `${task.key} needs your review`, body: risks.length ? `${body}\nYours, not a manager's: its release touches ${risks.join(', ')}.` : body, taskId: task.id, projectId: task.projectId, employeeId: task.assigneeId });
+      this.eng.comms.notify({ kind: 'review', severity: 'warning', title, body: risks.length ? `${body}\nYours, not a manager's: its release touches ${risks.join(', ')}.` : body, taskId: task.id, projectId: task.projectId, employeeId: task.assigneeId });
       return;
     }
     this.history(task, `${manager.name} gives the verdict, in the boss's place (and hands it to the boss when unsure)`, 'orchestrator');
@@ -2239,7 +2382,7 @@ export class TaskManager {
       toEmployeeId: manager.id,
       kind: 'system',
       taskId: task.id,
-      body: `${task.key} "${truncate(task.title, 100)}" — work you put on the board — waits for your verdict, in the boss's place. ${body}\nLook at it (get_task ${task.key}: the summary, the change, what was checked) against what the boss asked for. Then submit_review: approve — with "checked", what you looked at or ran — or request_changes, saying what to change. If you are not sure it is what the boss wants, call escalate_review with why: the boss decides it then.${task.release?.plan && this.eng.release.on() ? `\nIt has a release plan: your approval lets its author release it as planned — read the plan too, and hand it to the boss if anything in it is not low-risk.` : ''}`,
+      body: `${task.key} "${truncate(task.title, 100)}" waits for your verdict, in the boss's place. ${body}\nLook at it (get_task ${task.key}: the summary, the change, what was checked) against what the boss asked for. Then submit_review: approve — with "checked", what you looked at or ran — or request_changes, saying what to change. Decide it yourself; escalate_review (with why) is for what only the boss can know.${task.release?.plan && this.eng.release.on() ? `\nIt has a release plan: your approval lets its author release it as planned — read the plan too, and hand it to the boss if anything in it is not low-risk.` : ''}`,
     });
   }
 
@@ -2328,9 +2471,9 @@ export class TaskManager {
     if (!task) throw new EngineError(`no task "${taskRef}"`);
     if (task.status !== 'REVIEW') throw new EngineError(`${task.key} is not waiting for review (status ${task.status})`);
     // Let by an owner approve in their place (`standIn`): the boss's own steps are open to it. A Project Manager always
-    // is (the owner, 2026-12-06: "it approves reviews, always") — never on work it did itself (below).
-    // (What a manager handed to the boss itself stays the boss's: it asked them.)
-    const standIn = by !== 'owner' && ((by.roleKey === 'pm' && !task.escalated) || !!this.standInUntil(by.id));
+    // is (the owner, 2026-12-06: "it approves reviews, always"; 2026-12-26: also what was handed to the boss, or fought
+    // over) — never on work it did itself (below).
+    const standIn = by !== 'owner' && (by.roleKey === 'pm' || !!this.standInUntil(by.id));
     const ask = ' If the boss told you in your conversation to approve in their place, call approve_for_boss; otherwise ask_boss with an option marked stand_in: true — when they pick it you may, for a few hours.';
     if (by !== 'owner') {
       if (by.id === task.assigneeId || by.id === task.authorId) throw new EngineError('you cannot review your own task');
@@ -2361,7 +2504,7 @@ export class TaskManager {
       throw new EngineError(
         `nothing the office ran tests ${task.key}, so an approval says what you checked: run what shows it works (the test that covers it, the page or the request on the development server, the query) and give "checked" — what you ran and what it showed (if your submit_review has no "checked", end the comments with a line "Checked: …"). Nothing was recorded.`,
       );
-    if (!approved && by !== 'owner' && task.friction.reviewRejections >= REVIEW_SEND_BACKS) return this.contest(task, by, comments);
+    if (!approved && by !== 'owner' && !standIn && task.friction.reviewRejections >= REVIEW_SEND_BACKS) return this.contest(task, by, comments);
     task.evidence.contested = null;
     task.evidence.review = { reviewerId: by === 'owner' ? null : by.id, verdict: approved ? 'approved' : 'changes_requested', comments, ts: nowIso(), by: by === 'owner' ? 'owner' : 'employee', checked };
     const said = (text: string) => (checked && !/(?:^|\n)\s*\**checked\**\s*:/i.test(text) ? `${text}\n\nChecked: ${checked}` : text);
@@ -2438,7 +2581,8 @@ export class TaskManager {
     this.core.put('task', task);
     this.core.event({ type: 'task.review_completed', source: 'mcp', summary: `${by.name} asked for changes on ${task.key} once more: it waits for the boss`, taskId: task.id, projectId: task.projectId, employeeId: by.id, data: { key: task.key, verdict: 'contested', comments: truncate(comments, 600), reviewerId: by.id } });
     this.eng.comms.resolveNotifications((n) => n.kind === 'review' && n.taskId === task.id);
-    this.eng.comms.notify({ kind: 'review', severity: 'warning', title: `${task.key} needs your decision`, body: `"${task.title}" was sent back ${REVIEW_SEND_BACKS} times, and ${by.name} still asks for changes: ${truncate(comments, 400)} — Approve it as it is, or send it back yourself.`, taskId: task.id, projectId: task.projectId, employeeId: task.assigneeId });
+    // (The manager settles it, in the boss's place: a fight between two colleagues is not the boss's to wait on.)
+    this.waitForBoss(task, `"${task.title}" was sent back ${REVIEW_SEND_BACKS} times, and ${by.name} still asks for changes: ${truncate(comments, 400)} — Approve it as it is, or send it back yourself.`, `${task.key} needs your decision`);
     this.closeStaleReviews();
     return task;
   }

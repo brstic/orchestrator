@@ -57,7 +57,8 @@ test('not sure: the manager hands it to the boss, with why', async () => {
   assert.equal(task().approverId, null);
   assert.match(task().escalated?.why ?? '', /30 days/);
   assert.match(o.ownerAsked(task().id).at(-1)!.body, /Mia, who manages it, asks you to decide: It changes what customers get back/);
-  await assert.rejects(o.eng.tasks.submitReview(o.mia, task().key, 'approve', 'ok', undefined, { checked: 'read it all through' }), /waits for the boss/);
+  // It waits for the boss — and the manager may still settle it (the owner, 2026-12-26: managers approve everything, always).
+  assert.equal((await o.eng.tasks.submitReview(o.mia, task().key, 'approve', 'ok', undefined, { checked: 'read it all through' })).status, 'DONE');
 });
 
 test("a release: the manager's verdict whatever it touches — and its approval lets the author release (the owner, 2026-12-06: always, not a setting)", async () => {
@@ -159,12 +160,13 @@ test("a blocker on the manager's work is the manager's to clear first: the boss'
   o.eng.core.put('task', { ...o.eng.core.tasks.require(t.id), status: 'IN_PROGRESS' } as Task);
   o.eng.tasks.blockFromAgent(o.alex, 'The supplier API needs a key nobody has given me.', 'an API key for the supplier');
   assert.equal(o.eng.core.notifications.filter((n) => n.kind === 'blocked' && n.taskId === t.id).length, 0, 'not in the boss\'s Inbox');
-  assert.ok(o.toldMia().some((b) => /Stock sync[\s\S]*blocked/i.test(b)), 'the manager is told');
-  // Work nobody manages: the boss, as before.
+  assert.ok(o.toldMia().some((b) => /blocked on [\s\S]*Stock sync/i.test(b)), 'the manager is told');
+  // Also a ticket an owner made (the owner, 2026-12-26: too much stood in Blocked).
   const own = o.eng.tasks.createTask({ projectId: o.shop, title: 'Footer', description: 'x', assigneeId: o.zed.id, released: false }, 'owner');
   o.eng.core.put('task', { ...o.eng.core.tasks.require(own.id), status: 'IN_PROGRESS' } as Task);
   o.eng.tasks.blockFromAgent(o.zed, 'No design for the footer.', undefined);
-  assert.equal(o.eng.core.notifications.filter((n) => n.kind === 'blocked' && n.taskId === own.id).length, 1);
+  assert.equal(o.eng.core.notifications.filter((n) => n.kind === 'blocked' && n.taskId === own.id).length, 0);
+  assert.ok(o.toldMia().some((b) => /blocked on [\s\S]*Footer/i.test(b)));
 });
 
 test("work a manager runs is reported by the manager: no \"completed\" line for each of its tickets (34 a week, beside the manager's own reports)", async () => {
@@ -305,10 +307,10 @@ test("a question with no ticket that names one goes to that ticket's manager; an
   // An employee who is not a manager does not.
   const other = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: 'Release the other hotfix?', taskId: null } as never);
   await assert.rejects(o.eng.comms.answerAsManager(o.zed, other.id, { answer: 'yes' }), /not waiting for your answer/);
-  // What it handed to the boss stays the boss's.
+  // What it handed to the boss it may still answer (the owner, 2026-12-26).
   const handed = o.eng.comms.createQuestion({ kind: 'deployment', channel: 'mcp_tool', employee: o.alex, session: null, text: `Release ${t.key} tonight?`, taskId: t.id } as never);
   o.eng.comms.escalateQuestion(o.mia, handed.id, 'It goes out at night with nobody watching; the boss decides.');
-  await assert.rejects(o.eng.comms.answerAsManager(o.mia, handed.id, { answer: 'yes' }), /not waiting for your answer/);
+  assert.notEqual((await o.eng.comms.answerAsManager(o.mia, handed.id, { answer: 'No' })).status, 'open');
 });
 
 test("a permission request with no ticket of a manager's goes to the manager of the asker's project; and a manager reviews any work it did not do itself, without the boss's word", async () => {

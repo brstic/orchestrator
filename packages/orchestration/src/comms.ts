@@ -671,7 +671,7 @@ export class Comms {
     const answeredBefore = this.eng.improver.capture.repeatedQuestion(question);
     // About work a Project Manager put on the board: its to answer first (set before it is stored, so that nothing —
     // Telegram included — takes it to the boss meanwhile).
-    const manager = !q.ownerOnly && (q.channel === 'mcp_tool' || (q.kind === 'permission' && this.eng.tasks.managersAsBoss())) ? this.eng.tasks.managerForQuestion(question) : null;
+    const manager = !q.ownerOnly && (q.channel === 'mcp_tool' || q.kind === 'merge_conflict' || (q.kind === 'permission' && this.eng.tasks.managersAsBoss())) ? this.eng.tasks.managerForQuestion(question) : null;
     if (manager) question.managerId = manager.id;
     this.core.put('question', question);
     if (question.taskId && q.channel !== 'system' && q.kind !== 'permission' && q.kind !== 'trust_prompt') {
@@ -1031,7 +1031,7 @@ export class Comms {
    */
   /** What a manager is told of a question that waits for its answer in the boss's place. */
   private managerBrief(question: Question, who: string, task: Task | undefined, theirs = true): string {
-    const about = `${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}${theirs ? ', work you put on the board' : ''}`;
+    const about = `${task ? `${task.key} "${truncate(task.title, 80)}"` : 'their task'}${theirs && task ? ', which you see to' : ''}`;
     const choices = question.options.length && question.kind !== 'permission' ? `\nChoices: ${question.options.map((o) => `${hideSecrets(o.label)}${o.releases ? ' (opens the release gate for them for an hour)' : ''}`).join(' / ')}` : '';
     if (question.kind === 'permission') {
       const shown = this.requestShown(question);
@@ -1053,7 +1053,7 @@ export class Comms {
    * boss's own rule keeps the decision from it, and until 2026-12-22 it did not even know).
    */
   managerWaits(question: Question): void {
-    const manager = this.eng.tasks.managerForQuestion(question);
+    const manager = this.eng.tasks.managerForQuestion(question, { run: true });
     if (!manager) return;
     // (The same request asked again within the hour is the one it was told of.)
     const same = JSON.stringify(question.tool?.input ?? question.text);
@@ -1120,8 +1120,8 @@ export class Comms {
     // a deployment, a question about work) — anybody's, its own requests too (the owner, 2026-12-06: "the project manager
     // is almost the owner … its own too"). Not its own questions to the boss: those it asks to consult them.
     const mine = !!q && q.employeeId === manager.id;
-    // (What a manager handed to the boss stays the boss's: it asked them.)
-    const asBoss = !!q && q.status === 'open' && !q.escalated && !q.ownerOnly && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
+    // (Also what a manager had handed to the boss: the owner, 2026-12-26. Never what only an owner decides.)
+    const asBoss = !!q && q.status === 'open' && !q.ownerOnly && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
     if (q?.ownerOnly) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only the boss decides it.');
     if (!q || (q.managerId !== manager.id && !asBoss)) throw new EngineError(mine ? 'That is your own question to the boss: they answer it.' : 'That question is not waiting for your answer.');
     if (q.kind === 'permission' && input.decision === 'allow' && !this.requestShown(q).whole) throw new EngineError('This request was too long to show you whole, so you cannot allow it. Deny it and ask for it in smaller steps, or pass it to the boss with escalate_question.');
