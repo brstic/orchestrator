@@ -65,6 +65,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const managing = () => core.settings.employeesManageBoard !== false;
   const OFF = err('The owner keeps the task board to themselves in this office (Settings → Employees). Ask the boss (ask_boss).');
   const by = (e: Employee) => `employee:${e.name}`;
+  /** A Project Manager of the office, not one rented out: acts as the boss on the board. */
+  const manages = (e: Employee): boolean => e.roleKey === 'pm' && !e.archived && !eng.rent.isRented(e.id);
   /** A task this employee may know about (their own project's first when two share a key). One answer for "no such task" and "not yours to see". */
   /** Is `to` on a member's own computer whose room is closed to `from`? The words to refuse with, or null. */
   /** Who may use set_account: a Project Manager of the office, not rented out (owners move people in AI Providers). */
@@ -344,7 +346,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       // A question put as a message: its answer comes back as a loose message, and a project manager who answers questions
       // about its work in the boss's place never sees it. Sent all the same; said what to use next time.
       const asks = (to.for.includes(FOR_OWNERS) || ['boss', 'the boss', 'my boss', 'owner'].includes(want)) && /\?\s*$/m.test(text);
-      const manager = asks && task ? eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' }) : null;
+      const manager = asks && task ? eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' }, { run: true }) : null;
       const hint = asks ? ` It reads as a question: for one, use ask_boss (or comment_on_task with ask: true) next time — the answer then comes back to you as its answer${manager ? `, and ${manager.name}, who runs this work, answers it first` : ''}.` : '';
       return `Sent to ${to.name}: it is in their Inbox${urgent ? ', marked urgent' : ''}, and on Telegram if they talk to you there. If they answer, it comes to you as a message — carry on meanwhile.${notHere}${hint}`;
     },
@@ -794,7 +796,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (held) return held;
       if (task.status !== 'BLOCKED') return err(`${task.key} is not blocked (${task.status}).`);
       if (task.waitingFor?.kind === 'parts') return err(`${task.key} is not blocked: it waits for its parts and goes on by itself when they are done.`);
-      if (task.blockedReason === 'Blocked by the owner') return err(`The boss blocked ${task.key}. It stays blocked until the boss says otherwise (ask_boss if it matters now).`);
+      // (A Project Manager acts as the boss, here too: the owner, 2026-12-26.)
+      if (task.blockedReason === 'Blocked by the owner' && !manages(employee)) return err(`The boss blocked ${task.key}. It stays blocked until the boss says otherwise (ask_boss if it matters now).`);
       const note = String(a.note ?? '').trim();
       if (note.length < 12) return err('Say in "note" how the blocker is resolved — what was found, decided or fixed. Whoever picks the task up reads that.');
       const done = eng.tasks.unblock(task.id, truncate(note, 2000), by(employee), employee);
@@ -809,14 +812,50 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       if (held) return held;
       if (task.status === 'DONE') return `${task.key} is already closed (DONE).`;
       if (task.personId) return err(`${task.key} is a person's task (${task.personName ?? 'theirs'}): it is theirs to close. Tell the boss if it is no longer wanted.`);
-      if (task.status === 'REVIEW') return err(`${task.key} is in review. Its review decides what happens next.`);
-      if (task.blockedReason === 'Blocked by the owner') return err(`The boss blocked ${task.key}. It is the boss's to decide (ask_boss if it matters now).`);
-      if (task.status === 'IN_PROGRESS' && task.assigneeId !== employee.id) return err(`${core.employees.get(task.assigneeId)?.name ?? 'Somebody'} is in the middle of ${task.key}. Tell them (send_message) or the boss; it is not yours to stop.`);
+      const manager = manages(employee);
+      if (task.status === 'REVIEW' && !manager) return err(`${task.key} is in review. Its review decides what happens next.`);
+      if (task.blockedReason === 'Blocked by the owner' && !manager) return err(`The boss blocked ${task.key}. It is the boss's to decide (ask_boss if it matters now).`);
+      if (task.status === 'IN_PROGRESS' && task.assigneeId !== employee.id && !manager) return err(`${core.employees.get(task.assigneeId)?.name ?? 'Somebody'} is in the middle of ${task.key}. Tell them (send_message) or the boss; it is not yours to stop.`);
       if (eng.tasks.isVerifying(task.id)) return err(`${task.key} is being checked right now. Let that finish first.`);
       const reason = String(a.reason ?? '').trim();
       if (reason.length < 12) return err('Say in "reason" why the task is no longer wanted — a duplicate of what, overtaken by what, not worth it because of what. The boss reads this.');
+      if (task.status === 'IN_PROGRESS' && task.assigneeId !== employee.id) await eng.tasks.stopTask(task.id, { then: 'hold', note: reason }, by(employee));
       eng.tasks.cancel(task.id, truncate(reason, 2000), by(employee), employee.name);
+      eng.tasks.closeStaleReviews();
       return `${task.key} "${truncate(task.title, 80)}" is cancelled: closed, not deleted. The boss is told and can reopen it.`;
+    },
+
+    what_waits: async (_a, { employee }) => (manages(employee) ? eng.tasks.whatWaits(employee) : err('Only a Project Manager has this.')),
+
+    delete_task: async (a, { employee }) => {
+      if (!managing()) return OFF;
+      if (!manages(employee)) return err('Only a Project Manager deletes tickets. For one that is no longer wanted: cancel_task closes it and keeps it.');
+      const refs = [...new Set((Array.isArray(a.tasks) ? a.tasks : [a.tasks ?? a.task]).map((x) => String(x ?? '').trim()).filter(Boolean))].slice(0, 50);
+      if (!refs.length) return err('Name the tickets in "tasks", e.g. ["T-7", "T-9"].');
+      const reason = truncate(String(a.reason ?? '').trim(), 1000);
+      if (reason.length < 12) return err('Say in "reason" why nobody needs them any more: it is what stays of them.');
+      const limit = tooMany(employee, 'delete_task', 100, refs.length);
+      if (limit) return err(limit);
+      const lines: string[] = [];
+      let gone = 0;
+      for (const ref of refs) {
+        const task = seen(employee, ref);
+        const held = task ? heldProject(task) : null;
+        const why = !task ? 'no such ticket that you can see' : held ? held.text : task.personId ? `it is a person's (${task.personName ?? 'theirs'}): theirs to close` : null;
+        if (why || !task) {
+          lines.push(`- ${ref}: not deleted — ${why}`);
+          continue;
+        }
+        const title = truncate(task.title, 80);
+        try {
+          await eng.tasks.deleteAsManager(employee, task, reason);
+          gone++;
+          lines.push(`- ${task.key} "${title}": deleted`);
+        } catch (e) {
+          lines.push(`- ${task.key} "${title}": not deleted — ${(e as Error).message}`);
+        }
+      }
+      return { text: `${gone} of ${refs.length} deleted.\n${lines.join('\n')}`, isError: !gone };
     },
 
     give_task: async (a, { employee }) => {
@@ -1021,6 +1060,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     handlers,
     onListed: (names, { session }) => eng.sessions.noteTools(session.id, names),
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name) || (tool.name === 'attach_file' && employee.codexShell === true)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'post_to_group' || !!eng.groupPost?.groups(employee.id).length) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['see_terminal', 'fix_terminal'].includes(tool.name) || eng.sessions.unheldBuilder(employee)) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (tool.name !== 'set_account' || mayMoveAccounts(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name) || (tool.name === 'attach_file' && employee.codexShell === true)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'post_to_group' || !!eng.groupPost?.groups(employee.id).length) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['see_terminal', 'fix_terminal'].includes(tool.name) || eng.sessions.unheldBuilder(employee)) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['what_waits', 'delete_task'].includes(tool.name) || manages(employee)) && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (tool.name !== 'set_account' || mayMoveAccounts(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

@@ -2272,6 +2272,31 @@ async function scenario() {
     return `${all} rows → 1 ("${only.slice(0, 60)}")`;
   });
 
+  await step('Tasks: two made for it are selected, one with Shift, and deleted together after one question', async () => {
+    const pid = await js(`Object.values(window.__t.store().projects)[0].id`);
+    await js(`window.__confirms = []; delete window.__orchConfirm; true`);
+    const token = new URL(url).searchParams.get('token');
+    const ids = [];
+    for (const n of [1, 2]) ids.push(await js(`fetch('/api/tasks', { method: 'POST', headers: { authorization: 'Bearer ${token}', 'content-type': 'application/json' }, body: JSON.stringify({ projectId: ${JSON.stringify(pid)}, title: 'Many at once ${n}', description: 'x', released: false }) }).then((r) => r.json()).then((t) => t.id)`.replaceAll('${n}', String(n))));
+    await open('tasks');
+    await click(`window.__t.scope().querySelector('[data-tasks-view=list]')`, 'List');
+    await type(`window.__t.scope().querySelector('input[aria-label="Search tasks"]')`, 'Many at once');
+    await waitFor(`window.__t.scope().querySelectorAll('[data-task-row]').length === 2`, 8000);
+    const box = (n) => `window.__t.scope().querySelectorAll('[data-task-row] .tl-pick input')[${n}]`;
+    await click(box(0), 'the first box');
+    await waitFor(`window.__t.scope().querySelector('[data-bulk]')?.dataset.bulk === '1'`, 4000);
+    await js(`${box(1)}.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true })); true`);
+    await waitFor(`window.__t.scope().querySelector('[data-bulk]')?.dataset.bulk === '2'`, 4000);
+    await shot('tasks-many');
+    await click(`window.__t.scope().querySelector('[data-bulk-act=delete]')`, 'Delete');
+    await waitFor(`/Delete 2 tasks/.test(document.querySelector('.confirm-dialog')?.textContent ?? '')`, 5000);
+    await click(`document.querySelector('.confirm-dialog [data-confirm-ok]')`, 'the confirming button');
+    await waitFor(`${JSON.stringify(ids)}.every((id) => !window.__t.store().tasks[id]) && !window.__t.scope().querySelector('[data-bulk]')`, 8000);
+    await js(`window.__orchConfirm = (m) => { window.__confirms.push(String(m)); return true; }; true`);
+    await close();
+    return 'two selected, asked once, both gone';
+  });
+
   await step('Projects: the Integration tab shows how the integration branch stands, and runs its tests on request', async () => {
     const pid = await js(`Object.values(window.__t.store().projects).find((p) => p.name === 'Customer Platform').id`);
     await open('projects', JSON.stringify(pid));

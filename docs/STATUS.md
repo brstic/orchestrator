@@ -4,15 +4,17 @@ _Last updated: 2026-12-26. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**Start questions checked, a goal's message goes with the goal** (2026-12-23, T-1980; `CLAUDE-CODE-INTEGRATION.md`): lost answers to the imports question and the bypass warning are given again, then a person is asked (after three to the summary question too). Not live yet. Checked with the scripted stand-in, not with a real Claude Code.
+**Many tasks at once, and managers who decide everything on the board** (2026-12-26, asked for by an owner; [TASKS.md](TASKS.md), "Every review and every blocked ticket" and "Many at once"): built, not live yet. Unit tests, e2e 20 and 72; the window looked at in a browser as an owner and a visitor, on a desktop and a phone's width. Not seen yet with a real manager.
 
-**A yes that came to nothing is said plainly** (2026-12-23, T-2238; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A yes that came to nothing"): the owner who allowed a held command and the employee are both told once that it was not run. Built, **not live**. Unit tests, e2e 59, 91 and 98 with scripted workers and stand-ins for Telegram and the push services; not tried with a real Telegram chat or phone.
+**Start questions checked, a goal's message goes with the goal** (2026-12-23, T-1980; `CLAUDE-CODE-INTEGRATION.md`): lost answers to the imports question and the bypass warning are given again, then a person is asked (after three to the summary question too). Live since 2026.1226.2046. Checked with the scripted stand-in, not with a real Claude Code.
 
-**A script that sends waits for an owner** (2026-12-23, T-2237; [HELD-REQUESTS.md](HELD-REQUESTS.md), "In a script"): the scripts a command starts are read for the owner-only list. Built, **not live**, waits for a security review. Unit tests, e2e 91 with a scripted worker; the reader was run over four days of real commands without running any. What it does not see is listed on that page.
+**A yes that came to nothing is said plainly** (2026-12-23, T-2238; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A yes that came to nothing"): the owner who allowed a held command and the employee are both told once that it was not run. Live since 2026.1226.2046. Unit tests, e2e 59, 91 and 98 with scripted workers and stand-ins for Telegram and the push services; not tried with a real Telegram chat or phone.
 
-**A late yes and a log that keeps growing** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A log of the system is not compared"): built, **not live**, waits for a security review.
+**A script that sends waits for an owner** (2026-12-23, T-2237; [HELD-REQUESTS.md](HELD-REQUESTS.md), "In a script"): the scripts a command starts are read for the owner-only list. Live since 2026.1226.2046. Unit tests, e2e 91 with a scripted worker; the reader was run over four days of real commands without running any. What it does not see is listed on that page.
 
-**Sending through a connector waits for an owner** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A connector's tools too"): built, **not live**. Unit tests and e2e 91 with a scripted worker; not tried with a real connector.
+**A late yes and a log that keeps growing** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A log of the system is not compared"): live since 2026.1226.2046.
+
+**Sending through a connector waits for an owner** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A connector's tools too"): live since 2026.1226.2046. Unit tests and e2e 91 with a scripted worker; not tried with a real connector.
 
 **After a restart of a machine its employees go on** (2026-12-25; [ARCHITECTURE.md](ARCHITECTURE.md), the table of failures): the server was restarted and five employees stood six hours. Fixed with unit tests, live since 2026.1225.1928; not seen with a real restart.
 
@@ -40,9 +42,9 @@ _Last updated: 2026-12-26. Update this file with every piece of work (see `CLAUD
 
 **Employees stuck "reconnecting" after two agents on one computer** (2026-12-24, an owner's report): the next start closes what was left there and goes on. Server only, no new app needed. Live since 2026-12-24: five employees who had been stuck for a day were started again with it. Unit tests (6). Known and open: nothing stops a second agent from starting on the same computer, and the two then take the connection from each other.
 
-**Notifications on a phone** (2026-12-23, T-2059, an owner's wish; [PUSH.md](PUSH.md)): web push from the office itself, no paid service. Built, **not live**. Unit tests, e2e 98 (12/12) against a stand-in for the push services; the service worker and the taps in Chromium. **Not tried on a real iPhone, and nothing has gone through Apple's or Google's real service yet.**
+**Notifications on a phone** (2026-12-23, T-2059, an owner's wish; [PUSH.md](PUSH.md)): web push from the office itself, no paid service. Live. Unit tests, e2e 98 (12/12) against a stand-in for the push services; the service worker and the taps in Chromium. **Not tried on a real iPhone, and nothing has gone through Apple's or Google's real service yet.**
 
-**Sign-ins: one's own password, and every phone** (2026-12-23, T-2134; [SIGN-IN.md](SIGN-IN.md)): follow-up of the phone's security review. Built, **not live**: waits for the security reviewer and an owner. Unit tests, e2e 36.
+**Sign-ins: one's own password, and every phone** (2026-12-23, T-2134; [SIGN-IN.md](SIGN-IN.md)): follow-up of the phone's security review. Live. Unit tests, e2e 36.
 
 **The window stays smooth in a busy office** (2026-12-23, an owner's word, urgent; [SMOOTH.md](SMOOTH.md)): lookups instead of passes over all the tasks, changes put in together, Tasks draws what is shown, *Approve and finish* closes. Unit tests; walked through in Chromium on a recording of a busy office at 390, 768, 1024 and 1440 px. Not measured with a graphics card or in the desktop app; the UI suite was changed for it and not run.
 

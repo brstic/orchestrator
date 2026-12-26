@@ -690,7 +690,8 @@ export type OrchestratorToolName = (typeof ORCHESTRATOR_TOOLS)[number]['name'];
 /**
  * Tools with which any employee keeps the task board moving without the owner (shown, and answered, only while
  * the office setting "Employees manage the task board themselves" is on). None of them approves a permission
- * request, marks work done without verification, or deletes anything.
+ * request or marks work done without verification; only a Project Manager has the ones that delete a ticket
+ * (`delete_task`) and list what waits for it (`what_waits`).
  */
 export const BOARD_TOOLS: McpToolSpec[] = [
   {
@@ -705,7 +706,7 @@ export const BOARD_TOOLS: McpToolSpec[] = [
   },
   {
     name: 'unblock_task',
-    description: 'Put a BLOCKED task back to work when you know how its blocker is resolved — yours or a teammate\'s. Say how in "note": whoever picks it up reads that. Not for something the boss blocked, and not for what only the boss can decide.',
+    description: 'Put a BLOCKED task back to work when you know how its blocker is resolved — yours or a teammate\'s. Say how in "note": whoever picks it up reads that. Not for something the boss blocked (a Project Manager may, when the reason is gone), and not for what only the boss can decide.',
     inputSchema: { type: 'object', properties: { task: str('Task key, e.g. "T-7"'), note: str('How the blocker is resolved, in full: what was found, decided or fixed') }, required: ['task', 'note'] },
   },
   {
@@ -715,8 +716,18 @@ export const BOARD_TOOLS: McpToolSpec[] = [
   },
   {
     name: 'cancel_task',
-    description: 'Cancel a task that is no longer wanted — a duplicate, overtaken by other work, or not worth doing. It is closed, not deleted: it stays on the board as cancelled with your reason, and the boss is told and can reopen it. Your own task, or one nobody is in the middle of; not one in review, not one the boss blocked, not a person\'s. When it is a matter of direction or priority, ask the boss instead.',
+    description: 'Cancel a task that is no longer wanted — a duplicate, overtaken by other work, or not worth doing. It is closed, not deleted: it stays on the board as cancelled with your reason, and the boss is told and can reopen it. Your own task, or one nobody is in the middle of; not one in review, not one the boss blocked, not a person\'s (a Project Manager may cancel any but a person\'s). When it is a matter of direction or priority, ask the boss instead.',
     inputSchema: { type: 'object', properties: { task: str('Task key, e.g. "T-7"'), reason: str('Why it is no longer wanted, in full: the boss reads this') }, required: ['task', 'reason'] },
+  },
+  {
+    name: 'what_waits',
+    description: 'A Project Manager only: everything that waits for you now, in one list — finished work for your verdict, blocked tasks to clear, colleagues\' questions and requests.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'delete_task',
+    description: 'A Project Manager only: delete tickets for good — doubles, leftovers, what nobody needs any more; several at once. One somebody is in the middle of is stopped first. The feed keeps who deleted what and why; the ticket, its conversation and its files are gone. When it may be wanted again, cancel_task keeps it.',
+    inputSchema: { type: 'object', properties: { tasks: { type: 'array', items: { type: 'string' }, description: 'Task keys, e.g. ["T-7", "T-9"]' }, reason: str('Why nobody needs them any more') }, required: ['tasks', 'reason'] },
   },
   {
     name: 'wake_colleague',

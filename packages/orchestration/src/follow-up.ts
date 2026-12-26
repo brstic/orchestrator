@@ -1,5 +1,6 @@
 import { truncate, type OrchestratorEvent, type Task } from '@orchestrator/contracts';
 import type { Engine } from './engine.ts';
+import { WAITS_FOR_MERGE } from './tasks.ts';
 
 /**
  * The employee who put work on the board hears how it went — done, or blocked — so that it can take the next step
@@ -31,6 +32,8 @@ export class FollowUp {
     if (!task) return;
     const maker = this.makerOf(task);
     if (!maker) return;
+    // Blocked, and this one is told to clear it as the ticket's manager (`TaskManager.tellBlocked`): once is enough.
+    if (e.type === 'task.blocked' && !e.data?.waiting && !task.blockedReason?.startsWith(WAITS_FOR_MERGE) && this.eng.tasks.managerOn(task)?.id === maker.id) return;
     const who = this.eng.core.employees.get(task.assigneeId)?.name ?? 'its assignee';
     const open = this.eng.core.tasks.filter((t) => t.id !== task.id && this.makerOf(t)?.id === maker.id && t.status !== 'DONE' && !t.cancelled);
     const left = open.length ? ` Of the work you put on the board, ${open.length} ${open.length === 1 ? 'task is' : 'tasks are'} still open: ${open.slice(0, 6).map((t) => `${t.key} (${t.status.toLowerCase().replace('_', ' ')})`).join(', ')}${open.length > 6 ? ', …' : ''}.` : ' Everything you put on the board is done.';

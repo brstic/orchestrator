@@ -385,7 +385,7 @@ export class HookReceiver {
     const what = `${employee.name} stopped working on ${task.key} "${truncate(task.title, 100)}" without finishing, after being nudged on ${nudges === 1 ? 'once' : `${nudges} times`}.`;
     const manager = this.eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' });
     if (manager) {
-      this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: manager.id, kind: 'system', taskId: task.id, body: `${what} It is work you put on the board. Find out what stands in the way (get_task ${task.key}; ask ${employee.name}), then unblock it, give it to somebody else, or tell the boss.` });
+      this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: manager.id, kind: 'system', taskId: task.id, body: `${what} Find out what stands in the way (get_task ${task.key}; ask ${employee.name}), then unblock it, give it to somebody else, or tell the boss.` });
       return;
     }
     this.eng.comms.notify({ kind: 'blocked', severity: 'warning', title: `${employee.name} stopped on ${task.key} without finishing`, body: what, employeeId: employee.id, taskId: task.id, projectId: task.projectId });

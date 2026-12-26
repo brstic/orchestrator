@@ -756,9 +756,120 @@
   margin-left: 4px;
 }
 .tl-row {
-  width: 100%;
+  display: flex;
+  align-items: center;
+}
+.tl-open {
+  flex: 1;
+  align-items: center;
+  min-width: 0;
   text-align: left;
   gap: 12px;
+}
+.side .tl-open {
+  align-items: center;
+}
+/* (In a column shorter than its cards, each keeps its height and the column scrolls.) */
+.board-col-body > .tcard {
+  flex: none;
+}
+.tl-row > .tl-pick + .tl-open {
+  padding-left: 4px;
+}
+/* The box to tick a task: small to see, big enough to hit. */
+.tl-pick {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.tl-pick input {
+  margin: 0;
+  cursor: pointer;
+}
+.tl-row > .tl-pick {
+  align-self: stretch;
+  width: 44px;
+}
+.tl-row > .tl-quick {
+  flex: none;
+  padding-right: 16px;
+}
+.tl-picked {
+  background: rgba(var(--accent-rgb), 0.1);
+}
+.tl-head {
+  display: flex;
+  align-items: center;
+}
+.tl-head > .tl-pick {
+  width: 45px;
+  height: 24px;
+  margin-block: -4px;
+}
+.tcard-id,
+.board-col-name {
+  display: inline-flex;
+  align-items: center;
+}
+:is(.tcard-id, .board-col-name) > .tl-pick {
+  width: 27px;
+  height: 27px;
+  margin: -6px 2px -6px -6px;
+}
+.tcard > .tl-quick {
+  display: block;
+  margin: 2px 0 6px;
+}
+.tcard-picked {
+  background: rgba(var(--accent-rgb), 0.16);
+}
+/* What can be done to what is ticked: under the list, so nothing in it moves when this comes. */
+.tl-bulk {
+  flex: none;
+  border-top: 1px solid var(--line-strong);
+  background: var(--panel-2);
+}
+.tl-bulk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 10px 24px;
+}
+.tl-bulk-n {
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.tl-bulk-note {
+  flex: 1 1 260px;
+  min-height: 44px;
+}
+.tl-bulk .k-select-wrap {
+  width: 120px;
+}
+.tl-bulk-who {
+  width: 170px;
+}
+.tl-bulk .ap-pop {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.tl-refused {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  color: var(--bad-text);
+}
+.tl-refused-list {
+  flex: 1;
+  min-width: 0;
+  max-height: 120px;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 .tl-title {
   font: 500 14px/20px var(--sans);
