@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { OWNER_ONLY_PATTERNS } from '../../../packages/orchestration/src/prompts.ts';
+import { growsInStep } from '../../../packages/contracts/test/growth.ts';
 import { inStartedScripts } from '../src/started-scripts.ts';
 
 let dir = '';
@@ -269,14 +270,10 @@ test('a variable that doubles itself does not fill the memory', () => {
   assert.ok(performance.now() - t < 1500);
 });
 
-test('it takes little time', () => {
-  put('long.mjs', `${'const a = "x y z"; // aaaa bbbb\n'.repeat(33_000)}`);
-  const t = performance.now();
-  look('node long.mjs');
-  assert.ok(performance.now() - t < 400, 'a script of a megabyte');
-  const u = performance.now();
-  look(`bash plain.sh ${'"a $( b ` c" '.repeat(5000)}`);
-  look(`${'$A'.repeat(20_000)}; bash plain.sh`);
-  look(`${'cd a; '.repeat(3000)} bash plain.sh`);
-  assert.ok(performance.now() - u < 1500, 'a command of 60 kB');
+test('it takes time in step with the length of the script and of the command', () => {
+  const inStep = (what: string, run: (n: number) => unknown, n: number) => { const r = growsInStep(run, n); assert.ok(r.ok, `${what}: ${r.said}`); };
+  inStep('a script', (n) => { put('long.mjs', 'const a = "x y z"; // aaaa bbbb\n'.repeat(n)); look('node long.mjs'); }, 33_000);
+  inStep('quotes and substitutions left open', (n) => look(`bash plain.sh ${'"a $( b ` c" '.repeat(n)}`), 5000);
+  inStep('variables', (n) => look(`${'$A'.repeat(n)}; bash plain.sh`), 20_000);
+  inStep('changes of folder', (n) => look(`${'cd a; '.repeat(n)} bash plain.sh`), 3000);
 });
