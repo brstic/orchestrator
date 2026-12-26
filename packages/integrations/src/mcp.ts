@@ -690,7 +690,8 @@ export type OrchestratorToolName = (typeof ORCHESTRATOR_TOOLS)[number]['name'];
 /**
  * Tools with which any employee keeps the task board moving without the owner (shown, and answered, only while
  * the office setting "Employees manage the task board themselves" is on). None of them approves a permission
- * request, marks work done without verification, or deletes anything.
+ * request or marks work done without verification; only a Project Manager has the ones that delete a ticket
+ * (`delete_task`) and list what waits for it (`what_waits`).
  */
 export const BOARD_TOOLS: McpToolSpec[] = [
   {

@@ -3,6 +3,10 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-26
+- **Many tasks at once** (`TASKS.md`, "Many at once"): select tasks in the list or on the board, with Shift or a whole column, and approve, send back, unblock, release, assign, change the priority of or delete them together. A ticket that waits for your review has *Approve* on its row.
+- **Project Managers decide every review and clear every blocked ticket, whoever made it** (`TASKS.md`): it no longer waits for the owner, and what has stood two hours is brought to the manager again. Not their own work; money and contact with people outside stay an owner's.
+- **Project Managers can delete tickets** (`delete_task`, several at once, with a reason) and see all that waits for them (`what_waits`).
+- Fixed: Escape in the list of assignees closed the whole window; on a phone the cards of a full column were squeezed until their titles were cut.
 - **Allowed, and not run after all: both sides are told, once** (`HELD-REQUESTS.md`). When a late yes lapses because a file changed or the hour went by, the owner who gave it hears it where they gave it (Inbox and phone, or Telegram), with the reason and whether it is asked about again; the employee hears it too, with what to do next. The request reads *NOT run*.
 - **A script that sends mail, posts or pays waits for an owner as such a command does** (`HELD-REQUESTS.md`, "In a script"): the machine reads the scripts a command starts, the request shows the file and the line, and a script changed after it was asked is not run. The same for a command that releases and also sends.
 - A late yes to a held command that names a system log (`/var/log/mail.log`) now holds: such a log is not compared, and the request says so (`HELD-REQUESTS.md`).

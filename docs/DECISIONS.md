@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-26 — Every verdict and every blocked ticket is a Project Manager's, and it may delete
+The owner: managers should "approve everything, always" without being told each time, clear what is blocked, and be able to delete tickets. Too much stood in Review and Blocked waiting for them.
+- **Chosen: any manager on the same side, not only the one who made the ticket.** Before, a ticket the owner or another employee had made waited for the owner, and those were the ones that stood.
+- **A manager still never judges its own work.** Another manager does; with none, the owner. The owner's words were about not having to ask, not about work nobody else looked at.
+- **A ticket a person made with "Me" as its reviewer still comes to them**: they chose that on that ticket. A manager may decide it all the same.
+- **Two reminders, then silence.** Each message is a paid turn; a manager who left something twice has `what_waits`.
+- **Deleting is real deleting**, as asked, with a reason in the audit log and a limit an hour. Not a person's own task and not in a project on hold: others stopped or own those.
+- **Money and contact with people outside stay an owner's** (their word of 2026-12-17); nothing said here changes that.
+
+## 2026-12-26 — Many tasks at once go through the routes of one
+- **Chosen: the window sends one request per ticket.** The rules for each (who may, what state, the release gate, the merge) stay in one place, and one refusal does not undo the others.
+- **Not chosen: a new route that takes a list.** It would have needed every rule again, and an answer for "half of it worked".
+- **Approvals one after the other**, since two may merge into the same branch; what only changes the board goes four at a time.
+
 ## 2026-12-25 — A hand-in is not held up for an unanswered comment
 Reading why work came back suggested that people hand in without what a comment on the ticket had already asked. Before building a check into `complete_task`, all hand-ins since 8 December that got a verdict (799, of which 93 were sent back) were compared.
 - **Not built.** With a comment to the assignee still unanswered at hand-in, 35 of 256 came back (13.7%); without one, 58 of 543 (10.7%). The check would have stopped 221 good hand-ins to look at 35, and in the ones read the reason was mostly something else: a fault a reviewer found in the code.

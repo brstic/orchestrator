@@ -1,8 +1,10 @@
 import { onAPhone } from '../../phone/on-a-phone.ts';
-import { memo, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { allTasks, partsOf } from '../../lib/lookup.ts';
 import { tasksViewFrom, type TasksView } from '../../lib/tasks-view.ts';
+import { between } from '../../lib/tasks-bulk.ts';
+import { useAccess } from '../../lib/access.ts';
 import { reviewFound } from '../../lib/reviews.ts';
 import type { Task, TaskPriority, TaskStatus } from '@orchestrator/contracts';
 import { Avatar, Badge, Button, Empty, Progress, Window, timeAgo, type Tone } from '@orchestrator/ui';
@@ -12,6 +14,7 @@ import { act, ask } from '../core.tsx';
 import { registerPanel } from './index.tsx';
 import { TicketNew } from './task-new.tsx';
 import { STATUS_META, TASK_STATUSES, activeEmployees, needOf, plural } from './task-shared.tsx';
+import { BulkBar, QuickApprove, Tick } from './tasks-bulk.tsx';
 import { TicketView, type TicketTab } from './task-view.tsx';
 import { EmployeeChanges } from './task-work.tsx';
 import { scoped, taskIsMine } from '../../lib/mine.ts';
@@ -45,10 +48,20 @@ async function moveTask(taskId: string, status: TaskStatus): Promise<void> {
   void act(() => api('PATCH', `/tasks/${taskId}`, { status }), `${task.key} moved to ${STATUS_META[status].label}`);
 }
 
+/** Work that waits for the verdict of the person at this window: approved right where it is seen. */
+const forYou = (task: Task, group: string) => task.status === 'REVIEW' && task.kind !== 'review' && group === 'you';
+
 /** What a card or a row says of its task that is not on the task itself; drawn again only when that changes. */
 const useNeed = (task: Task) => useOffice(useShallow((s) => needOf(task, s.employees, s.tasks)));
 
-const TaskCard = memo(function TaskCard({ task, onDrag }: { task: Task; onDrag: (id: string | null) => void }) {
+/** Ticking a task: `may` is whether this person may work on it at all, `range` that Shift was held. */
+interface Picking {
+  picked: boolean;
+  may: boolean;
+  onPick: (id: string, on: boolean, range: boolean) => void;
+}
+
+const TaskCard = memo(function TaskCard({ task, onDrag, picked, may, onPick }: { task: Task; onDrag: (id: string | null) => void } & Picking) {
   const project = useOffice((s) => s.projects[task.projectId]);
   const employees = useOffice((s) => s.employees);
   const open = () => useOffice.getState().openPanel('task', task.id);
@@ -61,7 +74,7 @@ const TaskCard = memo(function TaskCard({ task, onDrag }: { task: Task; onDrag: 
   const comments = task.comments?.length ?? task.commentCount ?? 0;
   return (
     <div
-      className={`tcard ${need.group === 'you' && task.status !== 'BACKLOG' ? 'tcard-you' : ''}`}
+      className={`tcard ${picked ? 'tcard-picked' : ''} ${need.group === 'you' && task.status !== 'BACKLOG' ? 'tcard-you' : ''}`}
       style={{ borderLeftColor: project?.color }}
       role="button"
       tabIndex={0}
@@ -70,6 +83,7 @@ const TaskCard = memo(function TaskCard({ task, onDrag }: { task: Task; onDrag: 
       title={project ? `${project.name} · click to open, drag to another column to move` : undefined}
       onClick={open}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return; // (its box and its button have keys of their own)
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           open();
@@ -84,7 +98,10 @@ const TaskCard = memo(function TaskCard({ task, onDrag }: { task: Task; onDrag: 
     >
       {/* The key never breaks, and the tags wrap under it rather than run out of the card. Priority is said only when it is not the ordinary one. */}
       <div className="tcard-head">
-        <span className="mono muted tcard-key">{task.key}</span>
+        <span className="tcard-id">
+          {may && <Tick on={picked} label={`Select ${task.key}`} onChange={(on, range) => onPick(task.id, on, range)} />}
+          <span className="mono muted tcard-key">{task.key}</span>
+        </span>
         <span className="tcard-tags">
           {!task.released && (
             <Badge tone="warn" title="Proposed: waits for your release before it is scheduled">
@@ -103,6 +120,7 @@ const TaskCard = memo(function TaskCard({ task, onDrag }: { task: Task; onDrag: 
           <b>{need.label}</b> · {need.line}
         </div>
       )}
+      {may && forYou(task, need.group) && <QuickApprove task={task} />}
       {need.group === 'waiting' && <div className="small muted tcard-wait">{need.line}</div>}
       {task.cancelled && (
         <div className="small muted tcard-wait" title={task.cancelled.reason} data-card-cancelled>
@@ -191,9 +209,8 @@ function wordsOf(t: Task): string {
  * Tasks as a list (docs/UI-REDESIGN.md, flow D): one row each — the title, who, how it stands, its checks, and its
  * project when the list holds more than one. Grouped by stage; a click opens the task on top, Back returns here.
  */
-const TaskList = memo(function TaskList({ tasks, showProject, onClear }: { tasks: Task[]; showProject: boolean; onClear: (() => void) | null }) {
+const TaskList = memo(function TaskList({ tasks, showProject, onClear, done, setDone, picked, mayPick, onPick, onPickAll }: { tasks: Task[]; showProject: boolean; onClear: (() => void) | null; done: number; setDone: (n: number) => void; picked: ReadonlySet<string>; mayPick: (t: Task) => boolean; onPick: Picking['onPick']; onPickAll: (tasks: Task[], on: boolean) => void }) {
   const visitor = useOffice((s) => s.me?.role === 'visitor');
-  const [done, setDone] = useState(DONE_SHOWN);
   const stages = useMemo(() => byStage(tasks), [tasks]);
   if (!tasks.length)
     return (
@@ -218,11 +235,12 @@ const TaskList = memo(function TaskList({ tasks, showProject, onClear }: { tasks
         return (
           <section key={st} className="tl-group" aria-label={STATUS_META[st].label}>
             <h3 className="tl-head">
+              <PickAll tasks={shown} picked={picked} mayPick={mayPick} onPickAll={onPickAll} what={STATUS_META[st].label} />
               {STATUS_META[st].label} <span className="tl-n">{group.length}</span>
             </h3>
             <div className="k-group">
               {shown.map((t) => (
-                <TaskRow key={t.id} task={t} showProject={showProject} />
+                <TaskRow key={t.id} task={t} showProject={showProject} picked={picked.has(t.id)} may={mayPick(t)} onPick={onPick} />
               ))}
             </div>
             <MoreDone shown={shown.length} of={group.length} onMore={() => setDone(done + DONE_MORE)} />
@@ -234,7 +252,15 @@ const TaskList = memo(function TaskList({ tasks, showProject, onClear }: { tasks
   );
 });
 
-const TaskRow = memo(function TaskRow({ task, showProject }: { task: Task; showProject: boolean }) {
+/** All that is shown of a stage, ticked at once (what waits behind "Show more" is not: nobody has seen it). */
+function PickAll({ tasks, picked, mayPick, onPickAll, what }: { tasks: Task[]; picked: ReadonlySet<string>; mayPick: (t: Task) => boolean; onPickAll: (tasks: Task[], on: boolean) => void; what: string }) {
+  const may = tasks.filter(mayPick);
+  if (!may.length) return null;
+  const n = may.filter((t) => picked.has(t.id)).length;
+  return <Tick on={n === may.length} some={n > 0} label={`Select all shown: ${what}`} onChange={(on) => onPickAll(may, on)} />;
+}
+
+const TaskRow = memo(function TaskRow({ task, showProject, picked, may, onPick }: { task: Task; showProject: boolean } & Picking) {
   const busy = useOffice((s) => checking(task, s.events));
   const project = useOffice((s) => s.projects[task.projectId]);
   const need = useNeed(task);
@@ -242,7 +268,9 @@ const TaskRow = memo(function TaskRow({ task, showProject }: { task: Task; showP
   const who = task.personId ? (task.personName ?? 'a person') : (assignee?.name ?? null);
   const check = checkWord(task, busy, assignee?.name ?? 'the employee');
   return (
-    <button type="button" className="k-row k-row-click tl-row" onClick={() => useOffice.getState().openPanel('task', task.id)} data-task-row={task.key}>
+    <div className={`tl-row ${picked ? 'tl-picked' : ''}`} data-task-row={task.key}>
+      {may && <Tick on={picked} label={`Select ${task.key}`} onChange={(on, range) => onPick(task.id, on, range)} />}
+      <button type="button" className="k-row tl-open" onClick={() => useOffice.getState().openPanel('task', task.id)}>
       <span className="k-main">
         <span className="k-title tl-title">
           <span className="k-key">{task.key}</span> {task.title}
@@ -256,9 +284,14 @@ const TaskRow = memo(function TaskRow({ task, showProject }: { task: Task; showP
       )}
       {/* The group already says the stage: a row says its state only when it is something more ("Asks you"). */}
       {need.label !== STATUS_META[task.status].label && <span className={`tl-state ${need.group === 'you' ? 'tl-you' : ''}`}>{need.label}</span>}
-    </button>
+      </button>
+      {may && forYou(task, need.group) && <QuickApprove task={task} />}
+    </div>
   );
 });
+
+/** What is ticked stays so while a task is opened to be read and closed again; closing Tasks forgets it. */
+let keptPicks: ReadonlySet<string> = new Set();
 
 function TasksPanel({ onClose }: PanelProps) {
   const s = useOffice();
@@ -302,6 +335,34 @@ function TasksPanel({ onClose }: PanelProps) {
       (!needle || wordsOf(t).includes(needle) || !!employees[t.assigneeId ?? '']?.name.toLowerCase().includes(needle)),
   ), [inProject, needle, showReviews, onlyMine, mine, assignee, status, employees]);
   const stages = useMemo(() => (view === 'board' ? byStage(shown) : null), [view, shown]);
+  // ── many at once (docs/TASKS.md) ── Only what is shown counts: a task a filter hides is never acted on unseen.
+  const { work } = useAccess();
+  const mayPick = useCallback((t: Task) => !visitor && work(byProject[t.projectId]?.hostId), [visitor, me, hosts, byProject]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [ticked, setTicked] = useState(keptPicks);
+  useEffect(() => void (keptPicks = ticked), [ticked]);
+  const picked = useMemo(() => shown.filter((t) => ticked.has(t.id) && mayPick(t)), [shown, ticked, mayPick]);
+  const pickedIds = useMemo(() => new Set(picked.map((t) => t.id)), [picked]);
+  const lastPick = useRef<string | null>(null);
+  const order = useRef<Task[]>([]);
+  order.current = useMemo(() => {
+    const by = stages ?? byStage(shown);
+    return (view === 'board' ? TASK_STATUSES : LIST_ORDER).flatMap((st) => (st === 'DONE' ? by[st].slice(0, done) : by[st])).filter(mayPick);
+  }, [stages, shown, view, done, mayPick]);
+  const mark = useCallback((ids: string[], on: boolean) => setTicked((was) => {
+    const next = new Set(was);
+    for (const id of ids) on ? next.add(id) : next.delete(id);
+    return next;
+  }), []);
+  const onPick = useCallback((id: string, on: boolean, range: boolean) => {
+    mark(range ? between(order.current.map((t) => t.id), lastPick.current, id) : [id], on);
+    lastPick.current = id;
+  }, [mark]);
+  const onPickAll = useCallback((list: Task[], on: boolean) => mark(list.map((t) => t.id), on), [mark]);
+  const close = () => {
+    keptPicks = new Set();
+    setTicked(keptPicks);
+    onClose();
+  };
   const filtered = !!(projectId || assignee || status || search.trim() || onlyMine);
   const hidden = [assignee, status, onlyMine, showReviews].filter(Boolean).length;
   const clearFilters = () => {
@@ -313,7 +374,7 @@ function TasksPanel({ onClose }: PanelProps) {
   };
 
   return (
-    <Window kit title="Tasks" onClose={onClose} width="96vw" flush>
+    <Window kit title="Tasks" onClose={close} width="96vw" flush>
       <div className="pw-frame">
         <div className={`pw-toolbar tl-bar ${moreFilters ? 'tl-bar-all' : ''}`}>
           <div className="tk-seg tl-view" role="radiogroup" aria-label="Show tasks as">
@@ -379,7 +440,7 @@ function TasksPanel({ onClose }: PanelProps) {
             </button>
           </Empty>
         ) : view === 'list' ? (
-          <TaskList tasks={shown} showProject={!projectId} onClear={filtered ? clearFilters : null} />
+          <TaskList tasks={shown} showProject={!projectId} onClear={filtered ? clearFilters : null} done={done} setDone={setDone} picked={pickedIds} mayPick={mayPick} onPick={onPick} onPickAll={onPickAll} />
         ) : (
           <div className="board">
             {TASK_STATUSES.filter((col) => !status || col === status).map((status) => {
@@ -408,12 +469,15 @@ function TasksPanel({ onClose }: PanelProps) {
                   }}
                 >
                   <div className="board-col-head" style={{ borderBottomColor: meta.color }}>
-                    <span style={{ color: meta.color }}>{meta.label.toUpperCase()}</span>
+                    <span className="board-col-name">
+                      <PickAll tasks={cards} picked={pickedIds} mayPick={mayPick} onPickAll={onPickAll} what={meta.label} />
+                      <span style={{ color: meta.color }}>{meta.label.toUpperCase()}</span>
+                    </span>
                     <span className="muted">{tasks.length}</span>
                   </div>
                   <div className="board-col-body">
                     {cards.map((t) => (
-                      <TaskCard key={t.id} task={t} onDrag={setDragging} />
+                      <TaskCard key={t.id} task={t} onDrag={setDragging} picked={pickedIds.has(t.id)} may={mayPick(t)} onPick={onPick} />
                     ))}
                     <MoreDone shown={cards.length} of={tasks.length} onMore={() => setDone(done + DONE_MORE)} />
                   </div>
@@ -422,6 +486,7 @@ function TasksPanel({ onClose }: PanelProps) {
             })}
           </div>
         )}
+        <BulkBar picked={picked} onDone={(ids) => mark(ids, false)} onClear={() => setTicked(new Set())} />
       </div>
     </Window>
   );

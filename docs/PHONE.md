@@ -9,6 +9,7 @@ An owner, 2026-12-22: "I want the office on my phone so that I can control every
 - **One thing at a time.** A row at the bottom: *Team*, *Inbox*, *New task*, *Tasks*, *More* (every other window). A window or a conversation takes the whole screen and has a back arrow; the phone's own Back does the same.
 - **Everything the chat view does**, by touch: talk with an employee (pictures too), answer a question, allow or deny a command, read and approve a task, create and assign one, settings, Access, the vault.
 - **Terminals** keep their width and slide under the finger, sideways and down; at the top, pulling on brings older lines. *Take the keyboard* gives a box to write in and the keys a phone does not have.
+- **Many tasks at once**: Tasks has the same boxes and bar as the desktop ([TASKS.md](TASKS.md), "Many at once"), 44 px to touch; the bar wraps above the row at the bottom.
 - **A visitor** has Team, Tasks and More, and only the windows a visitor may open; a tap on a colleague opens their page.
 - **On the Home Screen:** in Safari, Share → *Add to Home Screen*. It opens full screen under the office's name, stays signed in as long as the sign-in lasts ([SIGN-IN.md](SIGN-IN.md)), and connects again when it comes back to the front.
 
