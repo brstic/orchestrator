@@ -106,6 +106,44 @@ test('the answer pressed before the question took keys was lost: the office sees
   assert.deepEqual(await asked('Deaf'), []);
 });
 
+test('the answers about imported files and about the bypass warning were lost too when pressed too early: the office looks again and answers again, said once (2026-12-22: a session stood for hours)', async () => {
+  fs.writeFileSync(path.join(repo, '.fake-deaf'), '3500');
+  fs.writeFileSync(path.join(repo, '.fake-external-imports'), '/home/office/AGENTS.md');
+  ids.Ida = (await h.employee('Ida', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  await h.api('POST', `/employees/${ids.Ida}/start`, {});
+  await up('Ida');
+  assert.ok(fs.existsSync(path.join(repo, '.fake-imports-allowed')), '"Yes, allow external imports" was chosen');
+  fs.rmSync(path.join(repo, '.fake-imports-allowed'));
+  assert.deepEqual(await asked('Ida'), []);
+  assert.equal((await audit('imports.auto_accepted', 'Ida')).length, 1);
+  // The warning, for an account that has not accepted it.
+  fs.rmSync(path.join(home, '.fake-bypass-accepted'), { force: true });
+  ids.Ugo = (await h.employee('Ugo', 'devops', { projectId: project, autonomy: 'unrestricted' })).id;
+  await h.api('POST', `/employees/${ids.Ugo}/start`, {});
+  await up('Ugo');
+  assert.ok(fs.existsSync(path.join(home, '.fake-bypass-accepted')), '"Yes, I accept" was chosen');
+  assert.deepEqual(await asked('Ugo'), []);
+  assert.equal((await audit('bypass.auto_accepted', 'Ugo')).length, 1);
+  fs.rmSync(path.join(repo, '.fake-deaf'));
+});
+
+test('a question that never takes the answer goes to a person, once, and the employee is shown as waiting; their answer is pressed', async () => {
+  fs.writeFileSync(path.join(repo, '.fake-deaf'), '25000');
+  fs.writeFileSync(path.join(repo, '.fake-external-imports'), '/home/office/AGENTS.md');
+  ids.Nik = (await h.employee('Nik', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  const from = Date.now();
+  await h.api('POST', `/employees/${ids.Nik}/start`, {});
+  const q = await waitFor(async () => (await asked('Nik')).find((x) => x.status === 'open' && x.tool?.name === 'external_imports'), { label: 'a person is asked', timeout: 24000 });
+  assert.equal((await h.session(ids.Nik!))!.activity, 'needs_approval');
+  await sleep(Math.max(6000, 26_000 - (Date.now() - from)));
+  assert.equal((await asked('Nik')).length, 1, 'asked once');
+  await h.api('POST', `/questions/${q.id}/answer`, { answer: 'Yes, allow external imports' });
+  await up('Nik');
+  assert.ok(fs.existsSync(path.join(repo, '.fake-imports-allowed')));
+  fs.rmSync(path.join(repo, '.fake-imports-allowed'));
+  fs.rmSync(path.join(repo, '.fake-deaf'));
+});
+
 test('a conversation started on another Claude account: the office copies it to the account the employee runs on and goes on — nobody is asked (2026-12-09: a project manager stood in front of the question)', async () => {
   // (Pressed too early, the answer is lost: 2.5 s in which the question takes no keys.)
   fs.writeFileSync(path.join(repo, '.fake-other-account'), '2500');
@@ -178,6 +216,23 @@ test('a long conversation continued: the office answers "Resume from summary", a
   assert.equal(fs.readFileSync(path.join(repo, '.fake-resumed'), 'utf8'), 'full');
   fs.rmSync(path.join(repo, '.fake-resumed'));
   await h.api('PATCH', '/settings', { acceptStartPrompts: true });
+});
+
+test('the question about a summary that never takes the answer goes to a person too', async () => {
+  fs.writeFileSync(path.join(repo, '.fake-deaf'), '25000');
+  fs.writeFileSync(path.join(repo, '.fake-resume-choice'), '');
+  ids.Lin = (await h.employee('Lin', 'backend', { projectId: project, autonomy: 'standard' })).id;
+  const from = Date.now();
+  await h.api('POST', `/employees/${ids.Lin}/start`, {});
+  const q = await waitFor(async () => (await asked('Lin')).find((x) => x.status === 'open' && x.tool?.name === 'resume_choice'), { label: 'a person is asked', timeout: 24000 });
+  assert.equal((await h.session(ids.Lin!))!.activity, 'needs_approval');
+  await sleep(Math.max(0, 26_000 - (Date.now() - from)));
+  await h.api('POST', `/questions/${q.id}/answer`, { answer: 'Resume from summary' });
+  await waitFor(() => fs.existsSync(path.join(repo, '.fake-resumed')), { label: 'their answer is pressed', timeout: 15000 });
+  assert.equal(fs.readFileSync(path.join(repo, '.fake-resumed'), 'utf8'), 'summary');
+  assert.equal((await asked('Lin')).length, 1, 'asked once');
+  fs.rmSync(path.join(repo, '.fake-resumed'));
+  fs.rmSync(path.join(repo, '.fake-deaf'));
 });
 
 test('switched off, the owner is asked as before: about the folder for somebody on Standard, and about the warning', async () => {

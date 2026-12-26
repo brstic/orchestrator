@@ -7,6 +7,11 @@ Newest first. One line per change that someone using or developing the office wo
 - **A script that sends mail, posts or pays waits for an owner as such a command does** (`HELD-REQUESTS.md`, "In a script"): the machine reads the scripts a command starts, the request shows the file and the line, and a script changed after it was asked is not run. The same for a command that releases and also sends.
 - A late yes to a held command that names a system log (`/var/log/mail.log`) now holds: such a log is not compared, and the request says so (`HELD-REQUESTS.md`).
 - Sending mail, posting or paying through a connector's tool waits for an owner, as such a command does (`HELD-REQUESTS.md`). Until now only commands were looked at.
+- **Fixed: an employee could stand for hours in front of Claude Code's question about imported files** (or its bypass warning) when the office's key was lost. The office looks again, presses up to three times, then asks a person (`CLAUDE-CODE-INTEGRATION.md`).
+- **Fixed: told of a goal after it was met.** The message about a goal could arrive once the work was done, and the employee began again. It now goes with the goal, and never into the prompt together with `/goal`.
+- Fixed: a moving employee was shown as "packing" for a moment after the carrying had begun.
+- The card of a held command also names what `awk` and `trap` run, and the program after `sudo -u name` or `xargs -I {}` instead of the option's value (`HELD-REQUESTS.md`).
+- Tests of slow text measure how the time grows with the length, not milliseconds (`packages/contracts/test/growth.ts`): a busy machine no longer fails them.
 
 ## 2026-12-25
 - **Leave given once does not come back through the long memory either** (`MEMORY.md`): it is left out of what goes with a new task, and `recall` says what it is. A precaution: of 686 tasks since 15 December none would have got one. Live since 2026.1225.2113.

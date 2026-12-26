@@ -568,6 +568,8 @@ export interface EmployeeGoal {
   inSession?: 'to_type' | 'typed' | 'to_clear' | 'cleared' | null;
   /** The session it was typed into: `/goal clear` goes there only (a new session does not have it). */
   inSessionId?: ID | null;
+  /** The message that tells them of it: not delivered any more once the goal has ended. */
+  toldBy?: ID | null;
 }
 
 // ─────────────────────────── Sessions ────────────────────────────

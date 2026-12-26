@@ -322,8 +322,10 @@ export class Moves {
       this.stage(e, plan.kind === 'own' ? 'list' : 'git', `Packing on ${from.name}`);
       const packed = await this.watching(e, fromId, moveId, rpc<MovePacked>(fromId, { method: 'move.pack', params: { moveId, kind: plan.kind === 'own' ? 'folder' : 'bundle', path: plan.folder!, claude: sessionIds.length && session ? { configDir: e.claudeConfigDir ?? null, cwd: session.cwd, sessionIds } : null } }, 60 * 60_000));
       const total = packed.files.reduce((n, f) => n + f.size, 0);
-      this.progress(e, { phase: 'sending', total, sent: 0 });
       const carrying = nowIso();
+      const step = `Carrying it from ${from.name} to ${to.name}`;
+      // (The phase and its step together: the profile never shows one with the other's words.)
+      this.progress(e, { phase: 'sending', total, sent: 0, stage: { kind: 'carry', step, file: null, done: 0, of: total, unit: 'bytes', since: carrying } });
       let sent = 0;
       for (const f of packed.files) {
         for (let offset = 0; offset < f.size; ) {
@@ -333,11 +335,10 @@ export class Moves {
           if (!n) throw new Error(`${f.name} stopped arriving at ${offset} of ${f.size} bytes`);
           offset += n;
           sent += n;
-          this.progress(e, { sent, stage: { kind: 'carry', step: `Carrying it from ${from.name} to ${to.name}`, file: f.name, done: sent, of: total, unit: 'bytes', since: carrying } }, 700);
+          this.progress(e, { sent, stage: { kind: 'carry', step, file: f.name, done: sent, of: total, unit: 'bytes', since: carrying } }, 700);
         }
       }
-      this.progress(e, { phase: 'unpacking', sent: total });
-      this.stage(e, plan.kind === 'back' ? 'git' : 'unpack', `Unpacking on ${to.name}`);
+      this.progress(e, { phase: 'unpacking', sent: total, stage: { kind: plan.kind === 'back' ? 'git' : 'unpack', step: `Unpacking on ${to.name}`, file: null, done: 0, of: 0, unit: 'bytes', since: nowIso() } });
       const started = Date.parse(e.moving?.startedAt ?? '') || Date.now();
       // Old paths in the conversation, and what they become there.
       const rewrite = [...new Set([plan.folder!, session?.cwd, oldStart].filter((x): x is string => !!x))].map((p) => ({ from: p, to: '' }));

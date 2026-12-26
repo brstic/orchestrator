@@ -238,6 +238,43 @@ test("a person's goal is Claude Code's own /goal too: typed into the session at 
   assert.equal(goal()?.inSession, 'cleared');
 });
 
+test('one thing at a time goes to the prompt: the message waits while /goal is being taken, and /goal while a message is', async () => {
+  const { eng, alex, hook } = office();
+  pasted.length = 0;
+  eng.goals.set(alex.id, { condition: 'every test passes' }, BOSS);
+  await eng.goals.pump();
+  // Typed, and its turn has not begun: a second text would stand in the terminal and be sent after the work is over.
+  await eng.comms.pump(alex.id);
+  assert.deepEqual(pasted, ['/goal every test passes']);
+  assert.equal(eng.core.messages.find((m) => /given you a goal:/.test(m.body))?.delivery.status, 'queued');
+  // Its turn began and ended without the message: then it goes.
+  hook({ hook_event_name: 'UserPromptSubmit', prompt: '/goal every test passes' });
+  eng.core.put('session', { ...eng.core.sessions.require('sess-alex'), inTurn: false, activity: 'idle' });
+  await eng.comms.pump(alex.id);
+  assert.equal(pasted.length, 2);
+  assert.match(pasted[1]!, /given you a goal:/);
+  // And the other way round: a message typed and not taken yet, /goal waits.
+  eng.goals.set(alex.id, { condition: 'the branch is pushed' }, BOSS);
+  await eng.goals.pump();
+  assert.equal(pasted.length, 2);
+});
+
+test('a goal that ended, or was replaced, before its message was delivered is not given to them afterwards', async () => {
+  // (Claude Code's /goal is typed at once and the work can be over before the message in the queue gets its turn: they
+  // were told of the goal after they had met it, and began again.)
+  const { eng, alex, goal, turn, tool } = office();
+  const words = () => eng.core.messages.filter((m) => m.toEmployeeId === alex.id && /given you a goal:/.test(m.body));
+  eng.goals.set(alex.id, { condition: 'the first thing holds' }, BOSS);
+  eng.goals.set(alex.id, { condition: 'the second thing holds' }, BOSS);
+  assert.deepEqual(words().map((m) => [/the first thing/.test(m.body), m.delivery.status]).sort(), [[false, 'queued'], [true, 'none']]);
+  assert.equal((await tool('goal_met', { evidence: 'I ran it and it holds.' })).isError, false);
+  assert.equal(goal()?.status, 'met');
+  assert.ok(words().every((m) => m.delivery.status === 'none' && /ended before/.test(String(m.delivery.detail))));
+  assert.doesNotMatch(String(turn(1)?.reason ?? ''), /given you a goal/);
+  // Started again, the office does not put them back in the queue.
+  assert.equal(eng.core.messages.filter((m) => m.toEmployeeId === alex.id && m.delivery.status === 'queued').length, 0);
+});
+
 test("an employee's own goal and an SDK-managed worker's are the office's only: nothing is typed", async () => {
   const { eng, alex, goal } = office();
   pasted.length = 0;

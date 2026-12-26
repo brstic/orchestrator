@@ -122,7 +122,7 @@ test('the bound passes: "not yet", the wait stands and is shown, and the late an
     await q.api('POST', `/employees/${ids[name]}/start`, {});
     await atPrompt(q, ids[name]!, `${name} started`);
   }
-  // Ben is in the middle of something long: nothing can reach him until his turn ends.
+  // Ben is in the middle of something long: the request reaches him in it (a colleague waits), the answer takes longer.
   await tell(q, ids.Ben!, 'Long job. @@fake: sleep 7000; say ben-free@@');
   await waitFor(async () => (await q.session(ids.Ben!))!.inTurn === true, { label: 'Ben busy' });
   await tell(q, ids.Ava!, 'Ask Ben. @@fake: mcp request_collaboration {"to":"Ben","summary":"Which port","wait":true}; result first.txt; say ava-stopped@@');
@@ -130,7 +130,7 @@ test('the bound passes: "not yet", the wait stands and is shown, and the late an
 
   const first = fs.readFileSync(path.join(repo, 'first.txt'), 'utf8').trim();
   const rid = /request ([0-9a-f]{8})/.exec(first)?.[1] ?? '';
-  assert.match(first, /^Ben has not answered yet \(request [0-9a-f]{8}\): your request has not reached them yet; Ben is at work \(\w[\w ]*\)\. Do not guess the answer\./);
+  assert.match(first, /^Ben has not answered yet \(request [0-9a-f]{8}\): they have your request; Ben is at work \(\w[\w ]*\)\. Do not guess the answer\./);
   assert.ok(first.includes(`call wait_for_colleague with request_id "${rid}" to keep waiting`));
   // Her turn is over and the answer has not come: she is waiting for Ben, and the office says so.
   const ava = await waitFor(async () => {

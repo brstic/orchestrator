@@ -1695,6 +1695,16 @@ export class Comms {
     }
   }
 
+  /** A message still in the queue whose reason is gone: it is not delivered. One that has reached them stays as it is. */
+  withdraw(messageId: string, why: string): void {
+    const m = this.core.messages.get(messageId);
+    if (m?.delivery.status !== 'queued') return;
+    this.dropQueued((d) => d.ref.kind === 'message' && d.ref.id === m.id);
+    m.delivery = { status: 'none', via: null, ts: nowIso(), detail: why };
+    m.readAt = nowIso();
+    this.core.put('message', m);
+  }
+
   /** Answer a request. The result says whether the one who asked was waiting in a held tool call and has the answer now. */
   respondToRequest(responder: Employee, requestId: string, action: CollabRequest['status'], note: string): { collab: CollabRequest; unblocked: boolean } {
     const collab = this.core.collabs.get(requestId) ?? this.core.collabs.find((c) => c.id.startsWith(requestId));
@@ -1945,6 +1955,11 @@ export class Comms {
     return !!flying && counts(flying) && Date.now() - (flying.sentAt ?? 0) < this.core.timings.deliveryConfirmMs;
   }
 
+  /** Something was typed at their prompt and Claude Code has not taken it yet. */
+  holdsPrompt(employeeId: string): boolean {
+    return this.inflight.has(employeeId);
+  }
+
   async pump(employeeId: string): Promise<void> {
     // Notes handed over in a turn that is now over (or a session that is gone) and never shown: they go the usual way.
     const noted = this.notes.get(employeeId);
@@ -1992,6 +2007,8 @@ export class Comms {
         return this.schedulePump(employeeId, 2000);
       }
     }
+    // One thing at a time there: a `/goal` being typed, whose turn has not begun yet.
+    if (session.mode === 'interactive_cli' && this.eng.goals.holdsPrompt(employeeId)) return this.schedulePump(employeeId, 500);
     // What is being gathered waits; anything else goes first, and what was gathered rides behind it (the Stop hook).
     const next = nextToType(list, Date.now());
     if (!next) return;

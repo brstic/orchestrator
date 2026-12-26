@@ -51,6 +51,20 @@ export class Goals {
     t.unref?.();
   }
 
+  /** Until when a `/goal` just typed holds the prompt (ms, by employee): until its turn begins, five seconds at most. */
+  private typing = new Map<string, number>();
+  /**
+   * Is a `/goal` on its way into their prompt? The turn it starts is known only from its hook, a moment later: what is
+   * typed in between stands in the terminal through all the work, and is sent when it is over (they began again).
+   */
+  holdsPrompt(employeeId: string): boolean {
+    return (this.typing.get(employeeId) ?? 0) > Date.now();
+  }
+  /** A turn of theirs began. */
+  turnBegan(employeeId: string): void {
+    this.typing.delete(employeeId);
+  }
+
   private pumping: Promise<void> | null = null;
   private again: Promise<void> | null = null;
 
@@ -89,18 +103,24 @@ export class Goals {
           continue;
         }
         if (!s || s.mode !== 'interactive_cli' || s.status !== 'running' || s.inTurn || !this.core.agents.isOnline(s.hostId)) continue;
+        // (A message typed there and not taken yet has the prompt: the next look.)
+        if (this.eng.comms.holdsPrompt(e.id)) continue;
         const text = g.inSession === 'to_type' ? `/goal ${g.condition.replace(/\s+/g, ' ').trim()}` : '/goal clear';
         // Marked before it is typed: the turn the /goal starts may end before the paste answers, and that turn's Stop
         // must see it typed (sent on as usual), not still waiting for the prompt (let end, and then nothing goes on).
         if (g.inSession === 'to_type') this.mark(e.id, { inSession: 'typed', inSessionId: s.id });
+        this.typing.set(e.id, Date.now() + 15_000);
         try {
           await this.core.agents.rpc(s.hostId, { method: 'session.paste', params: { sessionId: s.id, text, submit: true } }, 15000);
+          if (g.inSession === 'to_clear' || !s.capabilities.hooks) this.typing.delete(e.id);
+          else if (this.typing.has(e.id)) this.typing.set(e.id, Date.now() + 5000);
           // (Read again: the goal may have ended while it was being typed — then it is to be cleared next.)
           const now = this.core.employees.get(e.id)?.goal;
           if (!now || now.setAt !== g.setAt) continue;
           if (g.inSession === 'to_clear') this.mark(e.id, { inSession: 'cleared' });
           else this.mark(e.id, { inSession: now.status === 'active' ? 'typed' : 'to_clear', inSessionId: s.id });
         } catch {
+          this.typing.delete(e.id);
           // Tried again on the next pump (if the goal is still the same and active).
           const now = this.core.employees.get(e.id)?.goal;
           if (g.inSession === 'to_type' && now?.setAt === g.setAt && now.inSession === 'typed' && now.status === 'active') this.mark(e.id, { inSession: 'to_type', inSessionId: null });
@@ -148,6 +168,7 @@ export class Goals {
     const interactive = (this.core.runningSessionOf(e.id)?.mode ?? e.executionMode) === 'interactive_cli';
     const goal: EmployeeGoal = { condition, check, setBy: { kind: by.kind, id: by.id, name: by.name }, setAt: nowIso(), status: 'active', turns: 0, idle: 0, endedAt: null, outcome: null, inSession: by.kind === 'owner' && interactive ? 'to_type' : null };
     this.core.put('employee', { ...e, goal });
+    if (was?.toldBy) this.eng.comms.withdraw(was.toldBy, 'The goal ended before it was delivered: another took its place');
     // (Typed before the office's message is delivered, so Claude Code's /goal is what the session starts on.)
     if (goal.inSession) void this.pump();
     this.core.audit(actorOf(by), 'goal.set', e.id, { employee: e.name, condition: truncate(redactSecrets(condition), 400), check: check ? truncate(redactSecrets(check), 200) : null, replaced: was ? truncate(was.condition, 200) : null });
@@ -155,12 +176,13 @@ export class Goals {
     // They are told in their session — unless they set it themselves, in which case they know. (A client's goal is given
     // in the client's conversation, as their line: `Rent.setGoal`.)
     if (by.kind === 'owner') {
-      this.eng.comms.sendMessage({
+      const told = this.eng.comms.sendMessage({
         from: { kind: 'system', id: null, name: 'The office' },
         toEmployeeId: e.id,
         kind: 'system',
         body: `${by.name} has given you a goal:\n\n${condition}\n\n${GOAL_RULES(check)}`,
       });
+      this.mark(e.id, { toldBy: told.id });
     }
     return goal;
   }
@@ -257,6 +279,9 @@ export class Goals {
     const inSession = was === 'typed' ? 'to_clear' : was === 'to_type' ? null : was;
     this.core.put('employee', { ...e, goal: { ...g, status, endedAt: nowIso(), outcome, inSession } });
     if (inSession === 'to_clear') void this.pump();
+    // Its message may still wait for a turn to end: told of it now, they would begin again.
+    const toldBy = (e.goal?.setAt === g.setAt ? e.goal.toldBy : g.toldBy) ?? null;
+    if (toldBy) this.eng.comms.withdraw(toldBy, 'The goal ended before it was delivered');
     const summary = status === 'met' ? `${e.name} met their goal: ${truncate(g.condition, 140)}` : `${e.name}'s goal stopped (${truncate(outcome, 120)}): ${truncate(g.condition, 120)}`;
     this.core.event({ type: 'agent.goal', source: 'server', summary, employeeId: e.id, projectId: e.projectId ?? null, data: { phase: status, condition: truncate(g.condition, 400), turns: g.turns, outcome: truncate(outcome, 400) } });
     if (g.setBy.kind === 'client') this.eng.rent.goalEnded(g.setBy.id!, e.id, status, outcome);

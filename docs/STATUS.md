@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-25. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-26. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**Start questions checked, a goal's message goes with the goal** (2026-12-23, T-1980; `CLAUDE-CODE-INTEGRATION.md`): lost answers to the imports question and the bypass warning are given again, then a person is asked (after three to the summary question too). Not live yet. Checked with the scripted stand-in, not with a real Claude Code.
 
 **A yes that came to nothing is said plainly** (2026-12-23, T-2238; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A yes that came to nothing"): the owner who allowed a held command and the employee are both told once that it was not run. Built, **not live**. Unit tests, e2e 59, 91 and 98 with scripted workers and stand-ins for Telegram and the push services; not tried with a real Telegram chat or phone.
 

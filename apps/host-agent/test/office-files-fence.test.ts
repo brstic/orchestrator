@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HostAgent } from '../src/agent.ts';
 import { defaultConfig } from '../src/config.ts';
+import { growsInStep } from '../../../packages/contracts/test/growth.ts';
 
 /**
  * The fence around the office's own files on a machine, as it reads a shell command: which words of it name such a
@@ -23,12 +24,6 @@ after(() => fs.rmSync(here, { recursive: true, force: true }));
 
 const agent = new HostAgent({ ...defaultConfig(), serverUrl: 'http://127.0.0.1:9', name: 'test', allowedRoots: [work] }, home, () => undefined);
 const mentioned = (command: string): boolean => (agent as unknown as { officeFiles: (t: { sessionId: string; cwd: string }) => { mentioned: (c: string) => boolean } }).officeFiles({ sessionId: 'mine', cwd: work }).mentioned(command);
-const timed = (command: string): [boolean, number] => {
-  const t0 = process.hrtime.bigint();
-  const found = mentioned(command);
-  return [found, Number(process.hrtime.bigint() - t0) / 1e6];
-};
-
 test('a command that names one of the office\'s own files is seen; one that names the session\'s own folder, or anything else, is not', () => {
   assert.equal(mentioned(`cat ${path.join(home, 'config.json')}`), true);
   assert.equal(mentioned(`cp "${path.join(home, 'sessions', 'hers', 'mcp.json')}" /tmp/x`), true);
@@ -39,26 +34,33 @@ test('a command that names one of the office\'s own files is seen; one that name
 });
 
 test('padding does not get a plain path past the fence', () => {
-  const padding = Array.from({ length: 60_000 }, (_, i) => `d${i}/f`).join(' ');
-  const [found, ms] = timed(`echo ${padding}; cat ${path.join(home, 'config.json')}`);
-  assert.equal(found, true);
-  assert.ok(ms < 1500, `${Math.round(ms)} ms`);
+  const padded = (n: number) => `echo ${Array.from({ length: n }, (_, i) => `d${i}/f`).join(' ')}; cat ${path.join(home, 'config.json')}`;
+  assert.equal(mentioned(padded(60_000)), true);
+  const { ok, said } = growsInStep((n) => mentioned(padded(n)), 20_000);
+  assert.ok(ok, said);
 });
 
 test('reading a command for such paths takes time in step with its length: one built to be slow is not', () => {
-  const hostile: Record<string, string> = {
-    'one path, a hundred thousand folders deep': `cat ${'x/'.repeat(100_000)}y`,
-    'paths as deep as a path can be': Array.from({ length: 60 }, (_, i) => `p${i}/${'x/'.repeat(1900)}y`).join(' '),
-    'sixty thousand different paths': Array.from({ length: 60_000 }, (_, i) => `d${i}/f`).join(' '),
-    'the same path, over and over': 'src/a/b/c/d '.repeat(40_000),
-    'sixty thousand paths in its own folder': Array.from({ length: 60_000 }, (_, i) => path.join(home, 'sessions', 'mine', 'browser', `shot-${i}.png`)).join(' '),
-    'the home folder, over and over': '$HOME/x '.repeat(30_000),
-    'separators only': ';|&'.repeat(70_000),
+  const hostile: Record<string, [number, (n: number) => string]> = {
+    'one path, very many folders deep': [40_000, (n) => `cat ${'x/'.repeat(n)}y`],
+    'paths as deep as a path can be': [60, (n) => Array.from({ length: n }, (_, i) => `p${i}/${'x/'.repeat(1900)}y`).join(' ')],
+    'very many different paths': [20_000, (n) => Array.from({ length: n }, (_, i) => `d${i}/f`).join(' ')],
+    'the same path, over and over': [20_000, (n) => 'src/a/b/c/d '.repeat(n)],
+    'very many paths in its own folder': [20_000, (n) => Array.from({ length: n }, (_, i) => path.join(home, 'sessions', 'mine', 'browser', `shot-${i}.png`)).join(' ')],
+    'the home folder, over and over': [30_000, (n) => '$HOME/x '.repeat(n)],
+    'separators only': [70_000, (n) => ';|&'.repeat(n)],
   };
-  for (const [what, command] of Object.entries(hostile)) {
-    const [, ms] = timed(command);
-    assert.ok(ms < 1500, `${what}: ${Math.round(ms)} ms for ${command.length} characters`);
+  for (const [what, [n, command]] of Object.entries(hostile)) {
+    const { ok, said } = growsInStep((size) => mentioned(command(size)), n);
+    assert.ok(ok, `${what}: ${said}`);
   }
+});
+
+test('the measure itself: work that grows with the square of the length is caught, work in step with it is not', () => {
+  const texts = (n: number) => 'a'.repeat(n);
+  // For each letter the rest is read to its end, and no `b` is found.
+  assert.equal(growsInStep((n) => /a+b/.test(texts(n)), 20_000).ok, false);
+  assert.equal(growsInStep((n) => [...texts(n)].filter((c) => c === 'b').length, 2_000_000).ok, true);
 });
 
 test("the office's own Builder (`officeOpen`) is not held at the office's own files; every other session is", () => {

@@ -30,6 +30,9 @@ printf 'Authorization: Bearer %s' "$(cat <the key file>)" |
   curl -sS --fail-with-body -H @- -H 'content-type: text/plain' --data-raw "$LINE" http://127.0.0.1:4600/api/notes
 ```
 
+A job that runs in an employee's session does not read that file: the office's own files are closed to employees. It
+takes the key from the vault, where the original is: `$("$ORCH_VAULT" get <name>)` in place of `$(cat …)`.
+
 (The key goes through standard input, so it is on no command line.) JSON `{ "text": "…" }` is taken too. The answer is
 `{"ok":true}` or an error, and nothing of the office.
 

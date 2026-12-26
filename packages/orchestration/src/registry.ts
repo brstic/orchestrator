@@ -1043,6 +1043,8 @@ export class SessionRegistry {
         void this.core.agents
           .rpc(s.hostId, { method: 'session.keys', params: { sessionId: s.id, keys } })
           .then(() => {
+            this.checkAnswerTook(s.id, 'bypass_warning');
+            if (this.startAnswers.has(`${s.id}|bypass_warning`)) return; // pressed again: said already
             this.core.audit('system', 'bypass.auto_accepted', s.id, { employee: employee.name, host: host?.name ?? s.hostId, account: employee.claudeConfigDir ?? 'default' });
             this.core.event({ type: 'session.started', source: 'server', summary: `${employee.name} is on Unrestricted: Claude Code's warning about running without permission checks was accepted for them on ${host?.name ?? 'that machine'}, as the owner asked (Settings → Employees)`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { bypassWarning: 'auto' } });
           })
@@ -1050,6 +1052,11 @@ export class SessionRegistry {
         return;
       }
     }
+    this.askBypass(s, employee);
+  }
+
+  private askBypass(s: AgentSession, employee: Employee | null): void {
+    const host = this.core.hosts.get(s.hostId);
     this.setActivity(s, 'needs_approval', 'Claude Code asks you to accept running without permission checks');
     this.eng.comms.createQuestion({
       kind: 'trust_prompt',
@@ -2942,12 +2949,18 @@ export class SessionRegistry {
       void this.core.agents
         .rpc(s.hostId, { method: 'session.keys', params: { sessionId: s.id, keys } })
         .then(() => {
+          this.checkAnswerTook(s.id, 'external_imports');
+          if (this.startAnswers.has(`${s.id}|external_imports`)) return; // pressed again: said already
           this.core.audit('system', 'imports.auto_accepted', s.id, { employee: employee.name, cwd: s.cwd, imports });
           this.core.event({ type: 'session.started', source: 'server', summary: `${employee.name}'s project's CLAUDE.md imports files from outside its folder (${imports.join(', ') || 'named on the screen'}): allowed for Claude Code without asking you`, sessionId: s.id, employeeId: employee.id, hostId: s.hostId, data: { imports: 'auto', files: imports } });
         })
         .catch(() => this.importsAsked.delete(sessionId));
       return;
     }
+    this.askImports(s, employee, imports);
+  }
+
+  private askImports(s: AgentSession, employee: Employee | null, imports: string[]): void {
     this.setActivity(s, 'needs_approval', 'Claude Code asks whether the project may import files from outside its folder');
     this.eng.comms.createQuestion({
       kind: 'trust_prompt',
@@ -2963,6 +2976,43 @@ export class SessionRegistry {
         { label: 'Decide in the terminal', description: 'Leave the question for you to answer at the workstation' },
       ],
     });
+  }
+
+  /**
+   * The same look again for the two questions that are pressed once: the imported files and the bypass warning. An
+   * answer pressed before the question took keys was lost, and the session stood in front of it for hours with nothing
+   * in the Inbox (2026-12-22). Still there a moment later: answered again, three times at most, then a person is asked.
+   */
+  private startAnswers = new Map<string, number>();
+  private checkAnswerTook(sessionId: string, what: 'external_imports' | 'bypass_warning'): void {
+    const t = setTimeout(async () => {
+      const now = this.core.sessions.get(sessionId);
+      if (!now || now.status !== 'running') return;
+      const fresh = await this.core.agents.rpc(now.hostId, { method: 'term.history', params: { sessionId: now.id, lines: 60 } }).catch(() => null);
+      const text = fresh && typeof (fresh as { text?: unknown }).text === 'string' ? (fresh as { text: string }).text : null;
+      // (Only what is on the screen now, and never once the input box is up: the question was answered after all.)
+      const lines = text === null ? [] : text.replace(/\s+$/, '').split('\n').slice(-30);
+      const shown = plainScreen(lines).join('\n');
+      const stands = what === 'external_imports' ? EXTERNAL_IMPORTS.test(shown) && /Yes, allow external imports/i.test(shown) : BYPASS_WARNING.test(shown) && /Yes, I accept/.test(shown);
+      if (!lines.length || inputBox(lines) || !stands || !trustPromptKeys(lines)) return;
+      const key = `${sessionId}|${what}`;
+      const tries = (this.startAnswers.get(key) ?? 1) + 1;
+      this.startAnswers.set(key, tries);
+      if (tries > 3) {
+        if (this.core.questions.find((x) => x.sessionId === now.id && x.status === 'open' && x.tool?.name === what)) return;
+        const employee = this.core.employees.get(now.employeeId) ?? null;
+        return what === 'external_imports' ? this.askImports(now, employee, importsOf(lines)) : this.askBypass(now, employee);
+      }
+      const screen = { cols: SESSION_COLS, rows: SESSION_ROWS, cursor: { x: 0, y: 0, visible: false }, lines, ts: nowIso(), hash: `again-${Date.now()}` };
+      if (what === 'external_imports') {
+        this.importsAsked.delete(sessionId);
+        this.externalImportsOnScreen(sessionId, screen);
+      } else {
+        this.bypassAsked.delete(sessionId);
+        this.bypassWarningOnScreen(sessionId, screen);
+      }
+    }, Math.max(1000, (this.core.timings.terminalPromptMs ?? 5000) / 2));
+    t.unref?.();
   }
 
   /**
@@ -3082,13 +3132,14 @@ export class SessionRegistry {
     const keys = menuKeys(screen.lines, (l) => /^Resume from summary/i.test(l));
     if (!keys) return;
     const done = this.resumeAnswers.get(sessionId);
-    if (done && (Date.now() - done.at < 3000 || done.tries >= 3)) return;
+    // (Three presses, then a person — asked once: `tries` is 4 from then on.)
+    if (done && (Date.now() - done.at < 3000 || done.tries > 3)) return;
     if (this.core.questions.find((x) => x.sessionId === s.id && x.status === 'open' && x.tool?.name === 'resume_choice')) return;
     const employee = this.core.employees.get(s.employeeId) ?? null;
     const mayAnswer = !!employee && (this.core.settings.acceptStartPrompts !== false || employee.autonomy === 'auto' || employee.autonomy === 'unrestricted');
     const said = plainScreen(screen.lines).find((l) => /This session is .+ old/i.test(l))?.trim() ?? null;
     if (!employee || !mayAnswer || (done && done.tries >= 3)) {
-      this.resumeAnswers.set(sessionId, { at: Date.now(), tries: 3 });
+      this.resumeAnswers.set(sessionId, { at: Date.now(), tries: 4 });
       this.setActivity(s, 'needs_approval', 'Claude Code asks whether to continue from a summary');
       this.eng.comms.createQuestion({
         kind: 'trust_prompt',
@@ -3453,6 +3504,7 @@ export class SessionRegistry {
     for (const k of [...this.trustWaits.keys()]) if (k.startsWith(`${session.id}|`)) this.clearTrustWait(k);
     this.bypassAsked.delete(session.id);
     this.importsAsked.delete(session.id);
+    for (const what of ['external_imports', 'bypass_warning']) this.startAnswers.delete(`${session.id}|${what}`);
     this.accountAsked.delete(session.id);
     this.accountAnswers.delete(session.id);
     this.accountConfirmed.delete(session.id);
