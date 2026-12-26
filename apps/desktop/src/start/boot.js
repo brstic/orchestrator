@@ -15,18 +15,12 @@
   // and not in front of the sign-in page, which is what comes when nobody is signed in here.
   if (/^\/(rent\/?$|r\/|embed\/|reveal\/?$)/.test(location.pathname)) return box.remove();
   if (!((app && app.token) || kept('orch.token') || /[?&]token=[^&]/.test(location.search))) return box.remove();
-  var theme;
-  try {
-    theme = JSON.parse(kept(app ? 'orch.prefs.radio' : 'orch.prefs')).theme;
-  } catch (e) {}
-  if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   // The desktop app's window before this one played it already: it goes on from there.
-  var played = app && app.startedAt ? Date.now() - app.startedAt : 0;
-  if (played > 0 && played < 600000) {
-    box.style.setProperty('--t', -played + 'ms');
-    box.dataset.lit = '';
-  }
-  page.dataset.start = theme;
+  var began = Date.now();
+  if (app && app.startedAt > began - 600000 && app.startedAt < began) began = app.startedAt;
+  box.dataset.from = began;
+  page.dataset.start = 'on';
+  orchShow(box, began, 900);
   // A file of the app that does not arrive: said, with a way to try again, instead of an office that never opens.
   addEventListener(
     'error',
@@ -38,7 +32,7 @@
   );
   addEventListener('orch:start-failed', function () {
     if (page.dataset.start === undefined) return;
-    delete box.dataset.lit;
+    box.dataset.off = '';
     document.getElementById('start-say').textContent = 'The office could not be loaded.';
     document.getElementById('start-again').hidden = false;
   });

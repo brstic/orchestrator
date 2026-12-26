@@ -13,8 +13,12 @@ const SAYS: Record<StartStage, string> = {
   offline: 'Cannot reach the Orchestrator server. Retrying…',
 };
 
-/** The longest way out (start.css, `data-out`), ms. */
-export const START_OUT_MS = 400;
+/** The way into the office (start.css, `data-start=out`; boot.js tells the canvas the same), ms. */
+export const START_OUT_MS = 900;
+/** The way out where nothing flies, ms. */
+export const START_FADE_MS = 300;
+/** The mark has come together by now, ms from the first paint: an office that is there sooner waits for it, unless somebody clicks or types. */
+export const START_SHOW_MS = 2000;
 /** The page has been free this long with the office mounted and never drawn (no WebGL, a hidden window): it goes anyway. */
 export const START_GIVE_UP_MS = 4000;
 
@@ -23,6 +27,8 @@ let waiting: ReturnType<typeof setInterval> | undefined;
 
 /** Is it in front of the page now? */
 export const starting = (): boolean => typeof document !== 'undefined' && document.documentElement.dataset.start !== undefined;
+
+const leaving = (): boolean => document.documentElement.dataset.start !== 'on';
 
 /** Where it goes from `now` with this connection. Once out of reach it stays so until there is an answer: a new try is not one. */
 export function nextStage(now: StartStage | null, conn: string, opened: boolean): StartStage | 'over' {
@@ -36,34 +42,63 @@ export function startStage(to: StartStage): void {
   if (!starting() || to === stage) return;
   stage = to;
   const box = document.getElementById('start')!;
-  // The lights are on while there is an office to reach.
-  if (to === 'offline') delete box.dataset.lit;
-  else box.dataset.lit = '';
+  // The lights are down while there is no office to reach.
+  if (to === 'offline') box.dataset.off = '';
+  else delete box.dataset.off;
   document.getElementById('start-say')!.textContent = SAYS[to];
   if (to !== 'rooms' || waiting) return;
   let free = 0;
   // (Counted in turns the page really had: setting the rooms up can keep it busy for longer than this by itself.)
-  waiting = setInterval(() => (free += 500) >= START_GIVE_UP_MS && startOver(), 500);
+  waiting = setInterval(() => (free += 500) >= START_GIVE_UP_MS && startGone(), 500);
 }
 
 /** The office is drawn by this computer's processor: the picture stands still and leaves it all of that. */
 export function startStill(): void {
-  if (starting()) document.getElementById('start')!.dataset.still = '';
+  if (!starting()) return;
+  document.getElementById('start')!.dataset.still = '';
+  tell({ still: true });
 }
 
-/** The office is there: out of its way. It lets every click through from the beginning, and is gone from the page after. */
+/** The office is there and running: it comes up out of the picture. Clicks reach it from the beginning. */
 export function startOver(): void {
   clearInterval(waiting);
   waiting = undefined;
-  if (!starting()) return;
+  if (!starting() || leaving()) return;
   const box = document.getElementById('start')!;
-  if (box.dataset.out !== undefined) return;
-  box.dataset.out = '';
-  setTimeout(() => {
-    box.remove();
-    delete document.documentElement.dataset.start;
-  }, START_OUT_MS);
+  if (box.dataset.still !== undefined) return startGone();
+  const go = (): void => {
+    removeEventListener('pointerdown', go, true);
+    removeEventListener('keydown', go, true);
+    clearTimeout(early);
+    if (leaving()) return;
+    tell({ leave: true });
+    leave('out', START_OUT_MS);
+  };
+  const early = setTimeout(go, Math.max(0, START_SHOW_MS - (Date.now() - Number(box.dataset.from))));
+  addEventListener('pointerdown', go, true);
+  addEventListener('keydown', go, true);
 }
+
+/** What is behind it is not the office (the sign-in page, a page that failed) or nothing may move: out of the way at once. */
+export function startGone(): void {
+  clearInterval(waiting);
+  waiting = undefined;
+  if (starting() && !leaving()) leave('fade', START_FADE_MS);
+}
+
+function leave(how: 'out' | 'fade', ms: number): void {
+  document.documentElement.dataset.start = how;
+  setTimeout(() => {
+    tell({ over: true });
+    document.getElementById('start')!.remove();
+    delete document.documentElement.dataset.start;
+    // Whatever measured itself while the page was small measures again.
+    dispatchEvent(new Event('resize'));
+  }, ms);
+}
+
+/** To the canvas (show.js). */
+const tell = (say: { still?: true; leave?: true; over?: true }): void => void dispatchEvent(new CustomEvent('orch:start', { detail: say }));
 
 /** A part of the app did not arrive (boot.js says it, and offers to try again). */
 export function startFailed(error: unknown): void {
@@ -75,7 +110,8 @@ export function startFailed(error: unknown): void {
 export function useStart(conn: string, opened: boolean, then: 'rooms' | 'page'): void {
   useLayoutEffect(() => {
     const next = nextStage(stage, conn, opened);
-    if (next === 'over' || (next === 'rooms' && then === 'page')) startOver();
+    if (next === 'over') startGone();
+    else if (next === 'rooms' && then === 'page') startOver();
     else startStage(next);
   }, [conn, opened, then]);
 }

@@ -1,7 +1,6 @@
 /**
  * How the office is seen when it opens: the third-person camera at rest behind the person at reception — its yaw and
- * pitch, how far it stands (m), the height it looks at (m) and how high the picture is (degrees). The drawing shown
- * while the page starts is made from the same numbers (docs/START.md), so the office appears exactly where it was drawn.
+ * pitch, how far it stands (m), the height it looks at (m) and how high the picture is (degrees).
  */
 export const OPENING = { yaw: 0.95, pitch: 0.5, dist: 11, eye: 1.35, fov: 50 };
 

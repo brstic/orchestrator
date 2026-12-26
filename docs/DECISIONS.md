@@ -9,9 +9,14 @@ Newest first. Each entry: what was decided, why, and what was rejected. Add one 
 - **Bringing back lives in the office, not in the app**: the same rules hold for a server, a Mac, and a member's Windows computer, and a restart of the office is one of the cases.
 - **One message to the project manager for a machine**, once it is known of everybody on it: each message is a paid turn.
 
-## 2026-12-26 — The start of the office is a drawing of its own floor plan
+## 2026-12-26 — The start of the office is a flight that ends in the real office
 
-Made from the floor plan through the opening camera and put inside `index.html`; not a video, a library or a small 3D scene. It has to play before and while the app's code loads, and become the room without a jump. No percentage and no shortest time: it never holds the office back. Without a graphics card it stands still, because moving it made the room much later.
+The owner asked for a fierce start and sent the first one back (the floor plan, drawn quietly, dissolving into the room): too calm, and gone before it was seen on a fast computer.
+- **Chosen: a 2D canvas drawn in a worker, inside `index.html`.** It has to play before the app's code arrives and while the page stands still building the 3D. CSS alone could not draw this; WebGL would take a second context from the graphics card just when the room needs it; a video is a download of its own.
+- **The office itself is scaled up at the end**, not a picture of it: `#root` with a transform, so clicks reach it at once.
+- **There is a shortest time now, 2 s from the first paint**, against the earlier rule: otherwise the ones with fast computers never see it. A click or a key ends it.
+- **Dark in both themes.** Light on a white ground is not this picture.
+- No percentage: nobody knows one. Still without a graphics card and for reduced motion.
 
 ## 2026-12-26 — Every verdict and every blocked ticket is a Project Manager's, and it may delete
 The owner: managers should "approve everything, always" without being told each time, clear what is blocked, and be able to delete tickets. Too much stood in Review and Blocked waiting for them.

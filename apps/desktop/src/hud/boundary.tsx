@@ -1,5 +1,5 @@
 import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
-import { startOver } from '../start/start.ts';
+import { startGone } from '../start/start.ts';
 
 /**
  * Something in this part of the page threw while it was being drawn. Without a boundary React takes the whole page
@@ -35,7 +35,7 @@ export function errorLine(error: Error): string {
 /** The whole page failed to draw. The office and everybody's work are untouched; this window needs another go. */
 export function PageFailed({ error, again }: { error: Error; again: () => void }) {
   // (It may have failed while the office was still opening: what is shown then must not stand in front of this.)
-  useEffect(startOver, []);
+  useEffect(startGone, []);
   return (
     <div className="login">
       <div className="glass login-card col" style={{ gap: 10, maxWidth: 520 }}>

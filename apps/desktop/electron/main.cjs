@@ -605,14 +605,14 @@ const groundNow = () => (themeNow() === 'light' ? '#f5f5f7' : '#151517');
 
 /**
  * While the office this person opens at every start is being reached: the picture index.html shows while it opens
- * (starting.html, made of the same parts by scripts/start-drawing.ts), in a window of the office's own size. The
+ * (starting.html, made of the same parts by scripts/starting-page.ts), in a window of the office's own size. The
  * office's window takes its place and goes on from the same moment (`startedAt`, docs/START.md).
  */
 function openStarting(office) {
   connectContext = { url: '', reason: '', office };
   startWin = new BrowserWindow({
     ...OFFICE_SIZE,
-    backgroundColor: groundNow(),
+    backgroundColor: '#07080f',
     title: 'ORCHESTRATOR',
     ...(WINDOW_ICON && fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
     autoHideMenuBar: true,
@@ -625,7 +625,7 @@ function openStarting(office) {
   mine.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mine.webContents.on('will-navigate', (e) => e.preventDefault());
   mine.webContents.once('dom-ready', () => (mine.startedAt = Date.now()));
-  void mine.loadFile(path.join(__dirname, 'starting.html'), { query: { theme: themeNow() } }).catch(() => undefined);
+  void mine.loadFile(path.join(__dirname, 'starting.html')).catch(() => undefined);
   return mine;
 }
 // "Choose another office": the start screen instead, and the one being reached is not opened any more.

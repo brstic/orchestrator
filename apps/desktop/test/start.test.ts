@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { bootScript, startingPage, withStart } from '../start-page.ts';
-import { drawing } from '../src/start/draw.ts';
-import { nextStage, START_GIVE_UP_MS, START_OUT_MS, startFailed, starting, startOver, startStage, startStill } from '../src/start/start.ts';
+import { nextStage, START_FADE_MS, START_GIVE_UP_MS, START_OUT_MS, START_SHOW_MS, startFailed, startGone, starting, startOver, startStage, startStill } from '../src/start/start.ts';
 
 const desktop = path.join(import.meta.dirname, '..');
 const file = (name: string): string => fs.readFileSync(path.join(desktop, name), 'utf8');
@@ -22,31 +21,53 @@ class Box {
   remove(): void {
     this.gone = true;
   }
+  setAttribute(): void {}
+  insertBefore(): void {}
   addEventListener(_: string, fn: () => void): void {
     this.clicks.push(fn);
   }
 }
-function page(at: { path?: string; search?: string; kept?: Record<string, string>; app?: Record<string, unknown>; light?: boolean } = {}) {
+function page(at: { path?: string; search?: string; kept?: Record<string, string>; app?: Record<string, unknown>; still?: boolean } = {}) {
   const root = new Box();
   const ids: Record<string, Box> = { start: new Box(), 'start-say': new Box(), 'start-again': new Box() };
   const events = new EventTarget();
+  const canvas = Object.assign(new Box(), { transferControlToOffscreen: () => ({}) });
+  const said: Array<Record<string, unknown>> = [];
+  let ended = false;
   const g = {
-    document: { documentElement: root, getElementById: (id: string) => ids[id] ?? null },
+    document: { documentElement: root, getElementById: (id: string) => ids[id] ?? null, createElement: () => canvas },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 2,
+    Worker: class {
+      postMessage(m: Record<string, unknown>): void {
+        said.push(m);
+      }
+      terminate(): void {
+        ended = true;
+      }
+    },
+    OffscreenCanvas: class {
+      getContext(): object {
+        return {};
+      }
+    },
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined },
     window: { orchestrator: at.app },
     location: { pathname: at.path ?? '/', search: at.search ?? '', reload: () => undefined },
     localStorage: { getItem: (k: string) => at.kept?.[k] ?? null },
-    matchMedia: () => ({ matches: !!at.light }),
+    matchMedia: () => ({ matches: !!at.still }),
     addEventListener: events.addEventListener.bind(events),
     dispatchEvent: events.dispatchEvent.bind(events),
   };
   new Function(...Object.keys(g), bootScript())(...Object.values(g));
-  Object.assign(globalThis, { document: g.document, dispatchEvent: g.dispatchEvent });
-  return { root, start: ids.start!, say: ids['start-say']!, again: ids['start-again']!, events };
+  Object.assign(globalThis, { document: g.document, dispatchEvent: g.dispatchEvent, addEventListener: g.addEventListener, removeEventListener: events.removeEventListener.bind(events) });
+  return { root, start: ids.start!, say: ids['start-say']!, again: ids['start-again']!, events, said, ended: () => ended };
 }
 const token = { 'orch.token': 'x' };
 
 test('the picture is shown for the office, its chat and nothing else', () => {
-  for (const p of ['/', '/index.html', '/chat', '/chat/']) assert.equal(page({ path: p, kept: token }).root.dataset.start, 'dark', p);
+  for (const p of ['/', '/index.html', '/chat', '/chat/']) assert.equal(page({ path: p, kept: token }).root.dataset.start, 'on', p);
   for (const p of ['/rent', '/rent/', '/r/some-client', '/embed/abcdefgh1234', '/reveal']) {
     const it = page({ path: p, kept: token });
     assert.equal(it.root.dataset.start, undefined, p);
@@ -57,22 +78,22 @@ test('the picture is shown for the office, its chat and nothing else', () => {
 test('nobody signed in: the sign-in page comes without it', () => {
   assert.equal(page().root.dataset.start, undefined);
   assert.equal(page({ app: { token: '' } }).root.dataset.start, undefined);
-  assert.equal(page({ search: '?token=abc' }).root.dataset.start, 'dark');
-  assert.equal(page({ app: { token: 'x' } }).root.dataset.start, 'dark');
+  assert.equal(page({ search: '?token=abc' }).root.dataset.start, 'on');
+  assert.equal(page({ app: { token: 'x' } }).root.dataset.start, 'on');
 });
 
-test('it is in the theme the office will have', () => {
-  assert.equal(page({ kept: token, light: true }).root.dataset.start, 'light');
-  assert.equal(page({ kept: { ...token, 'orch.prefs': '{"theme":"dark"}' }, light: true }).root.dataset.start, 'dark');
-  assert.equal(page({ kept: { 'orch.prefs.radio': '{"theme":"light"}' }, app: { token: 'x' } }).root.dataset.start, 'light');
-  assert.equal(page({ kept: { ...token, 'orch.prefs': 'not json' } }).root.dataset.start, 'dark');
+test('after the desktop app’s own window it goes on from the same moment', () => {
+  const before = Date.now() - 3000;
+  assert.equal(page({ app: { token: 'x', startedAt: before } }).said[0]!.from, before);
+  const fresh = page({ app: { token: 'x', startedAt: 0 } });
+  assert.ok(Date.now() - Number(fresh.said[0]!.from) < 1000);
 });
 
-test('after the desktop app’s own window it goes on from the same moment, with the lights on', () => {
-  const it = page({ app: { token: 'x', startedAt: Date.now() - 3000 } });
-  assert.match(it.start.vars['--t'] ?? '', /^-30\d\dms$/);
-  assert.equal(it.start.dataset.lit, '');
-  assert.equal(page({ app: { token: 'x', startedAt: 0 } }).start.vars['--t'], undefined);
+test('it is drawn in a worker, no sharper than anybody sees, and still for who asked for no motion', () => {
+  const it = page({ kept: token });
+  assert.equal(it.said[0]!.width, 1920);
+  assert.equal(it.said[0]!.still, false);
+  assert.equal(page({ kept: token, still: true }).said[0]!.still, true);
 });
 
 test('the stages follow the connection; out of reach stays so until there is an answer', () => {
@@ -85,42 +106,80 @@ test('the stages follow the connection; out of reach stays so until there is an 
   assert.equal(nextStage('connect', 'unauthorized', false), 'over');
 });
 
-test('the words say what is happening, the lights are out while the office is out of reach', () => {
+test('the words say what is happening, the lights are down while the office is out of reach', () => {
   const it = page({ kept: token });
-  assert.equal(it.start.dataset.lit, undefined);
   startStage('connect');
   assert.equal(it.say.textContent, 'Connecting to the office');
-  assert.equal(it.start.dataset.lit, '');
+  assert.equal(it.start.dataset.off, undefined);
   startStage('offline');
   assert.match(it.say.textContent, /Cannot reach .* Retrying/);
-  assert.equal(it.start.dataset.lit, undefined);
+  assert.equal(it.start.dataset.off, '');
 });
 
-test('the moment the office is there it leaves, and is taken off the page', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+test('the office that is there comes up out of it, and it is taken off the page', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
   const it = page({ kept: token });
   startStage('rooms');
-  startStill();
-  assert.equal(it.start.dataset.still, '');
+  t.mock.timers.tick(START_SHOW_MS + 1000);
   startOver();
-  assert.equal(it.start.dataset.out, '', 'at once');
-  assert.ok(START_OUT_MS <= 400);
+  t.mock.timers.tick(0);
+  assert.equal(it.root.dataset.start, 'out', 'at once');
+  assert.deepEqual(it.said.at(-1), { leave: true });
+  let measured = 0;
+  it.events.addEventListener('resize', () => measured++);
   t.mock.timers.tick(START_OUT_MS);
   assert.equal(it.start.gone, true);
+  assert.equal(it.ended(), true, 'nothing goes on drawing');
+  assert.equal(measured, 1, 'what measured itself on the way measures again');
   assert.equal(starting(), false);
   startStage('offline');
   startOver();
 });
 
+test('an office there at once waits for the mark, but not for somebody who clicks or types', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
+  const it = page({ kept: token });
+  t.mock.timers.tick(500);
+  startOver();
+  startOver();
+  t.mock.timers.tick(START_SHOW_MS - 501);
+  assert.equal(it.root.dataset.start, 'on');
+  t.mock.timers.tick(1);
+  assert.equal(it.root.dataset.start, 'out');
+  t.mock.timers.tick(START_OUT_MS);
+
+  const other = page({ kept: token });
+  startOver();
+  other.events.dispatchEvent(new Event('keydown'));
+  assert.equal(other.root.dataset.start, 'out');
+  t.mock.timers.tick(START_OUT_MS + START_SHOW_MS);
+  assert.equal(other.said.filter((m) => m.leave).length, 1);
+});
+
+test('standing still, or with no office behind it, it only fades', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
+  const still = page({ kept: token });
+  startStill();
+  assert.deepEqual(still.said.at(-1), { still: true });
+  startOver();
+  assert.equal(still.root.dataset.start, 'fade', 'at once');
+  t.mock.timers.tick(START_FADE_MS);
+  assert.equal(still.start.gone, true);
+  const failed = page({ kept: token });
+  startGone();
+  assert.equal(failed.root.dataset.start, 'fade');
+  t.mock.timers.tick(START_FADE_MS);
+});
+
 test('an office that is never drawn does not keep it there', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1_000_000 });
   const it = page({ kept: token });
   startStage('connect');
   startStage('rooms');
   t.mock.timers.tick(START_GIVE_UP_MS - 1);
-  assert.equal(it.start.dataset.out, undefined);
+  assert.equal(it.root.dataset.start, 'on');
   t.mock.timers.tick(1);
-  t.mock.timers.tick(START_OUT_MS);
+  t.mock.timers.tick(START_FADE_MS);
   assert.equal(it.start.gone, true);
 });
 
@@ -132,7 +191,7 @@ test('a part of the app that does not arrive is said, with a way to try again', 
   assert.equal(it.say.textContent, 'The office could not be loaded.');
   assert.equal(it.again.hidden, false);
   assert.equal(it.again.clicks.length, 1);
-  assert.equal(it.start.dataset.lit, undefined);
+  assert.equal(it.start.dataset.off, '');
 });
 
 test('index.html: the picture stands before the app, and the page’s policy allows exactly its script', () => {
@@ -143,19 +202,50 @@ test('index.html: the picture stands before the app, and the page’s policy all
   assert.ok(html.indexOf('id="start"') < html.indexOf('id="root"'));
   assert.ok(html.indexOf('rel="stylesheet"') > html.indexOf('id="start"'), 'the app’s stylesheet does not hold back the first paint');
   assert.ok(html.indexOf('rel="stylesheet"') < html.indexOf('id="root"'));
-  assert.ok(html.length < 64 * 1024, `${html.length} bytes`);
+  assert.ok(html.length < 24 * 1024, `${html.length} bytes`);
 });
 
-test('the drawing and the desktop app’s page are the ones the office’s floor plan gives now (node scripts/start-drawing.ts)', () => {
-  assert.equal(file('src/start/drawing.svg').trim(), drawing());
+test('the desktop app’s page is written from the parts as they are now (node scripts/starting-page.ts)', () => {
   assert.equal(file('electron/starting.html'), startingPage());
 });
 
-test('it moves only what the browser can move by itself, and nothing for who asked for no motion', () => {
+test('what is handed to the worker uses nothing from outside itself, and draws every moment', () => {
+  const show = file('src/start/show.js');
+  const text = show.slice(show.indexOf('function orchDraw'), show.indexOf('// Begins it in the box'));
+  const drawn: string[] = [];
+  const context = (): object => new Proxy({ createRadialGradient: () => ({ addColorStop: (_: number, c: string) => assert.doesNotMatch(c, /NaN|undefined/) }) } as Record<string, unknown>, {
+    get: (on, k) => on[k as string] ?? ((...all: unknown[]) => (drawn.push(String(k)), assert.ok(all.every((v) => typeof v !== 'number' || Number.isFinite(v)), `${String(k)}(${all})`))),
+    set: (on, k, v) => (assert.ok(typeof v !== 'number' || Number.isFinite(v), `${String(k)} = ${v}`), (on[k as string] = v), true),
+  });
+  class Canvas {
+    width = 1;
+    height = 1;
+    own = context();
+    getContext(): object {
+      return this.own;
+    }
+  }
+  let now = 0;
+  const g = { document: undefined, OffscreenCanvas: Canvas, performance: { now: () => now }, Date: { now: () => now } };
+  const begin = new Function(...Object.keys(g), `${text};return orchDraw`)(...Object.values(g));
+  let next: (() => void) | undefined;
+  const tell = begin(new Canvas(), { from: 0, out: 900, width: 390, height: 844, still: false }, (f: () => void) => (next = f));
+  const step = (): void => {
+    const f = next!;
+    next = undefined;
+    now += 16;
+    f();
+  };
+  for (let i = 0; i < 150; i++) step();
+  assert.ok(drawn.includes('fillText') && drawn.includes('stroke'));
+  tell({ leave: true });
+  for (let i = 0; i < 80 && next; i++) step();
+  assert.equal(next, undefined, 'the way out ends');
+});
+
+test('it is dark before a script has run, and nothing moves for who asked for no motion', () => {
   const css = file('src/start/start.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  const frames = [...`${css}${file('src/start/drawing.svg')}`.matchAll(/@keyframes [\w-]+\{((?:[^{}]*\{[^{}]*\})*)\}/g)].map((m) => m[1]!);
-  assert.ok(frames.length > 15);
+  const frames = [...css.matchAll(/@keyframes [\w-]+\{((?:[^{}]*\{[^{}]*\})*)\}/g)].map((m) => m[1]!);
+  assert.equal(frames.length, 2);
   for (const f of frames) for (const [, body] of f.matchAll(/\{([^{}]*)\}/g)) for (const rule of body!.split(';').filter(Boolean)) assert.match(rule.trim(), /^(opacity|transform):/);
-  const still = css.slice(0, css.indexOf('@media (prefers-reduced-motion:no-preference)'));
-  assert.ok(!/animation:(?!none)/.test(still));
 });

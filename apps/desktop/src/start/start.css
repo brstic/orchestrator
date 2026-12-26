@@ -1,91 +1,30 @@
+/* What is seen while the office starts (docs/START.md). In index.html itself, in front of the app's own styles. Dark in
+   either theme: the light one opens out of it. */
 #start{display:none}
 /* (The page's own ground too: it is what shows where a layer is not painted yet.) */
-html[data-start]{background:#151517!important}html[data-start=light]{background:#f5f5f7!important}
-html[data-start] #start{color-scheme:dark;--bg:#151517;--ink:#f5f5f7;--ink2:#b9b9c1;--gold:#ffd166;--t:0ms;--wall:#2c313d;--wall2:#4d5870;--glass:#22d3c5;
-display:block;position:fixed;inset:0;z-index:9999;overflow:hidden;contain:strict;pointer-events:none;color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-#start .back{position:absolute;inset:0;background:var(--bg)}
-#start .draw{position:absolute;top:0;left:50%;height:100%;aspect-ratio:32/9;transform:translateX(-50%);overflow:visible;fill:none;stroke-linejoin:round;stroke-linecap:round}
+html[data-start]{background:#07080f!important}
+html[data-start] #start{color-scheme:dark;display:block;position:fixed;inset:0;z-index:9999;overflow:hidden;contain:strict;pointer-events:none;background:radial-gradient(60% 75% at 50% 44%,#2a2560,#120f2c 45%,#07080f);color:#f5f5f7;font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#start canvas{position:absolute;inset:0;width:100%;height:100%;transition:opacity .5s}
+#start[data-off] canvas{opacity:.3}
 
-/* the building: the night first, then its light (n: near a lamp, e: toward the walls) */
-#start .s1{fill:#191b21}#start .s2{fill:#2c313d}
-#start .f-open{fill:#171c2a}#start .f-reception{fill:#1e2026}#start .f-break{fill:#221f1b}#start .f-meeting{fill:#132124}#start .f-ceo{fill:#231c19}#start .f-ops,#start .f-server{fill:#13151d}
-#start .l-open{fill:url(#st-open)}#start .l-reception{fill:url(#st-reception)}#start .l-break{fill:url(#st-break)}#start .l-meeting{fill:url(#st-meeting)}#start .l-ceo{fill:url(#st-ceo)}#start .l-ops{fill:url(#st-ops)}#start .l-server{fill:url(#st-server)}
-#start .po{fill:url(#st-pool)}#start .hal{fill:url(#st-screen)}
-#start .n-open{stop-color:#2f4577}#start .e-open{stop-color:#1c2743}#start .n-reception{stop-color:#9aa0ae}#start .e-reception{stop-color:#3a3f4b}#start .n-break{stop-color:#c39a62}#start .e-break{stop-color:#4d3b27}
-#start .n-meeting{stop-color:#2aa39c}#start .e-meeting{stop-color:#174a4b}#start .n-ceo{stop-color:#b56d4a}#start .e-ceo{stop-color:#4a2c20}#start .n-ops{stop-color:#3a4380}#start .e-ops{stop-color:#1c2040}#start .n-server{stop-color:#285f7a}#start .e-server{stop-color:#152a3a}
-#start .n-pool{stop-color:#9db8ff;stop-opacity:.42}#start .e-pool{stop-color:#9db8ff;stop-opacity:0}#start .n-screen{stop-color:#5ef2c2;stop-opacity:.55}#start .e-screen{stop-color:#5ef2c2;stop-opacity:0}
-#start .ti{stroke:#000;stroke-opacity:.13;stroke-width:1.2}
-#start .wa{fill:var(--wall)}#start .wc{fill:var(--wall2)}#start .gl{fill:var(--glass);fill-opacity:.16}#start .gc{fill:var(--glass);fill-opacity:.7}
-#start .le{stroke:#5b657a;stroke-width:1.5}#start .dk{fill:#b98f5c}#start .de{fill:#6f5636}#start .mo{fill:#0a0c11;stroke:#4a556b;stroke-width:.8}#start .ch{fill:#262c39;stroke:#465068;stroke-width:.8}
-#start .sc{fill:#0d2b33}#start .tx{stroke:#7df7cd;stroke-width:1.8}#start .big{stroke-width:2.8}
-#start .bo{fill:#dfe4ee}#start .ca0{fill:#9aa3b5}#start .ca1{fill:#4f8cff}#start .ca2{fill:#ffb020}#start .ca3{fill:#8b5cf6}#start .ca4{fill:#35b779}#start .wd{fill:#8a5a36}#start .sla{stroke:#5d3b22;stroke-width:3}#start .we{fill:#4c301c}#start .ct{fill:#d9dce4}#start .ra{fill:#0c0f15}#start .rt{fill:#242a37}#start .so{fill:#e0744a}#start .sp{fill:#a3451f}
-/* dark until there is an office to reach (start.ts) */
-#start :is(.li,.on){opacity:0}#start[data-lit] .li{opacity:1}
-/* you, and the beat you give */
-#start .cq{fill:var(--gold);opacity:0}#start .ri{stroke:var(--gold);stroke-width:4}#start .bt{stroke:var(--gold);stroke-width:3}
-/* the people */
-#start .sh{fill:#000;opacity:.35}#start .lg{stroke:#2b3142;stroke-width:14}#start .fo{stroke:#0d0f14;stroke-width:13}#start .ar{stroke-width:11}#start .ha{stroke:#e2ad85;stroke-width:11}#start .hd{fill:#e2ad85}#start .hr{fill:#33241c}
-#start .ba{fill:#2b3142}#start .bs{stroke:var(--gold);stroke-width:3}#start .cu{fill:#fff}
-#start .a{--c:#ffd166}#start .b{--c:#22d3c5}#start .c{--c:#8b5cf6}#start .d{--c:#ff7a59}#start .e{--c:#6ea8ff}#start .bd{fill:var(--c)}#start .ar{stroke:var(--c)}#start .b .hr{fill:#16110f}#start .b .hd{fill:#9c6644}#start .b .ha{stroke:#9c6644}#start .d .hr{fill:#a8552c}#start .e .hr{fill:#c9c4bd}
-
-#start .word{position:absolute;left:clamp(20px,3.4vw,56px);bottom:clamp(24px,5vh,56px)}
-#start b{display:block;font-weight:750;font-size:clamp(22px,2.5vw,38px);letter-spacing:.14em;line-height:1.1}
-/* not loaded, or not reached: the lights are out and the words say why */
-#start button{pointer-events:auto;margin-top:14px;padding:9px 16px;border:0;border-radius:9px;background:var(--ink);color:var(--bg);font:600 14px/1.2 system-ui,sans-serif;cursor:pointer}
-#start button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-#start #start-other{padding:0;background:none;color:var(--ink2);font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}#start #start-other:hover{color:var(--ink)}
+#start .word{position:absolute;top:73%;left:20px;right:20px;text-align:center}
+#start p{margin:0;font-size:15px;color:#d5d8e6;text-shadow:0 0 12px #07080f,0 0 4px #07080f}
+#start i{display:inline-block;width:8px;height:2px;margin-left:5px;vertical-align:-1px;background:#ffd166}
+#start button{pointer-events:auto;margin-top:16px;min-height:44px;padding:0 20px;border:1px solid #5b6ea8;border-radius:10px;background:#12172a;color:#f5f5f7;font:inherit;cursor:pointer}
 #start button[hidden]{display:none}
-#start p{margin:10px 0 0;color:var(--ink2);font:14px/1.4 'JetBrains Mono','SF Mono',Menlo,Consolas,monospace}
-#start p::before{content:'> ';color:var(--gold)}
-#start i{display:inline-block;width:.58em;height:1.05em;margin-left:.3em;vertical-align:-.18em;background:var(--gold)}
+#start button:hover{background:#1c2440}
+#start button:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
 
-/* no motion: the finished picture, standing still (asked for by the person, or because the computer has no graphics card to spare: start.ts) */
-#start[data-still] :is(svg *,.word,i){animation:none!important}#start[data-still][data-lit] .on{opacity:1}#start[data-still] :is(.bt,.wk){display:none}
-@media (prefers-reduced-motion:reduce){#start[data-lit] .on{opacity:1}#start .bt,#start .wk{display:none}#start[data-out]{display:none}}
-/* The whole piece. Only transform and opacity: it goes on while the page's own code keeps the browser busy.
-   --t is how long it has been playing already, below zero (the desktop app's window before this one: boot.js). */
+/* The way out: the real office, already running, comes up as the screen at the end of the flight. */
+html[data-start=out] #start .word{opacity:0}
+html[data-start=out] #root{position:relative;z-index:10000;transform-origin:50% 44%;animation:st-office .9s cubic-bezier(.4,0,.55,1) both;box-shadow:0 0 0 12px #ffd166,0 0 160px 40px #4f7dff}
+@keyframes st-office{from{transform:scale(.02)}to{transform:scale(1)}}
+/* Where nothing moves, or there is no office behind it to fly into. */
+html[data-start=fade] #start{opacity:0}
+
 @media (prefers-reduced-motion:no-preference){
-#start .sl{animation:st-rise .5s calc(var(--t) + .1s) cubic-bezier(.2,.8,.2,1) both}
-#start .fl{animation:st-rise .5s calc(var(--t) + .2s + var(--d)) cubic-bezier(.2,.8,.2,1) both}
-#start .wl{animation:st-rise .5s calc(var(--t) + .2s + var(--d)) cubic-bezier(.2,.9,.2,1) both}
-#start .pod{animation:st-drop .55s calc(var(--t) + .5s + var(--d)) cubic-bezier(.3,1.5,.5,1) both}
-#start .you{animation:st-pop .5s calc(var(--t) + .75s) cubic-bezier(.3,1.6,.5,1) both}
-#start .word{animation:st-rise .5s calc(var(--t) + .1s) cubic-bezier(.2,.8,.2,1) both}
-#start .bt{animation:st-wait 2.8s calc(var(--t) + 1.1s + var(--d)) cubic-bezier(.2,.6,.4,1) infinite backwards}
-#start .wk{animation:var(--w) var(--l) calc(var(--t) + var(--s)) linear both}
-#start .bob{animation:st-bob .26s calc(var(--t) + var(--s)) ease-in-out calc(var(--k)*2) alternate}
-#start .lg{animation:st-step .52s calc(var(--t) + var(--s)) steps(1) var(--k)}
-#start i{animation:st-caret 1s steps(1) infinite}
-/* the light is there once the app is (start.ts): it flickers on from the door, and then the beat goes round */
-#start[data-lit] .li{animation:st-light .7s calc(var(--t) + var(--d)) linear both}
-#start[data-lit] .on{animation:st-beat 2.8s calc(var(--t) + .5s + var(--d)) ease-out infinite}
-#start[data-lit] .cq{animation:var(--q) 2.8s calc(var(--t) + .5s) linear infinite}
-#start[data-lit] .bt{animation-name:st-wave;animation-delay:calc(var(--t) + .5s + var(--d))}
-/* the way out: the ground goes first, the drawing then dissolves into the office standing in its place */
-#start[data-out] .back{animation:st-gone .24s ease-out both}
-#start[data-out] .draw{animation:st-gone .38s ease-in both}
-#start[data-out] .word{animation:st-gone .16s ease-out both}
+#start i{animation:st-caret 1.1s steps(1) infinite}
+html[data-start=out] #start .word{transition:opacity .2s}
+html[data-start=fade] #start{transition:opacity .3s}
 }
-@keyframes st-gone{to{opacity:0}}
-@keyframes st-rise{from{opacity:0;transform:translateY(36px)}}
-@keyframes st-drop{0%{opacity:0;transform:translateY(-120px)}40%{opacity:1}}
-@keyframes st-light{0%,18%,34%{opacity:0}10%{opacity:.7}26%{opacity:.9}48%,100%{opacity:1}}
-@keyframes st-beat{0%{opacity:.2}4%{opacity:1}45%,100%{opacity:.62}}
-@keyframes st-pop{from{opacity:0;transform:scale(.2)}}
-@keyframes st-wave{0%{opacity:.9;transform:scale(.27)}55%,100%{opacity:0;transform:scale(1.35)}}
-@keyframes st-wait{0%{opacity:.6;transform:scale(.27)}55%,100%{opacity:0;transform:scale(.7)}}
-@keyframes st-bob{to{transform:translateY(-4px)}}
-@keyframes st-step{50%{transform:scaleX(-1)}}
 @keyframes st-caret{50%{opacity:0}}
-
-/* the light theme: the same office as a paper model in daylight */
-html[data-start=light] #start{color-scheme:light;--bg:#f5f5f7;--ink:#1d1d1f;--ink2:#57575e;--gold:#e39a00;--wall:#d5dae4;--wall2:#7f8ba3;--glass:#0fa396}
-html[data-start=light] #start :is(.s1,.f-open,.f-reception,.f-break,.f-meeting,.f-ceo,.f-ops,.f-server){fill:#e4e7ee}
-html[data-start=light] #start .s2{fill:#b9c0ce}html[data-start=light] #start .n-open{stop-color:#a9c0ee}html[data-start=light] #start .e-open{stop-color:#c3d1f0}html[data-start=light] #start .n-reception{stop-color:#fff}html[data-start=light] #start .e-reception{stop-color:#e6e9f0}html[data-start=light] #start .n-break{stop-color:#fbe3bd}html[data-start=light] #start .e-break{stop-color:#efdcc0}
-html[data-start=light] #start .n-meeting{stop-color:#a5e6df}html[data-start=light] #start .e-meeting{stop-color:#c3ebe6}html[data-start=light] #start .n-ceo{stop-color:#f3c9b3}html[data-start=light] #start .e-ceo{stop-color:#efd8cb}html[data-start=light] #start .n-ops{stop-color:#c3c8ee}html[data-start=light] #start .e-ops{stop-color:#d5d8ef}html[data-start=light] #start .n-server{stop-color:#b5d6e6}html[data-start=light] #start .e-server{stop-color:#cfe0e9}
-html[data-start=light] #start .n-pool{stop-color:#fff;stop-opacity:.75}html[data-start=light] #start .e-pool{stop-color:#fff}html[data-start=light] #start .n-screen{stop-color:#17c79a;stop-opacity:.5}html[data-start=light] #start .e-screen{stop-color:#17c79a}
-html[data-start=light] #start .ti{stroke:#8894aa;stroke-opacity:.28}html[data-start=light] #start .dk{fill:#e3bd8a}html[data-start=light] #start .de{fill:#b48b57}html[data-start=light] #start .le{stroke:#9aa5ba}html[data-start=light] #start .ch{fill:#5b677f;stroke:#465068}html[data-start=light] #start .mo{fill:#2a3040;stroke:#2a3040}html[data-start=light] #start .wd{fill:#b9804f}html[data-start=light] #start .sla{stroke:#99653a}html[data-start=light] #start .we{fill:#8f5d34}html[data-start=light] #start .ct{fill:#fff}html[data-start=light] #start .bo{fill:#fff;stroke:#b9c0ce;stroke-width:2}
-html[data-start=light] #start .ra{fill:#4c566b}html[data-start=light] #start .rt{fill:#6b768e}html[data-start=light] #start .so{fill:#ff9a70}html[data-start=light] #start .sp{fill:#e2703f}html[data-start=light] #start .sh{opacity:.16}html[data-start=light] #start .lg{stroke:#3b4358}
-
-/* a phone: the same office smaller, in the upper part */
-@media (max-aspect-ratio:1/1){#start .draw{height:64%;top:9%}#start .word{right:20px;bottom:max(12vh,64px)}}
