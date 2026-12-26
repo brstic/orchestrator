@@ -4,7 +4,7 @@ _Last updated: 2026-12-26. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**The start picture** (2026-12-26, asked for by an owner; [START.md](START.md)): built and tested in Chromium and Electron on Linux. Not seen yet: a graphics card, the packaged Mac and Windows apps, Safari, Firefox. Known: `tests/ui/guest-app.mjs` stops at "the menu", also without this change.
+**The start picture** (2026-12-26, asked for by an owner; [START.md](START.md)): live since 2026.1226.2158, tested in Chromium and Electron on Linux. Not seen yet: a graphics card, the packaged Mac and Windows apps, Safari, Firefox. Known: `tests/ui/guest-app.mjs` stops at "the menu", also without this change.
 
 **Many tasks at once, and managers who decide everything on the board** (2026-12-26, asked for by an owner; [TASKS.md](TASKS.md), "Every review and every blocked ticket" and "Many at once"): live since 2026.1226.2137; managers rented out with *Office work* on were left out in that version, fixed in 2026.1226.2145 (both managers at work have the new tools since). Unit tests, e2e 20 and 72; the window looked at in a browser as an owner and a visitor, on a desktop and a phone's width. Not seen yet with a real manager.
 
