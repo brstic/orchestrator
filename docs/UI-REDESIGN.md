@@ -37,6 +37,8 @@ Tokens are in `apps/desktop/src/redesign.css` (loaded after every other styleshe
 
 The older stylesheets' colours were turned into the same tokens mechanically (`--ink-rgb` for every tint of the text colour, `--accent-rgb`, `--warn-rgb`, `--good-rgb`, `--bad-rgb`, `--deep-rgb`, `--warn-text`, `--bad-text`, `--well`): the dark look stays as it was, the light theme changes them in one place. The system font stack; panel titles 17/22; bar controls 34 px; radius 8 (controls), 12 (menu); motion 100 / 140 / 180 ms, none with reduced motion. Labels over groups are no longer in capitals. Focus: 2 px in the link colour, 2 px off.
 
+What is seen before the workspace is there, while the office starts, is in [START.md](START.md).
+
 ## Keys and Escape
 
 Unchanged: walking, Space, F, R, V, B, C, G, Enter, `?`, and the window keys (T, N, M, P, Tab). A window key opens its window afresh (`root`); pressed again it closes it. **Tab** is the overview's key only in the office itself: with a window open, or the focus on a control (the bar, the menu), it moves the focus as everywhere else (`lib/window-keys.ts`, phase 5). **Escape**: the menu first (focus back to the office's name), then a select or picture lying over a window (`data-esc-first`), then Back in the side panel, then the panel; a terminal keeps its own Escape. When the panel closes, the keyboard goes back to what opened it.
