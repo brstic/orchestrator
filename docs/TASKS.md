@@ -134,8 +134,9 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   - **Whose** (`TaskManager.managerOn`): the manager who put the ticket on the board, else the project's own, else one
     who works in the project, else another manager of the office (first the one who last gave a verdict there); one
     whose machine is there before one whose machine is away. **Never its own work** or work it helped with: another
-    manager gives that verdict, and without one it is the boss's. A rented manager gets none of the office's, and a
-    member's own computer keeps its tickets to itself.
+    manager gives that verdict, and without one it is the boss's. A manager who is rented out counts as long
+    as *Office work* is on in the rental (`Rent.isWalled`); in a turn a client began it deletes nothing and does not
+    lift what an owner blocked. A member's own computer keeps its tickets to itself.
   - **Reviews**: all that wait for the boss, also work two colleagues could not agree on. Two still come to the boss
     first: a ticket a person made with themselves as its reviewer (*Me*), and one a manager handed over
     (`escalate_review`). A manager may decide these too.

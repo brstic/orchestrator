@@ -65,8 +65,10 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
   const managing = () => core.settings.employeesManageBoard !== false;
   const OFF = err('The owner keeps the task board to themselves in this office (Settings → Employees). Ask the boss (ask_boss).');
   const by = (e: Employee) => `employee:${e.name}`;
-  /** A Project Manager of the office, not one rented out: acts as the boss on the board. */
-  const manages = (e: Employee): boolean => e.roleKey === 'pm' && !e.archived && !eng.rent.isRented(e.id);
+  /** A Project Manager of the office: also one rented out, as long as they do the office's work (Rent → *Office work*). */
+  const isManager = (e: Employee): boolean => e.roleKey === 'pm' && !e.archived && !eng.rent.isWalled(e.id);
+  /** Such a manager acts as the boss on the board — not in a turn a client began: a client's word deletes nothing here. */
+  const manages = (e: Employee): boolean => isManager(e) && !eng.rent.clientOfTurn(e.id);
   /** A task this employee may know about (their own project's first when two share a key). One answer for "no such task" and "not yours to see". */
   /** Is `to` on a member's own computer whose room is closed to `from`? The words to refuse with, or null. */
   /** Who may use set_account: a Project Manager of the office, not rented out (owners move people in AI Providers). */
@@ -825,10 +827,11 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       return `${task.key} "${truncate(task.title, 80)}" is cancelled: closed, not deleted. The boss is told and can reopen it.`;
     },
 
-    what_waits: async (_a, { employee }) => (manages(employee) ? eng.tasks.whatWaits(employee) : err('Only a Project Manager has this.')),
+    what_waits: async (_a, { employee }) => (isManager(employee) ? eng.tasks.whatWaits(employee) : err('Only a Project Manager has this.')),
 
     delete_task: async (a, { employee }) => {
       if (!managing()) return OFF;
+      if (isManager(employee) && !manages(employee)) return err('Not in a turn a client began: a client does not delete tickets of the office. Close it with cancel_task, or delete it later, in a turn of the office\'s.');
       if (!manages(employee)) return err('Only a Project Manager deletes tickets. For one that is no longer wanted: cancel_task closes it and keeps it.');
       const refs = [...new Set((Array.isArray(a.tasks) ? a.tasks : [a.tasks ?? a.task]).map((x) => String(x ?? '').trim()).filter(Boolean))].slice(0, 50);
       if (!refs.length) return err('Name the tickets in "tasks", e.g. ["T-7", "T-9"].');
@@ -1060,6 +1063,6 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     handlers,
     onListed: (names, { session }) => eng.sessions.noteTools(session.id, names),
     // The board tools are shown while the owner leaves the board to the employees.
-    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name) || (tool.name === 'attach_file' && employee.codexShell === true)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'post_to_group' || !!eng.groupPost?.groups(employee.id).length) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['see_terminal', 'fix_terminal'].includes(tool.name) || eng.sessions.unheldBuilder(employee)) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['what_waits', 'delete_task'].includes(tool.name) || manages(employee)) && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (tool.name !== 'set_account' || mayMoveAccounts(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
+    listed: (tool, { employee, session }) => (session?.mode !== 'codex_managed' || !codexUnavailable.has(tool.name) || (tool.name === 'attach_file' && employee.codexShell === true)) && eng.rent.toolAllowed(employee, tool.name) !== false && (employee.roleKey === LEAD_ROLE ? leadTools.has(tool.name) || LEAD_ALSO.has(tool.name) : !leadTools.has(tool.name)) && tool.name !== 'vault_read' && (tool.name !== 'message_client' || eng.rent.isRented(employee.id)) && (tool.name !== 'report_released' || eng.release.on()) && (tool.name !== 'post_to_group' || !!eng.groupPost?.groups(employee.id).length) && (tool.name !== 'put_live' || (!!eng.release.putLive && eng.sessions.unheldBuilder(employee))) && (!['see_terminal', 'fix_terminal'].includes(tool.name) || eng.sessions.unheldBuilder(employee)) && (!['escalate_review', 'answer_team_question', 'escalate_question'].includes(tool.name) || employee.roleKey === 'pm') && (!['what_waits', 'delete_task'].includes(tool.name) || isManager(employee)) && (!['list_access_requests', 'decide_access_request'].includes(tool.name) || eng.access.mayAnswerDoor(employee)) && (tool.name !== 'set_account' || mayMoveAccounts(employee)) && (!['attach_file', 'get_task_files'].includes(tool.name) || eng.attachments.available()) && (tool.name !== 'watch_video' || (eng.attachments.available() && !!eng.attachments.looker)) && (!memoryTools.has(tool.name) || eng.memory.available()) && (!boardTools.has(tool.name) || managing()),
   };
 }

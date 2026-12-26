@@ -5,6 +5,7 @@ Newest first. One line per change that someone using or developing the office wo
 ## 2026-12-26
 - **Many tasks at once** (`TASKS.md`, "Many at once"): select tasks in the list or on the board, with Shift or a whole column, and approve, send back, unblock, release, assign, change the priority of or delete them together. A ticket that waits for your review has *Approve* on its row.
 - **Project Managers decide every review and clear every blocked ticket, whoever made it** (`TASKS.md`): it no longer waits for the owner, and what has stood two hours is brought to the manager again. Not their own work; money and contact with people outside stay an owner's.
+- Fixed the same day: a manager rented out with *Office work* on was left out of all this, and of the verdicts on tickets it had made itself. It decides again; on a client's word it deletes nothing.
 - **Project Managers can delete tickets** (`delete_task`, several at once, with a reason) and see all that waits for them (`what_waits`).
 - **Fixed: a finished task that was sent back could go straight to review again with nothing new in it**, when its author's hand-in arrived in the same moment: it showed the evidence of the work already done and no branch. The late hand-in is refused now, and the task waits for its new work (`TASKS.md`).
 - Fixed: Escape in the list of assignees closed the whole window; on a phone the cards of a full column were squeezed until their titles were cut.
