@@ -296,3 +296,20 @@ A week of conversations, each result counted as written once and then read from 
 ## Looked at and left: moving a session to another folder (2026-12-25)
 
 An employee given a task in another folder is stopped and resumed there. The question was whether that throws the prompt cache away. It does not: of 69 such moves in a week that could be read, 20 came within an hour of the last step with more than 120,000 tokens in the conversation, and on average the next step read 133,000 tokens from the cache and wrote 23,000. What costs is a pause of more than an hour, with or without a move, and that is what the summary at rest is for. Nothing built.
+
+## The first day after the changes of 24-25 December: no comparison (measured 2026-12-26)
+
+The plan was to compare one ordinary working day with the days before. From 2026-12-25 21:15 to 2026-12-26 21:15 UTC 99 tasks were started, but **98 of them by employees on members' own computers**: `measure-usage.mjs` reads only the transcripts of the machine it runs on. On the server it was a quiet day again, and part of its steps are the Builder's own.
+
+| Server only | 24 h to 26 Dec 21:45 UTC | 24 h to 25 Dec 21:16 (quiet) | 72 h to 25 Dec |
+|---|---|---|---|
+| steps | 1,139 | 772 | 13,095 |
+| tokens as input, a step | 26k | 27k | 32k |
+| written to the cache | 34% | 36% | 39% |
+| tool calls a step | 1.41 | 1.19 | 1.59 |
+
+**These numbers show no saving**: about a quarter of the steps of an average day in the 72 hours, by other employees at other work.
+
+First hand-ins judged by a colleague (all machines): 42 of 47 passed (89.4%); 87.1% of 673 from 8 to 25 December, 87.3% of 150 in the last 72 hours of it. Two points on 47 is one task: no difference shown.
+
+To be measured again on a day on which the server's own employees work.
