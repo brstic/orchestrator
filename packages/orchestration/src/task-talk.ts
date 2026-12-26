@@ -393,7 +393,7 @@ export class TaskTalk {
     // Work a Project Manager runs: what is said to the boss on it is the manager's to read first, as a question on it is
     // (2026-11-27: 102 of the 117 tags of the boss in a week were on a manager's tickets). The manager tags the boss
     // itself when it is the boss's to see.
-    const manager = this.eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' });
+    const manager = this.eng.tasks.managerForQuestion({ taskId: task.id, employeeId: employee.id, kind: 'question' }, { run: true });
     const toManager = (what: string) => {
       this.tell(manager!, task, from, `${employee.name} (${employee.title}) ${what} on ${task.key} "${truncate(task.title, 100)}" — work you put on the board, so it is yours to read first, in the boss's place:\n${comment.body}\n\nAnswer it if you can (comment_on_task with task "${task.key}", tagging @${employee.name}). If it is the boss's to see or decide, tag @boss yourself and say why.`, fyi);
       told.push(`${manager!.name} (who runs this work, in the boss's place)`);

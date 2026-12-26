@@ -104,6 +104,7 @@ export class Engine {
   private housekeeping: NodeJS.Timeout | null = null;
   private accountsTimer: NodeJS.Timeout | null = null;
   private startLooks: NodeJS.Timeout | null = null;
+  private waitingLooks: NodeJS.Timeout | null = null;
 
   constructor(opts: EngineOptions, gatewayDeps: Pick<GatewayDeps, 'send'>) {
     this.core = new Core(opts);
@@ -283,6 +284,15 @@ export class Engine {
       this.sessions.newTools();
     }, this.core.timings.startLookMs ?? 30_000);
     this.startLooks.unref?.();
+    // Nothing stands in Review or Blocked because nobody was given it (`TaskManager.bringWaiting`).
+    this.waitingLooks = setInterval(() => {
+      try {
+        this.tasks.bringWaiting();
+      } catch (e) {
+        this.core.log('error', `what waits for managers: ${(e as Error).stack}`);
+      }
+    }, 5 * 60_000);
+    this.waitingLooks.unref?.();
     void this.employees.retireForemen();
     this.routines.start();
     this.restSummary.start();
@@ -298,6 +308,7 @@ export class Engine {
     if (this.housekeeping) clearInterval(this.housekeeping);
     if (this.accountsTimer) clearInterval(this.accountsTimer);
     if (this.startLooks) clearInterval(this.startLooks);
+    if (this.waitingLooks) clearInterval(this.waitingLooks);
     this.routines.stop();
     this.restSummary.stop();
     this.sleeper.stop();

@@ -125,6 +125,31 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   The owner sees it in **Your verdict** — since the owner's "too much text, I cannot tell what it is about" the same evening, as short lines under the two buttons: *Tests* (a green, amber or grey dot: the project's command passed, only parsed, nothing run), the colleague (*checked it* ▸, opened for what they wrote, or *said nothing of checks*), and *Release* ▸ (the plan's first line, opened for all of it) —, and in the Inbox line "T-… needs your review" ("Checked: …", or that the colleague did not say and the office ran no tests): what the office ran ("The changed files parse — the office
   ran no tests"; "`npm test` passed"; "Nothing") and what the colleague says they ran — or that they approved it
   without saying. `packages/orchestration/test/review-checked.test.ts`, `tests/e2e/68-office-checks.test.ts`.
+- **Every review and every blocked ticket is a Project Manager's** (the owner, 2026-12-26: "make it so that project
+  managers can approve everything, always, without my telling them each time; they should be able to resolve what is
+  blocked — too much of mine always stands in blocked and review — and to delete tickets"). It stands above the older
+  points below, which tied a manager to the tickets it had made itself:
+  - **Whose** (`TaskManager.managerOn`): the manager who put the ticket on the board, else the project's own, else one
+    who works in the project, else another manager of the office (first the one who last gave a verdict there); one
+    whose machine is there before one whose machine is away. **Never its own work** or work it helped with: another
+    manager gives that verdict, and without one it is the boss's. A rented manager gets none of the office's, and a
+    member's own computer keeps its tickets to itself.
+  - **Reviews**: all that wait for the boss, also work two colleagues could not agree on. Two still come to the boss
+    first: a ticket a person made with themselves as its reviewer (*Me*), and one a manager handed over
+    (`escalate_review`). A manager may decide these too.
+  - **Blocked tickets**: the manager is told to clear them (`unblock_task`, `give_task`, or delete or cancel); the
+    boss's Inbox gets the line only where there is no manager. It may also take back a block the boss set by hand, when
+    the reason is gone; it isn't reminded of those. A merge conflict and a question that parks a ticket go to it first.
+  - **Nothing stands because nobody was given it** (`bringWaiting`, every five minutes): a verdict without a manager
+    gets one, and what has waited two hours is brought to its manager again, all in one message, and once more after
+    eight hours. Not after that. `what_waits` gives a manager the whole list at any time. What waited for the boss
+    before is handed over when the office starts. A project on hold is left alone.
+  - **Deleting** (`delete_task`, a manager only, up to 50 at once and 100 an hour, with a reason): one somebody is in
+    the middle of is stopped first. The feed and the audit log keep who, what and why; the ticket itself is gone. Not a
+    person's own task, not in a project on hold, not one being checked right now.
+  - **Still an owner's**: what spends money, what contacts somebody outside, what names the office's own files, and
+    "Always allow".
+  `packages/orchestration/test/manager-everything.test.ts`.
 - **A manager gives the boss's verdict in the boss's place** (the owner, 2026-11-23: "the project manager may approve
   from review itself, and when it is not sure it asks me — autonomy"; `TaskManager.managerFor`, `waitForBoss`,
   `escalateReview`; `OwnerSettings.managersApprove`, on unless switched off in Settings → Employees). When work reaches
@@ -430,6 +455,25 @@ talk there, as in Plane or Trello. So:
   task's side both read it.
 - Roles: a visitor reads; whoever may work on the task's machine (an owner, a colleague on the shared office or on
   their own computer) writes — the rule every task route has (`apps/server/src/access.ts`).
+
+### Many at once
+
+The owner, 2026-12-26: "make me a system to quickly approve tasks, delete them, manage them … it is too much to go into
+them one by one … I want to select many and delete them all at once, or approve them all at once."
+
+- **Approve without opening**: a ticket that waits for your review has *Approve* on its row and its card.
+- **A box on every row and card** you may work on. Shift+click takes everything between two boxes; the box at the head of
+  a group or a column takes all of it that is shown. What a filter hides is not selected. Opening a ticket and coming
+  back keeps the selection; closing the window drops it.
+- **The bar at the bottom** says how many are selected and offers what fits them, each with its own number: *Approve*,
+  *Send back…* and *Unblock…* (one text for all of them), *Release*, *Priority*, *Assign to*, *Delete…* (asks once,
+  names the tickets and says which ones somebody is working on).
+- Each ticket goes through the same routes as one by one (`lib/tasks-bulk.ts`), so the same rules and checks hold.
+  Verdicts and unblocking go one after the other, because an approval may merge; the rest four at a time. **One that is
+  refused stops nobody else**: it stays selected and the bar says which and why.
+- A visitor sees neither boxes nor buttons. On a phone the boxes and buttons are 44 px ([PHONE.md](PHONE.md)).
+- `apps/desktop/src/hud/panels/tasks-bulk.tsx`; `apps/desktop/test/tasks-bulk.test.ts`. Looked at in a browser at 390,
+  768, 1024, 1280 and 1440 px, light and dark, as an owner and as a visitor; not as a colleague.
 
 ## What is not there
 

@@ -201,16 +201,39 @@
   justify-content: center;
 }
 /* What a task is and what it waits for: one under the other, so that a title has the whole line. */
-.co-phone .tl-row {
+.co-phone .tl-open {
   flex-wrap: wrap;
   row-gap: 4px;
 }
-.co-phone .tl-row > .k-main {
+.co-phone .tl-open > .k-main {
   flex: 1 1 100%;
 }
-.co-phone .tl-row > :is(.tl-state, .tl-check) {
+.co-phone .tl-open > :is(.tl-state, .tl-check) {
   min-width: 0;
   text-align: left;
+}
+/* Ticking: a thumb's width on a row, a card and a group; the bar's buttons two or three to a line, above the bottom bar. */
+.co-phone .tl-head > .tl-pick {
+  height: 44px;
+  margin-block: -14px;
+}
+.co-phone :is(.tcard-id, .board-col-name) > .tl-pick {
+  width: 44px;
+  height: 44px;
+  margin: -10px 0 -10px -9px;
+}
+.co-phone .tl-row > .tl-quick {
+  padding-right: 12px;
+}
+.co-phone .tl-bulk-row {
+  padding: 10px 16px;
+}
+.co-phone .tl-bulk-n {
+  flex: 1 1 100%;
+}
+.co-phone .tl-bulk-row > :is(.btn, .k-select-wrap, .tl-bulk-who) {
+  flex: 1 1 28%;
+  width: auto;
 }
 /* Allow and Deny: far enough from each other that a thumb does not take the wrong one. */
 .co-phone .ask-decide {

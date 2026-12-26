@@ -12,11 +12,11 @@ import { Engine, type AgentLink } from '../src/index.ts';
 const link: AgentLink = { rpc: () => Promise.reject(new Error('no')), isOnline: () => true, respondHook: () => true, disconnect: () => undefined };
 const host: Host = { id: 'host-1', name: 'box', status: 'online', info: null, resources: null, enrolledAt: new Date().toISOString(), lastSeenAt: null, revokedAt: null, local: true };
 
-function office(createdBy: string) {
+function office(createdBy: string, manager = true) {
   const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0 } }, { send: () => undefined });
   eng.core.put('host', host);
   const shop = eng.core.put('project', { id: 'p', name: 'Shop', description: '', goals: '', requirements: '', docs: '', hostId: host.id, repoPath: '/tmp/x', baseBranch: 'main', integrationBranch: 'main', workspace: 'single', ownerEmployeeId: null, verifyCommand: null, verifyTimeoutSec: 0, extraRepos: [], dependsOn: [], color: '#fff', status: 'active', policy: { allow: [], deny: [], highRiskPatterns: [], autoAssign: false, requireReview: false, autoMerge: true }, milestones: [], deliveredAt: null, createdAt: new Date().toISOString() } as never) as { id: string };
-  const mia = eng.employees.create({ name: 'Mia', roleKey: 'pm', hostId: host.id, workingDir: '/tmp/m', projectId: shop.id });
+  const mia = eng.employees.create({ name: 'Mia', roleKey: manager ? 'pm' : 'docs', hostId: host.id, workingDir: '/tmp/m', projectId: shop.id });
   const alex = eng.employees.create({ name: 'Alex', roleKey: 'backend', hostId: host.id, workingDir: '/tmp/x', projectId: shop.id, autonomy: 'standard' } as never);
   const now = new Date().toISOString();
   eng.core.put('session', { id: 's', employeeId: alex.id, hostId: host.id, origin: 'managed', mode: 'interactive_cli', tmuxSession: 'orch-alex', tmuxPane: '%1', cwd: '/tmp/x', repoRoot: null, branch: null, claudeSessionId: 'c', status: 'running', activity: 'idle', activityDetail: null, activitySince: now, inTurn: false, control: 'AGENT_CONTROLLED', controllerId: null, capabilities: { terminal: true, hooks: true, mcp: true, structuredApproval: true, structuredMessaging: true, usage: false }, permissionMode: null, model: null, cols: 120, rows: 34, pid: 1, usage: null, startedAt: now, endedAt: null, lastEventAt: now, exitReason: null } as AgentSession);
@@ -43,9 +43,16 @@ test("the nudges spent, the manager whose work it is is told, once", () => {
 });
 
 test('no manager: the owner is told, once', () => {
-  const o = office('owner');
+  const o = office('owner', false);
   o.stop();
   o.stop();
   o.stop();
   assert.equal(o.toOwner().length, 1);
+  // Any manager of the office sees to it, also on a ticket an owner made (the owner, 2026-12-26).
+  const m = office('owner');
+  m.stop();
+  m.stop();
+  m.stop();
+  assert.equal(m.toOwner().length, 0);
+  assert.equal(m.toMia().length, 1);
 });

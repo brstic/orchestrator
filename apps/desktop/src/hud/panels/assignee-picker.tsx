@@ -98,6 +98,7 @@ export function AssigneePicker({
   disabled,
   label = 'Assignee',
   people: withPeople = true,
+  must = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -109,6 +110,8 @@ export function AssigneePicker({
   disabled?: boolean;
   label?: string;
   people?: boolean;
+  /** Only somebody can be chosen: `none` is what the button says, not a line of the list. */
+  must?: boolean;
 }) {
   const people = useAssignablePeople();
   const [open, setOpen] = useState(false);
@@ -126,7 +129,7 @@ export function AssigneePicker({
     [employees, people, none, filter, withPeople],
   );
   const needle = q.trim().toLowerCase();
-  const shown = needle ? items.filter((i) => i.group !== 'none' && `${i.label} ${i.sub} ${i.group === 'person' ? 'person people human' : 'employee'}`.toLowerCase().includes(needle)) : items;
+  const shown = must && !needle ? items.filter((i) => i.group !== 'none') : needle ? items.filter((i) => i.group !== 'none' && `${i.label} ${i.sub} ${i.group === 'person' ? 'person people human' : 'employee'}`.toLowerCase().includes(needle)) : items;
   const current = items.find((i) => i.value === value) ?? (value ? { value, label: 'Someone no longer here', sub: '', group: 'none' as const } : items[0]!);
 
   useEffect(() => {
@@ -160,7 +163,8 @@ export function AssigneePicker({
         </span>
       </button>
       {open && (
-        <div className="ap-pop" role="dialog">
+        // (Escape closes this list, not the window under it.)
+        <div className="ap-pop" role="dialog" data-esc-first>
           <input
             className="ap-search"
             autoFocus
