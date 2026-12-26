@@ -4,6 +4,7 @@ Newest first. One line per change that someone using or developing the office wo
 
 ## 2026-12-26
 - **Many tasks at once** (`TASKS.md`, "Many at once"): select tasks in the list or on the board, with Shift or a whole column, and approve, send back, unblock, release, assign, change the priority of or delete them together. A ticket that waits for your review has *Approve* on its row.
+- **The start of the office is one picture** (`START.md`): its own floor plan is drawn from the first paint, the lights go on when the app has arrived, people come in, and it dissolves into the 3D room at the room's first frame. It says what is really happening, and offers *Try again* when a part of the app does not arrive. The desktop app shows it from its first window, with *Choose another office*. Still for reduced motion and where there is no graphics card.
 - **Project Managers decide every review and clear every blocked ticket, whoever made it** (`TASKS.md`): it no longer waits for the owner, and what has stood two hours is brought to the manager again. Not their own work; money and contact with people outside stay an owner's.
 - Fixed the same day: a manager rented out with *Office work* on was left out of all this, and of the verdicts on tickets it had made itself. It decides again; on a client's word it deletes nothing.
 - **Project Managers can delete tickets** (`delete_task`, several at once, with a reason) and see all that waits for them (`what_waits`).

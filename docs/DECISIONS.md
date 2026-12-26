@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-26 — The start of the office is a drawing of its own floor plan
+
+Made from the floor plan through the opening camera and put inside `index.html`; not a video, a library or a small 3D scene. It has to play before and while the app's code loads, and become the room without a jump. No percentage and no shortest time: it never holds the office back. Without a graphics card it stands still, because moving it made the room much later.
+
 ## 2026-12-26 — Every verdict and every blocked ticket is a Project Manager's, and it may delete
 The owner: managers should "approve everything, always" without being told each time, clear what is blocked, and be able to delete tickets. Too much stood in Review and Blocked waiting for them.
 - **Chosen: any manager on the same side, not only the one who made the ticket.** Before, a ticket the owner or another employee had made waited for the owner, and those were the ones that stood.
