@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { NamedFiles } from '@orchestrator/contracts';
+import { withoutPlainReads } from './plain-reads.ts';
 
 const MAX_FILES = 40;
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -129,7 +130,7 @@ function programsOf(command: string, depth = 0): string[] {
 }
 
 /** A text written into the command (`cat <<END … END`) is no command, unless a shell reads it. */
-function withoutTexts(command: string): string {
+export function withoutTexts(command: string): string {
   const out: string[] = [];
   let until: string | null = null;
   for (const line of command.split('\n')) {
@@ -161,15 +162,44 @@ export async function printOf(file: string): Promise<string | null | undefined> 
   }
 }
 
+/** Where the machine's own services write their logs, and who this agent is (another one in a test). */
+export interface Logs {
+  folder: string;
+  uid: number | undefined;
+}
+const LOGS: Logs = { folder: '/var/log', uid: process.getuid?.() };
+
+/**
+ * A log of the machine's own services: under /var/log, named like a log, no link, and neither it nor a folder on the
+ * way to it is this user's to write or to own. It is written to all the time, so it can never be "what it was", and an
+ * employee cannot put another in its place: it is not compared, and the owner is told so. Any doubt: it is compared.
+ */
+export async function isSystemLog(file: string, logs: Logs = LOGS): Promise<boolean> {
+  if (logs.uid === undefined || logs.uid === 0 || !file.startsWith(`${logs.folder}/`) || !/(?:\.log|\/(?:syslog|messages|secure|maillog))$/.test(file)) return false;
+  try {
+    if ((await fs.promises.realpath(file)) !== file || !(await fs.promises.stat(file)).isFile() || (await isProgram(file))) return false;
+    for (let at = file; at.length >= logs.folder.length; at = path.dirname(at)) {
+      if ((await fs.promises.stat(at)).uid === logs.uid || (await isWritable(at))) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** How the owner and the employee are told of the logs that are not compared. */
+export const notCompared = (files: string[]): string => `what ${files.map((f) => path.basename(f)).join(', ')} ${files.length > 1 ? 'say (logs' : 'says (a log'} the system writes to all the time)`;
+
 /**
  * The files a held command names, each with its mark, so that a yes given later lets it run only while they are what
  * they were (docs/HELD-REQUESTS.md, "Not decided in 15 minutes"). Read from the command's text, like the fences: a
  * name the command puts together itself, or a file that a named script opens, is not seen. `unsure` says so in words
  * an owner reads. It never decides anything; a file too many is harmless, it only has to stay the same.
  */
-export async function namedFiles(command: string, cwd: string): Promise<NamedFiles> {
+export async function namedFiles(command: string, cwd: string, logs: Logs = LOGS): Promise<NamedFiles> {
   const unsure = new Set<string>();
   const files = new Map<string, string | null>();
+  const systemLogs = new Set<string>();
   if (command.length > MAX_COMMAND) return { files: [], unsure: ['the command is too long to look through'] };
   const words = wordsOf(command);
   const plain = (p: string) => p.replace(/^~(?=\/|$)/, os.homedir()).replace(/^\$(HOME|\{HOME\})(?=\/|$)/, os.homedir());
@@ -195,10 +225,16 @@ export async function namedFiles(command: string, cwd: string): Promise<NamedFil
   if (elsewhere) unsure.add('files on another machine or in a container');
   if (words.some((w) => PROJECT.test(path.basename(w)))) unsure.add("what the project's own scripts run");
   const loads = new Set(programsOf(withoutTexts(command)).map((n) => n.slice(0, 60)));
+  // A log is left out only where the command does nothing but show it: named anywhere else, it may decide something.
+  const decides = new Set(wordsOf(withoutPlainReads(command)).flatMap(partsOf).flatMap((p) => [...bases].map((b) => path.resolve(b, plain(p)))));
   for (const part of new Set(words.flatMap(partsOf))) {
     for (const base of bases) {
       const at = path.resolve(base, plain(part));
-      if (files.has(at)) continue;
+      if (files.has(at) || systemLogs.has(at)) continue;
+      if (!decides.has(at) && (await isSystemLog(at, logs))) {
+        systemLogs.add(at);
+        continue;
+      }
       if (files.size >= MAX_FILES) {
         unsure.add(`more than ${MAX_FILES} files`);
         break;
@@ -213,8 +249,9 @@ export async function namedFiles(command: string, cwd: string): Promise<NamedFil
   }
   const programs = [...loads];
   // (First: it is the one an owner has most use for.)
-  const said = [...(programs.length ? [`what ${programs.slice(0, 5).join(', ')}${programs.length > 5 ? ` and ${programs.length - 5} more` : ''} ${programs.length > 1 ? 'themselves run' : 'itself runs'} or ${programs.length > 1 ? 'load' : 'loads'}`] : []), ...unsure];
+  const said = [...(programs.length ? [`what ${programs.slice(0, 5).join(', ')}${programs.length > 5 ? ` and ${programs.length - 5} more` : ''} ${programs.length > 1 ? 'themselves run' : 'itself runs'} or ${programs.length > 1 ? 'load' : 'loads'}`] : []), ...(systemLogs.size ? [notCompared([...systemLogs])] : []), ...unsure];
   return { files: [...files].map(([p, sha]) => ({ path: p, sha })).sort((a, b) => (a.path < b.path ? -1 : 1)), unsure: said.slice(0, 10) };
 }
 
+const isWritable = (file: string): Promise<boolean> => fs.promises.access(file, fs.constants.W_OK).then(() => true, () => false);
 const isProgram = (file: string): Promise<boolean> => fs.promises.access(file, fs.constants.X_OK).then(() => true, () => false);

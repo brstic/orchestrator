@@ -1937,7 +1937,8 @@ export class TaskManager {
       employeeId: task.assigneeId,
       data: { key: task.key, verified: v?.provenance === 'measured' ? v.passed : null, commits: task.evidence.commits.length, merged: task.evidence.merge?.ok ?? null },
     });
-    this.eng.comms.resolveNotifications((n) => n.taskId === task.id && n.kind !== 'task_completed');
+    // (That something an owner allowed was not run stays until they put it away: the ticket being done does not say it.)
+    this.eng.comms.resolveNotifications((n) => n.taskId === task.id && n.kind !== 'task_completed' && !n.notRun);
     // (Work a project manager runs is reported by the manager — it hears each piece is done, `follow-up.ts`, and tells the
     // boss when the whole is delivered: a line for each ticket as well was 34 a week on the live office.)
     if (task.kind !== 'review' && !this.managerForQuestion({ taskId: task.id, employeeId: task.assigneeId, kind: 'question' })) {
@@ -2493,7 +2494,7 @@ export class TaskManager {
       r.evidence.summary = theirs ? `Finished with ${reviewer?.name ?? 'the reviewer'}'s verdict on ${target.key}.` : `Not needed any more: ${why} before this review was finished.`;
       this.history(r, theirs ? `Finished with the verdict on ${target.key}` : `Closed by the office: ${why}`, 'orchestrator');
       this.core.put('task', r);
-      this.eng.comms.resolveNotifications((x) => x.taskId === r.id);
+      this.eng.comms.resolveNotifications((x) => x.taskId === r.id && !x.notRun);
       this.core.event({ type: 'task.updated', source: 'server', summary: `${r.key} was closed: ${why}`, taskId: r.id, projectId: r.projectId, employeeId: r.assigneeId, data: { key: r.key, status: 'DONE', reviewOf: target.id, closedByOffice: true } });
       if (reviewer && wasTheirs && !theirs) {
         this.eng.comms.sendMessage({
@@ -2533,7 +2534,7 @@ export class TaskManager {
       r.evidence.summary = `Not needed any more: ${why}. A second opinion was left on ${task.key}.`;
       this.history(r, `Closed by the office: ${why}`, 'orchestrator');
       this.core.put('task', r);
-      this.eng.comms.resolveNotifications((x) => x.taskId === r.id);
+      this.eng.comms.resolveNotifications((x) => x.taskId === r.id && !x.notRun);
     }
     return `${why}, so your verdict decides nothing there. It is written on ${task.key} as a second opinion, where the boss and ${this.core.employees.get(task.assigneeId)?.name ?? 'its author'} read it. Your review is finished: do not call complete_task or report_blocker for it.`;
   }

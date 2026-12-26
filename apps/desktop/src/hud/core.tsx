@@ -1463,7 +1463,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
   };
   const open = q.status === 'open';
   const input: any = q.tool?.input ?? {};
-  const fared = deliveryWord(q.status);
+  const fared = deliveryWord(q.status, q.notRun);
   return (
     <div className="col q-body" style={{ gap: 12 }} data-question={q.id} data-question-status={q.status}>
       <div className="row q-who">

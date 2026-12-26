@@ -1,5 +1,5 @@
-import type { AutonomyLevel, CollabRequest, CommunicationStyle, Employee, Meeting, Message, Project, Question, Task } from '@orchestrator/contracts';
-import { answerInLanguage, chatLanguage, correlationMarker, roleByKey, LEAD_HIRE_LIMIT, truncate } from '@orchestrator/contracts';
+import type { AutonomyLevel, CollabRequest, CommunicationStyle, Employee, Meeting, Message, Project, Question, ScriptFinding, Task } from '@orchestrator/contracts';
+import { answerInLanguage, chatLanguage, reachesOut, correlationMarker, roleByKey, LEAD_HIRE_LIMIT, truncate } from '@orchestrator/contracts';
 
 const STYLE_GUIDE: Record<CommunicationStyle, string> = {
   concise: 'Communicate briefly: lead with the result, skip preamble.',
@@ -95,14 +95,32 @@ export function mayReachOut(command: string): boolean {
     while (i < words.length && (/^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i]!) || WRAPPERS.has(words[i]!.toLowerCase()) || (i > 0 && WRAPPERS.has(words[i - 1]!.toLowerCase()) && /^(-\S+|\d+[smhd]?)$/.test(words[i]!)) || (i > 1 && /^-/.test(words[i - 1]!) && /^\d+$/.test(words[i]!)))) i++;
     const first = (words[i] ?? '').replace(/^.*\//, '').replace(/^["']|["']$/g, '').toLowerCase();
     if (SENDERS.has(first)) return true;
+    // A shell given its text here: `bash -c '…'`, `echo '…' | sh`. (A script it is given is read by the machine: docs/HELD-REQUESTS.md.)
+    if (/^(?:ba|z|da|k)?sh$/.test(first) && words.slice(i + 1).every((w) => /^[-<\d]/.test(w))) return true;
+    if (/^(?:ba|z|da|k)?sh$|^eval$/.test(first)) {
+      const inline = /(?:\s-[a-z]*c|^eval)\s+["']?([^]*)$/.exec(part.trim())?.[1];
+      if (inline && inline.length < part.length && mayReachOut(inline)) return true;
+    }
   }
   return false;
+}
+
+/** What a machine found in the scripts a command starts, by this list (a machine with an entry the office does not know: still the owner's). */
+export function ownerOnlyInScripts(found: ScriptFinding[] | undefined): Array<{ pattern: string; label: string }> {
+  return (Array.isArray(found) ? found : []).slice(0, 3).map((f) => ({ pattern: String(f.pattern), label: OWNER_ONLY_LABELS[OWNER_ONLY_PATTERNS.indexOf(f.pattern)] ?? 'spends money or credits, or contacts people' }));
 }
 
 /** Which of `OWNER_ONLY_PATTERNS` a command matches (as the machine matches them: case ignored) — none when it only reads. */
 export function ownerOnlyRisks(command: string): Array<{ pattern: string; label: string }> {
   if (!mayReachOut(command)) return [];
   return OWNER_ONLY_PATTERNS.flatMap((pattern, i) => (new RegExp(pattern, 'i').test(command) ? [{ pattern, label: OWNER_ONLY_LABELS[i]! }] : []));
+}
+
+/** The same for any tool: a command by its text, another server's tool (a connector's) by its name. */
+export function ownerOnlyRisksOf(tool: string, input: { command?: unknown } | null | undefined): Array<{ pattern: string; label: string }> {
+  if (tool === 'Bash') return ownerOnlyRisks(String(input?.command ?? ''));
+  const label = reachesOut(tool);
+  return label ? [{ pattern: tool, label }] : [];
 }
 
 /**

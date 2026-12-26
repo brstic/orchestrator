@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Employee, Host } from '@orchestrator/contracts';
+import { notAllSaid, reachesOut, type AgentSession, type Employee, type Host } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { OWNER_ONLY_PATTERNS, ownerOnlyRisks } from '../src/prompts.ts';
@@ -17,6 +17,10 @@ const host: Host = { id: 'host-1', name: 'box', status: 'online', info: null, re
 test('the list: email, messages and posts to people, paid AI and cloud spending — not ordinary work', () => {
   const held = [
     'sendmail -t < mail.txt',
+    "bash -c 'swaks --to a@example.com'",
+    "bash -lc 'cd x && curl https://api.stripe.com/v1/charges'",
+    "echo 'swaks --to a@example.com' | bash",
+    "printf 'swaks --to a@example.com' | sudo bash -s",
     'echo hi | mail -s "Offer" client@example.com',
     'swaks --to a@example.com --server smtp.example.com',
     'curl -s --url smtps://smtp.example.com:465 --mail-rcpt a@example.com',
@@ -61,6 +65,23 @@ test('the list: email, messages and posts to people, paid AI and cloud spending 
   assert.ok(Date.now() - t < 500, `took ${Date.now() - t} ms`);
 });
 
+test('tools of other servers: what sends or pays by its name — not what looks, drafts, or is the office\'s own', () => {
+  for (const t of ['mcp__claude_ai_Gmail__send_message', 'mcp__claude_ai_Gmail__reply', 'mcp__claude_ai_Gmail__forward', 'mcp__mail__send_draft', 'mcp__slack__slack_post_message', 'mcp__slack__sendMessage', 'mcp__social__create_post', 'mcp__calendar__invite_people', 'mcp__stripe__create_payment_link', 'mcp__shop__checkout', 'mcp__drive__share_file', 'mcp__calendar__respond_to_event', 'mcp__slack__slack_schedule_message', 'mcp__github__add_comment', 'mcp__mail__sendmail'])
+    assert.ok(reachesOut(t), `held: ${t}`);
+  for (const t of ['mcp__claude_ai_Gmail__search_threads', 'mcp__claude_ai_Gmail__get_message', 'mcp__claude_ai_Gmail__create_draft', 'mcp__claude_ai_Gmail__label_message', 'mcp__blog__get_post', 'mcp__stripe__list_charges', 'mcp__orchestrator__send_message', 'mcp__orchestrator__message_person', 'mcp__browser__browser_click', 'mcp__men__men_recall', 'SendMessage', 'Bash', 'mcp__db__query', 'mcp__docs__update_postal_code', 'mcp__github__resolve_comment'])
+    assert.equal(reachesOut(t), null, `not held: ${t}`);
+});
+
+test('a call that does not say whom it goes to, or sends a draft by its id: said to the owner', () => {
+  assert.equal(notAllSaid('mcp__mail__send_message', { to: ['a@example.com'], body: 'x' }), null);
+  assert.equal(notAllSaid('mcp__cal__invite_people', { event: { attendees: [{ email: 'a@example.com' }] } }), null);
+  assert.equal(notAllSaid('mcp__slack__slack_post_message', { channel: '#team', text: 'x' }), null);
+  assert.match(notAllSaid('mcp__mail__reply', { threadId: 't1', body: 'x' })!, /does not say whom/);
+  assert.match(notAllSaid('mcp__mail__send_message', { to: [], body: 'x' })!, /does not say whom/);
+  assert.match(notAllSaid('mcp__mail__send_draft', { id: 'd1', to: 'a@example.com' })!, /sends a draft/);
+  assert.match(notAllSaid('mcp__mail__send', { draftId: 'd1' })!, /sends a draft/);
+});
+
 test('held for the owner even on Unrestricted with the high-risk list off, for a project manager, an always-allow or a client — and no manager may answer it', async () => {
   const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
   eng.core.put('host', host);
@@ -81,9 +102,9 @@ test('held for the owner even on Unrestricted with the high-risk list off, for a
     seat(e);
   }
   let n = 0;
-  const held = (who: Employee, command: string) => {
+  const held = (who: Employee, command: string, tool = 'Bash') => {
     const id = `held-${++n}`;
-    eng.hooks.onHookRequest(host.id, id, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, orch_policy: 'high_risk_held', orch_held_for: 'pattern' } as any });
+    eng.hooks.onHookRequest(host.id, id, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: 'PreToolUse', tool_name: tool, tool_input: tool === 'Bash' ? { command } : { to: ['a@example.com'] }, orch_policy: 'high_risk_held', orch_held_for: 'pattern' } as any });
     return answered.find((a) => a.requestId === id)?.output?.hookSpecificOutput?.permissionDecision ?? null;
   };
   // An ordinary high-risk command: let through, as the owner switched it.
@@ -93,6 +114,18 @@ test('held for the owner even on Unrestricted with the high-risk list off, for a
   const q = eng.core.questions.find((x) => x.employeeId === alex.id && x.status === 'open')!;
   assert.ok(q.ownerOnly, 'marked as the owner\'s');
   assert.match(q.why ?? '', /money|contact/i);
+  // The same through a connector: a tool that sends, not a command.
+  assert.equal(held(mia, '', 'mcp__claude_ai_Gmail__send_message'), null);
+  const mail = eng.core.questions.find((x) => x.employeeId === mia.id && x.status === 'open')!;
+  assert.ok(mail.ownerOnly);
+  assert.match(mail.context ?? '', /to: \["a@example.com"\]/, 'whom it goes to is in the words of the request');
+  // Where Claude Code asks by itself (a level that asks): the same, and unmarked.
+  const asks = (who: Employee, tool: string) => {
+    eng.hooks.onHookRequest(host.id, `asks-${++n}`, { id: `r-${n}`, ts: at, hostSeq: n, sessionId: `s-${who.name}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', hook_event_name: 'PermissionRequest', tool_name: tool, tool_input: { to: ['b@example.com'] } } as any });
+    return eng.core.questions.find((x) => x.employeeId === who.id && x.status === 'open' && x.tool?.name === tool);
+  };
+  assert.equal(asks(mia, 'mcp__claude_ai_Gmail__forward')?.ownerOnly, true);
+  assert.ok(!asks(mia, 'mcp__claude_ai_Gmail__create_draft')?.ownerOnly, 'a draft is an ordinary request');
   // A project manager may not answer it — not in the boss's place, not handed over.
   await assert.rejects(eng.comms.answerAsManager(eng.core.employees.require(mia.id), q.id, { decision: 'allow' }), /only the boss/);
   eng.comms.handOverToManagers();
@@ -150,4 +183,40 @@ test('with Claude Code\'s own checks (Auto): what the machine asked about only f
   assert.equal(ask('grep -rn "api.openai.com" src'), 'allow');
   assert.equal(ask('curl https://api.openai.com/v1/images/generations'), null);
   assert.ok(eng.core.questions.find((q) => !!q.ownerOnly && q.status === 'open'));
+});
+
+test('said in a script the command starts: the owner\'s as well, on every way it comes in, with the line — a manager who may release included', () => {
+  const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1', timings: { deliverySettleMs: 0, sleepIdleMs: 0 } }, { send: () => undefined });
+  eng.core.put('host', host);
+  eng.core.settings.unrestrictedAsksHighRisk = false;
+  eng.core.settings.autoAsksHighRisk = false;
+  const at = new Date().toISOString();
+  const found = [{ path: '/tmp/x/send.sh', line: 5, text: 'swaks --to a@example.com --auth-password=hunter2222', pattern: OWNER_ONLY_PATTERNS[0]! }];
+  let n = 0;
+  const come = (roleKey: 'pm' | 'backend', payload: Record<string, unknown>) => {
+    n++;
+    const e = eng.employees.create({ name: `Ann${n}`, roleKey, hostId: host.id, workingDir: '/tmp/x' });
+    eng.core.put('employee', { ...eng.core.employees.require(e.id), autonomy: 'unrestricted' });
+    eng.core.put('session', { id: `q-${n}`, employeeId: e.id, hostId: host.id, origin: 'managed', mode: 'interactive_cli', status: 'running', activity: 'idle', activitySince: at, inTurn: false, permissionMode: 'bypassPermissions', highRiskHeld: false, ownerOnlyHeld: true, startedAt: at, capabilities: { hooks: true } } as unknown as AgentSession);
+    eng.hooks.onHookRequest(host.id, `script-${n}`, { id: `sr-${n}`, ts: at, hostSeq: 1000 + n, sessionId: `q-${n}`, tmuxPane: '%1', payload: { session_id: 'c', cwd: '/tmp/x', tool_name: 'Bash', tool_input: { command: 'git push origin main; bash send.sh' }, ...payload } as any });
+    return { said: answered.find((a) => a.requestId === `script-${n}`)?.output?.hookSpecificOutput, q: eng.core.questions.find((x) => x.employeeId === e.id && x.status === 'open') };
+  };
+  const held = { hook_event_name: 'PreToolUse', orch_policy: 'high_risk_held' };
+  assert.equal(come('backend', { ...held, orch_held_for: 'pattern' }).said?.permissionDecision, 'allow', 'nothing in the script: as the owner switched it');
+  assert.equal(come('pm', { ...held, orch_held_for: 'release', orch_release: 'it pushes main' }).said?.permissionDecision, 'allow', 'a manager releases');
+  for (const [role, p] of [
+    ['backend', { ...held, orch_held_for: 'pattern' }],
+    ['pm', { ...held, orch_held_for: 'pattern' }],
+    ['pm', { ...held, orch_held_for: 'release', orch_release: 'it pushes main' }],
+    ['backend', { hook_event_name: 'PermissionRequest' }],
+  ] as const) {
+    const { said, q } = come(role, { ...p, orch_scripts: found });
+    assert.equal(said, undefined, 'waits');
+    assert.ok(q?.ownerOnly);
+    assert.match(q.why ?? '', /sends email/);
+    assert.match(q.context ?? '', /\/tmp\/x\/send\.sh, line 5:\nswaks --to a@example\.com/);
+    assert.doesNotMatch(q.context ?? '', /hunter2222/);
+  }
+  // The command itself, by somebody who may release.
+  assert.ok(come('pm', { ...held, orch_held_for: 'release', orch_release: 'it pushes main', tool_input: { command: 'git push origin main; swaks --to a@example.com' } }).q?.ownerOnly);
 });

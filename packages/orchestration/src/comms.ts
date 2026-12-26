@@ -532,6 +532,7 @@ export class Comms {
     questionId?: string | null;
     hostId?: string | null;
     for?: string[];
+    notRun?: boolean;
   }): Notification {
     // What an employee brings to "the boss" goes to the people who work with it, not to every owner (the owner's word of
     // 2026-12-18: "I get requests for Lazar's work, that should not be"). The office's own news stays everyone's.
@@ -553,6 +554,7 @@ export class Comms {
       readAt: null,
       resolvedAt: null,
       ...(n.for?.length ? { for: n.for } : {}),
+      ...(n.notRun ? { notRun: true } : {}),
     };
     return this.core.put('notification', note);
   }
@@ -579,6 +581,9 @@ export class Comms {
    * `id`: the member's id, `'owner'` for the root owner.
    */
   people: () => Array<{ id: string; name: string; owner: boolean }> = () => [];
+
+  /** Says something to a person in the private chat they have with that employee's bot; false when it did not arrive (apps/server sets this). */
+  tellOnTelegram: (personId: string, employeeId: string, text: string) => Promise<boolean> = async () => false;
 
   resolveNotifications(match: (n: Notification) => boolean): void {
     for (const n of this.core.notifications.filter((x) => !x.resolvedAt && match(x))) {
@@ -792,7 +797,7 @@ export class Comms {
   }
 
   /** What became of an answer to a request whose session had gone on (`OwnerLater`). */
-  settleLater(q: Question, status: 'delivered' | 'confirmed' | 'failed', detail: string): void {
+  settleLater(q: Question, status: 'delivered' | 'confirmed' | 'failed' | 'superseded', detail: string): void {
     this.setStatus(q, status, detail);
   }
 
@@ -1176,7 +1181,7 @@ export class Comms {
     return e;
   }
 
-  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null; always?: boolean }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean } = { owner: actor === 'owner' }, client: { id: string; name: string } | null = null): Promise<Question> {
+  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null; always?: boolean }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean; person?: string; via?: 'office' | 'telegram' } = { owner: actor === 'owner' }, client: { id: string; name: string } | null = null): Promise<Question> {
     const q = this.core.questions.require(questionId);
     // A client of the office deciding on the Rent portal: only a permission request asked in their own turn (rent.ts).
     if (client && (q.kind !== 'permission' || q.rentClientId !== client.id || input.always)) throw new EngineError('That is not yours to decide.', 403);
@@ -1208,6 +1213,7 @@ export class Comms {
     q.decision = input.decision ?? null;
     q.answeredAt = nowIso();
     q.status = 'answered';
+    if (q.kind === 'permission' && caller.person) q.decidedFrom = { person: caller.person, via: caller.via ?? 'office' };
     if (by) q.answeredBy = by;
     if (client) q.answeredBy = { kind: 'client', id: client.id, name: client.name };
     // An owner chose the release: it goes through, for an hour (set before the answer reaches them).
@@ -1392,9 +1398,17 @@ export class Comms {
       }
       return;
     }
+    // Allowed, and its machine did not let it through: a file it names was changed while, or after, an owner decided.
+    const changed = outcome === 'abandoned' ? /^allowed, but not run: (.+)$/s.exec(detail ?? '')?.[1] : undefined;
+    if (this.eng.ownerLater.settled(requestId, changed)) return;
     const qid = this.requestToQuestion.get(requestId);
     if (!qid) return;
     this.requestToQuestion.delete(requestId);
+    const allowed = this.core.questions.get(qid);
+    if (changed && allowed?.status === 'answered') {
+      this.hookPending.delete(qid);
+      return this.eng.ownerLater.notRun(allowed, changed, false);
+    }
     const wasHeld = this.hookPending.get(qid)?.kind === 'pretool';
     this.hookPending.delete(qid);
     const q = this.core.questions.get(qid);

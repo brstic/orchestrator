@@ -4,6 +4,14 @@ _Last updated: 2026-12-25. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**A yes that came to nothing is said plainly** (2026-12-23, T-2238; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A yes that came to nothing"): the owner who allowed a held command and the employee are both told once that it was not run. Built, **not live**. Unit tests, e2e 59, 91 and 98 with scripted workers and stand-ins for Telegram and the push services; not tried with a real Telegram chat or phone.
+
+**A script that sends waits for an owner** (2026-12-23, T-2237; [HELD-REQUESTS.md](HELD-REQUESTS.md), "In a script"): the scripts a command starts are read for the owner-only list. Built, **not live**, waits for a security review. Unit tests, e2e 91 with a scripted worker; the reader was run over four days of real commands without running any. What it does not see is listed on that page.
+
+**A late yes and a log that keeps growing** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A log of the system is not compared"): built, **not live**, waits for a security review.
+
+**Sending through a connector waits for an owner** (2026-12-23; [HELD-REQUESTS.md](HELD-REQUESTS.md), "A connector's tools too"): built, **not live**. Unit tests and e2e 91 with a scripted worker; not tried with a real connector.
+
 **After a restart of a machine its employees go on** (2026-12-25; [ARCHITECTURE.md](ARCHITECTURE.md), the table of failures): the server was restarted and five employees stood six hours. Fixed with unit tests, live since 2026.1225.1928; not seen with a real restart.
 
 **Employees without the plugins of the Claude account** (2026-12-24, an owner's word; [EFFICIENCY.md](EFFICIENCY.md)): off by name in each session's own settings, on the office's machines. Unit tests, and seen in one real session (2026-12-25); others take it at their next start.

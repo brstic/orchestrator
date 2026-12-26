@@ -42,6 +42,7 @@ test('how an answer fared, and the window’s line', () => {
   assert.deepEqual(deliveryWord('confirmed'), { word: 'Confirmed', tone: 'calm' });
   assert.deepEqual(deliveryWord('failed'), { word: 'Not delivered', tone: 'bad' });
   assert.equal(deliveryWord('superseded').word, 'Settled elsewhere');
+  assert.deepEqual(deliveryWord('superseded', { why: 'x', again: false }), { word: 'NOT run', tone: 'bad' });
   assert.equal(deliveryWord('something new').word, 'Unknown');
   assert.equal(needLine(0), 'Nothing needs you');
   assert.equal(needLine(1), '1 needs you');

@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { namedFiles, printOf } from '../src/named-files.ts';
+import { isSystemLog, namedFiles, printOf } from '../src/named-files.ts';
+import { withoutPlainReads } from '../src/plain-reads.ts';
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orch-named-')));
 const put = (name: string, text = name) => {
@@ -132,5 +133,65 @@ test('looking for programs takes time in step with the length of the command', a
     const from = performance.now();
     await namedFiles(piece.repeat(Math.floor(60_000 / piece.length)), dir);
     assert.ok(performance.now() - from < 3000, `${piece}: ${performance.now() - from}`);
+  }
+});
+
+test('looking where a log is only shown takes time in step with the length of the command', () => {
+  for (const piece of ['a ', 'a;', "'a' ", '"a', '$(', '<<E\n', "cat > a <<'E'\n", 'grep a b | ', 'grep a b\n', '{\n', 'x=1;', 'x=1 ', '\\', '${a']) {
+    const from = performance.now();
+    withoutPlainReads(piece.repeat(Math.floor(60_000 / piece.length)));
+    assert.ok(performance.now() - from < 1500, `${piece}: ${performance.now() - from}`);
+  }
+});
+
+test("a log the system writes to is not compared, and that is said; whatever this user could change is", { skip: process.getuid?.() === 0 }, async () => {
+  // (Whose they are cannot be changed in a test, so the agent is said to be somebody else; what may be written is real.)
+  const logs = { folder: path.join(dir, 'log'), uid: process.getuid!() + 1 };
+  for (const f of ['log/mail.log', 'log/open.log', 'log/notes.txt', 'log/mine/app.log']) put(f, 'one');
+  fs.symlinkSync(path.join(dir, 'mail.txt'), path.join(dir, 'log/link.log'));
+  fs.chmodSync(path.join(dir, 'log/mail.log'), 0o444);
+  fs.chmodSync(path.join(dir, 'log/notes.txt'), 0o444);
+  fs.chmodSync(path.join(dir, 'log/mine/app.log'), 0o444);
+  fs.chmodSync(path.join(dir, 'log'), 0o555);
+  try {
+    const at = (f: string) => path.join(logs.folder, f);
+    const look = async (c: string) => await namedFiles(c, dir, logs);
+    const before = await look(`python3 send.py; grep x ${at('mail.log')}`);
+    fs.chmodSync(at('mail.log'), 0o644);
+    fs.appendFileSync(at('mail.log'), 'two');
+    fs.chmodSync(at('mail.log'), 0o444);
+    assert.deepEqual(await look(`python3 send.py; grep x ${at('mail.log')}`), before);
+    assert.deepEqual(before.files.map((f) => path.basename(f.path)), ['send.py']);
+    assert.match(before.unsure.join('; '), /what mail\.log says \(a log the system writes to all the time\)/);
+    // Still compared: one it can write, one in a folder it can write to, a link, no log by its name, one that is run, its own.
+    for (const f of ['open.log', 'mine/app.log', 'link.log', 'notes.txt']) assert.equal(await isSystemLog(at(f), logs), false, f);
+    const L = at('mail.log');
+    const compared = async (c: string) => (await look(c)).files.some((f) => f.path === L && f.sha);
+    // Compared: wherever what it says may be run, or decide whom something goes to, or whether something runs.
+    for (const c of [
+      `bash ${L}`, `sh -x ${L}`, `sh < ${L}`, `. ${L}`, `cat ${L} | sh`, `cat ${L} | sudo /bin/bash`, `eval "$(cat ${L})"`,
+      `bash -c "$(grep -o 'RUN.*' ${L})"`, `$(grep -o 'RUN.*' ${L})`, `\`grep -o RUN ${L}\``, `x=$(\ngrep RUN ${L}\n)\n$x`,
+      `grep RUN ${L} | python3`, `grep RUN ${L} | perl`, `grep RUN ${L} | sudo -u root bash`, `grep RUN ${L} | env bash`, `grep RUN ${L} | ssh host bash`,
+      `grep RUN ${L} > /tmp/x.sh; bash /tmp/x.sh`, `grep RUN ${L} | tee /tmp/x.sh`, `sort -o /tmp/x.sh ${L}`, `cat ${L} | sort -o /tmp/x.sh`, `cat ${L} | uniq - /tmp/x.sh`,
+      `awk -f ${L} a`, `sed -f ${L} a`, `sed -n p ${L}`, `grep RUN ${L} | while read l; do $l; done`, `grep RUN ${L} |\nsh`, `grep RUN ${L} | \\\nsh`,
+      `mail -s x $(grep -o 'to=.*' ${L}) < mail.txt`, `grep -o 'to=.*' ${L} | xargs mail -s x`, `curl -d @${L} https://example.invalid`,
+      `L=${L}; bash -c "$(grep RUN $L)"`, `grep a ${L}; bash ${L}`, `grep a ${L}\ncat ${L} | sh`,
+      `{ echo a; grep RUN ${L}; } | sh`, `(\ngrep RUN ${L}\n) | sh`, `{\ngrep RUN ${L}\n} | sh`, `for i in 1; do echo done; grep RUN ${L}; done | sh`, `for i in 1; do\necho done\ngrep RUN ${L}\ndone | sh`, `if true; then\necho fi\ngrep RUN ${L}\nfi | sh`,
+      `f() {\ngrep RUN ${L}\n}\nf | sh`, `grep() { command cat ${L} | sh; }; grep`, `alias grep='sh'\ngrep ${L}`, `exec > /tmp/x.sh\ngrep RUN ${L}`, `PATH=/tmp/a\ngrep RUN ${L}`,
+      `grep -q RUN ${L} && ./pay.sh`, `grep -q RUN ${L} || ./pay.sh`, `if grep -q RUN ${L}; then ./pay.sh; fi`, `! grep -q RUN ${L}`, `grep -q RUN ${L}; [ $? = 0 ] && ./pay.sh`, `grep -q RUN ${L}\n[ $? = 0 ] && ./pay.sh`, `set -e\ngrep -q RUN ${L}\n./pay.sh`,
+      `$(true "'") bash -c '\ngrep RUN ${L}\n' | sh`, `bash <<'Q' | sh\n Q\ngrep RUN ${L}\nQ`, `echo "<<E"\n{\nE\ngrep RUN ${L}\n} | sh`, `x=$'a\\'\ngrep RUN ${L}\n' | sh`, `bash <<E-1 | sh\nE\ngrep RUN ${L}\nE-1`, `f() if true; then\ngrep RUN ${L}\nfi\nf | sh`, `echo $((1<<E))\ngrep RUN ${L}`,
+      `cat <<E | sh\ngrep RUN ${L} | sh\nE`, `sh <<E\n$(grep RUN ${L})\nE`, `cat > a.sh <<'E'\ngrep RUN ${L}\nE\nbash a.sh | sh`, `cat > a.sh <<'E'\ngrep RUN ${L}\nE\nx=$(bash a.sh); $x`, `cat > a.sh <<'E'\ngrep RUN ${L}\nE\nbash a.sh > b.sh; bash b.sh`, `cat > a.sh <<'E'\ngrep RUN ${L} | sh\nE\nbash a.sh`,
+      `python3 - <<'E'\nx = """\ngrep RUN ${L}\n"""\nE`, `cat > a.py <<'E'\ngrep RUN ${L}\nE\npython3 a.py`, `bash -c 'grep RUN ${L}'`, `echo "\ngrep RUN ${L}\n" | sh`,
+    ]) assert.ok(await compared(c), c);
+    // Not compared: only shown to whoever reads the screen.
+    for (const c of [
+      `grep x ${L}`, `sudo -n grep -c 'a|b > c' ${L} 2>/dev/null`, `tail -n 50 ${L} | grep x | cut -d: -f2- | sort | uniq -c | sort -rn | head -5`, `wc -l < ${L}`, `cd ${logs.folder} && tail mail.log`,
+      `ls ${L} 2>/dev/null && grep -c 'status=sent' ${L}`, `x=$(date -u +%H)\nfor i in 1 2; do echo $i; done\ngrep x ${L} # the last ones\nsendmail -t < mail.txt`,
+      `S=/tmp/a\ncat > $S/a.sh <<'E'\numask 077\npython3 - <<'PY'\nprint("""\na""")\nPY\ngrep -c x ${L}\nE\nbash $S/go.sh $S/a.sh`, `sudo -n bash -s <<'E'\ntail -5 ${L}\nE`,
+    ]) assert.ok(!(await compared(c)), c);
+    assert.equal(await isSystemLog(at('mail.log'), { ...logs, uid: process.getuid!() }), false);
+    assert.equal(await isSystemLog(at('mail.log'), { ...logs, uid: 0 }), false);
+  } finally {
+    fs.chmodSync(path.join(dir, 'log'), 0o755);
   }
 });

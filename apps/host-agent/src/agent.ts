@@ -25,7 +25,7 @@ import type {
   AccountProvider,
   CodexModel,
 } from '@orchestrator/contracts';
-import { HOOKS_VERSION, PROTOCOL_VERSION, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
+import { HOOKS_VERSION, PROTOCOL_VERSION, notAllSaid, reachesOut, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
 import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin, NamedFiles } from '@orchestrator/contracts';
 import { codexAccountPath, codexAuth, hasNpm, installArgv, listCodexModels, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
@@ -70,7 +70,8 @@ import { CREDENTIAL_SEGMENT } from './codex-files.ts';
 import type { ManagedSpec } from './managed-runner.ts';
 import { locateSdk } from './sdk.ts';
 import * as mover from './move.ts';
-import { namedFiles, printOf } from './named-files.ts';
+import { isSystemLog, namedFiles, notCompared, printOf } from './named-files.ts';
+import { inStartedScripts } from './started-scripts.ts';
 
 /** What the office can send to a managed worker without touching its terminal. */
 type ManagedItem = { type: 'prompt'; text: string } | { type: 'interrupt' } | { type: 'exit' };
@@ -214,8 +215,8 @@ function hasAuthLogin(bin: string): Promise<boolean> {
 export function grantKey(tool: string, input: unknown): string {
   const i = (input ?? {}) as Record<string, unknown>;
   if (tool === 'Bash' && typeof i.command === 'string') return `Bash\u0000${i.command.trim()}`;
-  const { description: _d, ...rest } = i;
-  return `${tool}\u0000${JSON.stringify(rest, Object.keys(rest).sort())}`;
+  // (All of it, whatever lies inside: another server's tool may send its description to people.)
+  return `${tool}\u0000${JSON.stringify(Object.entries(i).sort(([a], [b]) => (a < b ? -1 : 1)))}`;
 }
 
 /** The branch checked out in a folder (for a push that names none), or null. */
@@ -1450,8 +1451,18 @@ export class HostAgent {
       case 'files.now': {
         // Only what this agent itself reported with a held command, or what lies in the folders the office may look into.
         const files: NamedFiles['files'] = [];
-        for (const p of (rpc.params.paths ?? []).slice(0, 40).map(String)) {
+        const logs: string[] = [];
+        const { command, cwd } = rpc.params as { command?: unknown; cwd?: unknown };
+        let compared: Set<string> | null = null;
+        for (const p of (rpc.params.paths ?? []).slice(0, 64).map(String)) {
           if (!this.reportedFiles.has(p)) {
+            // (Asked about by an agent before this one, which still compared the system's logs.)
+            if (typeof command === 'string' && (await isSystemLog(p))) {
+              compared ??= new Set((await namedFiles(command, typeof cwd === 'string' ? cwd : '/')).files.map((f) => f.path));
+              if (!compared.has(p)) logs.push(p);
+              else files.push({ path: p, sha: (await printOf(p)) ?? null });
+              continue;
+            }
             try {
               this.assertAllowed(p);
             } catch {
@@ -1461,7 +1472,7 @@ export class HostAgent {
           const sha = await printOf(p);
           if (sha !== undefined) files.push({ path: p, sha });
         }
-        return { files };
+        return { files, ...(logs.length ? { logs, unsure: [notCompared(logs)] } : {}) };
       }
       case 'fs.inspect':
         return inspectPath(this.assertAllowed(rpc.params.path));
@@ -1793,6 +1804,13 @@ export class HostAgent {
     // A rented employee: their own folders only, and only what the owner lets them do (docs/RENT.md).
     const fenced = this.rentFence(t, payload);
     if (fenced) return fenced;
+    // Another server's tool that sends something to people or pays (the owner's own mail, given as a connector): the
+    // owner's to decide, as a command that does the same. (By this machine's own list, so for sessions already running too.)
+    const out = open ? null : reachesOut(String(payload.tool_name ?? ''));
+    if (out) {
+      if (holdsHere(t)) return { orchHold: true, pattern: String(payload.tool_name) };
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Orchestrator policy: this tool ${out}, which only an owner of the office decides.` } };
+    }
     if (payload.tool_name !== 'Bash') return null;
     const command = String(payload.tool_input?.command ?? '');
     if (!open && reach.mentioned(command)) {
@@ -1808,6 +1826,13 @@ export class HostAgent {
     }
     // A rented employee the owner let never wait for the office: the high-risk list does not hold them (docs/RENT.md).
     const rented = t.fence !== undefined ? t.fence : (t.spec?.fence ?? null);
+    // What only an owner may decide, said in a script this command starts: as if the command said it itself. Before the
+    // high-risk list, which others may decide or an owner may have switched off.
+    const inScript = open ? undefined : inStartedScripts(command, payload.cwd ?? t.cwd, t.spec?.ownerOnlyPatterns ?? []).found[0];
+    if (inScript) {
+      if (holdsHere(t)) return { orchHold: true, pattern: inScript.pattern };
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Orchestrator policy: ${path.basename(inScript.path)}, line ${inScript.line}, does what only an owner of the office decides.` } };
+    }
     // (What spends money or contacts people is the owner's even then: `ownerOnlyPatterns`.)
     for (const pattern of rented?.autonomous ? (t.spec?.ownerOnlyPatterns ?? []) : (t.spec?.highRiskPatterns ?? [])) {
       try {
@@ -2710,11 +2735,28 @@ export class HostAgent {
     }
     // What only an owner may decide can be allowed long after it was asked: the files it names go with it, as they are now.
     delete payload.orch_files;
-    if (tracked.mode === 'interactive_cli' && payload.tool_name === 'Bash' && (held !== null || payload.hook_event_name === 'PermissionRequest') && this.ownersOnly(tracked, String(payload.tool_input?.command ?? ''))) {
+    delete payload.orch_scripts;
+    // …and so do the scripts it starts, where one of them is why it is the owner's. `asItWas`: what they were when it was asked.
+    const asItWas = new Map<string, string | null>();
+    const asks = payload.tool_name === 'Bash' && (held !== null || payload.hook_event_name === 'PermissionRequest') && tracked.spec?.officeOpen !== true;
+    const scripts = asks ? inStartedScripts(String(payload.tool_input?.command ?? ''), payload.cwd ?? tracked.cwd, tracked.spec?.ownerOnlyPatterns ?? []) : null;
+    if (scripts?.found.length) {
+      for (const p of scripts.read) asItWas.set(p, (await printOf(p)) ?? null);
+      payload = { ...payload, orch_scripts: scripts.found };
+      event.payload = payload;
+    }
+    if (tracked.mode === 'interactive_cli' && asks && (asItWas.size || this.ownersOnly(tracked, String(payload.tool_input?.command ?? '')))) {
       const files = await namedFiles(String(payload.tool_input?.command ?? ''), payload.cwd ?? tracked.cwd);
+      for (const [p, sha] of asItWas) if (!files.files.some((f) => f.path === p)) files.files.push({ path: p, sha });
       if (this.reportedFiles.size > 2000) this.reportedFiles.clear();
       for (const f of files.files) this.reportedFiles.add(f.path);
       payload = { ...payload, orch_files: files };
+      event.payload = payload;
+    }
+    if (tracked.mode === 'interactive_cli' && (held !== null || payload.hook_event_name === 'PermissionRequest') && tracked.spec?.officeOpen !== true && reachesOut(String(payload.tool_name ?? '')) && !notAllSaid(String(payload.tool_name), payload.tool_input)) {
+      // (All it does is in what it is given, and that is part of "exactly that call". Where it is not — a draft by its
+      // id — there is no such mark, and no yes for later.)
+      payload = { ...payload, orch_files: { files: [], unsure: [] } };
       event.payload = payload;
     }
     if (held !== null) event.payload = payload;
@@ -2771,6 +2813,19 @@ export class HostAgent {
     });
     finished = true;
     if (res.destroyed || res.writableEnded) return;
+    // A yes is for the script the owner was shown: written anew while they decided, it is not let through.
+    const said = output?.hookSpecificOutput as { permissionDecision?: string; decision?: { behavior?: string } } | undefined;
+    if (asItWas.size && (said?.permissionDecision === 'allow' || said?.decision?.behavior === 'allow')) {
+      const other: string[] = [];
+      for (const [p, sha] of asItWas) if (((await printOf(p)) ?? null) !== sha) other.push(path.basename(p));
+      if (other.length) {
+        const why = `An owner allowed this, but ${other.join(', ')} changed after it was asked, so it was not run. Run it again and it is asked about as it is now.`;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        const no = payload.hook_event_name === 'PermissionRequest' ? { hookEventName: 'PermissionRequest', decision: { behavior: 'deny', message: why } } : { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: why };
+        res.end(JSON.stringify({ hookSpecificOutput: no }), () => this.send({ t: 'hook.settled', requestId, outcome: 'abandoned', detail: `allowed, but not run: ${other.join(', ')} changed after it was asked` }));
+        return;
+      }
+    }
     if (output) {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(output), () => this.send({ t: 'hook.settled', requestId, outcome: 'delivered' }));

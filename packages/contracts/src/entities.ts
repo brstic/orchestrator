@@ -1284,6 +1284,10 @@ export interface Question {
   allowedUntil?: ISODate | null;
   usedAt?: ISODate | null;
   usedBy?: string | null;
+  /** Who decided it, and where: a person's id (`'owner'` for the root owner). They are told there when their yes came to nothing. */
+  decidedFrom?: { person: string; via: 'office' | 'telegram' } | null;
+  /** Allowed, and not run after all: why, and whether it is asked about again by itself. Set once; what was told, was told with it. */
+  notRun?: { why: string; again: boolean } | null;
   /** Allowed with "Always allow": its risks are always allowed for the employee from then on. */
   always?: boolean;
   /** For multi-part questions (Claude Code's AskUserQuestion): every part needs an answer. */
@@ -1335,6 +1339,16 @@ export interface Question {
 export interface NamedFiles {
   files: Array<{ path: string; sha: string | null }>;
   unsure: string[];
+}
+
+/** Where a script that a command starts says what only an owner may decide (docs/HELD-REQUESTS.md, "In a script"). */
+export interface ScriptFinding {
+  path: string;
+  line: number;
+  /** That line, its secrets taken out. */
+  text: string;
+  /** Which entry of `OWNER_ONLY_PATTERNS` it is. */
+  pattern: string;
 }
 
 /** Whether somebody stands still until this is answered: it is open, and its session was not told to go on without it. */
@@ -1675,6 +1689,8 @@ export interface Notification {
   resolvedAt: ISODate | null;
   /** Addressed to these people only (`notificationFor`); absent for the office's own notifications, which everyone gets. */
   for?: string[];
+  /** What this person allowed was not run after all: it stands among what needs them until they put it away. */
+  notRun?: boolean;
 }
 
 // ──────────────────────────── Meetings ───────────────────────────

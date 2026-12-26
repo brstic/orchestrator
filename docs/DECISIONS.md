@@ -44,6 +44,12 @@ Two employees stood most of a day at *Teach auto mode about your environment?*; 
 - **Closed first, then started**: two Claude Code processes on one conversation are never run side by side.
 - **Rejected: taking the open terminal over as an attached session.** The office's hooks and tools in it belong to a start its machine no longer knows, so it would be seen but not worked with.
 
+## 2026-12-23 — Fail closed also for the tools of other MCP servers
+"Fail closed, narrowly" (2026-11-11) refused only `Bash` while a machine's agent is away, because the list applied to nothing else. Now a connector's tool that sends or pays is held too, so in bypass mode the hook refuses every `mcp__` tool but those of the office, MEN and the browser while nobody can look. A second copy of the list of names in shell was dropped: it would drift. The cost: no reading through a connector either, until the agent is back. Running sessions are not started again for it.
+
+## 2026-12-23 — A system log is left out of the comparison, not compared by its beginning
+A late yes holds while the files a command names are what they were. A log never is. Comparing only its earlier part (it may grow, not change) was dropped: the log is turned over at night, a big one would have to be read twice, and it says no more than that the system wrote it. So a log that the employee's user cannot write or replace is not compared, and the owner is told so in the request. Only where the command does nothing but show it: any user can have a line written to a system log, and a line that is run, or gives an address, decides what the allowed command does. That is a list of what is harmless, not of what is dangerous: the first version listed ways to run a log and the review found five it missed.
+
 ## 2026-12-23 — Notifications go straight to the browsers' push services, with fixed words
 - **No library and no paid service.** Encrypting a message (RFC 8291) and signing for it (RFC 8292) is a page of code on Node's own crypto, checked against the RFC's example. Rejected: a push company between the office and the phone (it would see who is told what, and when), and a dependency for that page.
 - **The lock screen says who and what kind, never what.** A question's text may hold a command, a customer or a key, and cutting out what looks secret is guessing. Rejected: showing the text to those who switch it on.
@@ -1933,6 +1939,9 @@ An employee's search over the whole disk ran for an hour as root and slowed the 
 
 ## Money and contacting people wait for the owner, always (2026-12-17)
 The owner: *"never let them do, without me, things that spend real money or credits, or send someone emails, i.e. contact anyone — all that with my permission first."* The high-risk list is switched off for Auto and Unrestricted in the office we run, and Project Managers, clients and "always allow" may decide what it holds; none of that may let these through. So a separate list (`OWNER_ONLY_PATTERNS`) that no switch turns off and only an owner answers, plus the rule in every employee's instructions for what a command cannot show. The Builder stays outside it (the exception of 2026-12-17) and keeps to it by its own instructions. `docs/HELD-REQUESTS.md`.
+
+### Also in a script, by its structure (2026-12-23)
+A command that starts a script was judged by its own words only. Considered: searching every file a command names (simple, but most hits would be files that are only read), running scripts in a sandbox to see what they reach (true, but slow and wide), and holding every script that is not known (an owner would be asked hundreds of times a day). Chosen: read what the command really starts and apply the same list, comments and shell lines that only show text left out. Test runners' test files are left out: tests name such tools against a stand-in, and too many false requests teach an owner to press yes unread. It stays a net, not a wall; what it does not see is on the page. A yes is tied to the script as it was shown, because otherwise it would be a yes to a file name. For somebody who may release the list stands as well: being let release is not being let write to people.
 
 ## "The boss" is the people who work with the employee (2026-12-18)
 

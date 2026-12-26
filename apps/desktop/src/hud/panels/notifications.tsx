@@ -23,6 +23,7 @@ type TabId = 'needs' | 'all' | 'answered';
 
 /** What a piece of news that waits for somebody is, in the words of the queue. */
 const NEED_WORD: Record<string, string> = {
+  permission: 'Permission',
   blocked: 'Blocked',
   review: 'Ready for review',
   merge_conflict: 'Merge conflict',
@@ -293,7 +294,7 @@ function NotificationsPanel({ arg, onClose }: PanelProps) {
                   {answered.map((q) => {
                     const e = q.employeeId ? employees[q.employeeId] : undefined;
                     const reply = q.kind === 'permission' ? (q.decision ? `${q.decision === 'allow' ? 'Allowed' : 'Denied'}${q.answer ? ` — ${q.answer}` : ''}` : null) : (q.answer ?? (q.answers ? Object.values(q.answers).join(' · ') : null));
-                    const fared = deliveryWord(q.status);
+                    const fared = deliveryWord(q.status, q.notRun);
                     return (
                       <button key={q.id} type="button" className="k-row ibx-row" onClick={() => useOffice.getState().openPanel('question', q.id)} data-answered={q.id} title={q.text}>
                         {e ? <Avatar appearance={e.appearance} size={32} /> : <span className="k-dot k-dot-off" aria-hidden />}

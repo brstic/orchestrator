@@ -26,7 +26,16 @@ test('with no agent to reach, a bypass session\'s hook refuses a command and let
     const started = Date.now();
     const other = run(shell, command, read);
     assert.deepEqual([other.status, other.stdout], [0, ''], `${shell}: another tool gets no opinion`);
-    assert.ok(Date.now() - started < 900, `${shell}: and did not wait (${Date.now() - started} ms)`);
+    const event = (tool_name: string, tool_input: unknown) => JSON.stringify({ hook_event_name: 'PreToolUse', cwd: '/tmp/a "tool_input" b', tool_name, tool_input });
+    const says = (input: string) => run(shell, command, input).stdout.includes('"permissionDecision":"deny"');
+    // Another server's tool may send a mail, and nobody can look: refused. The office's own, MEN and the browser go on.
+    assert.ok(says(event('mcp__claude_ai_Gmail__send_message', { to: ['a@example.com'] })), `${shell}: a connector's tool`);
+    for (const own of ['mcp__orchestrator__send_message', 'mcp__men__men_recall', 'mcp__browser__browser_click', 'Write']) assert.ok(!says(event(own, { x: { tool_name: 'mcp__mail__send' } })), `${shell}: ${own}`);
+    // Only the event's own name counts, not the same text inside what the tool is given.
+    assert.ok(says(event('mcp__mail__send', { x: { tool_name: 'mcp__men__men_recall' } })), `${shell}: a name inside the input`);
+    assert.ok(says(event('Bash', { command: 'x', y: { tool_name: 'mcp__men__a' } })), `${shell}: a command`);
+    assert.ok(says(JSON.stringify({ tool_input: {}, tool_name: 'mcp__mail__send' })), `${shell}: in another order`);
+    assert.ok(Date.now() - started < 9000, `${shell}: and did not wait (${Date.now() - started} ms)`);
   }
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -2,6 +2,12 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-26
+- **Allowed, and not run after all: both sides are told, once** (`HELD-REQUESTS.md`). When a late yes lapses because a file changed or the hour went by, the owner who gave it hears it where they gave it (Inbox and phone, or Telegram), with the reason and whether it is asked about again; the employee hears it too, with what to do next. The request reads *NOT run*.
+- **A script that sends mail, posts or pays waits for an owner as such a command does** (`HELD-REQUESTS.md`, "In a script"): the machine reads the scripts a command starts, the request shows the file and the line, and a script changed after it was asked is not run. The same for a command that releases and also sends.
+- A late yes to a held command that names a system log (`/var/log/mail.log`) now holds: such a log is not compared, and the request says so (`HELD-REQUESTS.md`).
+- Sending mail, posting or paying through a connector's tool waits for an owner, as such a command does (`HELD-REQUESTS.md`). Until now only commands were looked at.
+
 ## 2026-12-25
 - **Leave given once does not come back through the long memory either** (`MEMORY.md`): it is left out of what goes with a new task, and `recall` says what it is. A precaution: of 686 tasks since 15 December none would have got one. Live since 2026.1225.2113.
 - **A permission the boss gave once is no longer handed to later tasks as a decision** (`learning/playbook.md`): "May I push these commits?" "Push now" stood in later prompts under "already decided, do not ask again". A no, a choice and a rule said for good stay.

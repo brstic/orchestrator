@@ -581,7 +581,7 @@ export class Telegram {
     if (repliedTo && text) {
       const q = this.deps.engine.core.questions.get(repliedTo);
       if (q?.status === 'open' && q.kind !== 'permission' && !q.parts.length) {
-        await this.deps.engine.comms.answer(q.id, { answer: text }, this.actor(as), null, { owner: as.owner });
+        await this.deps.engine.comms.answer(q.id, { answer: text }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
         await this.send(b, p.chatId, '✓ Answered.');
         return;
       }
@@ -1065,6 +1065,16 @@ export class Telegram {
     if (out.length) this.sent.set(q.id, [...(already ?? []), ...out]);
   }
 
+  /** A line to one person in their own chat with that employee's bot. False: they have none (any more), or it was not taken. */
+  async tell(personId: string, employeeId: string, text: string): Promise<boolean> {
+    const b = this.bots.get(employeeId);
+    const p = b?.people.find((x) => x.as.id === personId);
+    if (!b || !p || !this.deps.mayWork(personId, employeeId)) return false;
+    const ok = await this.sendRich(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars) }).then(() => true, () => false);
+    if (ok) this.noteSent(employeeId, personId, 'message');
+    return ok;
+  }
+
   /**
    * What an employee wrote to a person (`message_person`): also sent by that employee's own bot, privately, to the
    * people it is for who talk to it there. A reply in that chat goes to the employee, as everything said there does.
@@ -1218,9 +1228,9 @@ export class Telegram {
     if (!q || q.employeeId !== b.employeeId) return void (await reply('That is no longer here.'));
     if (q.status !== 'open') return void (await reply('Already answered.'));
     try {
-      if (kind === 'p' && (choice === 'allow' || choice === 'deny')) await this.deps.engine.comms.answer(q.id, { decision: choice }, this.actor(as), null, { owner: as.owner });
-      else if (kind === 'p' && choice === 'always') await this.deps.engine.comms.answer(q.id, { decision: 'allow', always: true }, this.actor(as), null, { owner: as.owner });
-      else if (kind === 'q' && q.options[Number(choice)]) await this.deps.engine.comms.answer(q.id, { answer: q.options[Number(choice)]!.label }, this.actor(as), null, { owner: as.owner });
+      if (kind === 'p' && (choice === 'allow' || choice === 'deny')) await this.deps.engine.comms.answer(q.id, { decision: choice }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
+      else if (kind === 'p' && choice === 'always') await this.deps.engine.comms.answer(q.id, { decision: 'allow', always: true }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
+      else if (kind === 'q' && q.options[Number(choice)]) await this.deps.engine.comms.answer(q.id, { answer: q.options[Number(choice)]!.label }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
       else return void (await reply('That button does not fit this question.'));
       await reply('Done.');
     } catch (e) {

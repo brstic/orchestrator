@@ -48,7 +48,7 @@ before(async () => {
   tg.bot(TOKEN, 9001, 'kira_office_bot', true);
   tg.bot(OTHER, 9002, 'other_office_bot', false);
   tg.bot(THIRD, 9003, 'third_office_bot', true);
-  h = await createHarness({ telegramApi: tg.url });
+  h = await createHarness({ telegramApi: tg.url, timings: { ownerWaitMs: 1500, ownerYesMs: 4000 } });
   const repo = h.makeRepo('tg-shop');
   const project = await h.project('Shop', repo);
   kira = await h.employee('Kira', 'backend', { projectId: project.id, autonomy: 'auto' });
@@ -345,6 +345,24 @@ test('a held high-risk command has "Always allow" for an owner: pressed, that re
   tg.message(THIRD, ME, 'Again @@fake: bash sudo -n true 2>/dev/null || true; say sudo-again@@');
   await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /sudo-again/)(s), 40_000);
   assert.equal(tg.sent.filter((s) => s.token === THIRD && textTo(ME.id, /Ula asks to run/)(s)).length, asked, 'asked again');
+  await h.api('DELETE', `/employees/${ula.id}/telegram`);
+});
+
+test('allowed here, late, and not run after all: said here, once', async () => {
+  const project = (await h.state()).projects.find((p) => p.name === 'Shop')!;
+  const ula = await h.employee('Uma', 'devops', { autonomy: 'unrestricted', projectId: project.id });
+  const r = await h.api<any>('PUT', `/employees/${ula.id}/telegram`, { token: THIRD });
+  tg.message(THIRD, ME, `/start ${codeOf(r.link)}`);
+  await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /with Uma|Uma/)(s));
+  tg.message(THIRD, ME, 'Send it @@fake: bash swaks --to someone@example.invalid --server 127.0.0.1:9 2>/dev/null; say went-on@@');
+  const ask = await tg.waitSent((s) => s.token === THIRD && textTo(ME.id, /Uma asks to run Bash/)(s), 40_000);
+  const q = await waitFor(async () => (await h.state()).questions.find((x: any) => x.employeeId === ula.id && x.goneOn), { label: 'let go', timeout: 30_000 });
+  tg.press(THIRD, ME, ask.body.reply_markup.inline_keyboard.flat().find((b: any) => /Allow$/.test(b.text)).callback_data);
+  const notRun = (s: any) => s.token === THIRD && textTo(ME.id, /You allowed this, but it was NOT run/)(s);
+  await tg.waitSent(notRun, 45_000);
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(tg.sent.filter(notRun).length, 1);
+  assert.equal((await h.state()).notifications.filter((n: any) => n.questionId === q!.id && !n.resolvedAt).length, 0, 'not in the Inbox as well');
   await h.api('DELETE', `/employees/${ula.id}/telegram`);
 });
 
