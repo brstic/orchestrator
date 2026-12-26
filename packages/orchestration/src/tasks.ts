@@ -1222,6 +1222,7 @@ export class TaskManager {
       if (takenBack()) return;
 
       task.worktree = cwd;
+      task.begunBy = employee.id;
       task.branch = branch;
       task.baseSha = baseSha;
       // An approval was for the work as it stood then. Back with its author — to resolve a conflict, after being
@@ -1448,17 +1449,23 @@ export class TaskManager {
    * An agent called complete_task. Returns the text the agent receives; a
    * failed check comes back as a tool error so the agent keeps working.
    */
+  /** Did they begin it as it stands now? No folder: it waits to be handed over (again). */
+  private begunBy(task: Task, employee: Employee): boolean {
+    return !!task.worktree && (task.begunBy ?? employee.id) === employee.id;
+  }
+
   /**
    * Work of theirs that was sent back (READY, still theirs, started before) and waits for their turn to end — while they
    * do the change in that very turn, having read the reviewer's words. Taken up again where it was: same folder and
    * branch (2026-12-20: three tasks in one night could not be handed in — "no task in progress").
-   * Not a finished task that was opened again (`reopen`): it has no folder or branch until it is handed over anew, and a
-   * late hand-in took it up and handed it in with the evidence of the work that was done already.
+   * Only what this employee has begun themselves (`begunBy`). Not a finished task that was opened again (`reopen`), nor
+   * one a colleague handed off or that was given to them after it was sent back: a hand-in that comes before the task is
+   * handed over to them would put it in review with the work done before, and nothing of theirs.
    */
   takeUpSentBack(employee: Employee, taskId?: string): Task | undefined {
     if (this.currentTask(employee.id)) return undefined;
     const task = this.core.tasks
-      .filter((t) => (!taskId || t.id === taskId) && t.assigneeId === employee.id && t.status === 'READY' && !!t.startedAt && !(t.reopened && !t.worktree) && !t.personId && this.depsDone(t))
+      .filter((t) => (!taskId || t.id === taskId) && t.assigneeId === employee.id && t.status === 'READY' && !!t.startedAt && this.begunBy(t, employee) && !t.personId && this.depsDone(t))
       .sort((a, b) => ((b.updatedAt ?? '') > (a.updatedAt ?? '') ? 1 : -1))[0];
     if (!task) return undefined;
     task.status = 'IN_PROGRESS';
@@ -1477,8 +1484,8 @@ export class TaskManager {
       const since = new Date(Date.now() - 6 * 3600_000).toISOString();
       const reviewed = this.core.tasks.filter((t) => t.kind === 'review' && t.assigneeId === employee.id && t.status === 'DONE' && (t.completedAt ?? '') >= since && /^Finished with .*'s verdict/.test(t.evidence.summary ?? '')).sort((a, b) => ((a.completedAt ?? '') < (b.completedAt ?? '') ? 1 : -1))[0];
       if (reviewed) return { text: `${reviewed.key} was already finished with your verdict — nothing more to do for it.` };
-      const again = this.core.tasks.find((t) => t.assigneeId === employee.id && t.status === 'READY' && !!t.reopened && !t.worktree);
-      if (again) return { text: `${again.key} was opened again and its new work has not begun: nothing was handed in. It is handed to you when this turn ends; do what is asked there, then call complete_task.`, isError: true };
+      const waits = this.core.tasks.find((t) => t.assigneeId === employee.id && t.status === 'READY' && (!!t.startedAt || !!t.reopened) && !this.begunBy(t, employee));
+      if (waits) return { text: `${waits.key} ${waits.reopened && !waits.branch ? 'was opened again and its new work' : 'is yours now, but your work on it'} has not begun: nothing was handed in. It is handed to you when this turn ends; do what is asked there, then call complete_task.`, isError: true };
       return { text: 'You have no task in progress. Use get_current_task or get_available_tasks.', isError: true };
     }
     if (this.verifying.has(task.id)) return { text: `Verification of ${task.key} is already running; wait for its result.`, isError: true };

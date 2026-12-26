@@ -1108,6 +1108,8 @@ export interface Task {
   dependsOn: ID[];
   branch: string | null;
   worktree: string | null;
+  /** Who it was last handed over to and begun by: not the assignee while it waits for a new one. Absent on tasks begun before 2026-12-26. */
+  begunBy?: ID | null;
   baseSha: string | null;
   /**
    * In-place projects only: paths that already had uncommitted changes in the owner's folder

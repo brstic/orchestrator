@@ -18,7 +18,7 @@ async function office() {
   const shop: Project = await eng.tasks.createProject({ name: 'Shop', policy: { autoAssign: false } });
   const [alex, sarah, bo] = (['Alex', 'Sarah', 'Bo'] as const).map((name) => eng.employees.create({ name, roleKey: 'backend', projectId: shop.id, hostId: host.id, workingDir: '/tmp/x' })) as [Employee, Employee, Employee];
   const t = eng.tasks.createTask({ projectId: shop.id, title: 'Round prices to cents', kind: 'research', released: false, reviewBy: 'peer' });
-  eng.core.put('task', { ...eng.core.tasks.require(t.id), assigneeId: alex.id, status: 'REVIEW', startedAt: new Date().toISOString(), requiresReview: true, reviewBy: 'peer', reviewStage: 'peer', reviewerId: sarah.id } as Task);
+  eng.core.put('task', { ...eng.core.tasks.require(t.id), assigneeId: alex.id, status: 'REVIEW', startedAt: new Date().toISOString(), worktree: '/tmp/x', begunBy: alex.id, requiresReview: true, reviewBy: 'peer', reviewStage: 'peer', reviewerId: sarah.id } as Task);
   await eng.tasks.submitReview(sarah, eng.core.tasks.require(t.id).key, 'request_changes', 'Totals are off by a cent.');
   return { eng, alex, bo, task: () => eng.core.tasks.require(t.id) };
 }
@@ -37,4 +37,33 @@ test('sent back: nobody else hands it in, and a task never started is not taken 
   const r = await o.eng.tasks.completeFromAgent(o.bo, { summary: 'mine?', no_code_changes: true });
   assert.match(r.text, /no task in progress/);
   assert.equal(o.task().status, 'READY');
+});
+
+test('handed off: the new colleague hands nothing in before the task has been handed over to them', async () => {
+  const o = await office();
+  o.eng.core.put('task', { ...o.task(), status: 'IN_PROGRESS' } as Task);
+  const handed = await o.eng.tasks.handOff(o.alex, 'Bo', 'The rounding is done; the totals of the invoice still need it.');
+  assert.ok(!handed.isError, handed.text);
+  assert.equal(o.task().status, 'READY');
+  const r = await o.eng.tasks.completeFromAgent(o.bo, { summary: 'Finished something else.', no_code_changes: true });
+  assert.equal(r.isError, true, r.text);
+  assert.match(r.text, new RegExp(`${o.task().key} .*has not begun.*nothing was handed in`));
+  assert.equal(o.task().status, 'READY');
+});
+
+test('sent back, then given to somebody else: they hand nothing in before it has been handed over to them', async () => {
+  const o = await office();
+  o.eng.tasks.updateTask(o.task().id, { assigneeId: o.bo.id });
+  const r = await o.eng.tasks.completeFromAgent(o.bo, { summary: 'Finished something else.', no_code_changes: true });
+  assert.equal(r.isError, true, r.text);
+  assert.match(r.text, /has not begun.*nothing was handed in/);
+  assert.equal(o.task().status, 'READY');
+});
+
+test('sent back, and started before the office wrote down who began it: its author still hands it in', async () => {
+  const o = await office();
+  o.eng.core.put('task', { ...o.task(), begunBy: undefined } as Task);
+  const r = await o.eng.tasks.completeFromAgent(o.alex, { summary: 'Rounded half up.', no_code_changes: true });
+  assert.doesNotMatch(r.text, /no task in progress|has not begun/, r.text);
+  assert.notEqual(o.task().status, 'READY');
 });

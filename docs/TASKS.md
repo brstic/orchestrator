@@ -43,6 +43,9 @@ Tests: `tests/e2e/45-tickets.test.ts`; the task steps of `tests/ui/driver.cjs`.
   instead of "no task in progress" (`TaskManager.takeUpSentBack`; three tickets were stuck so in one night).
   A **finished** task that is opened again is not taken up so: its folder, branch and start are cleared, and its new
   work begins with the next hand-over. A `complete_task` that comes before that hands nothing in, and says so.
+  The same for a task a colleague **handed off**, or one given to somebody else after it was sent back: only who began
+  it (`Task.begunBy`, written at every hand-over) can take it up in mid-turn; the new colleague's work begins when it
+  is handed over to them.
 - **A review is open only while the task still waits for a colleague's verdict** (`closeStaleReviews`, after every
   verdict and at every scheduler pass). Approved by somebody else, by the boss, sent back, stopped: a review somebody
   was reading is finished as "Not needed any more: …" and they are told in their session; one not yet started is
