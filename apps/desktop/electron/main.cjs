@@ -957,8 +957,11 @@ async function openOffice(target) {
             setTimeout(leave, 400);
             next.webContents.executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))))').then(leave, leave);
           }
+          if (drawn && !before.isDestroyed()) {
+            next.showInactive();
+            return;
+          }
           next.show();
-          if (drawn) return;
         }
       }
       leave();
