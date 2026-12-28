@@ -114,7 +114,7 @@ The owner's word: *"never let them do, without me, things that spend real money 
 
 Such a command is held and put to the owner as a request marked **Money or contact** (`Question.ownerOnly`). Unlike the high-risk list:
 - it is not let through on Unrestricted or Auto with the high-risk switch off;
-- a Project Manager does not decide it — not in the boss's place, not handed over, not its own (`answerAsManager`, `handOverToManagers`, `createQuestion`);
+- a Project Manager does not decide it (one exception an owner makes: [One script passed on](#one-script-passed-on-2026-12-28-passed-scriptsts)) — not in the boss's place, not handed over, not its own (`answerAsManager`, `handOverToManagers`, `createQuestion`);
 - a renting client does not decide it, and a rented employee who "never waits for the office" is held by it all the same (`LaunchSpec.ownerOnlyPatterns`, matched by the machine);
 - an owner's *Always allow* does not cover it and is not offered on it (Inbox, Telegram); the whip does not approve it;
 - only an owner answers it (`comms.answer` refuses anybody else, a member included).
@@ -153,6 +153,24 @@ Until then only the command's own text counted: the same words in a file it star
 - a member's computer until its app is the version that carries this agent. (Codex's `run_command` goes through the same gate and is covered.)
 
 A false alarm is possible: a script that names such an address and does not use it in this run (a dry run, a local stand-in) is held, because the machine cannot tell. Tests: `apps/host-agent/test/started-scripts.test.ts`, `packages/orchestration/test/owner-only.test.ts`, `tests/e2e/91-owner-later.test.ts`.
+
+### One script passed on (2026-12-28, `passed-scripts.ts`)
+A release script that writes the site's mail setting into a file is held as *Money or contact* at every release, although nothing is sent. An owner may let Project Managers decide **that one script of that one employee**. It is the only exception to "always the owner's", and only an owner makes it, on a request they are looking at:
+
+- **In the Inbox**: *Let a Project Manager decide this script from now on* → *Allow, and let them decide it*, with a field for options that may follow the script as well (`--rollback`). **On Telegram**: *Allow; from now on a manager decides* (no field: the script as it was started). Both allow the held call too. `POST /api/questions/:id/answer` with `{decision: 'allow', passOn: {also?}}`; anybody but an owner is refused.
+- **Offered only where the script is the whole reason** (`Question.passable`): the command's own text is not on the list, and at most two places in scripts were found (the machine lists three at most, so with three there may be more it does not say). Never for a Project Manager's own request or a rented employee.
+- **Kept on the employee** (`Employee.passedScripts`): the script's name, the sha256 of every copy the machine read, how it was started (settings before it, the program, its name, the words after it; `timeout 580` does not count), and the entries of the list that were found in it. `employees.update` does not take it.
+
+**A later request goes to a Project Manager only when all of that is the same** (`passedBy`), and **beside the script the command only looks** (`passableCall`): `cd`, `echo`, `test`, `tail`, `grep`, `git status|log|diff|show|rev-parse` and the like, joined by `;`, `&&`, `||`, `|`; the script's own output kept in a `.txt`, `.log` or `.out` file. The command is read strictly, and what is not understood is an owner's: another program, `ssh`, `curl`, a second script, a loop, `( )`, backticks, `*`, a here-document, a setting such as `PATH` or `NODE_OPTIONS`, another option, an unknown print. So these go to an owner as before: a script changed by a letter, one with a mail or a payment added, another script, another employee, a mail or a payment in the same line. For a changed script the owner may press the same button again; the new version takes the place of the old one.
+
+- The request keeps `ownerOnly` and gets `passed` (who passed it on, and when); `CommunicationHub.ownersAlone(q)` is the one question everything asks. The manager is told why it is held and who lets them decide, and allows or denies it (`answer_team_question`) or hands it to the owners (`escalate_question`). An owner may still answer it. *Always allow*, colleagues, clients and the whip stay out.
+- The machine compares the script again before it lets the call through, and a manager's late yes holds as an owner's does: that exact call, once, for an hour. If it came to nothing, the manager is told.
+- **Written down** in the audit log: `owner_only.passed_on` (who, which script and prints), `owner_only.manager_decided` for every decision (which manager, whose request, the script, its print, the ticket, who had passed it on), `owner_only.pass_taken_back`. The request itself shows who decided.
+- **Taken back** in the employee's window: *Settings → Decided by a Project Manager, although money or contact → Ask an owner again* (`DELETE /api/employees/:id/passed-scripts?script=…`, owners only). At once: what waits for a manager goes to the owners' Inbox, and a manager's yes that was not used yet ends.
+
+**Not covered**: what the script loads from other files, and what it starts that is not a shell script, is not read or compared (as for every script, below "Not seen"); the card and the manager's message say so. The print says that the script is the same, not that the site it releases is: whether a release is approved is the manager's to check.
+
+Tests: `packages/orchestration/test/passed-script.test.ts`, `tests/e2e/99-passed-script.test.ts`.
 
 ### Not decided in 15 minutes: the session goes on, the request stays (2026-12-22, `OwnerLater`)
 Until then a session stood still at such a call until an owner answered, or for the machine's 30 minutes. Now (`packages/orchestration/src/owner-later.ts`, looked at every 30 s, `Timings.ownerWaitMs`):

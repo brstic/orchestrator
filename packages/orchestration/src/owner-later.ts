@@ -142,11 +142,13 @@ export class OwnerLater {
   private notYet(q: Question, cwd: string | null): string {
     const { noted, unsure } = this.filesOf(q);
     return [
-      'Not decided yet: only an owner of the office decides this, and none has answered. It was not run. The request stays open in their Inbox; do not send it again.',
+      q.managerId && !this.eng.comms.ownersAlone(q)
+        ? 'Not decided yet: this waits for a Project Manager, and none has answered. It was not run. The request stays open; do not send it again.'
+        : 'Not decided yet: only an owner of the office decides this, and none has answered. It was not run. The request stays open in their Inbox; do not send it again.',
       `Go on with work that does not need this step and that does not come after it. If there is none, end your turn and wait. ${PATIENCE}`,
       ...(noted ? [`The office noted what is in the files it names (${noted}): a yes holds only while they stay as they are.`] : []),
       ...(unsure ? [`It cannot check ${unsure}. If the call depends on that, write the sha256 of those files on your ticket now (comment_on_task), so that you can tell later whether they are still what you asked for.`] : []),
-      `You are told when an owner decides. A yes then holds for exactly this call${cwd ? `, in ${cwd}` : ''}, once.`,
+      `You are told when it is decided. A yes then holds for exactly this call${cwd ? `, in ${cwd}` : ''}, once.`,
     ].join('\n');
   }
 
@@ -186,7 +188,7 @@ export class OwnerLater {
         anew = `An owner allowed this before, and it was not run: ${list(other)} changed after it was asked.`;
         continue;
       }
-      if (!send({ allow: true, reason: 'Allowed once by an owner of the office.' })) return true;
+      if (!send({ allow: true, reason: `Allowed once by ${this.whoAllowed(q)}.` })) return true;
       if (requestId) this.letThrough.set(requestId, q.id);
       if (again) return true;
       q.usedAt = nowIso();
@@ -203,7 +205,7 @@ export class OwnerLater {
       if (waits.goneOn) this.eng.comms.supersede(waits.id, `${list(other)} changed since it was asked. It is asked about again.`);
       return why;
     }
-    send({ allow: false, reason: `Not decided yet: exactly this call already waits for an owner (since ${waits.createdAt.slice(0, 16).replace('T', ' ')} UTC); it was not asked again, and not run. Go on with work that does not need it, or end your turn and wait: you are told when it is decided. ${PATIENCE}` });
+    send({ allow: false, reason: `Not decided yet: exactly this call already waits for ${waits.managerId && !this.eng.comms.ownersAlone(waits) ? 'a Project Manager' : 'an owner'} (since ${waits.createdAt.slice(0, 16).replace('T', ' ')} UTC); it was not asked again, and not run. Go on with work that does not need it, or end your turn and wait: you are told when it is decided. ${PATIENCE}` });
     return true;
   }
 
@@ -238,16 +240,19 @@ export class OwnerLater {
     this.eng.comms.settleLater(q, 'superseded', `Not run: ${why}. ${next}`);
     this.core.audit('office', 'owner_only.not_run', q.employeeId ?? q.id, { employee: name, question: q.id, why });
     const what = this.what(q, 300);
+    // (A Project Manager allowed it: they are told, not the owners.)
+    const manager = q.answeredBy?.kind === 'manager' && q.answeredBy.id ? this.core.employees.get(q.answeredBy.id) : undefined;
     const inOffice = () =>
       this.eng.comms.notify({ kind: 'permission', severity: 'warning', title: `NOT run: what ${name} was allowed`, body: `${why === HOUR_OVER ? why[0]!.toUpperCase() + why.slice(1) : why}. ${next}\n\n${what}`, employeeId: q.employeeId, sessionId: q.sessionId, taskId: q.taskId, projectId: q.projectId, questionId: q.id, notRun: true, ...(q.decidedFrom ? { for: [q.decidedFrom.person] } : {}) });
-    if (q.decidedFrom?.via === 'telegram' && q.employeeId) {
+    if (manager) this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: manager.id, kind: 'system', taskId: q.taskId, body: `You allowed this, but it was NOT run: ${why}. ${next}\n\n${what}` });
+    else if (q.decidedFrom?.via === 'telegram' && q.employeeId) {
       void this.eng.comms.tellOnTelegram(q.decidedFrom.person, q.employeeId, `❗ You allowed this, but it was NOT run: ${why}. ${next}\n\n${what}`).then((ok) => ok || inOffice(), inOffice);
     } else inOffice();
     if (!tell || !q.employeeId) return;
     const asked = `${q.createdAt.slice(0, 16).replace('T', ' ')} UTC`;
     this.say(
       q,
-      `The call you asked for at ${asked}, which an owner allowed, was NOT run then: ${why}. That yes is over, so do not count the step as done.\n\n${what}\n\n` +
+      `The call you asked for at ${asked}, which ${this.whoAllowed(q)} allowed, was NOT run then: ${why}. That yes is over, so do not count the step as done.\n\n${what}\n\n` +
         (again
           ? 'Exactly this call, as it is now, is asked about again in a new request: do not send it once more. What you hear about the new request is what counts. If the change was not meant, say so on the ticket.'
           : 'If the step is still needed, run the same call again: it is asked about again. If it is not, say so on the ticket.'),
@@ -285,21 +290,26 @@ export class OwnerLater {
     if (!employee) return this.eng.comms.settleLater(q, 'failed', 'The employee is no longer in the office.');
     const what = this.what(q, 1500);
     const asked = `${q.createdAt.slice(0, 16).replace('T', ' ')} UTC`;
-    const note = q.answer ? `\n\nThe owner's note: ${q.answer}` : '';
+    const note = q.answer ? `\n\nTheir note: ${q.answer}` : '';
     const { unsure } = this.filesOf(q);
     if (q.decision === 'allow') {
       q.allowedUntil = new Date(Date.parse(q.answeredAt!) + (this.core.timings.ownerYesMs ?? 3600_000)).toISOString();
       this.eng.comms.settleLater(q, 'delivered', `Allowed for exactly this call, once, until ${q.allowedUntil.slice(11, 16)} UTC. ${employee.name} is told.`);
       this.say(
         q,
-        `An owner now allows what you asked for at ${asked}: exactly that call, once, until ${q.allowedUntil.slice(11, 16)} UTC${q.goneOn?.cwd ? `, run in ${q.goneOn.cwd}` : ''}. Anything different is held again.\n\n${what}\n\n` +
+        `${this.whoAllowed(q, true)} now allows what you asked for at ${asked}: exactly that call, once, until ${q.allowedUntil.slice(11, 16)} UTC${q.goneOn?.cwd ? `, run in ${q.goneOn.cwd}` : ''}. Anything different is held again.\n\n${what}\n\n` +
           `Time has passed, so before you run it:\n- Check that the step is still right and still wanted.\n${unsure ? `- The office could not check ${unsure}. If the call depends on that, compare the sha256 of those files with what you wrote on the ticket, and say on the ticket that you did. If one differs, or you did not write it down, do not run it: say so there.` : '- Leave the files it names as they are: changed, it is asked about again.'}${note}`,
         true,
       );
     } else {
       this.eng.comms.settleLater(q, 'confirmed', `Refused; ${employee.name} is told.`);
-      this.say(q, `An owner refused what you asked for at ${asked}. It stays refused:\n\n${what}\n\nDo not look for another way to do it. If the ticket cannot be finished without it, say so there.${note}`, false);
+      this.say(q, `${this.whoAllowed(q, true)} refused what you asked for at ${asked}. It stays refused:\n\n${what}\n\nDo not look for another way to do it. If the ticket cannot be finished without it, say so there.${note}`, false);
     }
+  }
+
+  /** In words, who decided it: an owner, or the Project Manager an owner passed the script on to. */
+  private whoAllowed(q: Question, first = false): string {
+    return q.answeredBy?.kind === 'manager' ? `${q.answeredBy.name} (Project Manager)` : first ? 'An owner' : 'an owner of the office';
   }
 
   private say(q: Question, body: string, wake: boolean): void {

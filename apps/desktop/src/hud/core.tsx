@@ -1449,6 +1449,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
   // Where it would run: the task's own copy of the project, else the employee's folder, else the project's.
   const folder = task?.worktree ?? e?.workingDir ?? (q.projectId ? s.projects[q.projectId]?.repoPath : null) ?? null;
   const [text, setText] = useState('');
+  const [also, setAlso] = useState('');
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const send = async (body: Record<string, unknown>) => {
@@ -1522,6 +1523,8 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
           {q.answeredAt ? ` · ${timeAgo(q.answeredAt)}` : ''} · <span className={fared.tone === 'bad' ? 'bad' : undefined}>{fared.word}</span>
           {q.kind !== 'permission' && q.answer && <div className="small">Answer: {q.answer}</div>}
           {q.kind === 'permission' && q.answer && <div className="small">Note: {q.answer}</div>}
+          {q.passed && q.answeredBy?.kind === 'manager' && <div className="small">{q.passed.by} lets Project Managers decide {q.passable?.script}.</div>}
+          {q.passedOn && <div className="small">From then on a Project Manager decides {q.passable?.script}.</div>}
           {q.deliveryDetail && <div className="small muted">{q.deliveryDetail}</div>}
         </div>
       )}
@@ -1583,6 +1586,26 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
               Deny
             </Button>
           </div>
+          {/* Held only for one script it starts: an owner may let Project Managers decide that script (docs/HELD-REQUESTS.md, "One script passed on"). */}
+          {q.ownerOnly && q.passable && !q.passed && !q.tool?.notShown && s.me?.kind !== 'guest' && (
+            <More summary="Let a Project Manager decide this script from now on">
+              <div className="col" style={{ gap: 10, paddingTop: 8 }} data-pass-on>
+                <div className="small">
+                  A Project Manager then allows or denies <span className="mono">{q.passable.script}</span> when {e?.name ?? 'they'} run{e ? 's' : ''} it like this. You are asked again as soon as the script changes, or something else that sends, pays or runs stands in the same command. What the script loads from other files the office does not see.
+                </div>
+                <label className="col" style={{ gap: 4 }}>
+                  <span className="small">Also with these options (if any)</span>
+                  <input value={also} onChange={(ev) => setAlso(ev.target.value)} placeholder="--rollback" spellCheck={false} />
+                </label>
+                <div className="row row-wrap">
+                  <Button disabled={busy} onClick={() => send({ decision: 'allow', passOn: { also: also.trim() || null } })}>
+                    Allow, and let them decide it
+                  </Button>
+                </div>
+                <div className="small muted">Take it back in {e?.name ?? 'their'}{e ? "'s" : ''} window, under Settings.</div>
+              </div>
+            </More>
+          )}
           {q.sessionId && e && (
             <button type="button" className="k-link" style={{ alignSelf: 'flex-start' }} onClick={() => s.enterWorkstation(e.id)}>
               Look at their terminal first

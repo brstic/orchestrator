@@ -1011,7 +1011,7 @@ export class Telegram {
       // Answered (here or in the office): the message says so, and its buttons go.
       if (!already) return;
       this.sent.delete(q.id);
-      const how = q.kind === 'permission' ? (q.decision === 'allow' ? (q.always ? `✅ Always allowed for ${this.nameOf(q.employeeId)}: ${(q.risks ?? []).map((r) => r.label).join(', ')}` : '✅ Allowed') : q.decision === 'deny' ? '⛔ Denied' : '— closed') : q.answer ? `✅ Answered: ${q.answer.slice(0, 200)}` : '— closed';
+      const how = q.kind === 'permission' ? (q.decision === 'allow' ? (q.passedOn ? `✅ Allowed. From now on a Project Manager decides ${q.passable?.script ?? 'this script'} of ${this.nameOf(q.employeeId)}` : q.always ? `✅ Always allowed for ${this.nameOf(q.employeeId)}: ${(q.risks ?? []).map((r) => r.label).join(', ')}` : '✅ Allowed') : q.decision === 'deny' ? '⛔ Denied' : '— closed') : q.answer ? `✅ Answered: ${q.answer.slice(0, 200)}` : '— closed';
       // (Formatted as it was sent; as it was written if Telegram cannot read that.)
       for (const s of already) {
         const edit = { chat_id: s.chatId, message_id: s.messageId };
@@ -1054,8 +1054,10 @@ export class Telegram {
       }
       // An owner may also say "always" to a held high-risk command: for this employee, for these reasons (docs/HELD-REQUESTS.md).
       const always = q.kind === 'permission' && q.risks?.length && !q.ownerOnly && !q.tool?.notShown && this.deps.mayWork(p.as.id, q.employeeId)?.owner ? [[{ text: `♾ Always allow ${q.risks.length === 1 ? q.risks[0]!.label : 'these'} for ${name}`.slice(0, 60), callback_data: `p:${q.id}:always` }]] : [];
-      const keys = [...buttons, ...always];
-      const r = await this.sendRich<{ message_id: number }>(this.token(b), { chat_id: p.chatId, text: text.slice(0, TELEGRAM_LIMITS.textChars), ...(keys.length ? { reply_markup: { inline_keyboard: keys } } : {}) }).catch(() => null);
+      // …or let Project Managers decide the one script that is why it is held (docs/HELD-REQUESTS.md, "One script passed on").
+      const passOn = q.ownerOnly && q.passable && !q.tool?.notShown && this.deps.mayWork(p.as.id, q.employeeId)?.owner ? [[{ text: '✅ Allow; from now on a manager decides', callback_data: `p:${q.id}:pass` }]] : [];
+      const keys = [...buttons, ...always, ...passOn];
+      const r = await this.sendRich<{ message_id: number }>(this.token(b), { chat_id: p.chatId, text: `${text.slice(0, 3600)}${passOn.length ? `\n\n“From now on a manager decides”: a Project Manager then allows ${q.passable!.script} of ${name}, while the script stays as it is now and nothing but looking stands beside it. Take it back in the office: ${name} → Settings.` : ''}`.slice(0, TELEGRAM_LIMITS.textChars), ...(keys.length ? { reply_markup: { inline_keyboard: keys } } : {}) }).catch(() => null);
       if (r) {
         this.noteSent(q.employeeId, p.as.id, 'question');
         out.push({ employeeId: q.employeeId, chatId: p.chatId, messageId: r.message_id, text: text.slice(0, 3500) });
@@ -1230,6 +1232,7 @@ export class Telegram {
     try {
       if (kind === 'p' && (choice === 'allow' || choice === 'deny')) await this.deps.engine.comms.answer(q.id, { decision: choice }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
       else if (kind === 'p' && choice === 'always') await this.deps.engine.comms.answer(q.id, { decision: 'allow', always: true }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
+      else if (kind === 'p' && choice === 'pass') await this.deps.engine.comms.answer(q.id, { decision: 'allow', passOn: {} }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
       else if (kind === 'q' && q.options[Number(choice)]) await this.deps.engine.comms.answer(q.id, { answer: q.options[Number(choice)]!.label }, this.actor(as), null, { owner: as.owner, person: as.id, via: 'telegram' });
       else return void (await reply('That button does not fit this question.'));
       await reply('Done.');

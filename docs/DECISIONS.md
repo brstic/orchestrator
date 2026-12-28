@@ -14,6 +14,14 @@ An owner asked for the project and its repository to be renamed. Changed: every 
 
 Renaming those would need a move on every machine with the old names still read for a while; a piece of work of its own. A visitor still cannot take either name at the door.
 
+## 2026-12-28 — One script that is held as money or contact can be passed on to Project Managers
+"Always the owner's" (2026-12-17) gets one narrow exception, with an owner's word for it: a release script was held at every release for a line that only writes a setting, and each release waited for an owner's click.
+- **An owner makes it, on the request itself**, not a setting with a free text field and not an entry the office ships with: they see exactly what they pass on, and nobody else can.
+- **Pinned by content, not by path.** The same script runs from several work folders, and a path says nothing about what is in the file. The price: every change of the script brings it back to an owner once.
+- **A list of what may stand beside it, not of what may not.** A list of bad words is always missing one; an unknown command goes to an owner, who loses a click and nothing else.
+- **The manager decides each run**; the script is not let through by itself, and not with the approval of the ticket either: that would let through any number of runs nobody looked at.
+- **Rejected: taking the mail setting off the list**, or skipping lines that write a setting. It would have opened the same line to everybody.
+
 ## 2026-12-28 — Whether an agent runs is asked of its socket, and the second one leaves
 - **The socket, not the pid file.** A living process answers on a socket, or nobody does. A pid left by a crash can be another program's by now, and would block a start for no reason. In doubt (no answer within two seconds) the other one counts as alive.
 - **It waits 15 seconds before it gives up.** In an update or a restart the old agent is often still leaving. Giving up at once would leave the computer without an agent.

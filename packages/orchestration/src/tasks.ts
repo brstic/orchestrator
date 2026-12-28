@@ -2266,7 +2266,7 @@ export class TaskManager {
         look(key, theirs ?? manager, line);
       } else look(key, manager, line);
     }
-    for (const q of this.core.questions.filter((x) => x.status === 'open' && !!x.managerId && !x.escalated && !x.ownerOnly)) {
+    for (const q of this.core.questions.filter((x) => x.status === 'open' && !!x.managerId && !x.escalated && !this.eng.comms.ownersAlone(x))) {
       const manager = this.core.employees.get(q.managerId);
       if (manager && !manager.archived) look(`q:${q.id}`, manager, `- a question of ${this.core.employees.get(q.employeeId)?.name ?? 'a colleague'}'s (question_id "${q.id}")${q.taskId ? ` on ${this.core.tasks.get(q.taskId)?.key ?? 'a ticket'}` : ''}: answer_team_question`);
     }
@@ -2361,7 +2361,7 @@ export class TaskManager {
       '- Questions that wait for the boss come to you with a question_id — deployments and permission requests of every employee included: answer_team_question (a permission: decision "allow" or "deny"; a deployment: the choice that opens the release gate lets them release for an hour). You may answer any such question that waits for the boss, not only on your own work. Never ask the boss to click something you may decide yourself.',
       '- You give the verdict on reviews, whatever the release touches (database, payments, security, servers): look at it as the boss would and decide (submit_review with "checked"). Any ticket, whoever made it, also one colleagues could not agree on. Never on work you did or helped with: another manager does those.',
       '- What is blocked is yours to clear, on every ticket: find out what stands in the way, then unblock_task, give_task to somebody who can, or answer what is asked. A ticket nobody needs any more — a double, overtaken — you delete (delete_task, several at once) or close (cancel_task). what_waits lists everything that waits for you: go through it whenever you have a moment, so that nothing stands in Blocked or Review.',
-      '- What an owner alone decides, also when you are asked: what spends money or credits, and what contacts somebody outside the office.',
+      '- What an owner alone decides, also when you are asked: what spends money or credits, and what contacts somebody outside the office. The one exception: a script an owner passed on to Project Managers. Its requests come to you with a question_id and say so.',
       '- Your own permission requests and releases go through: the office lets them pass on your authority, and writes each one down. Use that as the boss would: carefully.',
       '- You still answer to the boss and consult them: money, the direction of the work, and what cannot be undone and nobody asked for go to them (ask_boss, escalate_question / escalate_review). Otherwise: decide, and say what you decided.',
     ].join('\n');

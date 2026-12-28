@@ -468,6 +468,11 @@ export interface Employee {
    * (docs/HELD-REQUESTS.md, "Always allow"). Never the office's own files, never the release gate.
    */
   alwaysAllowed?: Array<{ pattern: string; label: string; by: string; at: ISODate }>;
+  /**
+   * Scripts of this employee that are held as Money or contact and that an owner lets Project Managers decide
+   * (docs/HELD-REQUESTS.md, "One script passed on"). Set and taken back by an owner only.
+   */
+  passedScripts?: PassedScript[];
   autonomy: AutonomyLevel;
   executionMode: ExecutionMode;
   schedule: WorkSchedule;
@@ -1276,6 +1281,12 @@ export interface Question {
   risks?: Array<{ pattern: string; label: string }>;
   /** It spends money or credits, or contacts somebody outside: the owner's alone to decide (no manager, client or "always"). */
   ownerOnly?: boolean;
+  /** Only a script it starts makes it `ownerOnly`, and beside it the command only looks: an owner may pass that script on (docs/HELD-REQUESTS.md, "One script passed on"). */
+  passable?: Pick<PassedScript, 'script' | 'shas' | 'patterns'> & { form: string };
+  /** An owner passed exactly this on: a Project Manager may decide it, although it is `ownerOnly`. Who passed it on, and when. */
+  passed?: { by: string; at: ISODate } | null;
+  /** Allowed with "Let Project Managers decide this script": from then on they do. */
+  passedOn?: boolean;
   /**
    * Not decided in time: the session was told to go on without it, and the request still waits (`OwnerLater`). `mark`
    * is the call it is about, to compare by. An open question without this is one its session stands still at (`standsStill`).
@@ -1337,6 +1348,20 @@ export interface Question {
   captureAnsweredBefore?: { questionId: ID; text: string; answer: string; answeredAt: ISODate | null; askedBy: string | null; answeredBy: string; lessonId: ID | null; similarity: number } | null;
   /** autopilot: who decided a permission request, as the audit log names them ('owner', 'member:<name>'). Absent on older records. */
   autopilotDecidedBy?: string | null;
+}
+
+/** One script an owner passed on to Project Managers: this content of it, started in these ways, held for these reasons. */
+export interface PassedScript {
+  script: string;
+  /** sha256 of every copy the machine looked at; changed by a letter, it is an owner's again. */
+  shas: string[];
+  /** How it may be started, as text: settings before it, the program, its name, the words after it. */
+  forms: string[];
+  /** The entries of the owner-only list found in it, and what they are about. */
+  patterns: string[];
+  labels: string[];
+  by: string;
+  at: ISODate;
 }
 
 /** The files a held command names: each with its sha256 (null: there was none), and in words what could not be looked at. */

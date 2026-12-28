@@ -1068,6 +1068,35 @@ function AlwaysAllowed({ e }: { e: Employee }) {
   );
 }
 
+/** Scripts an owner lets Project Managers decide although they are held as Money or contact ("One script passed on"): each taken back here. */
+function PassedScripts({ e }: { e: Employee }) {
+  const s = useOffice();
+  if (!e.passedScripts?.length || s.me?.kind === 'guest') return null;
+  return (
+    <Field label="Decided by a Project Manager, although money or contact" hint={`An owner passed these scripts of ${e.name}'s on. Changed, or with anything beside it that does more than look, a script is asked of an owner again.`}>
+      <div className="col" style={{ gap: 8 }} data-passed-scripts>
+        {e.passedScripts.map((p) => (
+          <div key={p.script} className="row small">
+            <span className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              {p.forms.map((f) => (
+                <span key={f} className="mono" style={{ display: 'block' }}>
+                  {f}
+                </span>
+              ))}
+              <span className="faint">
+                {p.labels.join(', ')} · {p.by}, {timeAgo(p.at)}
+              </span>
+            </span>
+            <Button small variant="ghost" onClick={() => void act(() => api('DELETE', `/employees/${e.id}/passed-scripts?script=${encodeURIComponent(p.script)}`))}>
+              Ask an owner again
+            </Button>
+          </div>
+        ))}
+      </div>
+    </Field>
+  );
+}
+
 function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
   const hostsById = useOffice((s) => s.hosts);
   const projectsById = useOffice((s) => s.projects);
@@ -1285,6 +1314,7 @@ function ProfileTab({ e, onClose }: { e: Employee; onClose: () => void }) {
       </div>}
       {/* What the owner lets them do in their place: switches that act at once and stay on (not part of Save). */}
       <PermissionSwitches employeeId={e.id} name={e.name} />
+      <PassedScripts e={e} />
       {/* What is rarely changed stays folded away, unless something in it is set. */}
       <details className="pc-more k-more" open={more} onToggle={(ev) => setMore((ev.currentTarget as HTMLDetailsElement).open)}>
         <summary>More settings: what they know, instructions, tools</summary>

@@ -1,8 +1,9 @@
-import type { AgentSession, ChatLang, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchffice/contracts';
+import type { AgentSession, ChatLang, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, PassedScript, Question, QuestionOption, Task } from '@orchffice/contracts';
 import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, redactDeep, standsStill, truncate } from '@orchffice/contracts';
 import { xpForAssist } from '@orchffice/game-systems';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
+import { alsoWith, passedBy } from './passed-scripts.ts';
 import { answerPrompt, messagePrompt } from './prompts.ts';
 import { BOSS_ANSWERS, MANAGER_ANSWERS } from './tasks.ts';
 import { hideSecrets } from './vault-detect.ts';
@@ -646,6 +647,9 @@ export class Comms {
     /** The owner's alone to decide: it spends money or credits, or contacts somebody outside (prompts.ts `OWNER_ONLY_PATTERNS`). */
     ownerOnly?: boolean;
     files?: Question['files'];
+    /** A script an owner may pass on, or has passed on, to Project Managers (passed-scripts.ts). */
+    passable?: Question['passable'];
+    passed?: Question['passed'];
   }): Question {
     const task = q.employee ? this.eng.tasks.currentTask(q.employee.id) : undefined;
     // Whose Inbox it waits in: the people who work with this employee (not what only an owner decides, which every owner sees).
@@ -670,7 +674,7 @@ export class Comms {
       tool: q.tool ?? null,
       ...(q.risks?.length ? { risks: q.risks } : {}),
       ...(q.rentClientId && !q.ownerOnly ? { rentClientId: q.rentClientId } : {}),
-      ...(q.ownerOnly ? { ownerOnly: true, ...(q.files ? { files: q.files } : {}) } : {}),
+      ...(q.ownerOnly ? { ownerOnly: true, ...(q.files ? { files: q.files } : {}), ...(q.passable ? { passable: q.passable } : {}), ...(q.passable && q.passed ? { passed: q.passed } : {}) } : {}),
       parts: q.parts ?? [],
       answers: null,
       status: 'open',
@@ -687,7 +691,7 @@ export class Comms {
     const answeredBefore = this.eng.improver.capture.repeatedQuestion(question);
     // About work a Project Manager put on the board: its to answer first (set before it is stored, so that nothing —
     // Telegram included — takes it to the boss meanwhile).
-    const manager = !q.ownerOnly && (q.channel === 'mcp_tool' || q.kind === 'merge_conflict' || (q.kind === 'permission' && this.eng.tasks.managersAsBoss())) ? this.eng.tasks.managerForQuestion(question) : null;
+    const manager = !this.ownersAlone(question) && (q.channel === 'mcp_tool' || q.kind === 'merge_conflict' || (q.kind === 'permission' && this.eng.tasks.managersAsBoss())) ? this.eng.tasks.managerForQuestion(question) : null;
     if (manager) question.managerId = manager.id;
     this.core.put('question', question);
     if (question.taskId && q.channel !== 'system' && q.kind !== 'permission' && q.kind !== 'trust_prompt') {
@@ -720,7 +724,7 @@ export class Comms {
       questionId: question.id,
     });
     // (A courtesy to the manager: the request itself is asked and held, whatever becomes of the notice.)
-    if (question.ownerOnly) {
+    if (question.ownerOnly && !manager) {
       try {
         this.managerWaits(question);
       } catch (e) {
@@ -1051,7 +1055,7 @@ export class Comms {
     const choices = question.options.length && question.kind !== 'permission' ? `\nChoices: ${question.options.map((o) => `${hideSecrets(o.label)}${o.releases ? ' (opens the release gate for them for an hour)' : ''}`).join(' / ')}` : '';
     if (question.kind === 'permission') {
       const shown = this.requestShown(question);
-      const why = question.risks?.length ? `it is on the high-risk list: ${[...new Set(question.risks.map((r) => r.label))].join(', ')}` : question.why;
+      const why = question.passed ? `${question.passable!.script} ${[...new Set((question.risks ?? []).map((r) => r.label))].join(', and ')}. ${question.passed.by} (an owner) lets Project Managers decide this script; it is unchanged since then (what it loads from other files the office does not see). Allow it only for work that is approved` : question.risks?.length ? `it is on the high-risk list: ${[...new Set(question.risks.map((r) => r.label))].join(', ')}` : question.why;
       return `${who} asks for permission on ${about} — it waits for your decision, in the boss's place. ${shown.whole ? 'The whole request' : 'The beginning of the request'} (credentials masked):\n---\n${shown.text}\n---\n${why ? `Why it needs permission: ${why}\n` : ''}${shown.whole ? `Decide it with answer_team_question (question_id "${question.id}", decision "allow" or "deny"). If it needs the boss, escalate_question with why.` : `It is too long to show you whole, so you cannot allow it: deny it with answer_team_question (question_id "${question.id}", decision "deny") and ask for it in smaller steps, or pass it to the boss with escalate_question.`}`;
     }
     return `${who} asks about ${about} — it waits for your answer, in the boss's place:\n${truncate(hideSecrets(question.text), 1500)}${choices}\nAnswer it with answer_team_question (question_id "${question.id}"). If it needs the boss — the direction of the work, money, anything that cannot be undone, or you are not sure — escalate_question with why: the boss answers it then.`;
@@ -1093,7 +1097,7 @@ export class Comms {
     const open = this.core.questions
       .filter((q) => q.status === 'open' && q.employeeId !== manager.id && BOSS_ANSWERS.has(q.kind) && (!q.managerId || q.managerId === manager.id) && (!q.projectId || this.eng.tasks.canSee(manager, { projectId: q.projectId })))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const owners = open.filter((q) => q.ownerOnly || q.escalated);
+    const owners = open.filter((q) => this.ownersAlone(q) || q.escalated);
     const parts: string[] = [];
     let size = 0;
     let left = 0;
@@ -1118,7 +1122,7 @@ export class Comms {
    * manager (the owner's Inbox line is closed; the boss may still answer it).
    */
   handOverToManagers(): void {
-    for (const q of this.core.questions.filter((x) => x.status === 'open' && !x.managerId && !x.escalated && !x.ownerOnly)) {
+    for (const q of this.core.questions.filter((x) => x.status === 'open' && !x.managerId && !x.escalated && !this.ownersAlone(x))) {
       const manager = this.eng.tasks.managerForQuestion(q);
       if (!manager) continue;
       q.managerId = manager.id;
@@ -1137,8 +1141,8 @@ export class Comms {
     // is almost the owner … its own too"). Not its own questions to the boss: those it asks to consult them.
     const mine = !!q && q.employeeId === manager.id;
     // (Also what a manager had handed to the boss: the owner, 2026-12-26. Never what only an owner decides.)
-    const asBoss = !!q && q.status === 'open' && !q.ownerOnly && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
-    if (q?.ownerOnly) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only the boss decides it.');
+    const asBoss = !!q && q.status === 'open' && !this.ownersAlone(q) && manager.roleKey === 'pm' && BOSS_ANSWERS.has(q.kind) && (!mine || q.kind === 'permission' || q.kind === 'deployment');
+    if (q && (this.ownersAlone(q) || (q.ownerOnly && (mine || manager.roleKey !== 'pm')))) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only the boss decides it.');
     if (!q || (q.managerId !== manager.id && !asBoss)) throw new EngineError(mine ? 'That is your own question to the boss: they answer it.' : 'That question is not waiting for your answer.');
     if (q.kind === 'permission' && input.decision === 'allow' && !this.requestShown(q).whole) throw new EngineError('This request was too long to show you whole, so you cannot allow it. Deny it and ask for it in smaller steps, or pass it to the boss with escalate_question.');
     if (asBoss) q.managerId = manager.id;
@@ -1197,11 +1201,63 @@ export class Comms {
     return e;
   }
 
-  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null; always?: boolean }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean; person?: string; via?: 'office' | 'telegram' } = { owner: actor === 'owner' }, client: { id: string; name: string } | null = null): Promise<Question> {
+  /** Whether only an owner may decide it: Money or contact, unless an owner passed exactly that script on and still does. */
+  ownersAlone(q: Question): boolean {
+    return !!q.ownerOnly && !(q.passed && passedBy(this.core.employees.get(q.employeeId), q.passable));
+  }
+
+  /** An owner lets Project Managers decide this script of this employee from now on (docs/HELD-REQUESTS.md, "One script passed on"). */
+  private passOn(employee: Employee, q: Question, also: string | null, actor: string): void {
+    const call = q.passable!;
+    const before = employee.passedScripts?.find((p) => p.script === call.script);
+    const entry: PassedScript = {
+      script: call.script,
+      // (This version of it takes the place of the one before; the ways to start it that an owner allowed stay.)
+      shas: call.shas,
+      forms: [...new Set([...(before?.forms ?? []), call.form, ...alsoWith(call, also)])],
+      patterns: call.patterns,
+      labels: [...new Set((q.risks ?? []).map((r) => r.label))],
+      by: actor === 'owner' ? 'The boss' : actor.replace(/^[a-z]+:/, ''),
+      at: nowIso(),
+    };
+    employee.passedScripts = [...(employee.passedScripts ?? []).filter((p) => p !== before), entry];
+    this.core.put('employee', employee);
+    this.core.audit(actor, 'owner_only.passed_on', employee.id, { employee: employee.name, script: entry.script, shas: entry.shas, forms: entry.forms, reasons: entry.labels, question: q.id });
+    this.core.event({ type: 'agent.permission_decided', source: 'owner', summary: `${entry.by} lets Project Managers decide ${entry.script} of ${employee.name} from now on`, employeeId: employee.id, taskId: q.taskId, projectId: q.projectId, data: { passedOn: entry.script } });
+    this.recallPassed(employee);
+  }
+
+  /** An owner takes a passed-on script back: from this moment it is an owner's alone, what waits now included. */
+  takeBackPassed(employeeId: string, script: string, actor: string): Employee {
+    const e = this.core.employees.require(employeeId);
+    const gone = (e.passedScripts ?? []).filter((p) => p.script === script);
+    if (!gone.length) return e;
+    e.passedScripts = (e.passedScripts ?? []).filter((p) => !gone.includes(p));
+    this.core.put('employee', e);
+    this.core.audit(actor, 'owner_only.pass_taken_back', e.id, { employee: e.name, script });
+    this.recallPassed(e);
+    return e;
+  }
+
+  /** What was put to a manager and is no longer passed on goes back to the owners; a manager's yes not used yet ends. */
+  private recallPassed(employee: Employee): void {
+    for (const q of this.core.questions.filter((x) => x.employeeId === employee.id && !!x.passed && this.ownersAlone(x))) {
+      if (q.status === 'delivered' && q.allowedUntil && !q.usedAt && q.answeredBy?.kind === 'manager') this.eng.ownerLater.notRun(q, 'an owner decides this script again', false, true);
+      if (q.status !== 'open') continue;
+      const manager = this.core.employees.get(q.managerId);
+      q.passed = null;
+      q.managerId = null;
+      this.core.put('question', q);
+      if (manager) this.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: manager.id, kind: 'system', taskId: q.taskId, wake: false, body: `${employee.name}'s request (question_id "${q.id}") is an owner's to decide after all: an owner decides ${q.passable?.script ?? 'that script'} again. Nothing for you to do.` });
+      this.notify({ kind: 'permission', severity: 'warning', title: `${employee.name} needs approval`, body: truncate(q.text, 240), employeeId: q.employeeId, sessionId: q.sessionId, taskId: q.taskId, projectId: q.projectId, questionId: q.id });
+    }
+  }
+
+  async answer(questionId: string, input: { answer?: string | null; decision?: 'allow' | 'deny' | null; answers?: Record<string, string> | null; always?: boolean; passOn?: { also?: string | null } | null }, actor = 'owner', by: { kind: 'manager'; id: string; name: string } | null = null, caller: { owner: boolean; person?: string; via?: 'office' | 'telegram' } = { owner: actor === 'owner' }, client: { id: string; name: string } | null = null): Promise<Question> {
     const q = this.core.questions.require(questionId);
     // A client of the office deciding on the Rent portal: only a permission request asked in their own turn (rent.ts).
     if (client && (q.kind !== 'permission' || q.rentClientId !== client.id || input.always)) throw new EngineError('That is not yours to decide.', 403);
-    if (q.ownerOnly && (by || client || !caller.owner)) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only an owner decides it.', 403);
+    if (q.ownerOnly && (client || (by ? this.ownersAlone(q) : !caller.owner))) throw new EngineError('That spends money or credits, or contacts somebody outside the office: only an owner decides it.', 403);
     if (by && !(this.eng.tasks.managersAsBoss() ? BOSS_ANSWERS : MANAGER_ANSWERS).has(q.kind)) throw new EngineError('Only the owner can decide this.', 403);
     if (q.status === 'open') this.eng.ownerLater.stillWanted(q);
     if (q.status !== 'open') throw new EngineError(`this ${q.kind === 'permission' ? 'request' : 'question'} is no longer open (${q.status})`, 409);
@@ -1217,6 +1273,17 @@ export class Comms {
         if (input.decision !== 'allow' || !q.risks?.length) throw new EngineError('Only a held high-risk command can be always allowed.');
         if (q.ownerOnly) throw new EngineError('What spends money or credits, or contacts somebody, is asked about every time.');
         if (by || !caller.owner) throw new EngineError('Only an owner can always allow a high-risk command.', 403);
+      }
+      // "Let Project Managers decide this script": an owner's alone to say, on a request where that is all there is.
+      if (input.passOn) {
+        if (by || client || !caller.owner) throw new EngineError('Only an owner can pass a script on to Project Managers.', 403);
+        if (input.decision !== 'allow') throw new EngineError('To pass a script on, allow the request.');
+        if (!q.ownerOnly || !q.passable || !employee) throw new EngineError('This cannot be passed on: only a script can, with nothing beside it but commands that look.');
+        try {
+          alsoWith(q.passable, input.passOn.also);
+        } catch (e) {
+          throw new EngineError((e as Error).message);
+        }
       }
     } else if (q.parts.length) {
       for (const part of q.parts) if (!input.answers?.[part.question]) throw new EngineError(`missing answer for: ${part.question}`);
@@ -1250,6 +1317,11 @@ export class Comms {
       this.core.audit(actor, 'highrisk.always_allow', employee.id, { employee: employee.name, risks: q.risks.map((r) => r.label) });
       q.always = true;
     }
+    if (input.passOn && employee && q.passable) {
+      this.passOn(employee, q, input.passOn.also ?? null, actor);
+      q.passedOn = true;
+    }
+    if (q.ownerOnly && by) this.core.audit(actor, 'owner_only.manager_decided', q.id, { decision: q.decision, by: by.name, employee: employee?.name, script: q.passable?.script, form: q.passable?.form, shas: q.passable?.shas, passedOnBy: q.passed?.by, task: this.core.tasks.get(q.taskId)?.key });
     this.core.put('question', q);
     this.core.audit(actor, q.kind === 'permission' ? 'approval.decide' : 'question.answer', q.id, { decision: q.decision, employee: employee?.name, ...(by ? { onBehalfOfOwner: true } : {}) });
     this.core.company.questionsAnswered++;
@@ -1273,7 +1345,7 @@ export class Comms {
       source: by ? 'mcp' : 'owner',
       summary:
         q.kind === 'permission'
-          ? `${client ? `${client.name} (a client, on the Rent portal)` : 'Boss'} ${q.decision === 'allow' ? 'approved' : 'denied'} ${employee?.name ?? 'employee'}'s request`
+          ? `${client ? `${client.name} (a client, on the Rent portal)` : by ? `${by.name} (project manager)` : 'Boss'} ${q.decision === 'allow' ? 'approved' : 'denied'} ${employee?.name ?? 'employee'}'s request`
           : `${by ? by.name : 'Boss'} answered ${employee?.name ?? 'employee'}: ${truncate(q.answer ?? '', 100)}`,
       employeeId: q.employeeId,
       sessionId: q.sessionId,

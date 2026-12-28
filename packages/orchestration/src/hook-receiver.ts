@@ -4,6 +4,7 @@ import { describeTool, interpretHook } from '@orchffice/integrations';
 import type { Engine } from './engine.ts';
 import { heldOutput } from './comms.ts';
 import { asksHighRisk, nudgePrompt, ownerOnlyInScripts, ownerOnlyRisksOf } from './prompts.ts';
+import { passableCall, passedBy } from './passed-scripts.ts';
 import { alwaysAllows, riskPatternsFor, risksOf } from './always-allow.ts';
 import { pulseStart, pulseStep, pulseThought, thoughtOf } from './pulse.ts';
 import { nextHelpers, sameHelpers, type HelperState } from './helpers.ts';
@@ -317,6 +318,10 @@ export class HookReceiver {
     const before = this.eng.ownerLater.known(employee?.id, call, hold.eventId, (a) => this.core.agents.respondHook(hold.hostId, hold.requestId, heldOutput(hold.kind, a)), hold.requestId);
     if (before === true) return;
     const labels = [...new Set(risks.map((r) => r.label))];
+    // Only a script it starts is why, and an owner passed exactly that script on: a Project Manager may decide it.
+    // (Not a manager's own, and not a rented employee's.)
+    const passable = employee && tool === 'Bash' && employee.roleKey !== 'pm' && !this.eng.rent.isRented(employee.id) && !ownerOnlyRisksOf(tool, payload.tool_input).length ? passableCall(String(payload.tool_input?.command ?? ''), payload.orch_scripts, payload.orch_files) : null;
+    const pass = passedBy(employee, passable);
     // (Said in a script the command starts: the owner is shown where.)
     const places = (payload.orch_scripts ?? []).slice(0, 3).map((s) => `${s.path}, line ${s.line}:\n${truncate(redactSecrets(s.text), 300)}`);
     const q = this.eng.comms.createQuestion({
@@ -326,6 +331,8 @@ export class HookReceiver {
       session,
       risks,
       ownerOnly: true,
+      ...(passable ? { passable } : {}),
+      ...(pass ? { passed: { by: pass.by, at: pass.at } } : {}),
       files: payload.orch_files,
       text: `${employee?.name ?? 'This session'} wants to run: ${describeTool(tool, payload.tool_input, payload.cwd)}`,
       context: [...(places.length ? [`In a script it starts:\n${places.join('\n')}`] : []), ...(tool.startsWith('mcp__') ? [notAllSaid(tool, payload.tool_input), givenTo(payload.tool_input)] : []), this.permissionContext(payload)].filter(Boolean).join('\n\n'),
