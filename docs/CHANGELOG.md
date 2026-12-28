@@ -3,7 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2026-12-28
-- **After a restart or a lost connection employees go on with their open tasks by themselves** (`BACK-TO-WORK.md`): two sessions of a computer start at a time, a failed start is tried again, a turn cut off by the connection is gone on with, and the project manager is told who could not be brought back and why. Idle people, and those who wait for an answer, stay as they are.
+- **After a restart or a lost connection employees go on with their open tasks by themselves** (`BACK-TO-WORK.md`): two sessions of a computer start at a time, a failed start is tried again, a turn cut off by the connection is gone on with, and the project manager is told who could not be brought back and why. Idle people, and those who wait for an answer from the boss, stay as they are; a request for approval that was open ends with the session, and its employee goes on.
 - **Start with Windows** (My room, the desktop app on Windows, off by default): after a restart the office opens as soon as you sign in to Windows, and WSL and your room come up without a click. The app also tries the office and WSL again by itself, and opens only once.
 - **Fixed: an answer could be lost when the computer of the employee who waited for it went down.** Their call to the office seemed to go on, and the answer was handed to nobody. It now brings them back. Fixed too: such an employee was woken by the restart itself, before there was an answer.
 - `claim_task` on a ticket that is already yours and only waits for this turn to end says so (`TASKS.md`).

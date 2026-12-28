@@ -25,7 +25,8 @@ On a Mac and Linux there is no such switch; the room can stay online with the ap
 | In the middle of a task, the session is still there but stands still | Told to go on, 20 seconds after the connection is back |
 | The turn ended while nothing listened (the app was closed) | The office looks at the screen; twice the same with an empty input box means it is over, and they are told to go on |
 | Idle, with no task in progress | Left asleep |
-| Waits for an answer to a question, or the task is blocked | Left alone; the answer wakes them |
+| Waits for an answer to a question they asked the boss, or the task is blocked | Left alone; the answer wakes them |
+| An approval, a question of Claude Code's own or a prompt in the terminal was open | It ended with the session: the same conversation is started again and told to go on, and asks again if it still needs it |
 | Signed out of Claude or ChatGPT | Not started; the project manager is told that a person has to sign in there |
 
 **Not all at once.** For 20 minutes after a machine connects, at most **two** sessions on it are starting at a time; the next one starts when one of them shows a sign of life, or after 25 seconds. People in the middle of a task come before everybody else.
@@ -36,7 +37,7 @@ On a Mac and Linux there is no such switch; the room can stay online with the ap
 
 ## Who could not be brought back
 
-The project manager is told who and why, in one message for all of them on that machine: signed out, no Claude Code there, a session that keeps ending, a start that fails for three minutes, or a session that has not come up after twenty. With no project manager, the owners get a notice. The office goes on trying, except where the session keeps ending.
+The project manager is told who and why, in one message for all of them on that machine: signed out, no Claude Code there, a session that keeps ending, a start that fails for three minutes, or a session that has not come up after twenty. With no project manager, the owners and the member whose computer it is get a notice, one for each computer. The office goes on trying, except where the session keeps ending.
 
 A computer that stays away for 15 minutes with somebody on it in the middle of a task is reported once for that absence, as news that wakes nobody.
 

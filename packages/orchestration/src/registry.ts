@@ -1419,8 +1419,9 @@ export class SessionRegistry {
     this.core.put('session', s);
     // (That the machine went down says nothing about whether the conversation can be continued.)
     this.resumeProbes.delete(s.id);
-    // (Waiting for the answer to a question of theirs: the answer wakes them.)
-    const asks = this.eng.bringBack.asks(employee.id);
+    // (Waiting for an answer that outlives the session: the answer wakes them. A request that waited for approval does
+    // not: it goes with the session, below, and they go on without it.)
+    const asks = this.eng.bringBack.waitsForAnswer(employee.id);
     if (this.eng.tasks.currentTask(employee.id) && !asks) return this.sessionDied(s, employee, reason, false, true);
     // (A rented employee's turn is their client's: it is not begun again by the office.)
     const recent = !!s.lastEventAt && Date.now() - Date.parse(s.lastEventAt) < GO_ON_WITHIN_MS;

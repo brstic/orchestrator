@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { FOR_OWNERS } from '@orchestrator/contracts';
 import type { AgentSession, Employee, Host, Task } from '@orchestrator/contracts';
 import { Store } from '@orchestrator/database';
 import { Engine, type AgentLink } from '../src/index.ts';
@@ -87,6 +88,42 @@ test('after a restart of the computer: those in the middle of a task go on, two 
   assert.deepEqual([...o.st.started].sort(), ['Ana', 'Bo', 'Cy', 'Di', 'Ed']);
   assert.ok(o.st.most <= 2, `${o.st.most} sessions were starting at once`);
   for (const e of busy) assert.equal(said(o.eng, e.id, /Continue T-\d+ where you left off/).length, 1);
+});
+
+// A held command, Claude Code's own question and a prompt in the terminal go with the session: nobody can answer them any more.
+for (const channel of ['permission_hook', 'ask_user_question_hook', 'terminal'])
+  test(`whose question went with the session (${channel}) goes on with the task`, async (t) => {
+    const o = office();
+    t.after(() => o.eng.stop());
+    const { at } = await team(o);
+    const asks = at('Asks', { inTurn: true });
+    const task = o.eng.tasks.currentTask(asks.id)!;
+    o.eng.core.put('question', { id: 'q', employeeId: asks.id, sessionId: 's-Asks', taskId: task.id, projectId: null, kind: channel === 'permission_hook' ? 'permission' : 'question', channel, status: 'open', text: 'May I?', context: '', why: '', options: [], parts: [], risks: [], delivery: null, createdAt: new Date().toISOString() } as any);
+    restart(o);
+    await until('started', () => o.st.started.length === 1);
+    await wait(300);
+    assert.equal(o.st.started.length, 1);
+    assert.equal(o.eng.core.questions.get('q')!.status, 'superseded');
+    assert.equal(said(o.eng, asks.id, /Continue T-\d+ where you left off/).length, 1);
+  });
+
+test('without a project manager: one notice for each computer, with only its own people in it', async (t) => {
+  const o = office({ awayTellMs: 50 });
+  t.after(() => o.eng.stop());
+  const { pm, at } = await team(o);
+  o.eng.core.put('employee', { ...o.eng.core.employees.require(pm.id), archived: true });
+  at('Ana');
+  const bo = at('Bo');
+  o.eng.core.put('host', { ...o.eng.core.hosts.require('h'), id: 'h2', name: "Nik's computer" } as Host);
+  o.eng.core.put('employee', { ...o.eng.core.employees.require(bo.id), hostId: 'h2' });
+  o.eng.core.put('session', { ...o.eng.core.sessions.require('s-Bo'), hostId: 'h2' });
+  o.st.online = false;
+  o.eng.hosts.disconnected('h');
+  o.eng.hosts.disconnected('h2');
+  const notices = () => o.eng.core.notifications.filter((n) => /not back at work/.test(n.title));
+  await until('two notices', () => notices().length === 2);
+  assert.deepEqual(notices().map((n) => [/Ana/.test(n.body), /Bo/.test(n.body)].join()).sort(), ['false,true', 'true,false']);
+  for (const n of notices()) assert.deepEqual(n.for, [FOR_OWNERS]);
 });
 
 for (const held of [false, true])

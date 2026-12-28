@@ -1,4 +1,4 @@
-import { newId, nowIso, standsStill, truncate, type AgentSession, type Employee, type Task } from '@orchestrator/contracts';
+import { FOR_OWNERS, newId, nowIso, standsStill, truncate, type AgentSession, type Employee, type Task } from '@orchestrator/contracts';
 import { inputBox, plainScreen, withoutDim } from './comms.ts';
 import type { Engine } from './engine.ts';
 
@@ -187,6 +187,14 @@ export class BringBack {
     return !!this.core.questions.find((q) => q.employeeId === employeeId && standsStill(q) && q.channel !== 'system');
   }
 
+  /**
+   * Waits for an answer that finds them without their session too, and brings them back (`Comms.answer`). A held command,
+   * Claude Code's own question and a prompt in the terminal are not such: they end with the session (`Comms.sessionEnded`).
+   */
+  waitsForAnswer(employeeId: string): boolean {
+    return !!this.core.questions.find((q) => q.employeeId === employeeId && standsStill(q) && q.channel === 'mcp_tool');
+  }
+
   /** Those on this machine standing still with a task in progress are told to go on. */
   private goOn(hostId: string): void {
     if (this.core.hosts.get(hostId)?.status !== 'online') return;
@@ -301,7 +309,8 @@ export class BringBack {
       const lines = new Map<string, { manager: Employee | null; lines: string[]; quiet: boolean; employee: Employee; task: Task }>();
       const add = (employee: Employee, task: Task, why: string, quiet = false) => {
         const manager = task.personId ? null : this.eng.tasks.managerOn(task, [employee.id]);
-        const key = `${manager?.id ?? 'boss'}:${quiet}`;
+        // (Without a manager: a notice for each computer, to the owners and to the member whose computer it is.)
+        const key = `${manager?.id ?? `boss:${employee.hostId}`}:${quiet}`;
         const to = lines.get(key) ?? { manager, lines: [], quiet, employee, task };
         to.lines.push(`- ${employee.name}, ${task.key} "${truncate(task.title, 80)}": ${why}`);
         lines.set(key, to);
@@ -371,7 +380,7 @@ export class BringBack {
       if (gone < (this.core.timings.awayTellMs ?? AWAY_MS) || gone > AWAY_OLD_MS || s.away[host.id]) continue;
       const people = this.core.employees.filter((e) => !e.archived && e.hostId === host.id).flatMap((employee) => {
         const task = this.eng.tasks.currentTask(employee.id);
-        return task && !this.asks(employee.id) ? [{ employee, task }] : [];
+        return task && !this.waitsForAnswer(employee.id) ? [{ employee, task }] : [];
       });
       if (!people.length) continue;
       s.away[host.id] = host.lastSeenAt!;
@@ -395,6 +404,7 @@ export class BringBack {
       });
       return;
     }
-    this.eng.comms.notify({ kind: 'session_lost', severity: 'warning', title: `${to.lines.length === 1 ? `${to.employee.name} is` : `${to.lines.length} employees are`} not back at work`, body: list, employeeId: to.employee.id, taskId: to.task.id, projectId: to.task.projectId });
+    const member = this.eng.hosts.memberOfHost(to.employee.hostId);
+    this.eng.comms.notify({ kind: 'session_lost', severity: 'warning', title: `${to.lines.length === 1 ? `${to.employee.name} is` : `${to.lines.length} employees are`} not back at work`, body: list, employeeId: to.employee.id, taskId: to.task.id, projectId: to.task.projectId, for: [FOR_OWNERS, ...(member ? [member] : [])] });
   }
 }
