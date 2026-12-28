@@ -55,3 +55,5 @@ The desktop app shows `starting.html` before it knows whether the office answers
 ## Seen, and not tried
 
 Seen on Windows 10 with a graphics card (GTX 1070, Electron 33), filmed from the window: about 60 pictures a second, also while the page itself stood for 6 s setting up the 3D for the first time; the longest gap 0.3 s. In Chromium on Linux also at 390 px wide, in the light theme and without a graphics card. Not tried: macOS, the packaged app, Safari and Firefox, and the change from the desktop app's first window to the second.
+
+Known: in one of eleven starts recorded on 28 December on a busy server without a graphics card, the canvas never appeared: only its dark ground and the line of text, and the office opened as always. The cause is not confirmed; it fits a browser that cannot put the worker's first picture on the page while the page itself stands still. Not seen on a computer with a graphics card.
