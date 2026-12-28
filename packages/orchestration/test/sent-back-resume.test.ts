@@ -48,6 +48,7 @@ test('handed off: the new colleague hands nothing in before the task has been ha
   const r = await o.eng.tasks.completeFromAgent(o.bo, { summary: 'Finished something else.', no_code_changes: true });
   assert.equal(r.isError, true, r.text);
   assert.match(r.text, new RegExp(`${o.task().key} .*has not begun.*nothing was handed in`));
+  assert.match(o.eng.tasks.notBegun(o.bo, o.task().id)!, /has not begun/, 'claim_task says the same');
   assert.equal(o.task().status, 'READY');
 });
 

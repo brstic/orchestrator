@@ -382,6 +382,22 @@ export class Comms {
   private rejoinTimers = new Map<string, NodeJS.Timeout>();
   private requestToQuestion = new Map<string, string>();
   private waiters = new Map<string, Set<(q: Question) => void>>();
+  /** The tool calls of each session that are being answered now. */
+  private heldCalls = new Map<string, Set<AbortController>>();
+
+  /**
+   * A tool call of this session is being answered: `call` is cut off when the session ends. A machine that lost its power
+   * closes no connection, so the call seemed to go on, and the answer to its question was handed to nobody.
+   * Returns what says that the call is over.
+   */
+  holdCall(sessionId: string, call: AbortController): () => void {
+    const set = this.heldCalls.get(sessionId) ?? new Set();
+    this.heldCalls.set(sessionId, set.add(call));
+    return () => {
+      set.delete(call);
+      if (!set.size && this.heldCalls.get(sessionId) === set) this.heldCalls.delete(sessionId);
+    };
+  }
   private stopBatches = new Map<string, Delivery[]>();
   /** Per employee: when the office last tried to start their session for something waiting, and what went wrong if it did. */
   private wakes = new Map<string, { at: number; problem: string | null; running: boolean }>();
@@ -1452,6 +1468,8 @@ export class Comms {
 
   /** A session ended: nothing can be delivered to it any more. */
   sessionEnded(sessionId: string): void {
+    for (const call of this.heldCalls.get(sessionId) ?? []) call.abort();
+    this.heldCalls.delete(sessionId);
     for (const q of this.core.questions.filter((x) => x.sessionId === sessionId && !x.goneOn && (x.status === 'open' || x.status === 'answered') && x.channel !== 'mcp_tool' && x.channel !== 'system')) {
       this.supersede(q.id, 'The session ended before this was resolved.');
     }
@@ -1915,6 +1933,14 @@ export class Comms {
       this.wakes.set(employeeId, { at: now, problem: no, running: false });
       return;
     }
+    // Being brought back after their machine was away: not while they are signed out (what a person writes starts them
+    // all the same), and a few at a time — the computer has just been started too (`bring-back.ts`).
+    const hold = list.some((d) => this.fromPerson(d)) ? null : this.eng.bringBack.hold(employee!);
+    if (hold && hold !== 'later') {
+      this.wakes.set(employeeId, { at: now, problem: hold, running: false });
+      return;
+    }
+    if (hold || !this.eng.bringBack.room(employee!.hostId)) return this.schedulePump(employeeId, 1000);
     this.wakes.set(employeeId, { at: now, problem: null, running: true });
     void this.eng.sessions
       .wake(employeeId, this.whatFor(list.find((d) => d.wake) ?? list[0]!))
@@ -1926,13 +1952,18 @@ export class Comms {
       });
   }
 
-  /** A machine is back: whoever on it has something waiting gets another look. */
+  /** Written by a person (not by the office or a colleague). */
+  private fromPerson(d: Delivery): boolean {
+    return d.ref.kind === 'message' && this.core.messages.get(d.ref.id)?.from.kind === 'owner';
+  }
+
+  /** A machine is back: whoever on it has something waiting gets another look — those in the middle of a task first. */
   hostBack(hostId: string): void {
     this.heldBack(hostId);
     for (const [employeeId, list] of this.queue) {
       if (!list.length || this.core.employees.get(employeeId)?.hostId !== hostId) continue;
       this.wakes.delete(employeeId);
-      this.schedulePump(employeeId, 500);
+      this.schedulePump(employeeId, this.eng.tasks.currentTask(employeeId) ? 500 : 1500);
     }
   }
 

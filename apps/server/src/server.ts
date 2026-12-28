@@ -641,7 +641,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     reply.raw.on('close', () => {
       if (!reply.raw.writableFinished) gone.abort();
     });
-    const res = await handleMcpPost(req.body, engine.mcp, { session, employee, signal: gone.signal });
+    // (And when their session ends: a machine that went down hangs up on nobody.)
+    const over = engine.comms.holdCall(session.id, gone);
+    const res = await handleMcpPost(req.body, engine.mcp, { session, employee, signal: gone.signal }).finally(over);
     if (res.body === null) return reply.code(res.status).send();
     return reply.code(res.status).header('content-type', 'application/json').send(res.body);
   });

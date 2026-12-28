@@ -25,6 +25,7 @@ import { TaskManager } from './tasks.ts';
 import { TaskTalk } from './task-talk.ts';
 import { Waits } from './waits.ts';
 import { Background } from './background.ts';
+import { BringBack } from './bring-back.ts';
 import { Goals } from './goals.ts';
 import { Rent } from './rent.ts';
 import { Mind } from './mind.ts';
@@ -74,6 +75,7 @@ export class Engine {
   readonly work: WorkLog;
   readonly waits: Waits;
   readonly background: Background;
+  readonly bringBack: BringBack;
   readonly goals: Goals;
   /** Employees rented out to clients who talk to them on the Rent portal (rent.ts, `docs/RENT.md`). */
   readonly moves: Moves;
@@ -127,6 +129,7 @@ export class Engine {
     this.work = new WorkLog(this);
     this.waits = new Waits(this);
     this.background = new Background(this);
+    this.bringBack = new BringBack(this);
     this.goals = new Goals(this);
     this.moves = new Moves(this);
     this.access = new AccessRequests(this);
@@ -293,6 +296,7 @@ export class Engine {
       }
     }, 5 * 60_000);
     this.waitingLooks.unref?.();
+    this.bringBack.start();
     void this.employees.retireForemen();
     this.routines.start();
     this.restSummary.start();
@@ -309,6 +313,7 @@ export class Engine {
     if (this.accountsTimer) clearInterval(this.accountsTimer);
     if (this.startLooks) clearInterval(this.startLooks);
     if (this.waitingLooks) clearInterval(this.waitingLooks);
+    this.bringBack.stop();
     this.routines.stop();
     this.restSummary.stop();
     this.sleeper.stop();

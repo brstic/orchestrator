@@ -722,7 +722,10 @@ export class HookReceiver {
       if (payload.error === 'rate_limit' || payload.error === 'billing_error' || /rate.?limit|usage.?limit|weekly.?limit|hit\s+your\b.*limit|billing/i.test(said)) this.eng.sessions.onLimitHit(session, said || String(payload.error ?? 'rate_limit'));
       // Refused for the model itself: one that does not exist for this account, or that this Claude Code is too old for.
       else if (payload.error === 'model_not_found' || MODEL_REFUSED.test(said)) this.eng.sessions.onModelRefused(session, said || 'model not found');
-    }
+      // The connection, the service or the sign-in: gone on with after a while, or told (`bring-back.ts`).
+      else if (employee) this.eng.bringBack.turnFailed(session, employee, String(payload.error ?? ''), said);
+    } else if (employee && payload.hook_event_name === 'StopFailure') this.eng.bringBack.turnFailed(session, employee, '', String(payload.message ?? ''));
+    else if (employee && payload.hook_event_name === 'Stop') this.eng.bringBack.turnDone(employee.id);
     // A Stop that arrived through the non-blocking path (host had no server link at the time).
     // (A turn that Claude refused ends there too: StopFailure comes instead of Stop — and nothing else will say it ended.)
     if (interp.turnFinished && (payload.hook_event_name === 'Stop' || payload.hook_event_name === 'StopFailure') && !this.isRequest(raw)) this.afterTurn(session, employee, payload);

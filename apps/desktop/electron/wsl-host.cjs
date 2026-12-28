@@ -18,7 +18,7 @@
  * writes the files, finds a Node.js that is new enough and replaces itself with the host, which reads what is left
  * of the same input (the office to join, with the member's token) and reports its state on standard output.
  */
-const { spawn, spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -128,6 +128,25 @@ function bootstrap(files, { tools = null } = {}) {
   ].join('\n');
 }
 
+/** WSL is there and starts. After Windows itself has just started that takes a while: waited for, with the app going on meanwhile. */
+function wslUp(gone) {
+  return new Promise((resolve) => {
+    let said = '';
+    let slow = false;
+    const p = spawn('wsl.exe', [...wslArgs(), '-e', 'true'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const end = setTimeout(() => ((slow = true), p.kill()), 120_000);
+    const look = setInterval(() => gone() && p.kill(), 500);
+    const done = (ok) => {
+      clearTimeout(end);
+      clearInterval(look);
+      resolve({ ok, slow, said: said.split('\n').map((l) => l.trim()).filter(Boolean).join('\n') });
+    };
+    for (const s of [p.stdout, p.stderr]) s.on('data', (d) => (said = (said + plain(d) + '\n').slice(-2000)));
+    p.on('error', () => done(false));
+    p.on('close', (code) => done(code === 0));
+  });
+}
+
 /**
  * Start this computer's host in an office, inside WSL. Same contract as `startPersonalHost`: `onState` is told
  * { state, reason, hostId }, and the result has `state()` and `stop()`.
@@ -147,19 +166,21 @@ function startPersonalHostInWsl({ address, token, fingerprint, agentEntry, onSta
   const unavailable = (reason) => set({ state: 'unavailable', reason });
 
   // Not in the same tick: the caller keeps the returned object before the first state arrives, as on other platforms.
-  setImmediate(() => {
+  setImmediate(async () => {
     if (stopped) return;
     try {
       // The bundled agent is one file with nothing to install beside it; the TypeScript sources are not.
       if (!agentEntry || !/\.mjs$/.test(agentEntry) || !fs.existsSync(agentEntry)) {
         return unavailable('Sessions on this computer need the bundled host agent, which this copy of the app does not have yet (from the repository: pnpm build).');
       }
-      const probe = spawnSync('wsl.exe', [...wslArgs(), '-e', 'true'], { timeout: 30000, windowsHide: true });
-      if (probe.error || probe.status !== 0) {
+      const probe = await wslUp(() => stopped);
+      if (stopped) return;
+      if (probe.slow) return unavailable('WSL2 did not start within two minutes.');
+      if (!probe.ok) {
         return set({
           state: 'unavailable',
           fix: 'wsl',
-          reason: `Sessions on this computer run in WSL2, which did not start${plain(probe.stderr) || plain(probe.stdout) ? `: ${(plain(probe.stderr) || plain(probe.stdout)).split('\n').pop()}` : ''}. Set it up below — Windows asks for your permission, then for a name and password for Linux, and wants a restart; everything else the app puts in by itself. Everything shared in this office works without it.`,
+          reason: `Sessions on this computer run in WSL2, which did not start${probe.said ? `: ${(probe.said).split('\n').pop()}` : ''}. Set it up below — Windows asks for your permission, then for a name and password for Linux, and wants a restart; everything else the app puts in by itself. Everything shared in this office works without it.`,
         });
       }
       const files = {

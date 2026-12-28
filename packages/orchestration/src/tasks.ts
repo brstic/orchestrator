@@ -970,6 +970,11 @@ export class TaskManager {
           this.core.put('task', t);
           this.emitAssigned(t, 'scheduler');
         }
+        // The machine has just come back: a few sessions at a time (`bring-back.ts`); this one in a moment.
+        if (!this.core.runningSessionOf(assignee.id) && !this.eng.bringBack.room(assignee.hostId)) {
+          setTimeout(() => this.schedule(), 2000).unref?.();
+          continue;
+        }
         this.startingEmployees.add(assignee.id);
         const emp = assignee;
         void this.startTask(t)
@@ -1445,10 +1450,6 @@ export class TaskManager {
 
   // ────────────────────── completion & verification ────────────────
 
-  /**
-   * An agent called complete_task. Returns the text the agent receives; a
-   * failed check comes back as a tool error so the agent keeps working.
-   */
   /** Did they begin it as it stands now? No folder: it waits to be handed over (again). */
   private begunBy(task: Task, employee: Employee): boolean {
     return !!task.worktree && (task.begunBy ?? employee.id) === employee.id;
@@ -1477,6 +1478,16 @@ export class TaskManager {
     return task;
   }
 
+  /** A task of theirs that was handed on or opened again and is not begun by them yet, as the start of a sentence; null: none (or not this one). */
+  notBegun(employee: Employee, taskId?: string): string | null {
+    const t = this.core.tasks.find((x) => (!taskId || x.id === taskId) && x.assigneeId === employee.id && x.status === 'READY' && (!!x.startedAt || !!x.reopened) && !this.begunBy(x, employee));
+    return t ? `${t.key} ${t.reopened && !t.branch ? 'was opened again and its new work' : 'is yours now, but your work on it'} has not begun:` : null;
+  }
+
+  /**
+   * An agent called complete_task. Returns the text the agent receives; a
+   * failed check comes back as a tool error so the agent keeps working.
+   */
   async completeFromAgent(employee: Employee, args: { summary: string; tests_run?: string; no_code_changes?: boolean; release_plan?: string }): Promise<{ text: string; isError?: boolean }> {
     const task = this.currentTask(employee.id) ?? this.takeUpSentBack(employee);
     if (!task) {
@@ -1484,8 +1495,8 @@ export class TaskManager {
       const since = new Date(Date.now() - 6 * 3600_000).toISOString();
       const reviewed = this.core.tasks.filter((t) => t.kind === 'review' && t.assigneeId === employee.id && t.status === 'DONE' && (t.completedAt ?? '') >= since && /^Finished with .*'s verdict/.test(t.evidence.summary ?? '')).sort((a, b) => ((a.completedAt ?? '') < (b.completedAt ?? '') ? 1 : -1))[0];
       if (reviewed) return { text: `${reviewed.key} was already finished with your verdict — nothing more to do for it.` };
-      const waits = this.core.tasks.find((t) => t.assigneeId === employee.id && t.status === 'READY' && (!!t.startedAt || !!t.reopened) && !this.begunBy(t, employee));
-      if (waits) return { text: `${waits.key} ${waits.reopened && !waits.branch ? 'was opened again and its new work' : 'is yours now, but your work on it'} has not begun: nothing was handed in. It is handed to you when this turn ends; do what is asked there, then call complete_task.`, isError: true };
+      const waits = this.notBegun(employee);
+      if (waits) return { text: `${waits} nothing was handed in. It is handed to you when this turn ends; do what is asked there, then call complete_task.`, isError: true };
       return { text: 'You have no task in progress. Use get_current_task or get_available_tasks.', isError: true };
     }
     if (this.verifying.has(task.id)) return { text: `Verification of ${task.key} is already running; wait for its result.`, isError: true };

@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld(
       /** What is done with the room when the app is closed: 'ask', 'keep' (stays online in the background) or 'stop'; null: not here (Windows). */
       roomChoice: () => ipcRenderer.invoke('orch:room-choice'),
       setRoomChoice: (onLeave) => ipcRenderer.invoke('orch:room-choice-set', onLeave),
+      /** Windows: does the app open when this person signs in? { on, blocked, office }; null: not here. */
+      startWithWindows: () => ipcRenderer.invoke('orch:start-with-windows'),
+      setStartWithWindows: (on) => ipcRenderer.invoke('orch:start-with-windows-set', on === true),
       onState: (cb) => {
         const fn = (_e, state) => cb(state);
         ipcRenderer.on('orch:my-host-state', fn);

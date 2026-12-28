@@ -179,11 +179,11 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       return `The boss has not answered yet. Your question is recorded with id ${q.id} and is visible in the office. Do not guess the answer. Either continue with work that does not depend on it, or call wait_for_answer with question_id "${q.id}" to keep waiting. If the boss answers while you are working, the answer will be delivered to you.`;
     },
 
-    wait_for_answer: async (a, { employee }) => {
+    wait_for_answer: async (a, { employee, signal }) => {
       const q = core.questions.get(String(a.question_id)) ?? core.questions.find((x) => x.id.startsWith(String(a.question_id)));
       if (!q || q.employeeId !== employee.id) return { text: 'No such question of yours.', isError: true };
       if (q.status === 'delivered' || q.status === 'confirmed') return answerLine(q);
-      const answered = q.status === 'answered' ? q : await eng.comms.waitForAnswer(q.id, core.timings.askBossWaitMs);
+      const answered = q.status === 'answered' ? q : await eng.comms.waitForAnswer(q.id, core.timings.askBossWaitMs, signal);
       if (answered && (answered.status === 'answered' || answered.status === 'delivered')) {
         // An answer may also be queued for terminal delivery; returning it here makes that redundant.
         eng.comms.cancelFor({ kind: 'question', id: q.id });
@@ -639,6 +639,8 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
         const taken = eng.tasks.takeUpSentBack(employee, task.id);
         if (taken?.id === task.id) return `${task.key} is yours again, in progress where it was. Make the change and call complete_task.`;
       }
+      const waits = task.status === 'READY' && task.assigneeId === employee.id ? eng.tasks.notBegun(employee, task.id) : null;
+      if (waits) return { text: `${waits} it is handed to you when this turn ends. Nothing to claim.`, isError: true };
       const project = core.projects.get(task.projectId);
       if (!project?.policy.autoAssign) return { text: 'This project does not allow self-assignment; ask the boss.', isError: true };
       if (task.status !== 'READY' || task.assigneeId) return { text: `${task.key} is not an unassigned ready task.`, isError: true };

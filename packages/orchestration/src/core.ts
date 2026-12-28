@@ -70,6 +70,14 @@ export interface Timings {
   contextRetryMs?: number;
   /** Free time begins for one employee at a time, at least this far apart (`Mind.tick`; default 90 s). */
   freeSpacingMs?: number;
+  /** `bring-back.ts`: how often it looks, and its waits (defaults there). */
+  bringBackTickMs?: number;
+  bringBackTellMs?: number;
+  awayTellMs?: number;
+  loginWaitMs?: number;
+  startSettlesMs?: number;
+  quietTurnMs?: number;
+  afterErrorMs?: number[];
   /** Default verification command timeout. */
   verifyTimeoutMs: number;
   scheduleDebounceMs: number;

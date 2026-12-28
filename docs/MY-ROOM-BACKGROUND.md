@@ -24,6 +24,6 @@ Now, leaving the office (closing the window, Cmd+Q) while the room is online ask
 
 ## Not done / not seen
 
-- **Windows**: not yet — there the room runs inside WSL through the app's own pipes (`wsl-host.cjs`), which end with the app. The question is not asked there and My room shows no choice.
-- **After a restart of the computer** the background room is not started again by itself (no login item / LaunchAgent): it runs until the computer restarts or the app takes it back.
+- **Windows**: not yet — there the room runs inside WSL through the app's own pipes (`wsl-host.cjs`), which end with the app. The question is not asked there and My room shows no choice. The other half is there since 2026-12-28: *Start with Windows* brings the app and the room back after a restart ([BACK-TO-WORK.md](BACK-TO-WORK.md)).
+- **After a restart of a Mac or a Linux computer** the background room is not started again by itself (no login item / LaunchAgent): it runs until the computer restarts or the app takes it back.
 - **Not tried against a real office**: tested with a stand-in for the host (`apps/desktop/test/room-background.test.ts`: started apart, the token only in a file that is gone, not on the command line, found again, stopped; a reused pid; the choice) and the real `personal-host-cli.cjs` reading and deleting its file. The handover in a real member's app — the app's agent stopping, the background one joining through the relay — has not been watched yet.

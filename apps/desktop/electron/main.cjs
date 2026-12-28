@@ -249,6 +249,7 @@ let keepRoomOnLeave = false;
 const roomUp = () => ROOM_BACKGROUND && !!myHost && !!myHostSpec && (myHostState.state === 'online' || myHostState.state === 'starting');
 
 function leaveWithThisComputer() {
+  if (retryRoom) retryRoom.stop();
   const handOver = keepRoomOnLeave && roomUp() ? myHostSpec : null;
   keepRoomOnLeave = false;
   if (myHost) myHost.stop();
@@ -320,6 +321,10 @@ setInterval(() => {
 }, 60_000).unref?.();
 
 let myHostTarget = null;
+// Windows: opened when the person signs in, and a room that did not come up tried again (docs/BACK-TO-WORK.md).
+const { AT_LOGIN, loginItem, roomRetry } = require('./start-with-windows.cjs');
+const atLogin = loginItem(app);
+const retryRoom = process.platform === 'win32' ? roomRetry({ dir: app.getPath('userData'), again: () => myHostTarget && myHostState.state === 'unavailable' && bringThisComputer(myHostTarget) }) : null;
 function bringThisComputer(target) {
   leaveWithThisComputer();
   myHostTarget = target;
@@ -348,7 +353,8 @@ function bringThisComputer(target) {
     PATH,
     // (On a Mac: the home and the person's own disks — a project on an external disk was refused.)
     ...(allowedRoots ? { allowedRoots } : {}),
-    onState: (state) => {
+    onState: (said) => {
+      const state = retryRoom ? retryRoom.seen(said) : said;
       myHostState = state;
       if (forWindow && !forWindow.isDestroyed()) forWindow.webContents.send('orch:my-host-state', state);
     },
@@ -361,6 +367,19 @@ ipcMain.handle('orch:room-choice-set', (_e, onLeave) => {
   if (!ROOM_BACKGROUND || !['ask', 'keep', 'stop'].includes(onLeave)) return false;
   room.setRoomChoice(ROOM_DIR(), onLeave);
   return true;
+});
+// "Start with Windows" (My room): null where there is no such switch (not Windows). `office`: the one the app opens then.
+const withWindows = (s) => s && { ...s, office: (readJoined().find((j) => j.atStart === true) || {}).office || null };
+ipcMain.handle('orch:start-with-windows', () => withWindows(atLogin.get()));
+ipcMain.handle('orch:start-with-windows-set', (_e, on) => {
+  const now = atLogin.set(on === true);
+  // It has to know which office to open: this one.
+  if (now && on === true && myHostTarget) {
+    const list = readJoined();
+    const here = list.find((j) => j.fingerprint === myHostTarget.fingerprint && tokenOfJoined(j) === myHostTarget.token);
+    if (here) writeJoined(list.map((j) => ({ ...j, atStart: j === here })));
+  }
+  return withWindows(now);
 });
 // On Windows: set WSL2 up (only on the person's press, in My room), and try this computer again afterwards.
 ipcMain.handle('orch:my-host-install-wsl', () => (myHostState.fix === 'wsl' ? require('./wsl-host.cjs').installWsl() : false));
@@ -491,6 +510,7 @@ ipcMain.handle('orch:servers-remove', async (_e, id) => {
 /** Try the addresses of an invitation in turn and open the first office that answers as itself. */
 async function joinOffice(invite, remember, wanted = () => true) {
   const problems = [];
+  let final = false;
   for (const address of invite.addresses) {
     const res = await askAsGuest(address, invite.token, invite.fingerprint);
     // (Another office was asked for meanwhile, or the window was closed.)
@@ -509,9 +529,9 @@ async function joinOffice(invite, remember, wanted = () => true) {
       return { ok: true };
     }
     problems.push(res.error);
-    if (res.final) break;
+    if ((final = !!res.final)) break;
   }
-  return { error: `${problems[problems.length - 1]}${invite.addresses.length > 1 && problems.length > 1 ? ` (tried ${problems.length} addresses)` : ''} Ask whoever invited you whether their office is open to guests and reachable from your network.` };
+  return { final, error: `${problems[problems.length - 1]}${invite.addresses.length > 1 && problems.length > 1 ? ` (tried ${problems.length} addresses)` : ''} Ask whoever invited you whether their office is open to guests and reachable from your network.` };
 }
 
 /** A server address the owner token may be sent to: TLS, or this computer itself. */
@@ -1216,6 +1236,22 @@ const scripted = () => !!(process.env.ORCH_SERVER_URL || process.env.ORCH_SMOKE_
 // Skipping the start screen (ORCH_SKIP_START_SCREEN) is still a person's session: closing asks first.
 const closeNeedsConfirming = () => !(process.env.ORCH_SERVER_URL || process.env.ORCH_SMOKE_SCREENSHOT || process.env.ORCH_SMOKE_CONNECT) && !process.env.ORCH_NO_CLOSE_CONFIRM;
 
+/**
+ * The usual office was not reached (no network yet, the office restarting): tried again as long as the person does
+ * nothing on the start screen. A click or a key there is them choosing for themselves.
+ */
+async function keepEntering(screen, enter) {
+  let left = false;
+  screen.on('closed', () => (left = true));
+  screen.webContents.on('input-event', (_e, input) => (input.type === 'mouseDown' || input.type === 'rawKeyDown' || input.type === 'keyDown') && (left = true));
+  for (let n = 0; !left; n++) {
+    await new Promise((r) => setTimeout(r, n < 12 ? 5000 : 30_000));
+    if (left) return;
+    const res = await enter(() => !left).catch((e) => ({ error: e.message }));
+    if (!res.error || res.final) return;
+  }
+}
+
 async function start() {
   if (scripted()) return startOwn();
   // The office this person chose to open at start (Office → Switch office… still leads to the start screen).
@@ -1223,13 +1259,21 @@ async function start() {
   const token = usual ? tokenOfJoined(usual) : null;
   if (usual && token) {
     const starting = openStarting(usual.office);
-    const res = await joinOffice({ office: usual.office, guest: usual.guest, role: usual.role, token, addresses: usual.addresses, fingerprint: usual.fingerprint }, false, () => startWin === starting);
-    if (res.dropped) return;
-    if (res.ok) {
-      writeJoined(readJoined().map((x) => (x.id === usual.id ? { ...x, lastUsedAt: new Date().toISOString() } : x)));
-      return;
+    const enter = async (wanted) => {
+      const res = await joinOffice({ office: usual.office, guest: usual.guest, role: usual.role, token, addresses: usual.addresses, fingerprint: usual.fingerprint }, false, wanted);
+      if (res.ok) writeJoined(readJoined().map((x) => (x.id === usual.id ? { ...x, lastUsedAt: new Date().toISOString() } : x)));
+      return res;
+    };
+    const here = () => startWin === starting;
+    let res = await enter(here);
+    // Opened by Windows: the network may take a moment longer than the app.
+    for (const until = Date.now() + (process.argv.includes(AT_LOGIN) ? 60_000 : 0); res.error && !res.final && Date.now() < until; ) {
+      await new Promise((r) => setTimeout(r, 3000));
+      res = here() ? await enter(here) : { dropped: true };
     }
-    return openConnect(`${usual.office} could not be opened.\n${res.error}`);
+    if (res.dropped || res.ok) return;
+    if (res.final) return openConnect(`${usual.office} could not be opened.\n${res.error}`);
+    return keepEntering(openConnect(`${usual.office} could not be opened; trying again by itself every few seconds.\n${res.error}`), enter);
   }
   return openConnect('');
 }
@@ -1265,7 +1309,18 @@ if (process.platform === 'darwin' && !app.isPackaged) app.whenReady().then(() =>
 // (Windows: the taskbar groups the app by this id, and shows the window's icon for it.)
 if (process.platform === 'win32') app.setAppUserModelId('local.orchestrator.desktop');
 
-app.whenReady().then(() =>
+// One app at a time on Windows: opened by hand after Windows had opened it, there would be two of this computer in the office.
+const second = process.platform === 'win32' && !scripted() && !app.requestSingleInstanceLock();
+app.on('second-instance', () => {
+  const w = [win, connectWin, startWin].find((x) => x && !x.isDestroyed());
+  if (!w) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+});
+
+if (second) app.quit();
+else app.whenReady().then(() =>
   start().catch((e) => {
     // (Closed by the person while the office was still loading: nothing went wrong.)
     if (startClosed) return;

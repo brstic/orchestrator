@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-26. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2026-12-28. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**Back to work after a restart or a lost connection, and "Start with Windows"** (2026-12-28, asked for by an owner; [BACK-TO-WORK.md](BACK-TO-WORK.md)): built, not live yet. A member's Windows computer needs the new Windows app for the switch. Unit tests, e2e, and the whole scenario on a Windows 10 computer with stand-ins for WSL, Claude Code and the sign-in; not tried with a real restart, a real WSL or the packaged app.
 
 **The start picture** (2026-12-26, asked for by an owner; [START.md](START.md)): live since 2026.1226.2158, tested in Chromium and Electron on Linux. Not seen yet: a graphics card, the packaged Mac and Windows apps, Safari, Firefox. Known: `tests/ui/guest-app.mjs` stops at "the menu", also without this change.
 

@@ -3,7 +3,7 @@ import type { Employee, MemberRoomFurniture, MemberRoomPrefs } from '@orchestrat
 import { MEMBER_ROOM_FURNITURE, MEMBER_ROOM_LIMITS } from '@orchestrator/contracts';
 import { Avatar, Button, Field, Tabs, Window } from '@orchestrator/ui';
 import { employeeState } from '../../lib/my-work.ts';
-import { State, Toggles, EmptyArt } from './kit.tsx';
+import { State, Toggles, EmptyArt, Hint } from './kit.tsx';
 import { api } from '../../lib/api.ts';
 import { sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';
@@ -105,8 +105,9 @@ type RoomTab = 'people' | 'room' | 'servers';
 
 /** The desktop app's hand on this computer's host (preload.cjs); none in a browser tab. */
 type OnLeave = 'ask' | 'keep' | 'stop';
+type WithWindows = { on: boolean; blocked: boolean; office: string | null };
 const hostBridge = () =>
-  (window as unknown as { orchestrator?: { myHost?: { installWsl?: () => Promise<boolean>; retry?: () => Promise<boolean>; roomChoice?: () => Promise<OnLeave | null>; setRoomChoice?: (c: OnLeave) => Promise<boolean> } } }).orchestrator?.myHost;
+  (window as unknown as { orchestrator?: { myHost?: { installWsl?: () => Promise<boolean>; retry?: () => Promise<boolean>; roomChoice?: () => Promise<OnLeave | null>; setRoomChoice?: (c: OnLeave) => Promise<boolean>; startWithWindows?: () => Promise<WithWindows | null>; setStartWithWindows?: (on: boolean) => Promise<WithWindows | null> } } }).orchestrator?.myHost;
 
 /** What is done with this computer's room when the app is closed (docs/MY-ROOM-BACKGROUND.md). Only in the desktop app, not on Windows yet. */
 function RoomOnLeave() {
@@ -132,6 +133,37 @@ function RoomOnLeave() {
           void hostBridge()?.setRoomChoice?.(next);
         }}
       />
+    </div>
+  );
+}
+
+/** "Start with Windows": after a restart the room is back as soon as the person signs in (docs/BACK-TO-WORK.md). Only in the desktop app on Windows. */
+function StartWithWindows() {
+  const [is, setIs] = useState<WithWindows | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    void hostBridge()?.startWithWindows?.().then(setIs, () => undefined);
+  }, []);
+  if (!is) return null;
+  const set = (on: boolean) => {
+    setFailed(false);
+    void hostBridge()?.setStartWithWindows?.(on).then((now) => { setIs(now); setFailed(!!now && now.on !== on); }, () => setFailed(true));
+  };
+  return (
+    <div className="k-setting" data-start-with-windows>
+      <label className="k-setting-main">
+        <span className="k-setting-title">Start with Windows</span>
+        <input type="checkbox" role="switch" className="k-switch" checked={is.on} onChange={(e) => set(e.target.checked)} />
+      </label>
+      <Hint lines={4}>
+        {failed
+          ? 'Windows did not take the change. Try again, or turn Orchestrator on in Windows Settings → Apps → Startup.'
+          : is.on && is.blocked
+            ? 'Windows has it switched off: turn Orchestrator on in Windows Settings → Apps → Startup.'
+            : is.on && !is.office
+              ? 'No office opens by itself yet: turn this off and on again once this computer is in the office.'
+              : `After a restart, ${is.on ? `the office “${is.office}”` : 'this office'} opens as soon as you sign in to Windows, and your employees go on with their open tasks.`}
+      </Hint>
     </div>
   );
 }
@@ -223,6 +255,7 @@ function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void
               </div>
             )}
             {online && <RoomOnLeave />}
+            <StartWithWindows />
             {!online && myHost.state === 'none' && <div className="k-note">Open this office with the Orchestrator desktop app to bring your computer in: a browser tab cannot run sessions.</div>}
             {host && roomless.includes(host.id) && (
               <div className="k-note">

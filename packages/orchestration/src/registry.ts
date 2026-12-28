@@ -90,6 +90,8 @@ const notALevel = (value: unknown): string => `"${truncate(String(value), 40)}" 
 
 /** A session that ends in the middle of a task is started again by the office at most this many times in this window. */
 const RESTARTS_PER_WINDOW = 2;
+/** …when it ended with its machine: a computer that is restarted a few times in a row (Windows' updates) is no fault of the session's. */
+const RESTARTS_AWAY = 6;
 const RESTART_WINDOW_MS = 30 * 60_000;
 /** A session cut off by a restart of its machine is gone on with by itself only when it had been heard from this lately. */
 const GO_ON_WITHIN_MS = 6 * 60 * 60_000;
@@ -328,28 +330,11 @@ export class HostRegistry {
     // Back in reach: whoever stopped on a task while the office could not be reached (it was being updated) is told to
     // go on — one wrote "I'll pick it up once the office is back" and stood eight hours. (A moment later: its sessions
     // have said what they are doing by then.)
-    const back = setTimeout(() => this.goOnAfterOutage(hostId), this.core.timings.resumeAfterReconnectMs);
-    back.unref?.();
+    this.eng.bringBack.connected(hostId);
     // A foreman from before it was removed whose session runs here: stopped and archived once the machine has said what it runs.
     if (this.core.employees.find((e) => !e.archived && e.roleKey === 'foreman' && e.hostId === hostId)) {
       const t = setTimeout(() => void this.eng.employees.retireForemen(), 4000);
       t.unref?.();
-    }
-  }
-
-  /** Those on this machine standing still with a task in progress — not in a turn, not waiting for anybody — are told to go on. */
-  private goOnAfterOutage(hostId: string): void {
-    if (this.core.hosts.get(hostId)?.status !== 'online') return;
-    for (const s of this.core.sessions.filter((x) => x.hostId === hostId && x.status === 'running' && x.inTurn !== true && !x.waitingOn && ['idle', 'waiting_input', 'unknown'].includes(x.activity))) {
-      const employee = this.core.employees.get(s.employeeId);
-      if (!employee || employee.archived || this.eng.background.busy(s.id)) continue;
-      const task = this.eng.tasks.currentTask(employee.id);
-      if (!task || task.status !== 'IN_PROGRESS' || task.delivery.status !== 'confirmed') continue;
-      if (this.core.questions.find((q) => q.employeeId === employee.id && standsStill(q) && q.channel !== 'system')) continue;
-      // (Machines connect again often: told at most once in half an hour.)
-      const lately = new Date(Date.now() - 30 * 60_000).toISOString();
-      if (this.core.messages.find((m) => m.toEmployeeId === employee.id && m.createdAt > lately && m.body.startsWith('The office is back'))) continue;
-      this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'the office' }, toEmployeeId: employee.id, kind: 'system', taskId: task.id, wake: true, body: `The office is back: it was out of reach for a moment. Go on with ${task.key} "${truncate(task.title, 100)}" where you left off — look at what is already done first (git status, the ticket).` });
     }
   }
 
@@ -1432,10 +1417,14 @@ export class SessionRegistry {
     s.inTurn = null;
     s.asleepSince = nowIso();
     this.core.put('session', s);
-    if (this.eng.tasks.currentTask(employee.id)) return this.sessionDied(s, employee, reason);
+    // (That the machine went down says nothing about whether the conversation can be continued.)
+    this.resumeProbes.delete(s.id);
+    // (Waiting for the answer to a question of theirs: the answer wakes them.)
+    const asks = this.eng.bringBack.asks(employee.id);
+    if (this.eng.tasks.currentTask(employee.id) && !asks) return this.sessionDied(s, employee, reason, false, true);
     // (A rented employee's turn is their client's: it is not begun again by the office.)
     const recent = !!s.lastEventAt && Date.now() - Date.parse(s.lastEventAt) < GO_ON_WITHIN_MS;
-    const goOn = (inTurn || !!before?.command) && recent && !this.eng.rent.isRented(employee.id);
+    const goOn = !asks && (inTurn || !!before?.command) && recent && !this.eng.rent.isRented(employee.id);
     this.core.event({
       type: 'session.stopped',
       source: 'server',
@@ -1516,7 +1505,7 @@ export class SessionRegistry {
    * recorded as a stop, not as a loss: nobody is told that the employee "went offline", and it does not count
    * against how reliable the machines are.
    */
-  private sessionDied(s: AgentSession, employee: Employee | undefined, reason: string, onPurpose = false): void {
+  private sessionDied(s: AgentSession, employee: Employee | undefined, reason: string, onPurpose = false, away = false): void {
     // The office starts it again by itself in a new conversation (the earlier one could not be continued).
     let fresh = false;
     if (this.resumeProbes.has(s.id)) {
@@ -1560,7 +1549,7 @@ export class SessionRegistry {
       const now = Date.now();
       const recent = (this.restartedFor.get(employee.id) ?? []).filter((t) => now - t < RESTART_WINDOW_MS);
       // (A new conversation after a refused one is a different start, not the same one failing again: it is tried.)
-      const again = !!task && !employee.archived && (fresh || recent.length < RESTARTS_PER_WINDOW);
+      const again = !!task && !employee.archived && (fresh || recent.length < (away ? RESTARTS_AWAY : RESTARTS_PER_WINDOW));
       if (again) {
         recent.push(now);
         this.restartedFor.set(employee.id, recent);
@@ -1573,6 +1562,7 @@ export class SessionRegistry {
           body: `Your session stopped while you were working on ${task.key} "${truncate(task.title, 100)}" (${truncate(reason, 200)}), and the office started it again. Continue ${task.key} where you left off: first look at what is already done (git status, the last commits, the ticket), then go on.`,
         });
       } else this.restartedFor.set(employee.id, recent);
+      if (task && !employee.archived) this.eng.bringBack.expect(employee, task, reason, again);
       this.eng.comms.notify({
         kind: 'session_lost',
         severity: task && !again ? 'critical' : 'warning',
@@ -2104,7 +2094,14 @@ export class SessionRegistry {
   }
 
   /** What each machine last said about who is logged in to which account folder. */
-  private logins = new Map<string, { loggedIn: boolean; email: string | null; login: string; at: number }>();
+  private logins = new Map<string, { loggedIn: boolean; email: string | null; login: string; at: number; unsure?: boolean }>();
+  /** Is nobody signed in to the account this employee works with? Null: not known (or another service's key). */
+  signedOut(e: Employee): boolean | null {
+    if (e.executionMode === 'codex_managed') return e.codexHome ? null : this.core.hosts.get(e.hostId ?? '')?.info?.codex?.signedIn === false ? true : null;
+    const a = this.logins.get(`${e.hostId}|${e.claudeConfigDir ?? 'default'}`);
+    return a && !a.unsure ? !a.loggedIn : null;
+  }
+
   private movedAt = new Map<string, number>();
   private failingOver = false;
 
@@ -2115,7 +2112,7 @@ export class SessionRegistry {
    */
   private noteAccount(hostId: string, a: AccountInfo): void {
     const key = `${hostId}|${a.dir ?? 'default'}`;
-    this.logins.set(key, { loggedIn: a.loggedIn, email: a.email, login: a.login, at: Date.now() });
+    this.logins.set(key, { loggedIn: a.loggedIn, email: a.email, login: a.login, at: Date.now(), ...(a.error ? { unsure: true } : {}) });
     if (a.error) return;
     this.loadAccounts();
     const row = this.accounts.get(key) ?? { key, hostId, configDir: a.dir ?? null, email: null, organization: null, fiveHour: null, sevenDay: null, reportedAt: null, reportedBy: null, employeeIds: [] };
@@ -3434,6 +3431,11 @@ export class SessionRegistry {
     const p = this.doStart(employeeId, opts).finally(() => this.starting.delete(employeeId));
     this.starting.set(employeeId, p);
     return p;
+  }
+
+  /** A start of theirs is under way. */
+  isStarting(employeeId: string): boolean {
+    return this.starting.has(employeeId);
   }
 
   private async doStart(employeeId: string, opts: { cwd?: string | null; resume?: boolean; continueLast?: boolean; actor?: string }): Promise<AgentSession> {

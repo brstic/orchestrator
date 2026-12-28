@@ -2,6 +2,12 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-28
+- **After a restart or a lost connection employees go on with their open tasks by themselves** (`BACK-TO-WORK.md`): two sessions of a computer start at a time, a failed start is tried again, a turn cut off by the connection is gone on with, and the project manager is told who could not be brought back and why. Idle people, and those who wait for an answer, stay as they are.
+- **Start with Windows** (My room, the desktop app on Windows, off by default): after a restart the office opens as soon as you sign in to Windows, and WSL and your room come up without a click. The app also tries the office and WSL again by itself, and opens only once.
+- **Fixed: an answer could be lost when the computer of the employee who waited for it went down.** Their call to the office seemed to go on, and the answer was handed to nobody. It now brings them back. Fixed too: such an employee was woken by the restart itself, before there was an answer.
+- `claim_task` on a ticket that is already yours and only waits for this turn to end says so (`TASKS.md`).
+
 ## 2026-12-26
 - **Many tasks at once** (`TASKS.md`, "Many at once"): select tasks in the list or on the board, with Shift or a whole column, and approve, send back, unblock, release, assign, change the priority of or delete them together. A ticket that waits for your review has *Approve* on its row.
 - **The start of the office is one picture** (`START.md`): its own floor plan is drawn from the first paint, the lights go on when the app has arrived, people come in, and it dissolves into the 3D room at the room's first frame. It says what is really happening, and offers *Try again* when a part of the app does not arrive. The desktop app shows it from its first window, with *Choose another office*. Still for reduced motion and where there is no graphics card.
