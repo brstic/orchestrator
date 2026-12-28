@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2026-12-28 — Whether an agent runs is asked of its socket, and the second one leaves
+- **The socket, not the pid file.** A living process answers on a socket, or nobody does. A pid left by a crash can be another program's by now, and would block a start for no reason. In doubt (no answer within two seconds) the other one counts as alive.
+- **It waits 15 seconds before it gives up.** In an update or a restart the old agent is often still leaving. Giving up at once would leave the computer without an agent.
+- **It never ends the other one.** Which of the two should stay is a person's to say.
+- **Exit code 3, not 1.** The launcher stops the whole office after repeated falls of its agent; a second agent must not lead to that.
+- **After 4004: 1 minute, doubling to 15.** Not for good, because the other one may be gone by then and nobody would look at this computer. The price: whoever is put out by a connection that lasts only a moment is away for a minute, or until it is started again.
+
 ## 2026-12-28 — After a restart the app comes back at the sign-in, and the office brings people back a few at a time
 - **An entry in the signed-in user's own start list, not a Windows service.** WSL, the Claude sign-in and the app's keys belong to that user; a service would need their password or run as somebody else. So nothing starts before somebody signs in, and My room and the manual say it. Signing in to Windows by itself is the owner of the computer's choice.
 - **Off by default**: a program that starts itself is something a person asks for.

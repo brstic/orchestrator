@@ -7,6 +7,7 @@ Newest first. One line per change that someone using or developing the office wo
 - **Start with Windows** (My room, the desktop app on Windows, off by default): after a restart the office opens as soon as you sign in to Windows, and WSL and your room come up without a click. The app also tries the office and WSL again by itself, and opens only once.
 - **Fixed: an answer could be lost when the computer of the employee who waited for it went down.** Their call to the office seemed to go on, and the answer was handed to nobody. It now brings them back. Fixed too: such an employee was woken by the restart itself, before there was an answer.
 - `claim_task` on a ticket that is already yours and only waits for this turn to end says so (`TASKS.md`).
+- **Only one host agent runs for a data folder** (`ARCHITECTURE.md`, "One agent to a folder"): a second one says that another is running and ends, without touching the first one's socket, pid file or connection. An agent put out of the office by another with the same identity waits a minute or more before it tries again, and logs why; until now the two put each other out over and over.
 
 ## 2026-12-26
 - **Many tasks at once** (`TASKS.md`, "Many at once"): select tasks in the list or on the board, with Shift or a whole column, and approve, send back, unblock, release, assign, change the priority of or delete them together. A ticket that waits for your review has *Approve* on its row.

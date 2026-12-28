@@ -312,6 +312,8 @@ function startPersonalHost(opts) {
           return set({ state: 'unavailable', reason: e.message });
         }
       }
+      // Exit code 3: another agent already runs for this folder (another copy of the app, most likely). It said so.
+      if (code === 3) return set({ state: 'unavailable', reason: (err.trim().split('\n').pop() || 'Another host agent is already running on this computer.').replace(/^error: /, '') });
       set({ state: 'unavailable', reason: `The host agent on this computer stopped (${code}). ${err.trim().split('\n').pop() || ''}`.trim() });
     });
   };

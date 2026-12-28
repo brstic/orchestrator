@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Tmux, buildHooksSettings, claudeVersion } from '@orchestrator/execution';
 import { HostAgent, enroll } from './agent.ts';
 import { AGENT_VERSION, agentHome, isLoopback, loadConfig, paths, saveConfig } from './config.ts';
+import { AlreadyRunning, EXIT_ALREADY_RUNNING, LEAVING_WAIT_MS, untilFree } from './one-agent.ts';
 import { SDK_PACKAGE, installSdk, locateSdk } from './sdk.ts';
 
 const HELP = `orchestrator-agent ${AGENT_VERSION} — connects this machine's Claude Code sessions to an Orchestrator office
@@ -53,9 +54,9 @@ ROLES     backend, frontend, fullstack, architect, devops, security, qa, databas
 AUTONOMY  standard | auto
 `;
 
-function die(msg: string): never {
+function die(msg: string, code = 1): never {
   console.error(`error: ${msg}`);
-  process.exit(1);
+  process.exit(code);
 }
 
 /** Talk to the running daemon over its private unix socket. */
@@ -153,6 +154,10 @@ async function cmdConnect(argv: string[]): Promise<void> {
     /* keep the current directory */
   }
   const home = agentHome();
+  // Before anything in the folder is changed, its settings included.
+  await untilFree(paths(home), LEAVING_WAIT_MS, () => {
+    if (!values.quiet) console.error('Another host agent still answers for this folder; waiting for it to leave.');
+  });
   const cfg = loadConfig(home);
   if (values['allow-root']?.length) {
     cfg.allowedRoots = values['allow-root'].map((r) => path.resolve(r));
@@ -176,7 +181,7 @@ async function cmdConnect(argv: string[]): Promise<void> {
     console.log(`orchestrator-agent started in the background (pid ${child.pid}); logs: ${p.log}`);
     return;
   }
-  const agent = new HostAgent(cfg, home, values.quiet ? () => undefined : undefined);
+  const agent = new HostAgent(cfg, home, values.quiet ? (level, msg) => void (level === 'error' && console.error(msg)) : undefined);
   await agent.start();
   const shutdown = () => {
     void agent.stop().then(() => process.exit(0));
@@ -479,7 +484,7 @@ export async function main(argv: string[]): Promise<void> {
         die(`unknown command "${cmd}". Run orchestrator-agent help.`);
     }
   } catch (e) {
-    die((e as Error).message);
+    die((e as Error).message, e instanceof AlreadyRunning ? EXIT_ALREADY_RUNNING : 1);
   }
 }
 

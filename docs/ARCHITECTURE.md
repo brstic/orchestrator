@@ -55,6 +55,15 @@ Hook events are version-gated (`HOOK_EVENTS`): events newer than the installed C
 
 One outbound WebSocket per host, authenticated by its first message. Non-blocking hook events go through a persisted outbox and are redelivered until acknowledged (at-least-once); the server deduplicates by event id (exactly-once effect). Blocking hooks (`PermissionRequest`, `AskUserQuestion`, `Stop`) are held open by the agent while the server — possibly the owner — decides; if the link drops they resolve to "no decision" and Claude Code falls back to its own terminal prompt.
 
+### One agent to a folder
+
+A data folder holds one machine's identity, so only one agent may run on it (`apps/host-agent/src/one-agent.ts`).
+
+- **At start** the agent asks the folder's socket (`agent.sock`) whether somebody answers, before it writes anything there. If so, it waits up to 15 seconds for the other to leave (an update, a restart); if the other stays, it ends with `Another host agent (process N) is already running for <folder>. This one stops, and leaves it alone.` and exit code 3. The first one keeps its socket, pid file, settings and connection. The same goes for `connect --daemon`.
+- **After a crash** the socket and the pid file are left behind. Nobody answers on that socket, so the new agent takes its place. The pid is only used in the sentence: it may belong to another process by now.
+- **Exit code 3** is no fall to who started the agent: `scripts/start-local.mjs` keeps the office running and tries again every 30 seconds; the desktop app shows the sentence in *My room*. systemd and launchd (`service install`) start it again by themselves, so there the sentence repeats in the log.
+- **Two copies of a folder** (another computer, a restored backup) cannot see each other's socket. The office lets the newer connection in and closes the older one with 4004. The agent closed that way logs why and stays away for a minute, then 2, 4, 8 and at most 15 minutes, until it is let be for half an hour. A copied folder has to be enrolled again as a machine of its own. Every other lost connection is tried again within a second, as before.
+
 ## Layer B — orchestration (`packages/orchestration`)
 
 | Module | File | Responsibility |
@@ -303,6 +312,8 @@ SQLite (`node:sqlite`), WAL mode, file mode 0600: entity documents, the event st
 | Server restart | State rebuilt from the database. Sessions are shown as `host_offline`/`UNKNOWN` until their host re-reports them. Held hooks are marked superseded; open `ask_boss` questions stay open and their answers are delivered through the terminal |
 | Agent restart | tmux sessions keep running; the agent re-attaches from its state file and re-reports. Hooks fired meanwhile are lost (Claude Code treats the dead socket as "no hook") and state is `UNKNOWN` until the next hook |
 | Machine restart | Its sessions are gone when its agent reports again (`SessionRegistry.goneWhileAway`). A task in hand is gone on with in the same conversation, as after any lost session. Whoever was in a turn, or had a command running in the background, is started again and told to go on, if they were heard from in the last six hours (not a rented employee). Everybody else counts as asleep: the next word wakes them. Until 2026-12-25 nothing of this happened. Two sessions at a time, and who could not be brought back is told to the project manager ([BACK-TO-WORK.md](BACK-TO-WORK.md)) |
+| A second agent is started on the same data folder | It ends with a sentence and exit code 3 and touches nothing there ("One agent to a folder") |
+| Two agents with one identity (a copied folder) | The one that was put out (4004) stays away for a minute, longer each time, and logs why |
 | Network drop | Agent reconnects with backoff; queued hook events are flushed; viewers get a fresh snapshot |
 | Two agents ran on one computer, and the one that started a session is gone | The agent that stayed knows only an earlier start of it (its terminal: "can't find pane"). When it has said so for 45 s without a new connection, the session counts as lost to its machine: the next start, or *Stop*, closes the terminal left there, and a start goes on with the same conversation (`SessionRegistry.lostLaunch`). Until then it is `host_offline` and nothing is started beside it |
 | Claude process exits | Pane is kept (`remain-on-exit`), session `exited`, employee `OFFLINE`; "Resume session" respawns the pane with `--resume` |

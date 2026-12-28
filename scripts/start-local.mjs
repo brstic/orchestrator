@@ -113,6 +113,9 @@ const agentFalls = [];
 const AGENT_FALLS = 5;
 const AGENT_FALL_WINDOW = 10 * 60_000;
 
+/** Another agent holds this machine's data folder (said once). */
+let agentElsewhere = false;
+
 function startAgent(token, retried = false) {
   const started = Date.now();
   const agent = run(agentEntry, ['connect', ...(json ? ['--quiet'] : [])]);
@@ -126,6 +129,16 @@ function startAgent(token, retried = false) {
       say('The server does not recognise this host; enrolling it again…');
       await enrollAgent(token).catch((e) => console.error(e.message));
       startAgent(token, true);
+      return;
+    }
+    // Exit code 3 = another agent already runs for this machine's data folder. That one keeps the machine in the
+    // office; this is no fall, and no reason to stop the office. Looked at again, for when that one ends.
+    if (code === 3) {
+      if (!agentElsewhere) console.error('Another host agent already runs for this machine; the office goes on with that one and looks again every half minute.');
+      agentElsewhere = true;
+      setTimeout(() => {
+        if (!stopping) startAgent(token, true);
+      }, 30_000);
       return;
     }
     // The agent fell over (an error nothing caught): the office stays up and the agent is started again. Its

@@ -4,6 +4,8 @@ _Last updated: 2026-12-28. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
+**One host agent to a data folder** (2026-12-28, T-2534; [ARCHITECTURE.md](ARCHITECTURE.md), "One agent to a folder"): built and tested on Linux, not live yet. Not tried: macOS, and a real WSL on Windows (the same Linux code runs there).
+
 **Back to work after a restart or a lost connection, and "Start with Windows"** (2026-12-28, asked for by an owner; [BACK-TO-WORK.md](BACK-TO-WORK.md)): live since 2026.1228.932, with the Windows x64 app offered. A member's Windows computer has the switch once its app has updated itself. Unit tests, e2e, and the whole scenario on a Windows 10 computer with stand-ins for WSL, Claude Code and the sign-in; not tried with a real restart, a real WSL or the packaged app.
 
 **The start** (2026-12-26, asked for by an owner; [START.md](START.md)): the quiet picture of the floor plan is live since 2026.1226.2158 and was sent back as too calm; a flight into the office took its place and is live since 2026.1228.1000. Seen on Windows with a graphics card and in Chromium on Linux. Not seen yet: the packaged Mac and Windows apps, Safari, Firefox. Known: `tests/ui/guest-app.mjs` stops at "the menu", also without this change.

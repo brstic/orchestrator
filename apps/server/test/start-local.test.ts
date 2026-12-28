@@ -140,3 +140,39 @@ else setInterval(() => {}, 1000);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('another agent already runs for this machine: no fall, and the office goes on', { skip, timeout: 60_000 }, async () => {
+  const port = await freePort();
+  const { dir } = office(`import http from 'node:http';
+const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+fs.mkdirSync(process.env.ORCH_SERVER_HOME, { recursive: true });
+fs.writeFileSync(process.env.ORCH_SERVER_HOME + '/owner-token', 'orch_owner_test');
+http.createServer((req, res) => res.end('ok')).listen(port, '127.0.0.1');`);
+  // An agent that is enrolled already, and finds another one in its folder.
+  const agentHome = path.join(dir, 'home/agent');
+  fs.mkdirSync(agentHome, { recursive: true });
+  fs.writeFileSync(path.join(agentHome, 'config.json'), JSON.stringify({ credential: 'c', serverUrl: `http://127.0.0.1:${port}` }));
+  const starts = path.join(dir, 'agent-starts');
+  fs.writeFileSync(path.join(dir, 'apps/host-agent/dist/orchestrator-agent.mjs'), `import fs from 'node:fs';
+fs.appendFileSync(${JSON.stringify(starts)}, process.pid + '\\n');
+process.exit(3);
+`);
+  const child = spawn(process.execPath, [path.join(dir, 'scripts/start-local.mjs'), '--port', String(port)], { env: { ...process.env, ORCH_SERVER_HOME: path.join(dir, 'home/server'), ORCH_AGENT_HOME: agentHome }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let err = '';
+  child.stderr.on('data', (d) => (err += d));
+  try {
+    for (const end = Date.now() + 30_000; !/Another host agent/.test(err) && Date.now() < end; ) await new Promise((r) => setTimeout(r, 100));
+    await new Promise((r) => setTimeout(r, 2500));
+    assert.match(err, /Another host agent already runs for this machine/);
+    assert.doesNotMatch(err, /starting it again|stopping the office/);
+    assert.equal(fs.readFileSync(starts, 'utf8').trim().split('\n').length, 1, 'and it is not tried again at once');
+    assert.equal(child.exitCode, null, 'the office is still up');
+    assert.ok((await fetch(`http://127.0.0.1:${port}/healthz`)).ok);
+  } finally {
+    child.kill('SIGTERM');
+    await new Promise((r) => child.on('exit', r));
+    child.stdout.destroy();
+    child.stderr.destroy();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

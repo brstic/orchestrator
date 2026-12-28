@@ -68,6 +68,7 @@ import { AGENT_VERSION, type AgentConfig, coalesced, paths, readJson, saveConfig
 import type { CodexSpec } from './codex-runner.ts';
 import { CREDENTIAL_SEGMENT } from './codex-files.ts';
 import type { ManagedSpec } from './managed-runner.ts';
+import { AlreadyRunning, LEAVING_WAIT_MS, listenAlone, pidIn, untilFree } from './one-agent.ts';
 import { locateSdk } from './sdk.ts';
 import * as mover from './move.ts';
 import { isSystemLog, namedFiles, notCompared, printOf } from './named-files.ts';
@@ -171,6 +172,9 @@ interface PendingHook {
 type Logger = (level: 'info' | 'warn' | 'error', msg: string) => void;
 
 const OUTBOX_LIMIT = 5000;
+/** After another agent took this one's place in the office: away for a minute, then twice as long each time, up to this. */
+const REPLACED_FIRST_MS = 60_000;
+const REPLACED_MOST_MS = 15 * 60_000;
 
 /**
  * A session as it is written to the agent's state file. One that is gone keeps what identifies it and what the office
@@ -257,6 +261,9 @@ export class HostAgent {
   private connected = false;
   private stopping = false;
   private reconnectDelay = 500;
+  /** How long to stay away after another agent took this one's place in the office (`replaced`), ms. */
+  private replacedDelay = REPLACED_FIRST_MS;
+  private connectedAt = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private lastMessageAt = Date.now();
   private tracked = new Map<string, Tracked>();
@@ -279,6 +286,8 @@ export class HostAgent {
   /** What was last told the office about each session's command shells (their pids), so that only changes are sent. */
   private shellsSent = new Map<string, string>();
   private rejected: string | null = null;
+  /** Another agent holds this folder: nothing in it is this one's to save or to put away. */
+  private refused = false;
   log: Logger;
   onWelcome: (() => void) | null = null;
 
@@ -295,6 +304,7 @@ export class HostAgent {
 
   async start(): Promise<void> {
     if (!this.cfg.serverUrl) throw new Error('not logged in: run `orchestrator-agent login --server <url> --token <enrollment-token>` first');
+    await this.alone(() => untilFree(this.p, LEAVING_WAIT_MS, () => this.log('warn', 'another host agent still answers for this folder; waiting for it to leave')));
     this.info = await this.collectInfo();
     if (!this.info.tmuxVersion) this.log('warn', 'tmux was not found on PATH; sessions cannot be created or attached');
     this.loadState();
@@ -306,7 +316,7 @@ export class HostAgent {
       this.linkGrace = setTimeout(() => this.releaseHeld(), graceMs);
       this.linkGrace.unref();
     }
-    await this.startHookServer();
+    await this.alone(() => this.startHookServer());
     // Hooks that found nobody here stopped waiting for this agent (`hookCommand`); it is back.
     fs.rmSync(agentAwayMark(this.p.socket), { force: true });
     await this.reconcile();
@@ -326,7 +336,22 @@ export class HostAgent {
     fs.writeFileSync(this.p.pid, String(process.pid));
   }
 
+  /** Taking the folder: when another agent holds it, this one ends without having touched anything there. */
+  private async alone(take: () => Promise<void>): Promise<void> {
+    try {
+      await take();
+    } catch (e) {
+      if (e instanceof AlreadyRunning) {
+        this.refused = this.stopping = true;
+        if (this.linkGrace) clearTimeout(this.linkGrace);
+        this.linkGrace = null;
+      }
+      throw e;
+    }
+  }
+
   async stop(): Promise<void> {
+    if (this.refused) return;
     // A sign-in somebody left open goes with the agent: it is of no use to anybody without it.
     for (const l of this.logins.values()) await this.loginTmux.killSession(l.name).catch(() => undefined);
     this.logins.clear();
@@ -356,16 +381,9 @@ export class HostAgent {
       this.hookServer.close(() => r());
       this.hookServer.closeAllConnections();
     });
-    try {
-      fs.unlinkSync(this.p.socket);
-    } catch {
-      /* ignore */
-    }
-    try {
-      fs.unlinkSync(this.p.pid);
-    } catch {
-      /* ignore */
-    }
+    // (The socket's file went with the server that was closed above. Never by name here: by now it may be the one of
+    // the agent that takes over. The pid file only while it names this process.)
+    if (pidIn(this.p.pid) === process.pid) fs.rmSync(this.p.pid, { force: true });
   }
 
   private async collectInfo(): Promise<HostInfo> {
@@ -489,7 +507,7 @@ export class HostAgent {
       }
       void this.onMessage(msg).catch((e) => this.log('error', `handling ${msg.t}: ${e?.stack ?? e}`));
     };
-    ws.onclose = () => this.dropLink(ws);
+    ws.onclose = (ev) => (ev.code === 4004 && this.ws === ws ? this.replaced(ws) : this.dropLink(ws));
     // A connection that is accepted but never answers (a dead tunnel, a proxy with nothing behind it)
     // must not hold up the next attempt: no welcome within a few seconds means try again.
     const handshake = setTimeout(() => {
@@ -543,6 +561,21 @@ export class HostAgent {
     this.scheduleReconnect();
   }
 
+  /**
+   * The office closed this connection because another agent came in as the same machine (4004): a copy of this data
+   * folder somewhere, in all likelihood. Coming straight back would only put that one out in turn, on and on; so this
+   * one stays away, longer each time, unless it was let be for a good while in between.
+   */
+  private replaced(ws: WebSocket): void {
+    if (this.connectedAt && Date.now() - this.connectedAt > 2 * REPLACED_MOST_MS) this.replacedDelay = REPLACED_FIRST_MS;
+    const delay = this.replacedDelay;
+    this.replacedDelay = Math.min(REPLACED_MOST_MS, delay * 2);
+    this.reconnectDelay = delay;
+    const minutes = Math.round(delay / 60_000);
+    this.log('error', `another agent has come into the office with the same identity (${this.cfg.name}), so the office closed this one's connection. Trying again in ${minutes} minute${minutes === 1 ? '' : 's'}. Stop one of the two; a copied data folder (${this.home}) has to be enrolled again as a machine of its own.`);
+    this.dropLink(ws);
+  }
+
   private scheduleReconnect(): void {
     if (this.stopping || this.reconnectTimer || this.rejected) return;
     const delay = this.reconnectDelay;
@@ -592,6 +625,7 @@ export class HostAgent {
       case 'welcome': {
         this.connected = true;
         this.reconnectDelay = 500;
+        this.connectedAt = Date.now();
         // The office is told about every session's commands again (at the next look), whatever it had before.
         this.shellsSent.clear();
         if (msg.credential || msg.hostId !== this.cfg.hostId) {
@@ -1640,12 +1674,7 @@ export class HostAgent {
 
   // ───────────────────────── hook receiver ─────────────────────
 
-  private startHookServer(): Promise<void> {
-    try {
-      fs.unlinkSync(this.p.socket);
-    } catch {
-      /* no stale socket */
-    }
+  private async startHookServer(): Promise<void> {
     const server = http.createServer((req, res) => {
       void this.onHttp(req, res).catch((e) => {
         this.log('warn', `hook handler: ${e?.message ?? e}`);
@@ -1658,17 +1687,12 @@ export class HostAgent {
     server.keepAliveTimeout = 0;
     server.timeout = 0;
     this.hookServer = server;
-    return new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(this.p.socket, () => {
-        try {
-          fs.chmodSync(this.p.socket, 0o600);
-        } catch {
-          /* best effort */
-        }
-        resolve();
-      });
-    });
+    await listenAlone(server, this.p);
+    try {
+      fs.chmodSync(this.p.socket, 0o600);
+    } catch {
+      /* best effort */
+    }
   }
 
   private readBody(req: http.IncomingMessage, limit = 8 * 1024 * 1024): Promise<string> {

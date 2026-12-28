@@ -131,8 +131,17 @@ test('one host cannot speak for another host\'s sessions', async () => {
   assert.equal(after.hostId, h.hostId);
   assert.notEqual(after.usage?.inputTokens, 999999);
   assert.ok(!(await h.state()).events.some((e) => e.sessionId === alexSession.id && e.type === 'session.stopped'), 'the forged hook was ignored');
-  // The real VPS agent reconnects after being displaced by the impostor connection.
-  await waitFor(() => vps.agent.isConnected, { label: 'vps agent reconnected', timeout: 20000 });
+  // The real VPS agent was put out by that connection. It does not come straight back (two that share an identity
+  // would put each other out for ever); started again, as a person would, it is there at once.
+  await sleep(2500);
+  assert.equal(vps.agent.isConnected, false, 'it stays away for a while');
+  await vps.agent.stop();
+  const { HostAgent } = await import('../../apps/host-agent/src/agent.ts');
+  const again = new HostAgent(vps.cfg, path.join(h.tmp, 'agent-vps'), () => undefined);
+  await again.start();
+  vps.agent = again;
+  vps.stop = () => again.stop();
+  await waitFor(async () => again.isConnected && (await h.session(ids.Vera!))?.status === 'running', { label: 'vps agent back after a restart', timeout: 20000 });
 });
 
 test('losing one machine only affects its own employees; it comes back with the same sessions', async () => {
@@ -175,4 +184,5 @@ test('revoking one machine cuts it off and leaves the others working', async () 
   const emp = state.employees.find((e) => e.id === ids.Alex)!;
   const t = await h.task({ projectId: emp.projectId, title: 'Still working', assigneeId: ids.Alex, description: '@@fake: write still.txt ok; commit still; complete still@@' });
   await done(t.id, 'the remaining machine keeps working');
+  await vps.stop();
 });
