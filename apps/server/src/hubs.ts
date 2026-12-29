@@ -4,11 +4,11 @@ import type { WebSocket } from 'ws';
 import { lightState } from './light-state.ts';
 import { eventFor, mayCall, mayDrive, mayReadMessage, mayReadQuestion, mayReadRoutine, maySee, shownTo, stateFor } from './access.ts';
 import { VOICE_FRAMES_PER_SECOND, hears, validFrame } from './voice.ts';
-import type { AgentRequest, AgentRpc, AgentToServer, ClientToServer, EntityKind, KnockView, Memorial, Message, Notification, OrchestratorEvent, OutsideAt, PersonPresence, RadioNow, ServerToAgent, ServerToClient } from '@orchestrator/contracts';
+import type { AgentRequest, AgentRpc, AgentToServer, ClientToServer, EntityKind, KnockView, Memorial, Message, Notification, OrchestratorEvent, OutsideAt, PersonPresence, RadioNow, ServerToAgent, ServerToClient } from '@orchffice/contracts';
 import type { Characters } from './characters.ts';
 import { hueOf, type Who } from './guests.ts';
-import { AUTONOMY_LEVELS, PROTOCOL_VERSION, ROLE_CATALOGUE, apart, cleanOutside, isAutonomyLevel, isEmote, matchRole, notificationFor, nowIso, roleByKey } from '@orchestrator/contracts';
-import { EngineError, type AgentLink, type Engine } from '@orchestrator/orchestration';
+import { AUTONOMY_LEVELS, PROTOCOL_VERSION, ROLE_CATALOGUE, apart, cleanOutside, isAutonomyLevel, isEmote, matchRole, notificationFor, nowIso, roleByKey } from '@orchffice/contracts';
+import { EngineError, type AgentLink, type Engine } from '@orchffice/orchestration';
 
 interface AgentConn {
   ws: WebSocket;

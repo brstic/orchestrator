@@ -5,7 +5,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { handleMcpPost } from '@orchestrator/integrations';
+import { handleMcpPost } from '@orchffice/integrations';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 let h: Harness;

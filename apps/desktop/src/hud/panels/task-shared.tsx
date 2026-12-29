@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import type { Employee, ReviewBy, Task, TaskComment, TaskStatus } from '@orchestrator/contracts';
-import { reviewByOf } from '@orchestrator/contracts';
-import { Avatar, Badge, clock, type Tone } from '@orchestrator/ui';
+import type { Employee, ReviewBy, Task, TaskComment, TaskStatus } from '@orchffice/contracts';
+import { reviewByOf } from '@orchffice/contracts';
+import { Avatar, Badge, clock, type Tone } from '@orchffice/ui';
 import { useOffice } from '../../lib/store.ts';
 import { partsOf, tasksOf } from '../../lib/lookup.ts';
 import { act } from '../core.tsx';

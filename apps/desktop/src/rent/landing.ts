@@ -1,7 +1,7 @@
 /**
  * The Rent portal (docs/RENT.md): which conversation a client lands in when they come in.
  */
-import type { RentLine } from '@orchestrator/contracts';
+import type { RentLine } from '@orchffice/contracts';
 
 /** Something new waits in this conversation: the employee (or the office) said something the client has not seen. */
 export const isNew = (a: { id: string; last: RentLine | null }, seen: Record<string, string>): boolean => !!a.last && a.last.from !== 'client' && seen[a.id] !== a.last.id;

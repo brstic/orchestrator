@@ -1,4 +1,4 @@
-import { standsStill, type Employee } from '@orchestrator/contracts';
+import { standsStill, type Employee } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 
 /**

@@ -13,8 +13,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
-import { handleMcpPost } from '@orchestrator/integrations';
-import type { Question } from '@orchestrator/contracts';
+import { handleMcpPost } from '@orchffice/integrations';
+import type { Question } from '@orchffice/contracts';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // the door's certificate is the office's own

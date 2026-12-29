@@ -1,5 +1,5 @@
-import type { AutonomyLevel, AutopilotMode, AutopilotUndo, Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, OrchestratorEvent, Project, Question, Task } from '@orchestrator/contracts';
-import { AUTONOMY_LEVELS, isAutonomyLevel, nowIso, truncate, isFinished } from '@orchestrator/contracts';
+import type { AutonomyLevel, AutopilotMode, AutopilotUndo, Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, OrchestratorEvent, Project, Question, Task } from '@orchffice/contracts';
+import { AUTONOMY_LEVELS, isAutonomyLevel, nowIso, truncate, isFinished } from '@orchffice/contracts';
 import { EngineError } from '../core.ts';
 import type { Engine } from '../engine.ts';
 import { DEFAULT_HIGH_RISK_PATTERNS } from '../prompts.ts';

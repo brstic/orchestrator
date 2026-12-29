@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { MemorialView } from '@orchestrator/office-3d';
+import type { MemorialView } from '@orchffice/office-3d';
 import { apiBlob } from './api.ts';
 import { useOffice } from './store.ts';
 

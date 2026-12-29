@@ -5,8 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { notAllSaid, reachesOut, type AgentSession, type Employee, type Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import { notAllSaid, reachesOut, type AgentSession, type Employee, type Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { OWNER_ONLY_PATTERNS, ownerOnlyRisks } from '../src/prompts.ts';
 

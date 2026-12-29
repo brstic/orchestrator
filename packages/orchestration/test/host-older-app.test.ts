@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host, HostInfo } from '@orchestrator/contracts';
-import { hostLacks } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Host, HostInfo } from '@orchffice/contracts';
+import { hostLacks } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /**
@@ -22,7 +22,7 @@ test("an older machine's app: the owners are told once what it lacks; updated, t
   assert.deepEqual(hostLacks(older), ['the release gate (and the central context)']);
   eng.hosts.connected('h-ben', older);
   eng.hosts.connected('h-ben', older);
-  const open = () => eng.core.notifications.filter((n) => n.hostId === 'h-ben' && n.title === 'Ben runs an older Orchestrator' && !n.resolvedAt);
+  const open = () => eng.core.notifications.filter((n) => n.hostId === 'h-ben' && n.title === 'Ben runs an older Orchffice' && !n.resolvedAt);
   assert.equal(open().length, 1, 'once, not at every connect');
   assert.match(open()[0]!.body, /release gate.*Fenix opens the new version/);
   assert.deepEqual(open()[0]!.for, ['#owners']);

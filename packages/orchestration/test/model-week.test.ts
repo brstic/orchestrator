@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { modelFamily } from '@orchestrator/contracts';
+import { modelFamily } from '@orchffice/contracts';
 import { resetNamedIn, weekFull } from '../src/registry.ts';
 
 /** The week of one model (Fable's, on a subscription): how a model's name, a full week and a refusal's words are read. */

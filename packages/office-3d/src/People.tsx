@@ -29,7 +29,7 @@ const WORKING = new Set(['thinking', 'reading', 'coding', 'testing', 'debugging'
 import { awayNow } from './places.ts';
 import { SEATED_GESTURES, coffeeAt, isEmotePose, sipping } from './character/motion.ts';
 import { bubbleAt, bubbleParts } from './bubble.ts';
-import { personalityOf } from '@orchestrator/contracts';
+import { personalityOf } from '@orchffice/contracts';
 import { nextGlance, type Glance, type Seen } from './attention.ts';
 import { HelperFigure, shownHelpers, type ShownHelper } from './Helpers.tsx';
 import { BuilderCrew } from './BuilderCrew.tsx';

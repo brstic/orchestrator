@@ -3,9 +3,9 @@
  * computer, and the small badge that says whose a row is. What "mine" means is in `lib/mine.ts`.
  */
 import { create } from 'zustand';
-import { Badge } from '@orchestrator/ui';
+import { Badge } from '@orchffice/ui';
 import { useOffice } from '../lib/store.ts';
-import type { Notification, Question } from '@orchestrator/contracts';
+import type { Notification, Question } from '@orchffice/contracts';
 import { hasOwn, waitsForMe, whoseLabel, type Scope, type Whose } from '../lib/mine.ts';
 
 const KEY = 'orch.scope';

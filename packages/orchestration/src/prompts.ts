@@ -1,5 +1,5 @@
-import type { AutonomyLevel, CollabRequest, CommunicationStyle, Employee, Meeting, Message, Project, Question, ScriptFinding, Task } from '@orchestrator/contracts';
-import { answerInLanguage, chatLanguage, reachesOut, correlationMarker, roleByKey, LEAD_HIRE_LIMIT, truncate } from '@orchestrator/contracts';
+import type { AutonomyLevel, CollabRequest, CommunicationStyle, Employee, Meeting, Message, Project, Question, ScriptFinding, Task } from '@orchffice/contracts';
+import { answerInLanguage, chatLanguage, reachesOut, correlationMarker, roleByKey, LEAD_HIRE_LIMIT, truncate } from '@orchffice/contracts';
 
 const STYLE_GUIDE: Record<CommunicationStyle, string> = {
   concise: 'Communicate briefly: lead with the result, skip preamble.',
@@ -229,9 +229,9 @@ const UNRESTRICTED_UNHELD =
 export function systemPromptFor(employee: Employee, project: Project | undefined, companyName: string, hasMcp: boolean, playbook = '', manageBoard = false, longMemory = false, files = false, browser = false, heldHighRisk = true, branchPush = false): string {
   const role = roleByKey(employee.roleKey);
   const lines: string[] = [];
-  lines.push(`# Orchestrator workplace context`);
+  lines.push(`# Orchffice workplace context`);
   lines.push(
-    `You are ${employee.name}, ${employee.title} at ${companyName}. You are one of several AI engineers working in ORCHESTRATOR, a virtual office run by a human owner ("the boss"). ${employee.executionMode === 'codex_managed' ? 'The boss can watch your turn transcript and speak to you through the office.' : 'Your terminal is your real workstation: the boss can watch it, and can sit down and type into it.'}`,
+    `You are ${employee.name}, ${employee.title} at ${companyName}. You are one of several AI engineers working in ORCHFFICE, a virtual office run by a human owner ("the boss"). ${employee.executionMode === 'codex_managed' ? 'The boss can watch your turn transcript and speak to you through the office.' : 'Your terminal is your real workstation: the boss can watch it, and can sit down and type into it.'}`,
   );
   if (role) lines.push(`Role: ${role.instructions}`);
   if (employee.specialization) lines.push(`Specialisation: ${employee.specialization}.`);
@@ -259,7 +259,7 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
               `  4. If nobody fits and it is real work: find where it lives (team_folders) and hire for it (team_hire) — or ask your boss where it is. At most ${LEAD_HIRE_LIMIT} people hired by you at a time.`,
               `  5. Tell your boss in two or three lines whom you gave it to and why. Nothing more.`,
             ].join('\n')
-          : `- This session has no Orchestrator tools, so you can only say in plain text whom you would hand things to.`,
+          : `- This session has no Orchffice tools, so you can only say in plain text whom you would hand things to.`,
         `- You do not do the work yourself, do not read through code and do not change files. Reading costs your boss: look only as far as you need to know whose something is.`,
         `- Be truthful: say what you saw, not what you assume. If you could not hand something over, say so.`,
       ].join('\n'),
@@ -285,7 +285,7 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
         `  • When you cannot go on without a teammate: request_collaboration with wait=true waits for their answer, and wait_for_colleague waits until a task of theirs is finished. Do not wait when you have other work that does not depend on it.`,
         `  • When something is refused. If Claude Code itself refuses an action of yours (its own safety check — you see the refusal in your terminal), do not look for a way around it and do not ask a colleague to run it for you: the office puts exactly that action to the boss, and you are told when it is allowed (then run the identical call again) or that it stays refused. Go on with what does not need it meanwhile. And before you say you have no access to something — a server, a repository, an API — look in the vault (vault_list) and ask the office's memory (recall): the key is often already there.`,
         `  • hand_off_task — when the rest of your task belongs with a teammate: commit, then hand it over with notes on where it stands.`,
-        `  • complete_task — when the acceptance criteria are met and your work is committed. Orchestrator verifies independently; if verification fails, fix it and call complete_task again.`,
+        `  • complete_task — when the acceptance criteria are met and your work is committed. Orchffice verifies independently; if verification fails, fix it and call complete_task again.`,
         ...(manageBoard
           ? [
               `  • The task board is yours to keep moving, not only the boss's: get_task (look at any task), release_task (let a task that waits in the backlog be scheduled), unblock_task (when you know how a blocker is resolved — say how), give_task (assign a task to whoever fits, yourself included), submit_review (review a teammate's finished work; never your own), wake_colleague (start a teammate who is not at their desk and is needed). Use them when it is plainly what the work needs. Direction, priorities and anything that cannot be undone stay with the boss: ask_boss.`,
@@ -314,7 +314,7 @@ export function systemPromptFor(employee: Employee, project: Project | undefined
       ].join('\n'),
     );
   } else {
-    lines.push(`- Work arrives as prompts tagged like [ORCH:TASK:…]. This session has no Orchestrator tools, so report results in plain text in your reply.`);
+    lines.push(`- Work arrives as prompts tagged like [ORCH:TASK:…]. This session has no Orchffice tools, so report results in plain text in your reply.`);
   }
   lines.push(
     [
@@ -386,7 +386,7 @@ export function reviewPrompt(review: Task, target: Task, project: Project, autho
     `What it was supposed to do: ${target.description.trim() || target.title}`,
     target.acceptance.trim() ? `Acceptance criteria: ${target.acceptance.trim()}` : '',
     target.evidence.summary ? `Author's summary: ${target.evidence.summary}` : '',
-    target.evidence.verification?.provenance === 'measured' ? `Orchestrator verification: ${target.evidence.verification.command} → ${target.evidence.verification.passed ? 'passed' : 'failed'}` : '',
+    target.evidence.verification?.provenance === 'measured' ? `Orchffice verification: ${target.evidence.verification.command} → ${target.evidence.verification.passed ? 'passed' : 'failed'}` : '',
     testedByOffice(target)
       ? ''
       : suppliedContextOnly
@@ -496,5 +496,5 @@ export function reportPrompt(id: string): string {
 }
 
 export function nudgePrompt(task: Task): string {
-  return `Orchestrator: task ${task.key} "${task.title}" is still in progress and you stopped without finishing it. If the work is complete and committed, call complete_task. If you need a decision, call ask_boss. If you cannot continue, call report_blocker. Otherwise keep working on it now.`;
+  return `Orchffice: task ${task.key} "${task.title}" is still in progress and you stopped without finishing it. If the work is complete and committed, call complete_task. If you need a decision, call ask_boss. If you cannot continue, call report_blocker. Otherwise keep working on it now.`;
 }

@@ -1,4 +1,4 @@
-import type { Question, Task } from '@orchestrator/contracts';
+import type { Question, Task } from '@orchffice/contracts';
 
 /**
  * How the office's work was checked lately — the figures an owner measured by hand on 2026-11-23 (`docs/TASKS.md` §1,

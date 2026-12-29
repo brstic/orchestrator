@@ -6,9 +6,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Employee, Host, Project, Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
-import { handleMcpPost } from '@orchestrator/integrations';
+import type { Employee, Host, Project, Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
+import { handleMcpPost } from '@orchffice/integrations';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /** An engine whose one host is "online" but runs nothing: no session is ever started. */

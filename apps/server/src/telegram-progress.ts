@@ -1,6 +1,6 @@
-import { LIVE_TOOL_ACTIVITY, LIVE_WORDS, kiloOf, stepWords, stepsNow, tookFor, type ChatLang, type LiveWords, type PulseStep, type SessionPulse } from '@orchestrator/contracts';
+import { LIVE_TOOL_ACTIVITY, LIVE_WORDS, kiloOf, stepWords, stepsNow, tookFor, type ChatLang, type LiveWords, type PulseStep, type SessionPulse } from '@orchffice/contracts';
 
-export { chatLanguage, toCyrillic, type ChatLang } from '@orchestrator/contracts';
+export { chatLanguage, toCyrillic, type ChatLang } from '@orchffice/contracts';
 
 /**
  * The Telegram message that says how a turn goes (docs/LIVE.md), in the language the person writes to the employee in,

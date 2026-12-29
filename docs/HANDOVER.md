@@ -7,7 +7,7 @@ For a collaborator who continues where someone else stopped. It says what you ne
 ## 1. What there is
 
 - **One office, on one server.** The office everybody uses runs on the owner's server ("Sparkcan") as a systemd service. People open it with the desktop app; the page the app shows is served by the server. So **most changes go live by updating the server only**.
-- **The code** is `https://github.com/brstic/orchestrator` (private), branch `main`. There are no other long-lived branches; work is committed to `main` and pushed.
+- **The code** is `https://github.com/brstic/orchffice` (private), branch `main`. There are no other long-lived branches; work is committed to `main` and pushed.
 - **A page per larger feature** explains it end to end — [`MEMORY.md`](MEMORY.md) (the long memory, MemPalace), [`VAULT.md`](VAULT.md) (credentials), [`ACCOUNTS.md`](ACCOUNTS.md) (several Claude accounts on a machine), [`ATTACHMENTS.md`](ATTACHMENTS.md) (files on tasks, screenshots as evidence, the employees' browser), [`SIGN-IN.md`](SIGN-IN.md) (a name and a password at the office's address), [`HELD-REQUESTS.md`](HELD-REQUESTS.md) (how a request waits for the owner and what survives a restart of the office, the agent or the session). Write one when you build something of that size: what it is for, how it works, where the code is, how it is run, tested and extended, and its limits.
 - **The documents** in `docs/` describe what the code does now. Start with [`STATUS.md`](STATUS.md) (what is live, what is built but not live, what was never checked), then [`OPERATIONS.md`](OPERATIONS.md) (the server, the domain, every command) and [`DEVELOPMENT.md`](DEVELOPMENT.md) (build, test, rules).
 
@@ -15,7 +15,7 @@ For a collaborator who continues where someone else stopped. It says what you ne
 
 | | How you get it |
 | --- | --- |
-| The repository | You are a collaborator on GitHub. `git clone https://github.com/brstic/orchestrator` |
+| The repository | You are a collaborator on GitHub. `git clone https://github.com/brstic/orchffice` |
 | Node.js 22.18 or newer, pnpm | Node runs the TypeScript sources directly; older versions do not. `corepack enable` gives pnpm |
 | tmux, git, openssl | The tests start real tmux sessions and make a real certificate. macOS: `brew install tmux` |
 | A place in the office | An invitation link from an owner (**Access → Invite**), pasted into the app under *Connect to an office*. This is separate from the next line: being an owner of the office does not give you a shell on the server |
@@ -28,7 +28,7 @@ Nothing secret is in the repository. The office's own owner token, the door's ce
 ## 3. Your computer, once
 
 ```sh
-git clone https://github.com/brstic/orchestrator && cd orchestrator
+git clone https://github.com/brstic/orchffice && cd orchffice
 pnpm install
 pnpm build                 # the office page and the bundled server and agent
 pnpm typecheck && pnpm test   # should be clean before you change anything
@@ -49,7 +49,7 @@ read STATUS.md → change → tests → docs → commit → push → deploy → 
 2. **Change** the code. Product text is English. Every permission decision goes through `apps/server/src/access.ts`.
 3. **Test.** Nothing here spends Claude usage; the workers are scripted (`tests/fixtures/fake-claude.mjs`).
    ```sh
-   pnpm typecheck && pnpm --filter @orchestrator/desktop typecheck
+   pnpm typecheck && pnpm --filter @orchffice/desktop typecheck
    pnpm test                      # unit, ~15 s
    pnpm test:e2e                  # real server, real agent, real tmux, scripted workers, ~5 min
    pnpm build:ui && node scripts/build.mjs && node tests/ui/run.mjs --out /tmp/ui-run    # the UI in Electron, real clicks, ~4 min; screenshots land in --out

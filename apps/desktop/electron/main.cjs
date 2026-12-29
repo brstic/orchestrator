@@ -1,5 +1,5 @@
 /**
- * ORCHESTRATOR desktop shell.
+ * ORCHFFICE desktop shell.
  *
  * Which office it opens, in this order:
  *   1. ORCH_SERVER_URL + ORCH_TOKEN, if set;
@@ -72,7 +72,7 @@ function startBackend() {
   if (backend && backendInfo) return Promise.resolve(backendInfo);
   return new Promise((resolve, reject) => {
     const node = findNode();
-    if (!node) return reject(new Error('Orchestrator needs Node.js 22.18 or newer on this machine (set ORCH_NODE to its path if it is not on PATH).'));
+    if (!node) return reject(new Error('Orchffice needs Node.js 22.18 or newer on this machine (set ORCH_NODE to its path if it is not on PATH).'));
     // GUI apps on macOS start with a minimal PATH; make sure tmux, git and claude can be found.
     const PATH = toolPath();
     backend = spawn(node, [path.join(root, 'scripts', 'start-local.mjs'), '--json', '--port', process.env.ORCH_PORT || '4600'], {
@@ -101,8 +101,8 @@ function startBackend() {
     backend.on('exit', (code) => {
       backend = null;
       backendInfo = null;
-      reject(new Error(`The Orchestrator backend stopped (exit ${code}).\n\n${stderr.trim()}`));
-      if (ready && win && !app.isQuitting) dialog.showErrorBox('Orchestrator', `The backend stopped unexpectedly.\n\n${stderr.trim().slice(-800)}`);
+      reject(new Error(`The Orchffice backend stopped (exit ${code}).\n\n${stderr.trim()}`));
+      if (ready && win && !app.isQuitting) dialog.showErrorBox('Orchffice', `The backend stopped unexpectedly.\n\n${stderr.trim().slice(-800)}`);
     });
   });
 }
@@ -429,7 +429,7 @@ ipcMain.handle('orch:servers-add', async (_e, input) => {
     const folders = roots.length ? roots.join('\n  ') : '~/ (the whole home folder)';
     const { ok, trust } = await confirmServer(
       `Bring ${dest}${port ? ` (port ${port})` : ''} into the office at ${mine.office}?`,
-      `Orchestrator will connect to ${dest}${port ? ` on port ${port}` : ''} over SSH with the keys on this computer, install the office's agent there (in ~/.orchestrator) and start it. The agent then stays connected to ${mine.office} by itself: people you allow can start Claude Code sessions on that server, in these folders:\n\n  ${folders}\n\nOnly do this for an office you trust with that server.`,
+      `Orchffice will connect to ${dest}${port ? ` on port ${port}` : ''} over SSH with the keys on this computer, install the office's agent there (in ~/.orchestrator) and start it. The agent then stays connected to ${mine.office} by itself: people you allow can start Claude Code sessions on that server, in these folders:\n\n  ${folders}\n\nOnly do this for an office you trust with that server.`,
       'Connect and bring it in',
       'This computer has not connected to that server before: trust the key it shows',
     );
@@ -482,7 +482,7 @@ ipcMain.handle('orch:servers-browse', async (_e, id, dir) => {
   try {
     const key = `${mine.office}|${rec.id}`;
     if (!browseAllowed.has(key)) {
-      const ok = await confirmServer(`Show the folders on ${rec.name} in this window?`, `Orchestrator will connect to ${rec.target} over SSH with the keys on this computer and read the names of the folders there, so that you can pick the ones employees may work in. Only names of folders are read; nothing on the server is changed, and nothing more is allowed to the office until you change the folders.\n\nThe window they are shown in is the office's (${mine.office}). Asked once, until the app is closed.`, 'Show the folders');
+      const ok = await confirmServer(`Show the folders on ${rec.name} in this window?`, `Orchffice will connect to ${rec.target} over SSH with the keys on this computer and read the names of the folders there, so that you can pick the ones employees may work in. Only names of folders are read; nothing on the server is changed, and nothing more is allowed to the office until you change the folders.\n\nThe window they are shown in is the office's (${mine.office}). Asked once, until the app is closed.`, 'Show the folders');
       if (!ok) return { cancelled: true };
       browseAllowed.add(key);
     }
@@ -497,7 +497,7 @@ ipcMain.handle('orch:servers-remove', async (_e, id) => {
   const rec = mine.servers.list().find((r) => r.id === String(id));
   if (!rec) return { ok: true, cleaned: false };
   try {
-    const ok = await confirmServer(`Take ${rec.name} out of the office at ${mine.office}?`, `Orchestrator will connect to ${rec.target} over SSH, stop the office's agent there and delete what it installed for this office. The office forgets the machine. Claude Code sessions on the server keep running in tmux; nothing else there is touched.`, 'Remove it');
+    const ok = await confirmServer(`Take ${rec.name} out of the office at ${mine.office}?`, `Orchffice will connect to ${rec.target} over SSH, stop the office's agent there and delete what it installed for this office. The office forgets the machine. Claude Code sessions on the server keep running in tmux; nothing else there is touched.`, 'Remove it');
     if (!ok) return { cancelled: true };
     return await mine.servers.remove(rec.id);
   } catch (e) {
@@ -537,7 +537,7 @@ async function joinOffice(invite, remember, wanted = () => true) {
 /** A server address the owner token may be sent to: TLS, or this computer itself. */
 function normalizeUrl(raw) {
   let text = String(raw || '').trim();
-  if (!text) throw new Error('Enter the address of the Orchestrator server.');
+  if (!text) throw new Error('Enter the address of the Orchffice server.');
   if (!/^[a-z]+:\/\//i.test(text)) text = (/^(localhost|127\.|\[::1\])/i.test(text) ? 'http://' : 'https://') + text;
   let u;
   try {
@@ -556,9 +556,9 @@ async function probe(target) {
   try {
     const res = await fetch(`${target.url}/api/state`, { headers: { authorization: `Bearer ${target.token}` }, signal: AbortSignal.timeout(10000) });
     if (res.status === 401 || res.status === 403) return 'The server answered, but it did not accept this owner token.';
-    if (!res.ok) return `The server answered with HTTP ${res.status}; is this an Orchestrator server?`;
+    if (!res.ok) return `The server answered with HTTP ${res.status}; is this an Orchffice server?`;
     const body = await res.json().catch(() => null);
-    if (!body || !Array.isArray(body.employees)) return 'Something answered at that address, but it is not an Orchestrator server.';
+    if (!body || !Array.isArray(body.employees)) return 'Something answered at that address, but it is not an Orchffice server.';
     return null;
   } catch (e) {
     const cause = e && e.cause && e.cause.code ? ` (${e.cause.code})` : '';
@@ -577,7 +577,7 @@ function openConnect(reason, url) {
     width: 760,
     height: 780,
     backgroundColor: '#0d1118',
-    title: 'ORCHESTRATOR',
+    title: 'ORCHFFICE',
     ...(WINDOW_ICON && fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
     autoHideMenuBar: true,
     // ORCH_HIDDEN: tests drive the windows without putting them on the person's screen.
@@ -613,7 +613,7 @@ function openStarting(office) {
   startWin = new BrowserWindow({
     ...OFFICE_SIZE,
     backgroundColor: '#07080f',
-    title: 'ORCHESTRATOR',
+    title: 'ORCHFFICE',
     ...(WINDOW_ICON && fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
     autoHideMenuBar: true,
     show: !process.env.ORCH_HIDDEN,
@@ -801,7 +801,7 @@ ipcMain.handle('orch:knock', async (_event, input) => {
   if (name.length < 2) return { error: 'Say who you are: the people inside see this name when you knock.' };
   const res = await askDoor(origin, 'POST', '/knock', {}, { name, via: 'app' });
   if (res.error) return { error: res.error };
-  if (res.status !== 200 || !res.json || !res.json.id || !res.json.secret) return { error: res.json && res.json.error && res.status !== 404 ? res.json.error : `There is no Orchestrator office at ${new URL(origin).host}, or it is not open to people from outside.` };
+  if (res.status !== 200 || !res.json || !res.json.id || !res.json.secret) return { error: res.json && res.json.error && res.status !== 404 ? res.json.error : `There is no Orchffice office at ${new URL(origin).host}, or it is not open to people from outside.` };
   knocking = { origin, id: res.json.id, secret: res.json.secret, name };
   return { ok: true, code: res.json.code, office: res.json.office || 'the office', anyoneIn: !!res.json.anyoneIn };
 });
@@ -842,7 +842,7 @@ async function joinByLink(link) {
   if (res.error) return { error: res.error };
   const said = res.json && typeof res.json.error === 'string' ? res.json.error : null;
   if (res.status === 410 || res.status === 429) return { error: said || 'This invitation link no longer works. Ask for a new one.' };
-  if (res.status !== 200 || !res.json || !res.json.invite) return { error: `There is no Orchestrator office at ${new URL(link.origin).host}, or it is not open to people from outside.` };
+  if (res.status !== 200 || !res.json || !res.json.invite) return { error: `There is no Orchffice office at ${new URL(link.origin).host}, or it is not open to people from outside.` };
   let invite;
   try {
     invite = parseInvite(res.json.invite);
@@ -923,7 +923,7 @@ async function openOffice(target) {
     ...OFFICE_SIZE,
     ...(before ? before.getBounds() : {}),
     backgroundColor: groundNow(),
-    title: 'ORCHESTRATOR',
+    title: 'ORCHFFICE',
     ...(WINDOW_ICON && fs.existsSync(WINDOW_ICON) ? { icon: WINDOW_ICON } : {}),
     autoHideMenuBar: true,
     // ORCH_HIDDEN: tests drive the windows without putting them on the person's screen.
@@ -1024,7 +1024,7 @@ async function openOffice(target) {
               defaultId: 0,
               cancelId: 2,
               message: 'Leave this office — and your room?',
-              detail: 'Keep your room online: your employees on this computer go on working, and the office can reach them and give them tasks while Orchestrator is closed. It is taken back when you open the office again. Take it offline: they stop being reachable until you come back (their tmux sessions stay).',
+              detail: 'Keep your room online: your employees on this computer go on working, and the office can reach them and give them tasks while Orchffice is closed. It is taken back when you open the office again. Take it offline: they stop being reachable until you come back (their tmux sessions stay).',
             });
         if (r === 2) return;
         keepRoomOnLeave = r === 0;
@@ -1324,7 +1324,7 @@ else app.whenReady().then(() =>
   start().catch((e) => {
     // (Closed by the person while the office was still loading: nothing went wrong.)
     if (startClosed) return;
-    dialog.showErrorBox('Orchestrator could not start', e.message);
+    dialog.showErrorBox('Orchffice could not start', e.message);
     app.quit();
   }),
 );

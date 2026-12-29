@@ -1,5 +1,5 @@
-import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, Lesson, LessonSource, PerformanceStat, Project, Question, Task, TaskKind } from '@orchestrator/contracts';
-import { correlationMarker, newId, nowIso, releaseRisks, truncate, isFinished } from '@orchestrator/contracts';
+import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, Lesson, LessonSource, PerformanceStat, Project, Question, Task, TaskKind } from '@orchffice/contracts';
+import { correlationMarker, newId, nowIso, releaseRisks, truncate, isFinished } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { Autopilot, AUTOPILOT_ACTOR, commandShape } from './learning/autopilot.ts';
@@ -10,11 +10,11 @@ import { Outcomes, routingEvidence } from './learning/outcomes.ts';
 import { applyDetectAction, detectInSteps, mayPropose } from './learning/detect.ts';
 
 const MAX_LESSONS_IN_PROMPT = 12;
-/** Approvals of the same command shape before Orchestrator suggests pre-approving it. */
+/** Approvals of the same command shape before Orchffice suggests pre-approving it. */
 const APPROVALS_BEFORE_SUGGESTING = 3;
 
 /**
- * Self-improvement, for the workers and for Orchestrator itself.
+ * Self-improvement, for the workers and for Orchffice itself.
  *
  * Workers improve through a playbook: after work that hit real friction (a
  * failed verification, rejected review, merge conflict…), the employee's own
@@ -23,7 +23,7 @@ const APPROVALS_BEFORE_SUGGESTING = 3;
  * employee's future prompts. The owner's answers become shared project
  * knowledge so the same question is not asked twice.
  *
- * Orchestrator improves by reading its own history: it routes work using
+ * Orchffice improves by reading its own history: it routes work using
  * measured outcomes per employee and task kind, and proposes changes to
  * policy and process when the record supports them. Which of those it may apply
  * by itself is the autopilot's decision (`learning/autopilot.ts`): changes that
@@ -368,7 +368,7 @@ export class Improver {
     if (!mayPropose(this.core.improvements.filter((i) => i.dedupeKey === p.key), p.evidence)) return null;
     const imp: Improvement = { id: newId().slice(0, 8), kind: p.kind, title: p.title, rationale: p.rationale, evidence: p.evidence.slice(0, 12), projectId: p.projectId ?? null, employeeId: p.employeeId ?? null, action: p.action, status: 'proposed', dedupeKey: p.key, createdAt: nowIso(), decidedAt: null };
     this.core.put('improvement', imp);
-    this.core.event({ type: 'improvement.proposed', source: 'server', summary: `Orchestrator suggests: ${p.title}`, projectId: imp.projectId, employeeId: imp.employeeId, data: { improvementId: imp.id, kind: imp.kind } });
+    this.core.event({ type: 'improvement.proposed', source: 'server', summary: `Orchffice suggests: ${p.title}`, projectId: imp.projectId, employeeId: imp.employeeId, data: { improvementId: imp.id, kind: imp.kind } });
     this.eng.comms.notify({ kind: 'improvement', severity: 'info', title: `Suggestion: ${p.title}`, body: p.rationale, projectId: imp.projectId, employeeId: imp.employeeId });
     return imp;
   }
@@ -406,7 +406,7 @@ export class Improver {
       imp.withdrawn = 'What it was about no longer shows in the record.';
       this.core.put('improvement', imp);
       this.eng.comms.resolveNotifications((n) => n.kind === 'improvement' && n.title === `Suggestion: ${imp.title}`);
-      this.core.event({ type: 'improvement.withdrawn', source: 'server', summary: `Orchestrator took back a suggestion that no longer holds: ${imp.title}`, projectId: imp.projectId, employeeId: imp.employeeId, data: { improvementId: imp.id, kind: imp.kind, quiet: true } });
+      this.core.event({ type: 'improvement.withdrawn', source: 'server', summary: `Orchffice took back a suggestion that no longer holds: ${imp.title}`, projectId: imp.projectId, employeeId: imp.employeeId, data: { improvementId: imp.id, kind: imp.kind, quiet: true } });
     }
     // A rule the office would no longer offer at all (a shape read wrongly before: a path, a variable set before the
     // command): taken back at once, whatever its age.
@@ -419,7 +419,7 @@ export class Improver {
       imp.withdrawn = 'It names no command the office would write a rule for.';
       this.core.put('improvement', imp);
       this.eng.comms.resolveNotifications((n) => n.kind === 'improvement' && n.title === `Suggestion: ${imp.title}`);
-      this.core.event({ type: 'improvement.withdrawn', source: 'server', summary: `Orchestrator took back a suggestion that was read wrongly: ${imp.title}`, projectId: imp.projectId, employeeId: imp.employeeId, data: { improvementId: imp.id, kind: imp.kind, quiet: true } });
+      this.core.event({ type: 'improvement.withdrawn', source: 'server', summary: `Orchffice took back a suggestion that was read wrongly: ${imp.title}`, projectId: imp.projectId, employeeId: imp.employeeId, data: { improvementId: imp.id, kind: imp.kind, quiet: true } });
     }
   }
 
@@ -504,7 +504,7 @@ export class Improver {
         source: 'orchestrator',
         evidence: hits.slice(-5).map((e) => ({ kind: 'event' as const, id: e.id, note: truncate(String((e.data?.input as { command?: unknown } | undefined)?.command ?? ''), 100) })),
         status: this.core.settings.selfImprovement.autoApproveSharedLessons ? 'active' : 'proposed',
-        authoredBy: { kind: 'orchestrator', id: null, name: 'Orchestrator' },
+        authoredBy: { kind: 'orchestrator', id: null, name: 'Orchffice' },
       });
       this.core.event({ type: 'learning.pitfall_taught', source: 'server', summary: `The office taught everybody a pitfall ${who.size} employees fell into: ${p.name}`, data: { pitfall: p.name, employees: who.size, times: hits.length } });
     }

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { foldText, searchWords } from '@orchestrator/contracts';
+import { foldText, searchWords } from '@orchffice/contracts';
 
 /**
  * The office's own manual, for its employees (2026-12-17: colleagues kept asking the Builder how the office works —

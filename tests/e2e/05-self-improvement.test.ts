@@ -1,6 +1,6 @@
 /**
  * Self-improvement: workers build a playbook from their own verified
- * experience, and Orchestrator proposes changes to its own way of working
+ * experience, and Orchffice proposes changes to its own way of working
  * from its recorded history. All of it is grounded in real records.
  */
 import { test, before, after } from 'node:test';
@@ -119,7 +119,7 @@ test('a lesson proposed for the whole team waits for the owner', async () => {
   await waitFor(() => /Remove draft markers/.test(boss.terminal(term)), { label: 'approved lesson now shared' });
 });
 
-test('Orchestrator notices repeated approvals and proposes a rule; applying it changes real permissions', async () => {
+test('Orchffice notices repeated approvals and proposes a rule; applying it changes real permissions', async () => {
   await idle('Alex');
   for (let i = 0; i < 3; i++) {
     await h.api('POST', `/employees/${ids.Alex}/message`, { body: `run ${i} @@fake: bash docker build -t app:${i} --help >/dev/null 2>&1 || true@@` });

@@ -1,11 +1,11 @@
 {
-  "name": "@orchestrator/desktop",
+  "name": "@orchffice/desktop",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
-  "description": "ORCHESTRATOR — Your code. Your company. Your world.",
+  "description": "ORCHFFICE — Your code. Your company. Your world.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -16,9 +16,9 @@
     "package": "electron-builder --dir"
   },
   "dependencies": {
-    "@orchestrator/contracts": "workspace:*",
-    "@orchestrator/office-3d": "workspace:*",
-    "@orchestrator/ui": "workspace:*",
+    "@orchffice/contracts": "workspace:*",
+    "@orchffice/office-3d": "workspace:*",
+    "@orchffice/ui": "workspace:*",
     "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.0",
     "@tanstack/react-query": "^5.60.0",

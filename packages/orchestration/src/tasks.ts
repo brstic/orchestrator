@@ -1,8 +1,8 @@
 import path from 'node:path';
-import type { AgentSession, DeliveryState, Employee, Message, Project, ProjectPolicy, ReviewBy, Task, TaskKind, TaskPriority, TaskStatus, XpEntry } from '@orchestrator/contracts';
+import type { AgentSession, DeliveryState, Employee, Message, Project, ProjectPolicy, ReviewBy, Task, TaskKind, TaskPriority, TaskStatus, XpEntry } from '@orchffice/contracts';
 import { ALWAYS, Release } from './release.ts';
-import { GATHER_SEC_MAX, REVIEW_BY, releaseRisks, REVIEW_SEND_BACKS, matchRole, newId, nowIso, redactSecrets, reviewByOf, reviewDefaultOf, reviewUsualOf, roleByKey, slugify, truncate, stripEnd, LEAD_ROLE, directsOthers } from '@orchestrator/contracts';
-import { applyXp, evaluateMilestones, xpForCompletedTask, xpForReview } from '@orchestrator/game-systems';
+import { GATHER_SEC_MAX, REVIEW_BY, releaseRisks, REVIEW_SEND_BACKS, matchRole, newId, nowIso, redactSecrets, reviewByOf, reviewDefaultOf, reviewUsualOf, roleByKey, slugify, truncate, stripEnd, LEAD_ROLE, directsOthers } from '@orchffice/contracts';
+import { applyXp, evaluateMilestones, xpForCompletedTask, xpForReview } from '@orchffice/game-systems';
 import { EngineError, within } from './core.ts';
 import type { Engine } from './engine.ts';
 import { reviewPrompt, taskPrompt, testedByOffice } from './prompts.ts';
@@ -135,7 +135,7 @@ function emptyEvidence(): Task['evidence'] {
 /**
  * Projects, the task board and the scheduler.
  *
- * A task only reaches DONE after Orchestrator has checked the work itself: a
+ * A task only reaches DONE after Orchffice has checked the work itself: a
  * clean tree, real commits on the task branch, the project's verification
  * command passing on the host, an approved review when required, and a merge
  * that did not conflict.
@@ -629,7 +629,7 @@ export class TaskManager {
     task.status = status;
     if (status === 'DONE') {
       task.completedAt = nowIso();
-      this.history(task, `Marked done manually by ${actor} (not verified by Orchestrator)`, actor);
+      this.history(task, `Marked done manually by ${actor} (not verified by Orchffice)`, actor);
       this.core.event({ type: 'task.completed', source: 'owner', summary: `${task.key} was marked done manually (unverified)`, taskId: task.id, projectId: task.projectId, employeeId: task.assigneeId, data: { key: task.key, manual: true, verified: false } });
     } else this.history(task, `Moved ${from} → ${status}`, actor);
   }
@@ -1167,7 +1167,7 @@ export class TaskManager {
       let baseSha: string | null = task.baseSha;
       if (repo && !isAttached && project.workspace === 'in_place') {
         // The employee lives in this folder: work happens right here, on the branch that is
-        // checked out. Nothing is created, switched or merged by Orchestrator.
+        // checked out. Nothing is created, switched or merged by Orchffice.
         const insp = await this.core.agents.rpc(hostId, { method: 'fs.inspect', params: { path: repo } });
         // In their own subfolder they stay in it; at the project's folder, at the root of its repository as before.
         cwd = path.resolve(repo) !== path.resolve(project.repoPath!) ? insp.path : (insp.repoRoot ?? insp.path);
@@ -1365,7 +1365,7 @@ export class TaskManager {
     const codeTask = !NON_CODE_KINDS.has(task.kind);
     const hostId = this.core.runningSessionOf(from.id)?.hostId ?? from.hostId;
     if (codeTask && task.worktree && task.branch && hostId) {
-      if (!this.core.agents.isOnline(hostId)) return { text: 'Your host is not reachable by Orchestrator right now; try again shortly.', isError: true };
+      if (!this.core.agents.isOnline(hostId)) return { text: 'Your host is not reachable by Orchffice right now; try again shortly.', isError: true };
       const st = await this.core.agents.rpc(hostId, { method: 'git.status', params: { cwd: task.worktree } });
       const mine = (st.files ?? []).filter((f: any) => !(task.baseDirty ?? []).includes(f.path));
       if (mine.length) return { text: `Commit your work before handing off — ${to.name} continues from the branch, not from your uncommitted files (${mine.slice(0, 5).map((f: any) => f.path).join(', ')}${mine.length > 5 ? ', …' : ''}).`, isError: true };
@@ -1508,7 +1508,7 @@ export class TaskManager {
     }
     const project = this.core.projects.require(task.projectId);
     const hostId = this.core.runningSessionOf(employee.id)?.hostId ?? employee.hostId;
-    if (!hostId || !this.core.agents.isOnline(hostId)) return { text: 'Your host is not reachable by Orchestrator right now; try complete_task again shortly.', isError: true };
+    if (!hostId || !this.core.agents.isOnline(hostId)) return { text: 'Your host is not reachable by Orchffice right now; try complete_task again shortly.', isError: true };
     this.verifying.add(task.id);
     try {
       task.evidence.summary = args.summary;
@@ -1611,7 +1611,7 @@ export class TaskManager {
           task.evidence.verification = { ts: nowIso(), command: label, exitCode: null, passed: null, outputTail: (e as Error).message, durationMs: null, provenance: 'unavailable', kind };
           this.core.put('task', task);
           // The office's own syntax check is a help, not the project's rule: when it cannot run, the work goes on unchecked.
-          if (kind === 'command') return { text: `Orchestrator could not run the verification command (${(e as Error).message}). Tell the boss with report_blocker if this persists.`, isError: true };
+          if (kind === 'command') return { text: `Orchffice could not run the verification command (${(e as Error).message}). Tell the boss with report_blocker if this persists.`, isError: true };
           res = null;
         }
       }
@@ -1638,7 +1638,7 @@ export class TaskManager {
             text:
               kind === 'syntax'
                 ? `Not complete: a file ${task.key} changed does not parse. The office checked the changed files where it runs (${res.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)}s` : 'php -l, node --check and the like'}):\n\n${res.outputTail}\n\nFix it, commit, and call complete_task again. If the check itself is wrong here (for example this machine's PHP is older than the one the project runs on), say so with report_blocker — the boss can switch the check off for the project.`
-                : `Verification FAILED for ${task.key}. Orchestrator ran "${label}" in your worktree: ${res.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)}s` : `exit code ${res.exitCode}`}.\n\nOutput (tail):\n${res.outputTail}\n\nThe task is not complete. Fix the problem, commit, and call complete_task again.`,
+                : `Verification FAILED for ${task.key}. Orchffice ran "${label}" in your worktree: ${res.timedOut ? `timed out after ${Math.round(timeoutMs / 1000)}s` : `exit code ${res.exitCode}`}.\n\nOutput (tail):\n${res.outputTail}\n\nThe task is not complete. Fix the problem, commit, and call complete_task again.`,
             isError: true,
           };
         }
@@ -1688,7 +1688,7 @@ export class TaskManager {
         const reviewer = this.requestReview(task, null);
         this.afterEmployeeFreed(employee);
         const then = reviewer && reviewByOf(task) === 'both' ? ', and then by the boss' : '';
-        return { text: `${task.key} passed Orchestrator's checks and is now waiting for review by ${reviewer ? reviewer.name : 'the boss'}${then}. You are free; wait for the next task or for review feedback.` };
+        return { text: `${task.key} passed Orchffice's checks and is now waiting for review by ${reviewer ? reviewer.name : 'the boss'}${then}. You are free; wait for the next task or for review feedback.` };
       }
       this.eng.talk.add(task, { from: { kind: 'employee', id: employee.id, name: employee.name }, body: args.summary, kind: 'handed_in', mentions: [] }, { store: false, quiet: true });
       await this.finalize(task);

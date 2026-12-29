@@ -177,7 +177,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
   // The tab says whose door this is.
   useEffect(() => {
     const was = document.title;
-    document.title = `${office} · Orchestrator`;
+    document.title = `${office} · Orchffice`;
     return () => void (document.title = was);
   }, [office]);
 
@@ -360,7 +360,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
             <div className="ent-col">
               <div className="ent-brand">
                 <img src={logo} alt="" width={40} height={40} />
-                <span>ORCHESTRATOR</span>
+                <span>ORCHFFICE</span>
               </div>
               <p className="ent-eyebrow">
                 You are standing at the door of <b>{office}</b>
@@ -550,7 +550,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
                     <b>What you see is the real office.</b> Sessions, hooks, worktrees, tests, commits, questions and approvals are the product itself; only the employees are scripted stand-ins, so nothing is spent.
                   </li>
                   <li>
-                    <b>Want your own?</b> Orchestrator is on GitHub: run it with your own Claude Code agents.
+                    <b>Want your own?</b> Orchffice is on GitHub: run it with your own Claude Code agents.
                   </li>
                 </ul>
               ) : (
@@ -562,7 +562,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
                     <b>Just looking?</b> Knock. Somebody inside lets you in to look around: you can watch, not change anything.
                   </li>
                   <li>
-                    <b>Work here every day?</b> The Orchestrator desktop app comes in with an invitation link and brings your own computer.
+                    <b>Work here every day?</b> The Orchffice desktop app comes in with an invitation link and brings your own computer.
                   </li>
                 </ul>
               )}
@@ -570,7 +570,7 @@ export default function EntrancePage({ office, onOwnToken, showcase = false }: {
               <footer className="ent-footer">
                 <img src={logo} alt="" width={40} height={40} />
                 <p>
-                  <b>ORCHESTRATOR</b> — the baton conducts, the prompt plays. No employees were harmed by the whip. It sends nothing.
+                  <b>ORCHFFICE</b> — the baton conducts, the prompt plays. No employees were harmed by the whip. It sends nothing.
                 </p>
                 <p className="ent-small">
                   Every picture on this page is the real app, taken in a demo office whose employees are scripted stand-ins, so no Claude usage was spent on looking good. The little people standing on the page are the office’s own figures, drawn in your browser; they are an illustration, not anybody’s session.

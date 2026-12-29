@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { releaseRulesOf } from '@orchestrator/contracts';
+import { releaseRulesOf } from '@orchffice/contracts';
 import { api } from '../../lib/api.ts';
 import { permissionState } from '../../lib/standing.ts';
 import { useOffice } from '../../lib/store.ts';

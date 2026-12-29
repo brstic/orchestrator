@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout } from '@orchestrator/contracts';
+import { defaultLayout } from '@orchffice/contracts';
 import { withMemberRooms } from '../src/member-rooms.ts';
 import { siteLayout } from '../src/builders-site.ts';
 import { buildWorld } from '../src/world.ts';

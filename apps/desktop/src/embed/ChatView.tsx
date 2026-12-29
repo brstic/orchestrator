@@ -4,8 +4,8 @@
  * Websites, so that what the owner sees while setting it up is what visitors get.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { Avatar, Markdown } from '@orchestrator/ui';
-import { LIVE_WORDS, stepsNow, tookFor } from '@orchestrator/contracts';
+import { Avatar, Markdown } from '@orchffice/ui';
+import { LIVE_WORDS, stepsNow, tookFor } from '@orchffice/contracts';
 import { answering, inkOn, stateWords, waiting, type ChatConfig, type ChatLine, type ChatLive } from './protocol.ts';
 import './embed.css';
 

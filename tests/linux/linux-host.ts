@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { FullState, ServerToClient } from '@orchestrator/contracts';
-import { b64decode } from '@orchestrator/contracts';
+import type { FullState, ServerToClient } from '@orchffice/contracts';
+import { b64decode } from '@orchffice/contracts';
 import { startServer } from '../../apps/server/src/server.ts';
 
 const tmp = process.argv[2]!;

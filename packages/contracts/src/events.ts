@@ -1,7 +1,7 @@
 import type { ID, ISODate, NamedFiles, ScriptFinding } from './entities.ts';
 
 /**
- * Stable, normalized Orchestrator event schema.
+ * Stable, normalized Orchffice event schema.
  *
  * Every event shown in the office feed is one of these and is sourced from a
  * real signal: a Claude Code hook, an MCP tool call made by an agent, a tmux /

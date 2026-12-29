@@ -1,9 +1,9 @@
 {
-  "name": "orchestrator",
+  "name": "orchffice",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
-  "description": "ORCHESTRATOR — a 3D virtual office where real Claude Code sessions work as employees. Your code. Your company. Your world.",
+  "description": "ORCHFFICE — a 3D virtual office where real Claude Code sessions work as employees. Your code. Your company. Your world.",
   "type": "module",
   "engines": {
     "node": ">=22.18.0"
@@ -12,11 +12,11 @@
   "scripts": {
     "server": "node apps/server/src/main.ts",
     "agent": "node apps/host-agent/src/cli.ts",
-    "dev:ui": "pnpm --filter @orchestrator/desktop dev",
-    "build:ui": "pnpm --filter @orchestrator/desktop build",
+    "dev:ui": "pnpm --filter @orchffice/desktop dev",
+    "build:ui": "pnpm --filter @orchffice/desktop build",
     "build": "node scripts/build.mjs && pnpm build:ui",
     "start": "node scripts/start-local.mjs",
-    "desktop": "node scripts/repair-electron.mjs && pnpm --filter @orchestrator/desktop electron",
+    "desktop": "node scripts/repair-electron.mjs && pnpm --filter @orchffice/desktop electron",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:changed": "node scripts/check-changed.mjs",
     "test": "node --test --test-concurrency=1 \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
@@ -58,12 +58,12 @@
     "esbuild": "^0.25.0",
     "typescript": "^5.9.0",
     "resedit": "3.0.2",
-    "@orchestrator/contracts": "workspace:*",
-    "@orchestrator/database": "workspace:*",
-    "@orchestrator/execution": "workspace:*",
-    "@orchestrator/orchestration": "workspace:*",
-    "@orchestrator/integrations": "workspace:*",
-    "@orchestrator/terminal": "workspace:*",
-    "@orchestrator/game-systems": "workspace:*"
+    "@orchffice/contracts": "workspace:*",
+    "@orchffice/database": "workspace:*",
+    "@orchffice/execution": "workspace:*",
+    "@orchffice/orchestration": "workspace:*",
+    "@orchffice/integrations": "workspace:*",
+    "@orchffice/terminal": "workspace:*",
+    "@orchffice/game-systems": "workspace:*"
   }
 }

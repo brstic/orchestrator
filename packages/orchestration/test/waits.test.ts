@@ -1,8 +1,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Host, Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
-import { handleMcpPost } from '@orchestrator/integrations';
+import type { AgentSession, Host, Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
+import { handleMcpPost } from '@orchffice/integrations';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /**

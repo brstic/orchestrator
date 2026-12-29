@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Notification, Question, QuestionStatus } from '@orchestrator/contracts';
-import { Avatar, Button, Window, timeAgo } from '@orchestrator/ui';
+import type { Notification, Question, QuestionStatus } from '@orchffice/contracts';
+import { Avatar, Button, Window, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { approvalLine, byDay, deliveryWord, newsPicture, oneLine } from '../../lib/inbox.ts';
 import { Glyph } from '../glyph.tsx';

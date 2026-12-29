@@ -135,7 +135,7 @@ test('the hi-fi plays for the whole office: everyone is told what is on, owners 
 });
 
 test('measured outcomes: everyone may ask, and what is on a member’s own computer is counted only for that member and the owners', async () => {
-  const { outcomesReport } = await import('@orchestrator/orchestration');
+  const { outcomesReport } = await import('@orchffice/orchestration');
   for (const who of [root, vera, jovan, ana]) assert.ok(call(who, 'GET', '/growth/outcomes'), who.name);
   assert.ok(!call(mila, 'GET', '/growth/outcomes'), 'what the office learned is for those who work here');
   assert.ok(!call(mila, 'POST', '/growth/outcomes') && !call(ana, 'POST', '/growth/outcomes'));

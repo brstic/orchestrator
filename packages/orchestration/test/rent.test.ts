@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Host } from '@orchestrator/contracts';
-import { RENT_PERMS_DEFAULT } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
-import { handleMcpPost } from '@orchestrator/integrations';
+import type { AgentSession, Host } from '@orchffice/contracts';
+import { RENT_PERMS_DEFAULT } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
+import { handleMcpPost } from '@orchffice/integrations';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { permsFrom } from '../src/rent.ts';
 

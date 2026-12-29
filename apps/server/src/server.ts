@@ -19,7 +19,7 @@ import { transcribe, voiceConfig } from './speech.ts';
 import { hasFfmpeg, lookAtVideo } from './video-look.ts';
 import { RentDoor, pageAt } from './rent-door.ts';
 import { EmbedDoor } from './embed-door.ts';
-import { renderContext } from '@orchestrator/contracts';
+import { renderContext } from '@orchffice/contracts';
 import { HiFi, nowPlaying } from './radio.ts';
 import { ArcadeShelf } from './arcade.ts';
 import { SshLinks } from './ssh-links.ts';
@@ -30,10 +30,10 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { ROLE_CATALOGUE, notificationFor, type Host, type Notification, stripEnd } from '@orchestrator/contracts';
-import { NotFoundError, PgStore, Store, generateToken, type Storage } from '@orchestrator/database';
-import { handleMcpPost } from '@orchestrator/integrations';
-import { CONTEXT_STRAIGHT_IN, Engine, EngineError, type Timings, SaidFiles } from '@orchestrator/orchestration';
+import { ROLE_CATALOGUE, notificationFor, type Host, type Notification, stripEnd } from '@orchffice/contracts';
+import { NotFoundError, PgStore, Store, generateToken, type Storage } from '@orchffice/database';
+import { handleMcpPost } from '@orchffice/integrations';
+import { CONTEXT_STRAIGHT_IN, Engine, EngineError, type Timings, SaidFiles } from '@orchffice/orchestration';
 import { AgentHub, ClientHub } from './hubs.ts';
 
 
@@ -156,7 +156,7 @@ export function safeServerUrl(serverUrl: string): string {
 
 function installScript(serverUrl: string): string {
   return `#!/bin/sh
-# Installs the Orchestrator host agent for the current user (no root needed).
+# Installs the Orchffice host agent for the current user (no root needed).
 set -eu
 SERVER='${safeServerUrl(serverUrl)}'
 DEST="\${ORCH_INSTALL_DIR:-$HOME/.orchestrator/bin}"
@@ -389,7 +389,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     };
     // On a phone's home screen as an app of its own: what it is called there, where it opens, its icons (`public/office/`).
     app.get('/office.webmanifest', async (_req, reply) => {
-      const office = engine.core.settings.companyName || 'Orchestrator';
+      const office = engine.core.settings.companyName || 'Orchffice';
       void reply.header('cache-control', 'no-cache');
       return reply.type('application/manifest+json').send(
         JSON.stringify({
@@ -635,7 +635,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   app.post('/mcp', { bodyLimit: 8 * 1024 * 1024 }, async (req, reply) => {
     const session = engine.sessions.sessionByMcpToken(tokenOf(req));
     const employee = session ? engine.core.employees.get(session.employeeId) : undefined;
-    if (!session || !employee) return reply.code(401).header('www-authenticate', 'Bearer').send({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized: invalid or expired Orchestrator session token' } });
+    if (!session || !employee) return reply.code(401).header('www-authenticate', 'Bearer').send({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Unauthorized: invalid or expired Orchffice session token' } });
     // A tool call can be held open for minutes (ask_boss, a wait for a colleague): if the caller hangs up first, say so.
     const gone = new AbortController();
     reply.raw.on('close', () => {
@@ -1560,7 +1560,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     api.post('/meetings', async (req) => engine.meetings.create(body(req) as any));
     api.post('/meetings/:id/cancel', async (req) => engine.meetings.cancel(param(req, 'id')));
 
-    // self-improvement: playbooks, shared knowledge and Orchestrator's own suggestions
+    // self-improvement: playbooks, shared knowledge and Orchffice's own suggestions
     api.post('/lessons', async (req) => engine.improver.recordFromOwner(body(req) as any));
     api.patch('/lessons/:id', async (req) => engine.improver.updateLesson(param(req, 'id'), body(req)));
     api.get('/performance', async () => engine.improver.performance());
@@ -1622,7 +1622,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       },
     });
   } else {
-    app.get('/', async (_req, reply) => reply.type('text/plain').send('Orchestrator server is running. The office UI has not been built yet: run `pnpm build:ui`, or start the dev UI with `pnpm dev:ui`.'));
+    app.get('/', async (_req, reply) => reply.type('text/plain').send('Orchffice server is running. The office UI has not been built yet: run `pnpm build:ui`, or start the dev UI with `pnpm dev:ui`.'));
   }
 
   await app.listen({ host: opts.host, port: opts.port });
@@ -1631,7 +1631,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const url = `${scheme}://${isLoopbackHost(opts.host) ? '127.0.0.1' : opts.host}:${port}`;
   // When an ephemeral port was requested, workers must be told the real one.
   if (!opts.publicUrl && opts.port === 0) (engine.core as any).publicUrl = url;
-  log('info', `Orchestrator server listening on ${url}`);
+  log('info', `Orchffice server listening on ${url}`);
   sshLinks = new SshLinks(engine, { hubPort: port, tls: !!opts.tls, agentBundle, log });
   sshLinks.start();
   door = new Door({ dataDir: opts.dataDir, hubPort: port, log });

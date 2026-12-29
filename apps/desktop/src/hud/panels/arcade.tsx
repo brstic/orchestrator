@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MutableRefObject } from 'react';
-import type { ArcadeTable } from '@orchestrator/contracts';
-import { Button, Empty, Window, timeAgo } from '@orchestrator/ui';
+import type { ArcadeTable } from '@orchffice/contracts';
+import { Button, Empty, Window, timeAgo } from '@orchffice/ui';
 import { Caster, Viewer, canCast } from '../../arcade/cast.ts';
 import { ArcadeConsole } from '../../arcade/console.ts';
 import { KEY_LEGEND, PAD_LEGEND, buttonOfKey, buttonsOfPads, changes } from '../../arcade/input.ts';

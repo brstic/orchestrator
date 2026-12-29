@@ -21,7 +21,7 @@ The office runs on one always-on machine — ideally a Linux server — and ever
 **On the server** (Linux; needs Node.js 22.18+, tmux, git, curl, openssl and the Claude Code CLI logged in as the user that will run the office):
 
 ```sh
-git clone <this repository> orchestrator && cd orchestrator
+git clone <this repository> orchffice && cd orchffice
 pnpm install && pnpm build          # server, agent and the office UI
 pnpm serve -- --address https://office.example.com:4610
 ```
@@ -45,7 +45,7 @@ loginctl enable-linger "$USER"
 journalctl --user -u orchestrator -f
 ```
 
-If the machine already runs an Orchestrator agent for another office (for example it is linked over SSH to an office on your own computer), give this office folders of its own before starting it and before generating the unit: `export ORCH_SERVER_HOME=~/.orchestrator-office/server ORCH_AGENT_HOME=~/.orchestrator-office/agent` (the unit generator writes them into the service).
+If the machine already runs an Orchffice agent for another office (for example it is linked over SSH to an office on your own computer), give this office folders of its own before starting it and before generating the unit: `export ORCH_SERVER_HOME=~/.orchestrator-office/server ORCH_AGENT_HOME=~/.orchestrator-office/agent` (the unit generator writes them into the service).
 
 A restart of the service does not stop anyone's work: employees' tmux sessions keep running and are picked up again. The door keeps its certificate, so invitations stay valid.
 
@@ -54,7 +54,7 @@ A restart of the service does not stop anyone's work: employees' tmux sessions k
 **Without an installer (from the repository):** on macOS or Linux with Node.js 22.18+ and pnpm:
 
 ```sh
-git clone https://github.com/brstic/orchestrator && cd orchestrator
+git clone https://github.com/brstic/orchffice && cd orchffice
 pnpm install && pnpm build
 pnpm desktop            # opens the start screen: Connect to an office → paste the invitation link
 ```
@@ -70,7 +70,7 @@ Not tried yet on a real server with two people on two computers; it is covered b
 ## 1. Local office (one machine)
 
 ```bash
-git clone <this repository> orchestrator && cd orchestrator
+git clone <this repository> orchffice && cd orchffice
 pnpm install
 pnpm build            # server + agent bundles, office UI
 pnpm start --open     # starts server + local agent, opens the office
@@ -152,7 +152,7 @@ node apps/server/bin/orchestrator-server.mjs \
 
 or keep it on localhost behind a TLS-terminating reverse proxy (Caddy, nginx, a tunnel) and pass `--public-url https://office.example.com`. The server refuses to listen on a non-loopback address without TLS unless you pass `--allow-insecure-remote` (for the reverse-proxy case).
 
-`--public-url` matters: it is the address workers use for the Orchestrator MCP endpoint.
+`--public-url` matters: it is the address workers use for the Orchffice MCP endpoint.
 
 When you run the server this way, start the local machine's agent yourself (`orchestrator-agent login …` + `connect`) instead of using `pnpm start`.
 
@@ -195,7 +195,7 @@ orchestrator-agent stop | logout | version
 `--autonomy` is `standard` (the default) or `auto`; Unrestricted is an owner's to give, in the office (the employee's profile).
 
 - `attach` connects a tmux session that is **already running** (for example a Claude Code session you started by hand) to an employee. Nothing is restarted. Such a session is terminal-only — observe and take control — unless hooks are installed for its project.
-- `hooks install --project <dir>` adds Orchestrator's hooks to `<dir>/.claude/settings.local.json` so Claude Code sessions started there (inside an attached tmux session) report real activity. `uninstall` removes exactly those entries.
+- `hooks install --project <dir>` adds Orchffice's hooks to `<dir>/.claude/settings.local.json` so Claude Code sessions started there (inside an attached tmux session) report real activity. `uninstall` removes exactly those entries.
 - `create` makes an employee and starts a managed worker in `<dir>`.
 - `sdk install` puts the Claude Agent SDK into the agent's own state directory with npm (nothing global, nothing in your projects) so this host can run **SDK-managed workers**; restart the agent afterwards. Without it the host offers interactive workers only, and an employee set to the SDK runtime falls back to an interactive worker with a visible notice. See [CLAUDE-CODE-INTEGRATION.md](CLAUDE-CODE-INTEGRATION.md#sdk-managed-workers) for how the two runtimes differ.
 

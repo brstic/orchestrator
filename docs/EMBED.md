@@ -51,7 +51,7 @@ The loader defines `window.OrchestratorChat` and, for each `<script data-key>` o
 - `OrchestratorChat.mount({ key, mode: 'bubble' | 'inline', target, open, name, height })` → a chat (from the page's own script, without a `data-key` tag); `OrchestratorChat.get(key?)`, `OrchestratorChat.all()`.
 - A chat: `open()`, `close()`, `toggle()`, `send(text)` (opens it and sends as the visitor), `setName(name)`, `on(event, fn)`, `off(event, fn)`, `destroy()`. Events: `ready`, `open`, `close`, `message`, `unread` (the count).
 - `data-` attributes of the tag: `data-key`, `data-mode`, `data-target` (a CSS selector), `data-height` (`560` or `70vh`), `data-open="true"`, `data-name`.
-- What is asked before the chat's frame is ready waits for it. A key that is not one, a target that is not on the page, or a website that may not show the chat: a warning in the console (`[Orchestrator chat] …`), nothing on the page.
+- What is asked before the chat's frame is ready waits for it. A key that is not one, a target that is not on the page, or a website that may not show the chat: a warning in the console (`[Orchffice chat] …`), nothing on the page.
 
 ## The HTTP API
 

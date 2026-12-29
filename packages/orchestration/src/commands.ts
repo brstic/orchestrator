@@ -1,5 +1,5 @@
-import type { CommandPlan, CommandResult, Employee, Operation, Project, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, matchRole, newId, nowIso, truncate, stripEnd, statusWord } from '@orchestrator/contracts';
+import type { CommandPlan, CommandResult, Employee, Operation, Project, Task } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, matchRole, newId, nowIso, truncate, stripEnd, statusWord } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { reportPrompt } from './prompts.ts';

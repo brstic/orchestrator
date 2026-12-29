@@ -4,8 +4,8 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { SESSION_COLS, SESSION_ROWS } from '@orchestrator/orchestration';
-import { WIDEN_MAX } from '@orchestrator/terminal';
+import { SESSION_COLS, SESSION_ROWS } from '@orchffice/orchestration';
+import { WIDEN_MAX } from '@orchffice/terminal';
 import { createHarness, waitFor, sleep, type Harness, type OfficeClient } from './harness.ts';
 
 let h: Harness;

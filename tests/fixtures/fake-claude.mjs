@@ -10,12 +10,12 @@
  *   • reads the same flags (--settings, --mcp-config, --session-id, --resume, --permission-mode)
  *   • executes the configured hook commands with real hook JSON on stdin
  *   • runs the configured status line command after each answer
- *   • calls the real Orchestrator MCP endpoint over HTTP
+ *   • calls the real Orchffice MCP endpoint over HTTP
  *   • really edits files, runs commands and commits in its working directory
  *
  * What it "does" is scripted by directives embedded in the prompt it receives:
  *   @@fake: write a.txt hello; commit add a; complete done@@
- * (`mcp <tool> <json>` calls any Orchestrator tool; `result <file>` then writes what that call returned into a
+ * (`mcp <tool> <json>` calls any Orchffice tool; `result <file>` then writes what that call returned into a
  * file, so a test can see what a tool call that was held open came back with, and that work went on after it.
  * `bg <command> => <what it is for>` runs a command in the background, as Claude Code's `run_in_background` does;
  * `iffile <file> <step>` takes the step only when that file is in the working folder.)
@@ -331,7 +331,7 @@ function bashInBackground(command, description) {
   });
 }
 
-/** What the last Orchestrator tool call returned (or how it failed). */
+/** What the last Orchffice tool call returned (or how it failed). */
 let lastResult = { text: '', isError: false };
 
 async function orchestrator(tool, args) {
@@ -460,7 +460,7 @@ async function runDirectives(text) {
           break;
         }
         case 'result':
-          // What the last Orchestrator tool call returned, into a file in the working directory.
+          // What the last Orchffice tool call returned, into a file in the working directory.
           fs.writeFileSync(path.join(cwd, rest), `${lastResult.isError ? 'ERROR ' : ''}${lastResult.text}\n`);
           say(`result → ${rest}`);
           break;
@@ -528,7 +528,7 @@ async function runDirectives(text) {
   return lastMessage;
 }
 
-/** Sensible scripted reactions to Orchestrator's own prompts when no directive is embedded. */
+/** Sensible scripted reactions to Orchffice's own prompts when no directive is embedded. */
 async function defaultBehaviour(text) {
   const meeting = /meeting id ([0-9a-f-]+)/i.exec(text)?.[1];
   const who = process.env.ORCH_EMPLOYEE ?? 'employee';
@@ -549,7 +549,7 @@ async function defaultBehaviour(text) {
     return 'Report submitted.';
   }
   if (/\[ORCH:RETRO:/.test(text)) {
-    // Reflect on the facts Orchestrator recorded, the way the retrospective prompt asks.
+    // Reflect on the facts Orchffice recorded, the way the retrospective prompt asks.
     // A lesson has a rule, a trigger, the evidence and a scope; the evidence is quoted from the facts in the prompt.
     const fact = (kind) => new RegExp(`^- \\[${kind}\\] (.*(?:\\n {4}.*)*)`, 'm').exec(text)?.[1] ?? '';
     const lastLine = (s) => s.split('\n').map((l) => l.trim()).filter(Boolean).pop() ?? '';

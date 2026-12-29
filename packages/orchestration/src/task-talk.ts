@@ -1,5 +1,5 @@
-import type { AgentSession, Employee, QuestionOption, Task, TaskComment, TaskMention } from '@orchestrator/contracts';
-import { TASK_COMMENTS_MAX, newId, nowIso, optionsIn, redactSecrets, truncate, isFinished } from '@orchestrator/contracts';
+import type { AgentSession, Employee, QuestionOption, Task, TaskComment, TaskMention } from '@orchffice/contracts';
+import { TASK_COMMENTS_MAX, newId, nowIso, optionsIn, redactSecrets, truncate, isFinished } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 

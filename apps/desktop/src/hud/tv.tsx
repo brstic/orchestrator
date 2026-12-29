@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import type { TvSettings } from '@orchestrator/contracts';
-import { Button } from '@orchestrator/ui';
+import type { TvSettings } from '@orchffice/contracts';
+import { Button } from '@orchffice/ui';
 import { api } from '../lib/api.ts';
 import { useOffice } from '../lib/store.ts';
 import { clearTvFrame, toAddress, tvBridge, youtubeEmbed, type TvPage } from '../lib/tv.ts';

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Message, OrchestratorEvent } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Message, OrchestratorEvent } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { talkPage, talkSearch, type TalkDeps } from '../src/talk-history.ts';
 
 /**

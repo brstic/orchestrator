@@ -74,11 +74,11 @@ function orchDraw(canvas, o, later) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
-    'ORCHESTRATOR'.split('').forEach(function (letter, i) {
+    'ORCHFFICE'.split('').forEach(function (letter, i) {
       var q = out5(k * 1.9 - i * 0.07);
       if (q <= 0) return;
       g.globalAlpha = q * a;
-      g.fillText(letter, W / 2 + (i - 5.5) * size * 1.02, y + (1 - q) * size * 1.4);
+      g.fillText(letter, W / 2 + (i - 4) * size * 1.02, y + (1 - q) * size * 1.4);
     });
     g.restore();
   }

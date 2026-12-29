@@ -1,5 +1,5 @@
-import type { AuditEntry, NewEvent, OrchestratorEvent } from '@orchestrator/contracts';
-import { newId, nowIso, redactDeep, redactSecrets } from '@orchestrator/contracts';
+import type { AuditEntry, NewEvent, OrchestratorEvent } from '@orchffice/contracts';
+import { newId, nowIso, redactDeep, redactSecrets } from '@orchffice/contracts';
 import { Collection, hashToken, type CredentialKind, type CredentialRecord, type EventQuery, type Storage } from './index.ts';
 
 /**
@@ -11,7 +11,7 @@ import { Collection, hashToken, type CredentialKind, type CredentialRecord, type
  * to Postgres in the order they happened, retried if the database is briefly
  * unavailable, and `flush()` / `close()` wait for the queue to drain.
  *
- * One Orchestrator server owns a database at a time (an advisory lock enforces
+ * One Orchffice server owns a database at a time (an advisory lock enforces
  * it); this is durability and operability, not horizontal scaling.
  */
 
@@ -117,7 +117,7 @@ export class PgStore implements Storage {
     const lock = await client.query('SELECT pg_try_advisory_lock(727274) AS ok');
     if (!lock.rows[0]?.ok) {
       await client.end();
-      throw new Error('another Orchestrator server is already using this database');
+      throw new Error('another Orchffice server is already using this database');
     }
     await client.query(SCHEMA);
     for (const r of (await client.query('SELECT kind, id, data FROM orch_docs')).rows) store.col<any>(r.kind)._load(r.id, r.data);

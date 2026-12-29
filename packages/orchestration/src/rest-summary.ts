@@ -1,4 +1,4 @@
-import type { AgentSession, Employee } from '@orchestrator/contracts';
+import type { AgentSession, Employee } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 import { inputBox, withoutDim } from './comms.ts';
 

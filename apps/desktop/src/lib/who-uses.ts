@@ -1,4 +1,4 @@
-import type { Employee } from '@orchestrator/contracts';
+import type { Employee } from '@orchffice/contracts';
 
 /**
  * Who is on which Claude account and thinks with what — for the table in Company → AI Providers where an owner puts

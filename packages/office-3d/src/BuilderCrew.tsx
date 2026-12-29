@@ -9,7 +9,7 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { Character, type PoseName } from './Character.tsx';
 import { HELPER_SCALE, helperLabel, helperLook } from './helpers.ts';
 import { BENCH_SEATS, siteLayout } from './builders-site.ts';

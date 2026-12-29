@@ -1,4 +1,4 @@
-import type { PersonPresence } from '@orchestrator/contracts';
+import type { PersonPresence } from '@orchffice/contracts';
 
 /** What of a person changes with every step they take — and changes nothing on screen but where their character is. */
 const PLACE = new Set(['x', 'y', 'z', 'rot', 'at', 'moving', 'chute', 'speed', 'steer']);

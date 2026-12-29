@@ -1,4 +1,4 @@
-import { deskSeat, type Desk } from '@orchestrator/contracts';
+import { deskSeat, type Desk } from '@orchffice/contracts';
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import * as THREE from 'three';

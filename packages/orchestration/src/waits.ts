@@ -1,6 +1,6 @@
-import type { AgentSession, CollabRequest, Employee, SessionWait, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, nowIso, truncate, statusWord } from '@orchestrator/contracts';
-import type { McpToolResult } from '@orchestrator/integrations';
+import type { AgentSession, CollabRequest, Employee, SessionWait, Task } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, nowIso, truncate, statusWord } from '@orchffice/contracts';
+import type { McpToolResult } from '@orchffice/integrations';
 import type { Engine } from './engine.ts';
 
 /** A tool call that is being held open for someone who waits. */

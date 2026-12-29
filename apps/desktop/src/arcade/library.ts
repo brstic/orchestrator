@@ -1,4 +1,4 @@
-import { ARCADE_PIECE_BYTES, type ArcadeGame } from '@orchestrator/contracts';
+import { ARCADE_PIECE_BYTES, type ArcadeGame } from '@orchffice/contracts';
 import { api, apiBlob } from '../lib/api.ts';
 import { toBase64 } from './net.ts';
 import { romFrom, romId, titleOf } from './roms.ts';

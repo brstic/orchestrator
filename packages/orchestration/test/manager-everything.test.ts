@@ -5,8 +5,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Employee, Host, Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Employee, Host, Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 const away = new Set<string>();

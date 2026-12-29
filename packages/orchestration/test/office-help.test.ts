@@ -19,8 +19,8 @@ test("the office's manual answers how the office works, from its own docs", () =
 });
 
 test('office_help is a tool every employee has', async () => {
-  const { Store } = await import('@orchestrator/database');
-  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { Store } = await import('@orchffice/database');
+  const { handleMcpPost } = await import('@orchffice/integrations');
   const { Engine } = await import('../src/index.ts');
   const link = { rpc: async () => ({}) as any, isOnline: () => true, respondHook: () => false, disconnect: () => undefined };
   const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
@@ -35,7 +35,7 @@ test('office_help is a tool every employee has', async () => {
 
 test('every employee with the tools is told the manual is there', async () => {
   const { systemPromptFor } = await import('../src/prompts.ts');
-  const { Store } = await import('@orchestrator/database');
+  const { Store } = await import('@orchffice/database');
   const { Engine } = await import('../src/index.ts');
   const link = { rpc: async () => ({}) as any, isOnline: () => true, respondHook: () => false, disconnect: () => undefined };
   const eng = new Engine({ store: new Store(':memory:'), agents: link, publicUrl: 'http://127.0.0.1:1' }, { send: () => undefined });
@@ -48,8 +48,8 @@ test('watch_video: the office takes a video on a task apart and puts the picture
   const fs = await import('node:fs');
   const os = await import('node:os');
   const path = await import('node:path');
-  const { Store } = await import('@orchestrator/database');
-  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { Store } = await import('@orchffice/database');
+  const { handleMcpPost } = await import('@orchffice/integrations');
   const { Engine } = await import('../src/index.ts');
   const put: string[] = [];
   const link = { rpc: async (_h: string, r: any) => (r.method === 'files.put' ? (put.push(r.params.name), { path: `/agent/files/${r.params.folder}/${r.params.name}` }) : ({} as any)), isOnline: () => true, respondHook: () => false, disconnect: () => undefined };

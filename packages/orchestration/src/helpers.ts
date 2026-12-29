@@ -4,7 +4,7 @@
  * was sent to do is in the Agent tool's input just before (`description`), so those are queued and given in order.
  * Pure: the hook receiver keeps the state per session.
  */
-import type { SessionHelper } from '@orchestrator/contracts';
+import type { SessionHelper } from '@orchffice/contracts';
 
 export const MAX_HELPERS = 8;
 /** A helper not heard of for this long is taken off (a stop that never came). */

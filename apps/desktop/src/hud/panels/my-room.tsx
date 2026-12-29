@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Employee, MemberRoomFurniture, MemberRoomPrefs } from '@orchestrator/contracts';
-import { MEMBER_ROOM_FURNITURE, MEMBER_ROOM_LIMITS } from '@orchestrator/contracts';
-import { Avatar, Button, Field, Tabs, Window } from '@orchestrator/ui';
+import type { Employee, MemberRoomFurniture, MemberRoomPrefs } from '@orchffice/contracts';
+import { MEMBER_ROOM_FURNITURE, MEMBER_ROOM_LIMITS } from '@orchffice/contracts';
+import { Avatar, Button, Field, Tabs, Window } from '@orchffice/ui';
 import { employeeState } from '../../lib/my-work.ts';
 import { State, Toggles, EmptyArt, Hint } from './kit.tsx';
 import { api } from '../../lib/api.ts';
@@ -118,7 +118,7 @@ function RoomOnLeave() {
   if (!choice) return null;
   return (
     <div className="k-note" data-room-on-leave>
-      <div style={{ marginBottom: 6 }}>When you close Orchestrator, your room:</div>
+      <div style={{ marginBottom: 6 }}>When you close Orchffice, your room:</div>
       <Toggles
         name="room-on-leave"
         options={[
@@ -157,9 +157,9 @@ function StartWithWindows() {
       </label>
       <Hint lines={4}>
         {failed
-          ? 'Windows did not take the change. Try again, or turn Orchestrator on in Windows Settings → Apps → Startup.'
+          ? 'Windows did not take the change. Try again, or turn Orchffice on in Windows Settings → Apps → Startup.'
           : is.on && is.blocked
-            ? 'Windows has it switched off: turn Orchestrator on in Windows Settings → Apps → Startup.'
+            ? 'Windows has it switched off: turn Orchffice on in Windows Settings → Apps → Startup.'
             : is.on && !is.office
               ? 'No office opens by itself yet: turn this off and on again once this computer is in the office.'
               : `After a restart, ${is.on ? `the office “${is.office}”` : 'this office'} opens as soon as you sign in to Windows, and your employees go on with their open tasks.`}
@@ -256,7 +256,7 @@ function MyRoomPanel({ arg, onClose }: { arg: string | null; onClose: () => void
             )}
             {online && <RoomOnLeave />}
             <StartWithWindows />
-            {!online && myHost.state === 'none' && <div className="k-note">Open this office with the Orchestrator desktop app to bring your computer in: a browser tab cannot run sessions.</div>}
+            {!online && myHost.state === 'none' && <div className="k-note">Open this office with the Orchffice desktop app to bring your computer in: a browser tab cannot run sessions.</div>}
             {host && roomless.includes(host.id) && (
               <div className="k-note">
                 There is no free wall on the office's shared floor for your room: rooms are attached only where their door opens into a hall, the open floor or reception. Your employees work as usual and are listed here, but have no desk in the office until a wall is free.

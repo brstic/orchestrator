@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { SelfImprovementSettings } from '@orchestrator/contracts';
-import type { Employee, Host, Lesson, Project, Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { SelfImprovementSettings } from '@orchffice/contracts';
+import type { Employee, Host, Lesson, Project, Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { givenOnce, DEFAULT_BUDGET_CHARS, MATCH_THRESHOLD, STALE_AFTER, clearerText, compareLessons, compareTexts, isStale, lessonLine, pathsIn, playbookSettings, selectLessons, WorkWords, stem, terms, type TaskContext } from '../src/learning/playbook.ts';
 

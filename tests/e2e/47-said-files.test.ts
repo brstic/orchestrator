@@ -5,7 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { MAX_SAID_FILES, SAID_KEEP_MS } from '@orchestrator/orchestration';
+import { MAX_SAID_FILES, SAID_KEEP_MS } from '@orchffice/orchestration';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 let h: Harness;
@@ -154,7 +154,7 @@ test('a message with files is really sent: Claude Code takes such a paste in ove
 });
 
 test('the other way: an employee gives the boss a file — in the conversation when there is no task, on the task when there is one', async () => {
-  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { handleMcpPost } = await import('@orchffice/integrations');
   const path = await import('node:path');
   const eng = h.server.engine;
   const employee = eng.core.employees.require(alex);

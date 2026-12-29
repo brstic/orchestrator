@@ -5,7 +5,7 @@
  * conversation or the ticket it is on, instead of being downloaded to be looked at. Which files: `lib/readable.ts`.
  */
 import { useEffect, useState } from 'react';
-import { Button, Markdown } from '@orchestrator/ui';
+import { Button, Markdown } from '@orchffice/ui';
 import { shownOf, type Reading } from '../../lib/readable.ts';
 import { serverBase } from '../../lib/api.ts';
 

@@ -2,11 +2,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
-import type { AuditEntry, NewEvent, OrchestratorEvent } from '@orchestrator/contracts';
-import { newId, nowIso, redactDeep, redactSecrets } from '@orchestrator/contracts';
+import type { AuditEntry, NewEvent, OrchestratorEvent } from '@orchffice/contracts';
+import { newId, nowIso, redactDeep, redactSecrets } from '@orchffice/contracts';
 
 /**
- * Persistence for a local Orchestrator installation, on Node's built-in
+ * Persistence for a local Orchffice installation, on Node's built-in
  * SQLite. Entities are stored as JSON documents keyed by (kind, id) and kept
  * in an in-memory cache — an office has hundreds of rows, not millions — while
  * the event store, audit log and credentials are proper indexed tables.

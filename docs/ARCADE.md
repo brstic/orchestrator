@@ -90,7 +90,7 @@ Three things on the server make the frame possible, each as narrow as it could b
 
 - **Core**: [Genesis Plus GX](https://github.com/libretro/Genesis-Plus-GX) as a libretro core inside RetroArch 1.22.2, built for the web by the `retroarch-emscripten-build` project (the build the `nostalgist` library uses by default). The two files are in `apps/desktop/src/arcade/core/`, gzip-packed (1.4 MB together), with where they came from and their checksums in `NOTICE.md` there. They are part of the repository so that a build needs no network.
 - **Launcher**: [`nostalgist`](https://nostalgist.js.org) 0.23.0 (MIT), bundled into the frame's script only. It is given the core as bytes (it would otherwise fetch from a CDN, which the frame's policy forbids anyway).
-- **Licences**: RetroArch is GPLv3. **Genesis Plus GX may not be sold or used in something sold** (its own non-commercial licence). That is fine for an office used by its owner and their colleagues; if Orchestrator is ever sold or distributed commercially, the core has to be replaced (ClownMDEmu, AGPL, is in the same build set) or left out. `DECISIONS.md`, "The arcade".
+- **Licences**: RetroArch is GPLv3. **Genesis Plus GX may not be sold or used in something sold** (its own non-commercial licence). That is fine for an office used by its owner and their colleagues; if Orchffice is ever sold or distributed commercially, the core has to be replaced (ClownMDEmu, AGPL, is in the same build set) or left out. `DECISIONS.md`, "The arcade".
 - **Buttons**: a Mega Drive pad's A B C X Y Z Start Mode are the core's RetroPad Y B A L X R Start Select (`RETRO` in `frame.ts`; from the core's `libretro.c`, and A B C Start for both pads are checked by the test cartridge).
 
 ## Code map

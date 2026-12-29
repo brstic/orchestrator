@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Message } from '@orchestrator/contracts';
+import type { Message } from '@orchffice/contracts';
 import { messagePrompt } from '../src/prompts.ts';
 
 const msg = (more: Partial<Message>): Message =>

@@ -1,6 +1,6 @@
-import type { AgentSession, Employee, HookPayload, Question, QuestionOption, RawHookEvent, Task } from '@orchestrator/contracts';
-import { containsKnownSecret, redactSecrets, standsStill, truncate, notAllSaid } from '@orchestrator/contracts';
-import { describeTool, interpretHook } from '@orchestrator/integrations';
+import type { AgentSession, Employee, HookPayload, Question, QuestionOption, RawHookEvent, Task } from '@orchffice/contracts';
+import { containsKnownSecret, redactSecrets, standsStill, truncate, notAllSaid } from '@orchffice/contracts';
+import { describeTool, interpretHook } from '@orchffice/integrations';
 import type { Engine } from './engine.ts';
 import { heldOutput } from './comms.ts';
 import { asksHighRisk, nudgePrompt, ownerOnlyInScripts, ownerOnlyRisksOf } from './prompts.ts';
@@ -435,7 +435,7 @@ export class HookReceiver {
     }
     task.nudges++;
     this.core.put('task', task);
-    this.core.event({ type: 'task.updated', source: 'server', summary: `Orchestrator nudged ${employee.name} to continue ${task.key} (${task.nudges}/${limit})`, taskId: task.id, projectId: task.projectId, employeeId: employee.id, sessionId: session.id, data: { key: task.key, nudge: task.nudges, quiet: true } });
+    this.core.event({ type: 'task.updated', source: 'server', summary: `Orchffice nudged ${employee.name} to continue ${task.key} (${task.nudges}/${limit})`, taskId: task.id, projectId: task.projectId, employeeId: employee.id, sessionId: session.id, data: { key: task.key, nudge: task.nudges, quiet: true } });
     return { decision: 'block', reason: nudgePrompt(task) };
   }
 
@@ -451,7 +451,7 @@ export class HookReceiver {
       return;
     }
     const task: Task | undefined = this.eng.tasks.currentTask(employee.id);
-    // Only questions this session itself is waiting on; Orchestrator's own questions to the owner
+    // Only questions this session itself is waiting on; Orchffice's own questions to the owner
     // (merge conflicts, priorities) do not make the employee "waiting".
     const openQuestion = this.core.questions.find((q) => q.employeeId === employee.id && standsStill(q) && q.channel !== 'system');
     if (session.activity === 'task_complete' || session.activity === 'blocked' || session.activity === 'paused') {
@@ -462,7 +462,7 @@ export class HookReceiver {
       // The turn ended while what they asked a colleague for has not come: they are waiting for that colleague.
       this.eng.sessions.setActivity(session, 'waiting_input', this.eng.waits.detail(session.waitingOn));
     } else if (task && task.delivery.status === 'confirmed') {
-      // Stopped mid-task without completing or asking through Orchestrator: it is waiting on something.
+      // Stopped mid-task without completing or asking through Orchffice: it is waiting on something.
       this.eng.sessions.setActivity(session, 'waiting_input', truncate(String(payload.last_assistant_message ?? '').replace(/\s+/g, ' '), 140) || `Stopped while working on ${task.key}`);
     } else {
       this.eng.sessions.setActivity(session, 'idle', null);
@@ -570,7 +570,7 @@ export class HookReceiver {
       rt.failures.counts.set(failure.key, n);
       if (rt.failures.counts.size > 60) rt.failures.counts.delete(rt.failures.counts.keys().next().value!);
       if (n === LOOP_NOTE_AT) {
-        this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'Orchestrator' }, kind: 'system', toEmployeeId: employee.id, taskId: task?.id ?? null, body: `The same thing has now failed ${n} times: ${failure.what}. Trying it again will fail again. Stop, read the error in full, and change the approach — or, if you cannot get past it, say so with report_blocker.` });
+        this.eng.comms.sendMessage({ from: { kind: 'system', id: null, name: 'Orchffice' }, kind: 'system', toEmployeeId: employee.id, taskId: task?.id ?? null, body: `The same thing has now failed ${n} times: ${failure.what}. Trying it again will fail again. Stop, read the error in full, and change the approach — or, if you cannot get past it, say so with report_blocker.` });
       } else if (n === LOOP_ALERT_AT) {
         this.core.event({ type: 'agent.tool_failed', source: 'server', summary: `${employee.name} keeps hitting the same failure (${n} times): ${failure.what}`, employeeId: employee.id, sessionId: session.id, taskId: task?.id ?? null, projectId: task?.projectId ?? employee.projectId ?? null, data: { looping: true, times: n, what: failure.what } });
         this.eng.comms.notify({ kind: 'blocked', severity: 'warning', title: `${employee.name} is going in circles`, body: `The same failure has come back ${n} times${task ? ` on ${task.key}` : ''}: ${failure.what}. They were told to change approach at the third. Look at their terminal, or tell them what to do.`, employeeId: employee.id, sessionId: session.id, taskId: task?.id ?? null, projectId: task?.projectId ?? employee.projectId ?? null });

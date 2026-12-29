@@ -95,7 +95,7 @@ test('an approval pending during a server restart is still pending afterwards; w
   assert.ok(!fs.existsSync(path.join(wt, 'rotate.txt')), 'nothing was approved implicitly');
 
   // The agent itself goes away for longer than the hook waits for it (a restart alone the hook outlives:
-  // 38-hook-outlives-agent): now the held hook is gone, and Orchestrator says so instead of pretending the request
+  // 38-hook-outlives-agent): now the held hook is gone, and Orchffice says so instead of pretending the request
   // is still answerable.
   await h.stopAgent();
   const pane = (await h.session(danaId))!.tmuxPane!;

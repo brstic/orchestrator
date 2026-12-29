@@ -5,8 +5,8 @@
  * what they may see there. On the lock screen: who, and what kind — never a word of what was asked, said or run.
  */
 import crypto from 'node:crypto';
-import { notificationFor, type Message, type Notification, type Question, type Task } from '@orchestrator/contracts';
-import { EngineError, type Engine } from '@orchestrator/orchestration';
+import { notificationFor, type Message, type Notification, type Question, type Task } from '@orchffice/contracts';
+import { EngineError, type Engine } from '@orchffice/orchestration';
 import { pushTarget, sendPush, vapidKeys, type PushTarget, type VapidKeys } from './web-push.ts';
 
 /** `question`: a question or a request; `answer`: an answer, or what an employee wrote to them; `task`: a task they follow is done. */

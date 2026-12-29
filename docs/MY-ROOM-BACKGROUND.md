@@ -1,8 +1,8 @@
 # Keeping your room online with the app closed
 
-_Built on 2026-12-13 on the owner's request: "one should not have to be in the office through Orchestrator for the room's service to keep running in the background — when leaving Orchestrator, ask: do you want to keep your room online, or something like that."_
+_Built on 2026-12-13 on the owner's request: "one should not have to be in the office through Orchffice for the room's service to keep running in the background — when leaving Orchffice, ask: do you want to keep your room online, or something like that."_
 
-A member's **room** is their own computer in an office someone else runs: the desktop app brings it in (`personal-host.cjs`: a relay to the office's door and the host agent that runs the member's own employees in tmux). Until now it lived and died with the app: close Orchestrator and the office could no longer reach those employees.
+A member's **room** is their own computer in an office someone else runs: the desktop app brings it in (`personal-host.cjs`: a relay to the office's door and the host agent that runs the member's own employees in tmux). Until now it lived and died with the app: close Orchffice and the office could no longer reach those employees.
 
 Now, leaving the office (closing the window, Cmd+Q) while the room is online asks:
 
@@ -10,7 +10,7 @@ Now, leaving the office (closing the window, Cmd+Q) while the room is online ask
 
 - **Keep my room online**: the app hands the room to a process of its own (`node personal-host-cli.cjs --background <file>`), started detached, so it outlives the app. Employees on this computer go on working; the office reaches them, hands them tasks, starts and stops them, as while the app was open.
 - **Opening the office again** takes the room back: the app stops that process first (`stopBackground`), then brings this computer in as always — never two at once.
-- **My room → "When you close Orchestrator, your room"**: *Ask me* (the default), *Stays online*, *Goes offline*. Chosen there, nothing is asked on leaving; the usual "Leave this office?" says which it will be.
+- **My room → "When you close Orchffice, your room"**: *Ask me* (the default), *Stays online*, *Goes offline*. Chosen there, nothing is asked on leaving; the usual "Leave this office?" says which it will be.
 - Closed to be replaced by a newer build (`scripts/update-mac-app.mjs`, SIGUSR2): nobody is there to ask, so the room stays online only for someone who chose *Stays online*.
 
 ## How it works

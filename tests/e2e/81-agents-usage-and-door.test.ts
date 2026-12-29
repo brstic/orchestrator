@@ -6,7 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { handleMcpPost } from '@orchestrator/integrations';
+import { handleMcpPost } from '@orchffice/integrations';
 import { createHarness, type Harness } from './harness.ts';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';

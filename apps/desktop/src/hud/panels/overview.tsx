@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { CommandResult, CompanyStats } from '@orchestrator/contracts';
-import { formatDuration } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Empty, Progress, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
+import type { CommandResult, CompanyStats } from '@orchffice/contracts';
+import { formatDuration } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Empty, Progress, Stat, Tabs, Window, timeAgo, type Tone } from '@orchffice/ui';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
 import { api } from '../../lib/api.ts';
 import { act } from '../core.tsx';
@@ -40,7 +40,7 @@ function useAttention(): AttentionItem[] {
     const out: AttentionItem[] = [];
 
     for (const q of open) {
-      const who = q.employeeId ? (employees[q.employeeId]?.name ?? 'An employee') : 'Orchestrator';
+      const who = q.employeeId ? (employees[q.employeeId]?.name ?? 'An employee') : 'Orchffice';
       out.push({
         key: `q:${q.id}`,
         tone: 'warn',

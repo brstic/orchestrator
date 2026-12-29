@@ -11,7 +11,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ServerToClient } from '@orchestrator/contracts';
+import type { ServerToClient } from '@orchffice/contracts';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';

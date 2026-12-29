@@ -1,5 +1,5 @@
 /**
- * Phase 1 acceptance: start a worker session, connect it to Orchestrator,
+ * Phase 1 acceptance: start a worker session, connect it to Orchffice,
  * observe its terminal, take control, send input, release control, and
  * reconnect — without the process ever being replaced.
  */

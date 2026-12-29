@@ -79,7 +79,7 @@ async function brandWindowsExe(exePath, version) {
   ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, icons.icons.map((i) => i.data));
   const info = ResEdit.Resource.VersionInfo.fromEntries(res.entries)[0];
   if (info) {
-    const names = { ProductName: 'Orchestrator', FileDescription: 'Orchestrator', CompanyName: 'Orchestrator', OriginalFilename: 'Orchestrator.exe', InternalName: 'Orchestrator' };
+    const names = { ProductName: 'Orchffice', FileDescription: 'Orchffice', CompanyName: 'Orchffice', OriginalFilename: 'Orchestrator.exe', InternalName: 'Orchestrator' };
     for (const lang of info.getAllLanguagesForStringValues()) info.setStringValues(lang, names);
     const [a, b, c] = version.split('.').map((n) => Number(n) || 0);
     info.setProductVersion(a, b, c, 0);
@@ -119,7 +119,7 @@ const stage = path.join(release, name);
 stagePayload(stage);
 fs.mkdirSync(path.join(stage, 'bin'));
 const launcher = (target, argv = '') => `#!/bin/sh
-# Orchestrator ${version}
+# Orchffice ${version}
 set -e
 SELF="$0"
 while [ -L "$SELF" ]; do
@@ -129,7 +129,7 @@ done
 HERE="$(cd "$(dirname "$SELF")/.." && pwd -P)"
 NODE="\${ORCH_NODE:-node}"
 if ! command -v "$NODE" >/dev/null 2>&1; then
-  echo "Orchestrator needs Node.js 22.18 or newer (set ORCH_NODE to its path if it is not on PATH)." >&2
+  echo "Orchffice needs Node.js 22.18 or newer (set ORCH_NODE to its path if it is not on PATH)." >&2
   exit 1
 fi
 exec "$NODE" --disable-warning=ExperimentalWarning "$HERE/${target}" ${argv}"$@"
@@ -143,7 +143,7 @@ for (const [bin, target] of [
 }
 fs.writeFileSync(
   path.join(stage, 'INSTALL.txt'),
-  `Orchestrator ${version} — portable package
+  `Orchffice ${version} — portable package
 
 Requirements on this machine: Node.js 22.18+, tmux, git, and the claude CLI (Claude Code), signed in.
 
@@ -192,9 +192,9 @@ Architecture: all
 Depends: tmux, git, curl
 Recommends: nodejs (>= 22.18)
 Installed-Size: ${kb}
-Maintainer: Orchestrator <root@localhost>
+Maintainer: Orchffice <root@localhost>
 Description: A virtual office where real Claude Code sessions work as employees
- The Orchestrator control server, the host agent and the office UI.
+ The Orchffice control server, the host agent and the office UI.
  Run "orchestrator --open" for a local office, "orchestrator-agent" to join
  a machine to an office running elsewhere. Needs Node.js 22.18 or newer and
  the Claude Code CLI.
@@ -264,7 +264,7 @@ if (args.has('--linux') || args.has('--windows')) {
         const appDir = path.join(dir, 'resources', 'app');
         stagePayload(appDir);
         fs.cpSync(path.join(root, 'apps/desktop/electron'), path.join(appDir, 'apps/desktop/electron'), { recursive: true });
-        fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
+        fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHFFICE — Your code. Your company. Your world.' }, null, 2));
         if (platform === 'win32') {
           // Windows: the app is a client. Workers need tmux, so the office itself runs in WSL2 or on
           // another machine, and the app's connect screen points at it. Built here, never run here.
@@ -280,7 +280,7 @@ if (args.has('--linux') || args.has('--windows')) {
           for (const f of ['node', 'tmux', 'VERSIONS']) fs.copyFileSync(path.join(lt.dir, f), path.join(into, f));
           fs.writeFileSync(
             path.join(dir, 'README-WINDOWS.txt'),
-            `Orchestrator ${version} — Windows desktop app (${arch})\r\n\r\nNOT TESTED: this bundle was assembled on macOS from Electron's official Windows build and has\r\nnever been started on Windows.\r\n\r\nRun Orchestrator.exe and open the invitation link you were given. For a room of your own the app\r\nsets up Node.js, tmux and Claude Code inside WSL2 by itself; WSL2 itself is the one step that needs\r\nWindows' permission (the app offers it).\r\n\r\n  - Server in WSL2 on this PC:  http://localhost:4600   (run the server and agent inside WSL2;\r\n    see docs/INSTALL.md in resources\\app\\docs)\r\n  - Server on another machine:  https://office.example.com\r\n\r\nClaude Code workers need tmux, so employees never run natively on Windows.\r\n`,
+            `Orchffice ${version} — Windows desktop app (${arch})\r\n\r\nNOT TESTED: this bundle was assembled on macOS from Electron's official Windows build and has\r\nnever been started on Windows.\r\n\r\nRun Orchestrator.exe and open the invitation link you were given. For a room of your own the app\r\nsets up Node.js, tmux and Claude Code inside WSL2 by itself; WSL2 itself is the one step that needs\r\nWindows' permission (the app offers it).\r\n\r\n  - Server in WSL2 on this PC:  http://localhost:4600   (run the server and agent inside WSL2;\r\n    see docs/INSTALL.md in resources\\app\\docs)\r\n  - Server on another machine:  https://office.example.com\r\n\r\nClaude Code workers need tmux, so employees never run natively on Windows.\r\n`,
           );
           const outZip = path.join(release, `${dirName}.zip`);
           fs.rmSync(outZip, { force: true });
@@ -291,16 +291,16 @@ if (args.has('--linux') || args.has('--windows')) {
         fs.writeFileSync(
           path.join(dir, 'orchestrator-desktop'),
           `#!/bin/sh
-# Orchestrator ${version} desktop app (Electron ${electronVersion}, linux-${arch})
+# Orchffice ${version} desktop app (Electron ${electronVersion}, linux-${arch})
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 exec "$HERE/electron" "$@"
 `,
           { mode: 0o755 },
         );
-        fs.writeFileSync(path.join(dir, 'orchestrator.desktop'), `[Desktop Entry]\nType=Application\nName=Orchestrator\nComment=Your code. Your company. Your world.\nExec=${dirName}/orchestrator-desktop\nTerminal=false\nCategories=Development;\n`);
+        fs.writeFileSync(path.join(dir, 'orchestrator.desktop'), `[Desktop Entry]\nType=Application\nName=Orchffice\nComment=Your code. Your company. Your world.\nExec=${dirName}/orchestrator-desktop\nTerminal=false\nCategories=Development;\n`);
         fs.writeFileSync(
           path.join(dir, 'README-LINUX.txt'),
-          `Orchestrator ${version} — Linux desktop app (${arch})
+          `Orchffice ${version} — Linux desktop app (${arch})
 
 Needs on this machine: Node.js 22.18+ (the app starts the server and this machine's agent with it;
 set ORCH_NODE if it is not on PATH), tmux, git and the claude CLI.
@@ -365,7 +365,7 @@ fs.cpSync(path.join(root, 'apps/desktop/electron'), path.join(payload, 'apps/des
   for (const t of ['node', 'tmux']) fs.chmodSync(path.join(bin, t), 0o755);
   fs.writeFileSync(path.join(payload, 'vendor', 'VERSIONS'), fs.readFileSync(path.join(tools.dir, 'VERSIONS')));
 }
-fs.writeFileSync(path.join(payload, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHESTRATOR — Your code. Your company. Your world.' }, null, 2));
+fs.writeFileSync(path.join(payload, 'package.json'), JSON.stringify({ name: 'orchestrator', productName: 'Orchestrator', version, build, main: 'apps/desktop/electron/main.cjs', description: 'ORCHFFICE — Your code. Your company. Your world.' }, null, 2));
 const plist = path.join(app, 'Contents/Info.plist');
 const set = (key, value) => {
   try {
@@ -394,7 +394,7 @@ if (!args.has('--no-dmg')) {
   fs.symlinkSync('/Applications', path.join(dmgRoot, 'Applications'));
   const dmg = path.join(release, `Orchestrator-${version}-${process.arch}.dmg`);
   fs.rmSync(dmg, { force: true });
-  run('hdiutil', ['create', '-volname', 'Orchestrator', '-srcfolder', dmgRoot, '-ov', '-format', 'UDZO', dmg], { stdio: ['ignore', 'ignore', 'inherit'] });
+  run('hdiutil', ['create', '-volname', 'Orchffice', '-srcfolder', dmgRoot, '-ov', '-format', 'UDZO', dmg], { stdio: ['ignore', 'ignore', 'inherit'] });
   fs.rmSync(dmgRoot, { recursive: true, force: true });
   console.log(`${path.relative(root, dmg)}  ${size(dmg)}`);
 }

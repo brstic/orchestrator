@@ -5,7 +5,7 @@
  * Read in pieces from a byte offset, so a window follows a conversation that grows without reading it all again.
  */
 import fs from 'node:fs/promises';
-import { redactSecrets } from '@orchestrator/contracts';
+import { redactSecrets } from '@orchffice/contracts';
 
 export type ChatEntry =
   | { kind: 'user'; at: string | null; text: string; side: boolean }

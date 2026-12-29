@@ -1,4 +1,4 @@
-import { Avatar, Button, Window, timeAgo } from '@orchestrator/ui';
+import { Avatar, Button, Window, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { may, memberOfEmployee, whyNot } from '../../lib/access.ts';
 import { whoseEmployee, whoseLabel } from '../../lib/mine.ts';

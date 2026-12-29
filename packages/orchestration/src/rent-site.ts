@@ -5,7 +5,7 @@
  * Pure: no store, no engine. `Rent` keeps the sites (they are clients of a kind of their own) and their visitors.
  */
 import crypto from 'node:crypto';
-import type { RentSite } from '@orchestrator/contracts';
+import type { RentSite } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 
 export const SITE_LIMITS = { origins: 20, brief: 4000, title: 60, greeting: 400, launcher: 30, text: 2000, name: 40, visitors: 2000, perVisitorHour: 200, perDay: 20_000, newVisitorsPerHour: 30 };

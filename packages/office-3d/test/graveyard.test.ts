@@ -1,7 +1,7 @@
 /** The graveyard outside the office (docs/MEMORIAL.md): on free ground round the building, never in it. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout } from '@orchestrator/contracts';
+import { defaultLayout } from '@orchffice/contracts';
 import { buildWorld, type Box } from '../src/world.ts';
 import { plateOf } from '../src/surroundings/windows.ts';
 import { graveyardSite } from '../src/graveyard.ts';

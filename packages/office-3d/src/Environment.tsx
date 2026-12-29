@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { Desk, RoomDef, Surroundings, TerminalScreen } from '@orchestrator/contracts';
+import type { Desk, RoomDef, Surroundings, TerminalScreen } from '@orchffice/contracts';
 import { drawScreen } from './terminal-texture.ts';
 import type { AwardView, BoardView, BuildersBoardView, CeoView, HostView, Quality, ScreenSubscribe, UsageClockView, WallView, WhiteboardView, ZoneView } from './types.ts';
 import { DESK_SIZE, WALL_T, deskBox, deskSeat, type Box, type World } from './world.ts';
@@ -1679,8 +1679,8 @@ function ArcadeScreen() {
           ctx.textBaseline = 'middle';
           let size = h * 0.56;
           ctx.font = font(size, 800);
-          while (size > h * 0.2 && ctx.measureText('ORCHESTRATOR').width > w * 0.9) ctx.font = font((size *= 0.94), 800);
-          ctx.fillText('ORCHESTRATOR', w / 2, h * 0.54);
+          while (size > h * 0.2 && ctx.measureText('ORCHFFICE').width > w * 0.9) ctx.font = font((size *= 0.94), 800);
+          ctx.fillText('ORCHFFICE', w / 2, h * 0.54);
           ctx.textAlign = 'left';
         }}
       />

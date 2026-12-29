@@ -181,7 +181,7 @@ class AppServer {
     } else if (method === 'mcpServer/elicitation/request') {
       this.write({ id, result: { action: 'decline', content: null, _meta: null } });
     } else {
-      this.write({ id, error: { code: -32601, message: 'Request disabled for this Orchestrator worker' } });
+      this.write({ id, error: { code: -32601, message: 'Request disabled for this Orchffice worker' } });
     }
   }
 
@@ -578,7 +578,7 @@ export async function runCodex(specPath: string): Promise<void> {
   });
   try {
     await app.request('initialize', {
-      clientInfo: { name: 'orchestrator', title: 'Orchestrator', version: '0.1.0' },
+      clientInfo: { name: 'orchestrator', title: 'Orchffice', version: '0.1.0' },
       capabilities: { experimentalApi: false, requestAttestation: false },
     });
     app.notify('initialized');

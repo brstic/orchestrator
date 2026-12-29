@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { nowIso, truncate, type NamedFiles, type Question, type RawHookEvent, type Task } from '@orchestrator/contracts';
+import { nowIso, truncate, type NamedFiles, type Question, type RawHookEvent, type Task } from '@orchffice/contracts';
 import { heldOutput } from './comms.ts';
 import type { Engine } from './engine.ts';
 import { hideSecrets } from './vault-detect.ts';

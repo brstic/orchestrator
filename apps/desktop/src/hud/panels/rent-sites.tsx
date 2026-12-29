@@ -7,8 +7,8 @@
  * the employee may do there, who came and what was said, pausing it, a new key, taking it down.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { Appearance, RentLine, RentPerms, RentSite, RentVisitor } from '@orchestrator/contracts';
-import { Avatar, Button, Markdown, clock, timeAgo } from '@orchestrator/ui';
+import type { Appearance, RentLine, RentPerms, RentSite, RentVisitor } from '@orchffice/contracts';
+import { Avatar, Button, Markdown, clock, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { act, ask } from '../core.tsx';
 import { Glyph } from '../glyph.tsx';

@@ -8,25 +8,25 @@ importers:
 
   .:
     devDependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:packages/contracts
-      '@orchestrator/database':
+      '@orchffice/database':
         specifier: workspace:*
         version: link:packages/database
-      '@orchestrator/execution':
+      '@orchffice/execution':
         specifier: workspace:*
         version: link:packages/execution
-      '@orchestrator/game-systems':
+      '@orchffice/game-systems':
         specifier: workspace:*
         version: link:packages/game-systems
-      '@orchestrator/integrations':
+      '@orchffice/integrations':
         specifier: workspace:*
         version: link:packages/integrations
-      '@orchestrator/orchestration':
+      '@orchffice/orchestration':
         specifier: workspace:*
         version: link:packages/orchestration
-      '@orchestrator/terminal':
+      '@orchffice/terminal':
         specifier: workspace:*
         version: link:packages/terminal
       '@types/node':
@@ -44,13 +44,13 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@orchestrator/office-3d':
+      '@orchffice/office-3d':
         specifier: workspace:*
         version: link:../../packages/office-3d
-      '@orchestrator/ui':
+      '@orchffice/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@react-three/drei':
@@ -108,10 +108,10 @@ importers:
 
   apps/host-agent:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@orchestrator/execution':
+      '@orchffice/execution':
         specifier: workspace:*
         version: link:../../packages/execution
 
@@ -123,19 +123,19 @@ importers:
       '@fastify/websocket':
         specifier: ^11.0.0
         version: 11.3.7
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@orchestrator/database':
+      '@orchffice/database':
         specifier: workspace:*
         version: link:../../packages/database
-      '@orchestrator/integrations':
+      '@orchffice/integrations':
         specifier: workspace:*
         version: link:../../packages/integrations
-      '@orchestrator/orchestration':
+      '@orchffice/orchestration':
         specifier: workspace:*
         version: link:../../packages/orchestration
-      '@orchestrator/terminal':
+      '@orchffice/terminal':
         specifier: workspace:*
         version: link:../../packages/terminal
       fastify:
@@ -150,7 +150,7 @@ importers:
 
   packages/database:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
       pg:
@@ -163,25 +163,25 @@ importers:
 
   packages/execution:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
 
   packages/game-systems:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
 
   packages/integrations:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
 
   packages/office-3d:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
     devDependencies:
@@ -206,31 +206,31 @@ importers:
 
   packages/orchestration:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@orchestrator/database':
+      '@orchffice/database':
         specifier: workspace:*
         version: link:../database
-      '@orchestrator/game-systems':
+      '@orchffice/game-systems':
         specifier: workspace:*
         version: link:../game-systems
-      '@orchestrator/integrations':
+      '@orchffice/integrations':
         specifier: workspace:*
         version: link:../integrations
-      '@orchestrator/terminal':
+      '@orchffice/terminal':
         specifier: workspace:*
         version: link:../terminal
 
   packages/terminal:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
 
   packages/ui:
     dependencies:
-      '@orchestrator/contracts':
+      '@orchffice/contracts':
         specifier: workspace:*
         version: link:../contracts
     devDependencies:

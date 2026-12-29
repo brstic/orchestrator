@@ -1,5 +1,5 @@
-import type { AgentSession, Employee, EmployeeGoal } from '@orchestrator/contracts';
-import { nowIso, redactSecrets, truncate } from '@orchestrator/contracts';
+import type { AgentSession, Employee, EmployeeGoal } from '@orchffice/contracts';
+import { nowIso, redactSecrets, truncate } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 

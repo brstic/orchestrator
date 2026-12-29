@@ -24,9 +24,9 @@ import type {
   ContextPack,
   AccountProvider,
   CodexModel,
-} from '@orchestrator/contracts';
-import { HOOKS_VERSION, PROTOCOL_VERSION, notAllSaid, reachesOut, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchestrator/contracts';
-import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin, NamedFiles } from '@orchestrator/contracts';
+} from '@orchffice/contracts';
+import { HOOKS_VERSION, PROTOCOL_VERSION, notAllSaid, reachesOut, redactSecrets, releaseOf, nextContextPart, renderContext, renderContextChange, slugify, type ReleaseRules } from '@orchffice/contracts';
+import type { AccountInfo, AccountLogin, CodexAccount, CodexLogin, NamedFiles } from '@orchffice/contracts';
 import { codexAccountPath, codexAuth, hasNpm, installArgv, listCodexModels, ownCodexBin, ownCodexDir, resolveCodexBin, signInArgv } from './codex-account.ts';
 import {
   NESTED_SESSION_ENV,
@@ -63,7 +63,7 @@ import {
   startBranch,
   commitWip,
   vaultHelper,
-} from '@orchestrator/execution';
+} from '@orchffice/execution';
 import { AGENT_VERSION, type AgentConfig, coalesced, paths, readJson, saveConfig, toWsUrl, writePrivate } from './config.ts';
 import type { CodexSpec } from './codex-runner.ts';
 import { CREDENTIAL_SEGMENT } from './codex-files.ts';
@@ -700,7 +700,7 @@ export class HostAgent {
   request<T = unknown>(req: AgentRequest, timeoutMs = 60000): Promise<T> {
     return new Promise((resolve, reject) => {
       const id = crypto.randomUUID();
-      if (!this.send({ t: 'request', id, ...req } as AgentToServer)) return reject(new Error('not connected to the Orchestrator server'));
+      if (!this.send({ t: 'request', id, ...req } as AgentToServer)) return reject(new Error('not connected to the Orchffice server'));
       const timer = setTimeout(() => {
         this.pendingRequests.delete(id);
         reject(new Error('server did not answer in time'));
@@ -1341,7 +1341,7 @@ export class HostAgent {
         return { ok: true };
       case 'session.kill': {
         const t = this.requireTracked(rpc.params.sessionId);
-        if (t.origin !== 'managed') throw new Error('refusing to kill a session Orchestrator did not start; detach it instead');
+        if (t.origin !== 'managed') throw new Error('refusing to kill a session Orchffice did not start; detach it instead');
         await this.tmux.killSession(t.tmuxSession);
         void this.tick();
         return { ok: true };
@@ -1583,7 +1583,7 @@ export class HostAgent {
   private gitChain: Promise<unknown> = Promise.resolve();
 
   /**
-   * Orchestrator's own repository mutations (creating worktrees and branches,
+   * Orchffice's own repository mutations (creating worktrees and branches,
    * merging) run one at a time on a host, so employees starting together can
    * never race on shared refs.
    */
@@ -1823,7 +1823,7 @@ export class HostAgent {
     const reach = this.officeFiles(t);
     const named = ['file_path', 'path', 'notebook_path'].map((k) => payload.tool_input?.[k]).find((v): v is string => typeof v === 'string' && !!v);
     if (!open && payload.tool_name !== 'Bash' && named && reach.holds(named, payload.cwd ?? t.cwd)) {
-      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: "Orchestrator policy: that is one of the office's own files on this machine (another session's folder, the agent's records, or the office's data). It is not part of anybody's work; leave it alone." } };
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: "Orchffice policy: that is one of the office's own files on this machine (another session's folder, the agent's records, or the office's data). It is not part of anybody's work; leave it alone." } };
     }
     // A rented employee: their own folders only, and only what the owner lets them do (docs/RENT.md).
     const fenced = this.rentFence(t, payload);
@@ -1833,13 +1833,13 @@ export class HostAgent {
     const out = open ? null : reachesOut(String(payload.tool_name ?? ''));
     if (out) {
       if (holdsHere(t)) return { orchHold: true, pattern: String(payload.tool_name) };
-      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Orchestrator policy: this tool ${out}, which only an owner of the office decides.` } };
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Orchffice policy: this tool ${out}, which only an owner of the office decides.` } };
     }
     if (payload.tool_name !== 'Bash') return null;
     const command = String(payload.tool_input?.command ?? '');
     if (!open && reach.mentioned(command)) {
       if (holdsHere(t)) return { orchHold: true, fence: true, pattern: "the office's own files on this machine" };
-      return { orchFor: 'office_files', hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: "Orchestrator policy: this command names the office's own files on this machine (another session's folder, the agent's records, or the office's data) and needs the owner's approval." } };
+      return { orchFor: 'office_files', hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: "Orchffice policy: this command names the office's own files on this machine (another session's folder, the agent's records, or the office's data) and needs the owner's approval." } };
     }
     // The release gate: what would reach a protected branch or a production server is held for the office, which lets
     // it through only for work an owner approved (docs/RELEASE-GATE.md).
@@ -1855,7 +1855,7 @@ export class HostAgent {
     const inScript = open ? undefined : inStartedScripts(command, payload.cwd ?? t.cwd, t.spec?.ownerOnlyPatterns ?? []).found[0];
     if (inScript) {
       if (holdsHere(t)) return { orchHold: true, pattern: inScript.pattern };
-      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Orchestrator policy: ${path.basename(inScript.path)}, line ${inScript.line}, does what only an owner of the office decides.` } };
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `Orchffice policy: ${path.basename(inScript.path)}, line ${inScript.line}, does what only an owner of the office decides.` } };
     }
     // (What spends money or contacts people is the owner's even then: `ownerOnlyPatterns`.)
     for (const pattern of rented?.autonomous ? (t.spec?.ownerOnlyPatterns ?? []) : (t.spec?.highRiskPatterns ?? [])) {
@@ -1868,7 +1868,7 @@ export class HostAgent {
             hookSpecificOutput: {
               hookEventName: 'PreToolUse',
               permissionDecision: 'ask',
-              permissionDecisionReason: `Orchestrator policy: this command matches a high-risk pattern (${pattern}) and needs the owner's approval.`,
+              permissionDecisionReason: `Orchffice policy: this command matches a high-risk pattern (${pattern}) and needs the owner's approval.`,
             },
           };
         }
@@ -1889,7 +1889,7 @@ export class HostAgent {
     const f = t.fence !== undefined ? t.fence : (t.spec?.fence ?? null);
     if (!f) return null;
     const tool = String(payload.tool_name ?? '');
-    const deny = (why: string) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Orchestrator policy — you are rented to ${f.client}: ${why}` } });
+    const deny = (why: string) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Orchffice policy — you are rented to ${f.client}: ${why}` } });
     if (!f.web && (tool === 'WebFetch' || tool === 'WebSearch')) return deny('the owner has not let you use the web.');
     if (!f.edit && RENT_WRITE_TOOLS.has(tool)) return deny('the owner has let you read files, not change them.');
     if (!f.commands && tool === 'Bash') return deny('the owner has not let you run commands.');
@@ -2784,7 +2784,7 @@ export class HostAgent {
       event.payload = payload;
     }
     if (held !== null) event.payload = payload;
-    const refuse = (why: string) => JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: releasing ? `Orchestrator release gate: this command releases work (${releasing}), which the office lets through only for work an owner approved. ${why} Do not try it another way.` : `Orchestrator policy: this command matches a high-risk pattern (${held}) and needs the owner's approval. ${why} Do not try it another way: wait, or ask the boss (ask_boss).` } });
+    const refuse = (why: string) => JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: releasing ? `Orchffice release gate: this command releases work (${releasing}), which the office lets through only for work an owner approved. ${why} Do not try it another way.` : `Orchffice policy: this command matches a high-risk pattern (${held}) and needs the owner's approval. ${why} Do not try it another way: wait, or ask the boss (ask_boss).` } });
     // The office went away a moment ago and may be back in a moment (a restart): a request for a decision waits for it.
     const waitsForOffice = !this.connected && !!this.linkGrace && payload.hook_event_name !== 'Stop';
     if (held !== null && !this.connected && !waitsForOffice) {

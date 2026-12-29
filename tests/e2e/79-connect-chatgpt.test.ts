@@ -147,7 +147,7 @@ test('a ChatGPT employee\'s model and effort: chosen from what the machine\'s Co
   assert.equal(said.data.lastMessage, 'model=fake-mini effort=ultra');
   // A project manager may change it too, within what that Codex offers (`set_model`).
   void s;
-  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { handleMcpPost } = await import('@orchffice/integrations');
   const pm = await h.employee('Planner', 'pm', { workingDir: h.makeRepo('planner') });
   const setModel = async (args: Record<string, unknown>) => {
     const eng = h.server.engine;

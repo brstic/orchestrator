@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import type { Surroundings as Kind } from '@orchestrator/contracts';
+import type { Surroundings as Kind } from '@orchffice/contracts';
 import type { Quality } from '../types.ts';
 import type { Box, World } from '../world.ts';
 import { skyMaterial } from './kit.ts';

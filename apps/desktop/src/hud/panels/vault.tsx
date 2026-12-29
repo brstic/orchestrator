@@ -6,7 +6,7 @@
  * The words and the grouping are worked out in `lib/vault.ts`.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button, Field, Window, timeAgo } from '@orchestrator/ui';
+import { Button, Field, Window, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';

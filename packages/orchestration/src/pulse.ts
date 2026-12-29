@@ -1,5 +1,5 @@
-import type { PulseStep, SessionPulse } from '@orchestrator/contracts';
-import { redactSecrets, truncate } from '@orchestrator/contracts';
+import type { PulseStep, SessionPulse } from '@orchffice/contracts';
+import { redactSecrets, truncate } from '@orchffice/contracts';
 
 /**
  * The turn in progress, as it goes (`AgentSession.pulse`, `docs/LIVE.md`).

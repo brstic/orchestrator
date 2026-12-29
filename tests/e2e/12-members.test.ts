@@ -7,7 +7,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import tls from 'node:tls';
-import type { ServerToClient } from '@orchestrator/contracts';
+import type { ServerToClient } from '@orchffice/contracts';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

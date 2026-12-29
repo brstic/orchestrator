@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import type { Host } from '@orchestrator/contracts';
-import { MEMBER_ROOM_LIMITS, memberSeatId, memberSeatOf } from '@orchestrator/contracts';
-import { Badge } from '@orchestrator/ui';
+import type { Host } from '@orchffice/contracts';
+import { MEMBER_ROOM_LIMITS, memberSeatId, memberSeatOf } from '@orchffice/contracts';
+import { Badge } from '@orchffice/ui';
 import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';
 import { memberRoomHosts } from '../../lib/views.ts';
@@ -53,7 +53,7 @@ export function useHirePlaces(): { places: HirePlace[]; myRoomUnavailable: strin
       }
     }
     // Why there is no "my room" to offer, when there could be one.
-    const myRoomUnavailable = own.length || can.root || can.visitor ? null : myHost.state === 'unavailable' ? myHost.reason : myHost.state === 'starting' ? 'Your computer is still connecting to the office…' : 'Open this office with the Orchestrator desktop app to have a room of your own here.';
+    const myRoomUnavailable = own.length || can.root || can.visitor ? null : myHost.state === 'unavailable' ? myHost.reason : myHost.state === 'starting' ? 'Your computer is still connecting to the office…' : 'Open this office with the Orchffice desktop app to have a room of your own here.';
     return { places, myRoomUnavailable };
   }, [hosts, myHost, can.me?.id, can.me?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 }

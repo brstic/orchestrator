@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { SessionPulse } from '@orchestrator/contracts';
+import type { SessionPulse } from '@orchffice/contracts';
 import { chatLanguage, progressHtml, progressPlain, toCyrillic } from '../src/telegram-progress.ts';
 
 test('the language a person writes in: Serbian in either alphabet, else English; a message that says nothing keeps the last one', () => {

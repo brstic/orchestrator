@@ -16,8 +16,8 @@ import type {
   Task,
   TaskKind,
   TaskOutcome,
-} from '@orchestrator/contracts';
-import { newId, nowIso, truncate, isFinished } from '@orchestrator/contracts';
+} from '@orchffice/contracts';
+import { newId, nowIso, truncate, isFinished } from '@orchffice/contracts';
 import type { Engine } from '../engine.ts';
 
 /**
@@ -815,7 +815,7 @@ export class Outcomes {
         this.core.event({
           type: 'learning.retired',
           source: 'server',
-          summary: `Orchestrator retired a lesson that ${o.verdict === 'harmful' ? 'was making things worse' : 'made no measurable difference'}: ${truncate(lesson.text, 100)}`,
+          summary: `Orchffice retired a lesson that ${o.verdict === 'harmful' ? 'was making things worse' : 'made no measurable difference'}: ${truncate(lesson.text, 100)}`,
           employeeId: lesson.employeeId,
           projectId: lesson.projectId,
           data: { auto: true, area: 'outcomes', what: `Retired lesson ${lesson.id}: "${truncate(lesson.text, 160)}"`, why: o.line, evidence: numbers, undo: { type: 'lesson.status', lessonId: lesson.id, status: 'active' }, lessonId: lesson.id },
@@ -870,7 +870,7 @@ export class Outcomes {
     this.core.event({
       type: 'improvement.proposed',
       source: 'server',
-      summary: `Orchestrator suggests: ${title}`,
+      summary: `Orchffice suggests: ${title}`,
       projectId: proposal.projectId,
       employeeId: proposal.employeeId,
       data: { improvementId: proposal.id, kind: proposal.kind, auto: true, area: 'outcomes', what: `Suggested undoing improvement ${imp.id}`, why: o.line, evidence: { verdict: o.verdict, metric: o.metric, comparison: o.comparison, guard: o.guard }, undo: { type: 'improvement.dismiss', improvementId: proposal.id }, revertOf: imp.id },

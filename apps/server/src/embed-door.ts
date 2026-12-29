@@ -19,8 +19,8 @@
  */
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RentClient, RentLine, RentVisitor } from '@orchestrator/contracts';
-import { EngineError, SITE_LIMITS, frameAncestors, isSiteKey, originAllowed, type Engine } from '@orchestrator/orchestration';
+import type { RentClient, RentLine, RentVisitor } from '@orchffice/contracts';
+import { EngineError, SITE_LIMITS, frameAncestors, isSiteKey, originAllowed, type Engine } from '@orchffice/orchestration';
 
 export interface EmbedDoorDeps {
   engine: Engine;

@@ -6,8 +6,8 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL } from '@orchestrator/contracts';
+import type { AgentSession } from '@orchffice/contracts';
+import { ACTIVITY_LABEL } from '@orchffice/contracts';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 let h: Harness;

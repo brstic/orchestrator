@@ -46,7 +46,7 @@ export function startingPage(): string {
   <head>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' ${allowed(script)}; worker-src blob:" />
-    <title>ORCHESTRATOR</title>
+    <title>ORCHFFICE</title>
   </head>
   <body>
     ${startBox('Connecting to the office', '<button id="start-other" type="button">Choose another office</button>')}

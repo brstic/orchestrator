@@ -7,7 +7,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import type { RadioNow, ServerToClient } from '@orchestrator/contracts';
+import type { RadioNow, ServerToClient } from '@orchffice/contracts';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 
 // The door's certificate is made on this machine (a real office is behind a name with a trusted certificate).

@@ -1,6 +1,6 @@
 import path from 'node:path';
-import type { AgentSession, Employee, EmployeeMoving, Host, MoveFile, MovePacked, MoveStage, MoveUnpacked, Project, Task } from '@orchestrator/contracts';
-import { newId, nowIso, slugify } from '@orchestrator/contracts';
+import type { AgentSession, Employee, EmployeeMoving, Host, MoveFile, MovePacked, MoveStage, MoveUnpacked, Project, Task } from '@orchffice/contracts';
+import { newId, nowIso, slugify } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 

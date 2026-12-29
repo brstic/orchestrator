@@ -7,8 +7,8 @@ import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Engine } from '@orchestrator/orchestration';
-import { EngineError } from '@orchestrator/orchestration';
+import type { Engine } from '@orchffice/orchestration';
+import { EngineError } from '@orchffice/orchestration';
 
 export interface ReleaseStatus {
   phase: 'building' | 'swapping' | 'checking' | 'live' | 'rolled-back' | 'failed';

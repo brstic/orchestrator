@@ -8,7 +8,7 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import type { Desk } from '@orchestrator/contracts';
+import type { Desk } from '@orchffice/contracts';
 import type { MemberRoom } from './member-rooms.ts';
 import type { World } from './world.ts';
 import type { BuildersBoardView, Quality } from './types.ts';

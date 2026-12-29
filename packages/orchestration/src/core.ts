@@ -25,11 +25,11 @@ import type {
   Task,
   XpEntry,
   EventSourceKind,
-} from '@orchestrator/contracts';
-import { RELEASE_RISK_NAMES, releaseRulesOf, REVIEW_BY, SURROUNDINGS, defaultLayout, newId, nowIso } from '@orchestrator/contracts';
-import type { Collection, Storage } from '@orchestrator/database';
-import { deriveCompanyStats, emptyCompanyStats, initialMilestones } from '@orchestrator/game-systems';
-import type { TerminalGateway } from '@orchestrator/terminal';
+} from '@orchffice/contracts';
+import { RELEASE_RISK_NAMES, releaseRulesOf, REVIEW_BY, SURROUNDINGS, defaultLayout, newId, nowIso } from '@orchffice/contracts';
+import type { Collection, Storage } from '@orchffice/database';
+import { deriveCompanyStats, emptyCompanyStats, initialMilestones } from '@orchffice/game-systems';
+import type { TerminalGateway } from '@orchffice/terminal';
 
 /** How the engine reaches host agents. Implemented by the server's agent hub. */
 export interface AgentLink {
@@ -50,7 +50,7 @@ export interface Timings {
   hostOfflineGraceMs: number;
   /** How long each meeting round waits for contributions. */
   meetingRoundMs: number;
-  /** Delay between a session becoming idle and Orchestrator typing into it. */
+  /** Delay between a session becoming idle and Orchffice typing into it. */
   deliverySettleMs: number;
   /** A pasted prompt that no hook confirmed is considered unconfirmed after this long. */
   deliveryConfirmMs: number;
@@ -145,7 +145,7 @@ export const DEFAULT_TIMINGS: Timings = {
 export interface EngineOptions {
   store: Storage;
   agents: AgentLink;
-  /** Base URL workers use to reach the Orchestrator MCP endpoint. */
+  /** Base URL workers use to reach the Orchffice MCP endpoint. */
   publicUrl: string;
   timings?: Partial<Timings>;
   log?: (level: 'info' | 'warn' | 'error', msg: string) => void;

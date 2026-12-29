@@ -1,8 +1,8 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host, Message } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
-import { handleMcpPost } from '@orchestrator/integrations';
+import type { Host, Message } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
+import { handleMcpPost } from '@orchffice/integrations';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { FREE_AFTER_MS, FREE_EVERY_MS, DOING_MS } from '../src/mind.ts';
 import type { SaidLine } from '../src/office-chat.ts';

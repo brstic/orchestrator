@@ -1,7 +1,7 @@
 /** Colleagues remembered in the office (`memorials.ts`, docs/MEMORIAL.md): kept, one per member, with a real picture only. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MEMORIAL_LIMITS } from '@orchestrator/contracts';
+import { MEMORIAL_LIMITS } from '@orchffice/contracts';
 import { Memorials, cleanWords, photoType } from '../src/memorials.ts';
 
 function memStore() {

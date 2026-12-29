@@ -5,7 +5,7 @@
  * The door itself (who knocks, letting them in) lives in the server, beside the members it makes: it hands the
  * engine `OfficeDoor`. Without it (a test, an office with no door) there is nobody at the door.
  */
-import { FOR_OWNERS, type Employee } from '@orchestrator/contracts';
+import { FOR_OWNERS, type Employee } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 

@@ -1,4 +1,4 @@
-import type { Appearance, Personality, TerminalScreen } from '@orchestrator/contracts';
+import type { Appearance, Personality, TerminalScreen } from '@orchffice/contracts';
 
 /**
  * View models: the only things the 3D layer knows about. They are computed by

@@ -6,8 +6,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import type { Notification, ServerToClient } from '@orchestrator/contracts';
-import { handleMcpPost } from '@orchestrator/integrations';
+import type { Notification, ServerToClient } from '@orchffice/contracts';
+import { handleMcpPost } from '@orchffice/integrations';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';

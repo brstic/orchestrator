@@ -1,5 +1,5 @@
-import type { DeliveryState, Employee, Meeting, MeetingContribution } from '@orchestrator/contracts';
-import { newId, nowIso, truncate } from '@orchestrator/contracts';
+import type { DeliveryState, Employee, Meeting, MeetingContribution } from '@orchffice/contracts';
+import { newId, nowIso, truncate } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { meetingPrompt } from './prompts.ts';

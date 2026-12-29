@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
-import type { Task, TaskAttachment } from '@orchestrator/contracts';
-import { Button } from '@orchestrator/ui';
+import type { Task, TaskAttachment } from '@orchffice/contracts';
+import { Button } from '@orchffice/ui';
 import { api, apiBlob } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';

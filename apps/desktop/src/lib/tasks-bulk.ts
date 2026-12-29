@@ -1,4 +1,4 @@
-import type { Task } from '@orchestrator/contracts';
+import type { Task } from '@orchffice/contracts';
 
 /**
  * Many tasks at once in the Tasks window (docs/TASKS.md, "Many at once"): what each act may be done to, and doing it to

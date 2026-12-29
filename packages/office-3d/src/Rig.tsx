@@ -2,7 +2,7 @@ import { CEO_LOOK } from './looks.ts';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { Character, type Motion } from './Character.tsx';
 import { ownerPosition } from './places.ts';
 import { useActs } from './character/acts.ts';

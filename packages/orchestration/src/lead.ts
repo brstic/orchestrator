@@ -1,6 +1,6 @@
-import type { Employee, Host, Project, Task, TaskKind, TaskPriority } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, LEAD_HIRE_LIMIT, LEAD_ROLE, ROLE_CATALOGUE, formatDuration, matchRole, redactSecrets, roleByKey, truncate, isFinished } from '@orchestrator/contracts';
-import type { McpToolHandler, McpToolResult } from '@orchestrator/integrations';
+import type { Employee, Host, Project, Task, TaskKind, TaskPriority } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, LEAD_HIRE_LIMIT, LEAD_ROLE, ROLE_CATALOGUE, formatDuration, matchRole, redactSecrets, roleByKey, truncate, isFinished } from '@orchffice/contracts';
+import type { McpToolHandler, McpToolResult } from '@orchffice/integrations';
 import { plainScreen } from './comms.ts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';

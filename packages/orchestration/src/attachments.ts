@@ -12,7 +12,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { newId, nowIso, truncate, type Employee, type Task, type TaskAttachment } from '@orchestrator/contracts';
+import { newId, nowIso, truncate, type Employee, type Task, type TaskAttachment } from '@orchffice/contracts';
 import { EngineError, type Core } from './core.ts';
 import type { Engine } from './engine.ts';
 

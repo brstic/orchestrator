@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { PAIR_SKIP_MS, RETURN_MS, START_EVERY_MS, speakHold } from '../src/alive/director.ts';
 import { DEFER_MS, RESERVE_MS } from '../src/alive/intent.ts';
@@ -167,7 +167,7 @@ test('a restart forgets nothing: what was said is not said again, and a visit un
 });
 
 test('a promise with a condition: kept by the office, said in person when it holds — before plain news, and once', async () => {
-  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { handleMcpPost } = await import('@orchffice/integrations');
   const tool = async (name: string, args: Record<string, unknown>) => {
     const employee = eng.core.employees.require(id.Ava!);
     const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, eng.mcp, { employee, session: { id: 's-Ava', employeeId: employee.id, hostId: 'box' } as any });
@@ -216,8 +216,8 @@ test('a promise with a condition: kept by the office, said in person when it hol
 });
 
 test('natural: the employee\'s own model decides — asked once, its own words said on arrival, its turn never said out loud; within a budget', async () => {
-  const { handleMcpPost } = await import('@orchestrator/integrations');
-  const { ALIVE_PACE } = await import('@orchestrator/contracts');
+  const { handleMcpPost } = await import('@orchffice/integrations');
+  const { ALIVE_PACE } = await import('@orchffice/contracts');
   const tool = async (who: string, args: Record<string, unknown>) => {
     const employee = eng.core.employees.require(id[who]!);
     const res: any = await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'choose_alive_action', arguments: args } }, eng.mcp, { employee, session: { id: `s-${who}`, employeeId: employee.id, hostId: 'box' } as any });
@@ -262,7 +262,7 @@ test('natural: the employee\'s own model decides — asked once, its own words s
 });
 
 test('natural: "later" puts it off, "skip" lets it go for good; no answer in time puts it off', async () => {
-  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { handleMcpPost } = await import('@orchffice/integrations');
   const choose = async (args: Record<string, unknown>) => {
     const employee = eng.core.employees.require(id.Ava!);
     await handleMcpPost({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'choose_alive_action', arguments: args } }, eng.mcp, { employee, session: { id: 's-Ava', employeeId: employee.id, hostId: 'box' } as any });

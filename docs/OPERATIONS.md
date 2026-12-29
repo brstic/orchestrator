@@ -9,7 +9,7 @@ The practical page. Why things are built this way is in `ARCHITECTURE.md` and `D
 ```
  each person's computer                         the server ("Sparkcan")
  ┌────────────────────────────────┐            ┌──────────────────────────────────────────┐
- │ Orchestrator desktop app       │  TLS 4610  │ orchestrator-office.service (systemd)     │
+ │ Orchffice desktop app       │  TLS 4610  │ orchestrator-office.service (systemd)     │
  │  · the office window ──────────┼───────────▶│  · server         127.0.0.1:4600          │
  │  · relay + host agent          │            │  · door           0.0.0.0:4610 (TLS)      │
  │    (their own room: sessions   │            │  · host agent     the shared machine      │
@@ -57,7 +57,7 @@ There is one office and it lives on the server. Desktop apps are clients; the pa
 | Old local office (owner's Mac) | `~/.orchestrator-local-office-backup-2026-11-10/` — set aside, not used. Safe to delete |
 
 ### The code
-`https://github.com/brstic/orchestrator` (private), branch `main`. Collaborators: `brstic`, `fenixf4`, `nikolajanko`. The owner's Mac pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
+`https://github.com/brstic/orchffice` (private), branch `main`. Collaborators: `brstic`, `fenixf4`, `nikolajanko`. The owner's Mac pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
 
 ## Updating
 
@@ -119,7 +119,7 @@ pnpm desktop                 # run from source — or: node scripts/package.mjs 
 Closing the app leaves their own Claude Code sessions running in tmux; they are back in their room the next time they connect.
 
 **Which computers still run an older app:** the office tells its owners in the Inbox — "*<machine>* runs an older
-Orchestrator", with what does not work there until it is updated (the release gate and the central context, moving
+Orchffice", with what does not work there until it is updated (the release gate and the central context, moving
 employees, a rented employee's fence, the high-risk switches) — once per machine, gone when it connects updated
 (`hostLacks` in `packages/contracts`, `Registry.olderApp`); the machine's *Agent* line in the machines window says it too.
 Builds before 2026-12-13 all report version 0.1.0 (since then each release has its own, `2026.1213.1042`), so this is read from what the machine's agent says it can do.

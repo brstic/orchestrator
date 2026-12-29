@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, timeAgo } from '@orchestrator/ui';
+import { Button, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { hurdle, thisDevice, turnOff, turnOn, type PushDevice, type PushState } from '../../lib/push.ts';
 import { useOffice } from '../../lib/store.ts';

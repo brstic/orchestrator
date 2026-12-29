@@ -1,5 +1,5 @@
-import type { CaptureOrigin, Employee, EvidenceRef, Lesson, MeasuredSkill, Message, Project, Question, Task } from '@orchestrator/contracts';
-import { correlationMarker, redactSecrets, truncate, stripEnd, isFinished } from '@orchestrator/contracts';
+import type { CaptureOrigin, Employee, EvidenceRef, Lesson, MeasuredSkill, Message, Project, Question, Task } from '@orchffice/contracts';
+import { correlationMarker, redactSecrets, truncate, stripEnd, isFinished } from '@orchffice/contracts';
 import { EngineError } from '../core.ts';
 import { givenOnce } from './playbook.ts';
 import type { Engine } from '../engine.ts';
@@ -447,7 +447,7 @@ export class Capture {
     const revises = known && hadIt && covered.length === signatures.length ? known : null;
     const also = !known || revises ? '' : hadIt ? ` You already hold a lesson about part of this (id ${known.id}): "${truncate(known.text, 160)}". It was in your prompt for this task and that part happened again: if it needs sharpening, record the better version with replaces="${known.id}"; otherwise do not record it again.` : ` You already hold this one, so do not record it again: "${truncate(known.text, 160)}".`;
     const head = `${correlationMarker('RETRO', task.id)} Retrospective for ${task.key} "${task.title}" (verified and done).`;
-    const record = facts.length ? `What Orchestrator recorded while you worked on it — facts from the record, nothing inferred:\n${facts.map((x) => `- [${x.kind}] ${x.text}`).join('\n')}` : 'It went through without recorded problems.';
+    const record = facts.length ? `What Orchffice recorded while you worked on it — facts from the record, nothing inferred:\n${facts.map((x) => `- [${x.kind}] ${x.text}`).join('\n')}` : 'It went through without recorded problems.';
     const shape = [
       '- lesson: the rule, written as an instruction to your future self — what to do, and to what.',
       '- applies_when: the concrete trigger — the kind of file, the kind of task, the tool or the moment (for example "before calling complete_task", "when editing *.sql migrations").',
@@ -527,7 +527,7 @@ export class Capture {
     // Once the owner has turned a derived candidate down, the same words are not offered again.
     if (c.origin.kind !== 'correction' && this.core.lessons.find((l) => l.status === 'retired' && l.scope === c.scope && l.employeeId === employeeId && l.projectId === projectId && l.text.toLowerCase() === truncate(text, 400).toLowerCase())) return null;
     const before = this.core.lessons.all().length;
-    const lesson = this.eng.improver.saveCandidate({ scope: c.scope, employeeId, projectId, text, appliesWhen: c.appliesWhen, source: 'orchestrator', evidence: c.evidence, status: this.statusFor(c.scope, c.readsAsRule), authoredBy: { kind: 'orchestrator', id: null, name: 'Orchestrator' } });
+    const lesson = this.eng.improver.saveCandidate({ scope: c.scope, employeeId, projectId, text, appliesWhen: c.appliesWhen, source: 'orchestrator', evidence: c.evidence, status: this.statusFor(c.scope, c.readsAsRule), authoredBy: { kind: 'orchestrator', id: null, name: 'Orchffice' } });
     if (this.core.lessons.all().length === before) return lesson; // said before: the earlier record gained this evidence
     lesson.captureOrigin = c.origin;
     lesson.captureWhy = c.why;

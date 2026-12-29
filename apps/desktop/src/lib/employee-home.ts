@@ -1,4 +1,4 @@
-import type { Employee, Project } from '@orchestrator/contracts';
+import type { Employee, Project } from '@orchffice/contracts';
 
 /**
  * Where an employee lives, the way a person thinks of it — and the way the hire form asks: **a folder of their

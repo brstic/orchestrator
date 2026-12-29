@@ -1,4 +1,4 @@
-import type { AgentSession, Question, Task } from '@orchestrator/contracts';
+import type { AgentSession, Question, Task } from '@orchffice/contracts';
 
 /**
  * Who has what, looked up instead of searched for. The office keeps every task there ever was (thousands), and the room,

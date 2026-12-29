@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Avatar } from '@orchestrator/ui';
+import { Avatar } from '@orchffice/ui';
 import { api, connection, serverBase, setToken } from '../lib/api.ts';
 import { activityOf, loadAccounts, machineOffline, openQuestionsOf, sessionOfEmployee, startConnection, useOffice, type PanelId } from '../lib/store.ts';
 import { loadPrefs, usePrefs } from '../lib/prefs.ts';
@@ -280,7 +280,7 @@ export function ChatOffice({ phone = false }: { phone?: boolean } = {}) {
     return (
       <div className="login">
         <div className="glass login-card col" style={{ visibility: starting() ? 'hidden' : undefined }}>
-          <h1>ORCHESTRATOR</h1>
+          <h1>ORCHFFICE</h1>
           <p className="muted">{conn === 'offline' ? 'Cannot reach the office. Retrying…' : 'Opening the office…'}</p>
         </div>
       </div>

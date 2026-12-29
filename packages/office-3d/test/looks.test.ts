@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { lookKey } from '../src/looks.ts';
 
 test('a figure is rebuilt when any part of its look changes — every choice of the character creator shows at once', () => {

@@ -1,6 +1,6 @@
 # Architecture
 
-Orchestrator is three layers with a strict direction of truth:
+Orchffice is three layers with a strict direction of truth:
 
 | Layer | What it is | Owns |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The office is never a source of execution state. `packages/office-3d` receives v
 ## Core concepts
 
 - **Employee** — persistent identity: name, role, appearance, desk, autonomy, playbook, XP. Outlives any session.
-- **Agent session** — one real process in one tmux pane. `managed` (started by Orchestrator) or `attached` (an existing tmux session connected non-destructively).
+- **Agent session** — one real process in one tmux pane. `managed` (started by Orchffice) or `attached` (an existing tmux session connected non-destructively).
 - **Host** — a machine running `orchestrator-agent`, enrolled with a revocable credential.
 - **Task** — work with acceptance criteria, a branch, dependencies and evidence.
 
@@ -25,7 +25,7 @@ Codex workers launch App Server over stdio from a runner in the tmux pane. The r
 
 ### Terminals: tmux control mode
 
-Each tracked session gets one `tmux -C attach` control client (`ControlClient`). tmux pushes every byte the pane emits as `%output` notifications; input goes in with `send-keys`. No PTY wrapper, no process in between — Orchestrator is just another tmux client, so attaching, detaching, crashing or restarting the agent never touches the Claude process.
+Each tracked session gets one `tmux -C attach` control client (`ControlClient`). tmux pushes every byte the pane emits as `%output` notifications; input goes in with `send-keys`. No PTY wrapper, no process in between — Orchffice is just another tmux client, so attaching, detaching, crashing or restarting the agent never touches the Claude process.
 
 - **Stream** (`PaneStream`): output chunks are numbered with a monotonic `seq` (seeded from the clock so it keeps increasing across agent restarts).
 - **Snapshot**: a late-joining viewer gets scrollback + visible screen (`capture-pane -e`), terminal modes and cursor position. The capture runs through the control connection, so it is ordered against `%output`; the `seq` recorded at the instant the capture completes tells the viewer exactly which chunks to apply afterwards. Viewers buffer recent chunks and replay any that overtook the snapshot.
@@ -37,7 +37,7 @@ Each tracked session gets one `tmux -C attach` control client (`ControlClient`).
 `planClaudeLaunch` turns a `LaunchSpec` from the server into exact argv and per-session files (mode 0600, in the agent's state directory — the project's own `.claude/` is never modified):
 
 - `settings.json` — permission rules and **hooks**. Each hook is a `curl` to the agent's private unix socket carrying the session's token and `$TMUX_PANE`. If the agent is down the hook is a no-op and Claude Code behaves as if no hook were installed.
-- `mcp.json` — the Orchestrator MCP server (HTTP) with a bearer token scoped to this session. With `--strict-mcp-config` by default, so workers do not inherit the owner's personal MCP connectors.
+- `mcp.json` — the Orchffice MCP server (HTTP) with a bearer token scoped to this session. With `--strict-mcp-config` by default, so workers do not inherit the owner's personal MCP connectors.
 
 - `claude-launch.sh` — the command itself, each argument in single quotes. The pane runs `/bin/sh` on this file instead of being given the command: tmux refuses a command longer than about 16 KB, and the instructions in `--append-system-prompt` alone outgrow that (DECISIONS.md, "A session's command is run from a file…").
 
@@ -49,7 +49,7 @@ Hook events are version-gated (`HOOK_EVENTS`): events newer than the installed C
 
 ### Git and verification
 
-`ensureWorktree`, `startBranch`, `mergeBranch` and `runVerify` run on the host. Repository mutations by Orchestrator are serialised per host. A merge that conflicts is aborted and reported. Operations are refused outside the agent's `allowedRoots`.
+`ensureWorktree`, `startBranch`, `mergeBranch` and `runVerify` run on the host. Repository mutations by Orchffice are serialised per host. A merge that conflicts is aborted and reported. Operations are refused outside the agent's `allowedRoots`.
 
 ### Agent ⇄ server
 
@@ -101,7 +101,7 @@ One state is set by the office rather than read from a hook: while a tool call i
 
 Another is set from the process table (`background.ts`): the machine's agent reports, at each two-second look, the shells Claude Code started for the session's commands that are still alive (`toolShells` in `packages/execution/src/shells.ts`, sent as `shells` when the set changes and once after every reconnect). Those not belonging to a Bash call in front of the session — begun and not ended, by its hooks — run in the background; they are kept on the session as `background` (what each is, since when). Between turns, a session that would be `idle` or `waiting_input` (with a task, not for a colleague) is `waiting_command` while any run, and goes back to what it was when the last ends. `SessionRegistry.setActivity` asks `Background.instead` on every change, so no caller has to know.
 
-Separately, `session.inTurn` records whether Claude is mid-turn (`UserPromptSubmit` … `Stop`). It — not the display state — decides when Orchestrator may hand the session a prompt.
+Separately, `session.inTurn` records whether Claude is mid-turn (`UserPromptSubmit` … `Stop`). It — not the display state — decides when Orchffice may hand the session a prompt.
 
 ### Input ownership
 
@@ -113,11 +113,11 @@ AGENT_CONTROLLED → HUMAN_OBSERVING → HUMAN_CONTROLLED
         └────── release / viewer leaves ────┘        PAUSED (owner interrupted)   DISCONNECTED (host or pane unreachable)
 ```
 
-Keystrokes from a client that is not the controller are dropped on the server. While a human controls a terminal (or it is paused), Orchestrator's own deliveries wait.
+Keystrokes from a client that is not the controller are dropped on the server. While a human controls a terminal (or it is paused), Orchffice's own deliveries wait.
 
 ### Delivery
 
-Everything Orchestrator says to a session goes through one queue per employee: task prompts, messages, answers, meeting rounds, retrospectives.
+Everything Orchffice says to a session goes through one queue per employee: task prompts, messages, answers, meeting rounds, retrospectives.
 
 1. If a `Stop` hook is waiting and something is queued, it is handed over as the hook's "continue" reason — no typing.
 2. Otherwise, when the session is between turns and not human-controlled, it is pasted into the terminal with a correlation marker (`[ORCH:TASK:…]`); the `UserPromptSubmit` hook carrying that marker confirms it.
@@ -136,7 +136,7 @@ BACKLOG ─(released, dependencies done)→ READY ─(employee free)→ IN_PROGR
 
 Projects have one of two workspace modes:
 
-- **`in_place`** — the "cubicle": an employee is hired into a folder, the folder becomes their project, and they work directly in it on whatever branch is checked out. Orchestrator creates no worktree, switches no branch and merges nothing; completion is still verified (clean tree, commits since the task started, the verification command). Several employees can live in the same folder and work in it **at the same time**: each is told who else is there (and to stage only their own files, by path), and from the moment a folder is shared a task counts as its uncommitted work only the files its own session wrote (`Task.touched`, from the Write/Edit hooks) — a colleague's work in progress never stops a completion. A task being handed over in a folder counts there from that moment (`startingIn`: two started at once in one folder had not seen each other). What a task committed is what its own session committed (`Task.ownCommits`, read at each of its `git commit`s — `noteCommit`): its evidence, files changed and the Changes tab show those commits only (`gitDiff(…, commits)`), not what colleagues committed on the same branch meanwhile (on the live office 45% of the commits recorded on tickets had been another ticket's); when none of them is found any more (rewritten), all since the start are listed, and the history says so. An employee whose own folder lies *inside* the project's folder (one of several repositories under one root, a package of a monorepo) works in that subfolder, not at the root. A project can ask for the old rule instead — one at a time, the next task waits its turn (`policy.oneAtATime`, Projects → Policy).
+- **`in_place`** — the "cubicle": an employee is hired into a folder, the folder becomes their project, and they work directly in it on whatever branch is checked out. Orchffice creates no worktree, switches no branch and merges nothing; completion is still verified (clean tree, commits since the task started, the verification command). Several employees can live in the same folder and work in it **at the same time**: each is told who else is there (and to stage only their own files, by path), and from the moment a folder is shared a task counts as its uncommitted work only the files its own session wrote (`Task.touched`, from the Write/Edit hooks) — a colleague's work in progress never stops a completion. A task being handed over in a folder counts there from that moment (`startingIn`: two started at once in one folder had not seen each other). What a task committed is what its own session committed (`Task.ownCommits`, read at each of its `git commit`s — `noteCommit`): its evidence, files changed and the Changes tab show those commits only (`gitDiff(…, commits)`), not what colleagues committed on the same branch meanwhile (on the live office 45% of the commits recorded on tickets had been another ticket's); when none of them is found any more (rewritten), all since the start are listed, and the history says so. An employee whose own folder lies *inside* the project's folder (one of several repositories under one root, a package of a monorepo) works in that subfolder, not at the root. A project can ask for the old rule instead — one at a time, the next task waits its turn (`policy.oneAtATime`, Projects → Policy).
 - **`worktrees`** — for projects several employees share, described next.
 
 In a `worktrees` project each employee works in `<repo-parent>/.orchestrator-worktrees/<repo>/<employee>` on `orch/<employee>/<task>`. Finished work is merged with `--no-ff` into `orchestrator/integration` inside a dedicated `_integration` worktree; your own checkout and `main` are never touched. Dependent tasks branch from integration, so they start with their dependencies' work.
@@ -336,7 +336,7 @@ Verified on macOS 26 (arm64), Node 26, tmux 3.8, Claude Code 2.1.321 and 2.1.322
   - `pnpm test:real:talk` (5): hire into a folder, say something, get the real reply.
   - `pnpm test:real:team` (11) and `pnpm test:real:team:sdk` (11): one real session implements, a second read-only one reviews the real diff, the work merges only after approval; then both hold a meeting that ends in a recorded decision — in the interactive runtime and with both as SDK-managed workers.
   - `pnpm test:real:flows` (11): an approval nobody answers (hook gives up, Claude Code's own prompt is answered in the terminal), a message sent mid-turn delivered through the Stop hook, a failed verification followed by a retrospective in which the model recorded a lesson, a merge conflict handed back to its author and resolved.
-  - `pnpm test:real:flows2` (11): a dependent task waiting for and building on its dependency, an employee who stops early being nudged to finish, one employee asking another through Orchestrator and getting the answer back, a review that requests changes followed by rework and approval, and a server restart plus a host-agent restart in the middle of work.
+  - `pnpm test:real:flows2` (11): a dependent task waiting for and building on its dependency, an employee who stops early being nudged to finish, one employee asking another through Orchffice and getting the answer back, a review that requests changes followed by rework and approval, and a server restart plus a host-agent restart in the middle of work.
   - `pnpm test:real:sdk` (17): the real Claude Agent SDK (0.3.321, the copy installed by `orchestrator-agent sdk install`) — structured delivery, reply, approval through the SDK callback, keyboard fallback, interrupt, resume after restart, a verified task, usage and the cost estimate.
 - `pnpm test:ui`: 98 checks — the built UI driven in Electron with real clicks, typing and key presses against a live development office, each effect confirmed on the server and on disk. Every panel and camera mode; walking up to an employee, talking (F), sitting down (E) and walking away by keyboard; the right-click menu (every entry); the command center; questions, approvals, owner review; hiring, profile, appearance and schedule; tasks (form, detail tabs, board move — drag events are dispatched, since a hidden window has no OS drag session); talk; terminal control; settings and key bindings; machines (token, rename, remove, attaching an existing tmux session); desks; lessons (teach, edit, retire) and suggestions; meetings; projects and their policy; list filters and search; deleting a task, marking one done by hand, cancelling a meeting, removing a desk and archiving an employee (their confirmations included); executing a typed command; terminal wall; inbox.
 - Packages, each run from its packaged form:

@@ -113,7 +113,7 @@ The `get_team` tool now shows it to colleagues ("delivered: bug 1/2 first pass, 
 5. **`none=true` needs a reason.** A refusal costs one extra tool call; the reason is what later tells whether retrospectives on this kind of friction are worth sending.
 6. **`LessonSource` was not extended.** `growth.tsx` has an exhaustive `Record<LessonSource, …>`, so a new source would break the desktop build from outside the window agent's lane. Derived candidates use `source: 'orchestrator'`, and `Lesson.captureOrigin.kind` says which kind.
 7. **A candidate the owner retired is not offered again** in the same words (review comments, denial notes, failures). A correction the owner *repeats* is recorded again: they said it again.
-8. **A proposed candidate for one employee notifies as "Orchestrator proposes a lesson for Sarah"**, not "…a team lesson" (one line changed in `saveLesson`). Every owner review rejection therefore produces one info notification; if that is too much, the notification is the place to cut, not the capture.
+8. **A proposed candidate for one employee notifies as "Orchffice proposes a lesson for Sarah"**, not "…a team lesson" (one line changed in `saveLesson`). Every owner review rejection therefore produces one info notification; if that is too much, the notification is the place to cut, not the capture.
 9. **Secrets are redacted** (`redactSecrets`) from anything quoted into a lesson: messages, notes, failure headlines.
 10. **Measured skills are not put into the system prompt.** They describe; they do not instruct. They are on the employee record and in `get_team`.
 

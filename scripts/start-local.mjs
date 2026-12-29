@@ -2,7 +2,7 @@
 /**
  * One command for a local office:  pnpm start
  *
- * Starts the Orchestrator server and a host agent for this machine, enrolling
+ * Starts the Orchffice server and a host agent for this machine, enrolling
  * the agent automatically the first time. Nothing leaves localhost.
  *
  *   --port <n>     server port (default 4600)
@@ -35,7 +35,7 @@ const say = (msg) => !json && console.log(msg);
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 22 || (major === 22 && minor < 18)) {
-  console.error(`Orchestrator needs Node.js 22.18 or newer (found ${process.versions.node}).`);
+  console.error(`Orchffice needs Node.js 22.18 or newer (found ${process.versions.node}).`);
   process.exit(1);
 }
 for (const [bin, why] of [['tmux', 'employees run inside tmux sessions'], ['git', 'employees work in git worktrees']]) {
@@ -207,7 +207,7 @@ const officeUrl = `${url}/?token=${token}`;
 if (json) console.log(JSON.stringify({ url, token, ...(door ? { door: door.door } : {}) }));
 else {
   say('');
-  say('  ORCHESTRATOR is running.');
+  say('  ORCHFFICE is running.');
   // On a server the output goes to a log; the office's own token does not belong there.
   say(door ? `  The office itself answers on ${url} (this machine only); its owner token is in ${path.join(serverHome, 'owner-token')}` : `  Open your office:  ${officeUrl}`);
   if (!fs.existsSync(path.join(root, 'apps/desktop/dist/index.html'))) say('  (The office UI has not been built yet — run: pnpm build:ui)');

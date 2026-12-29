@@ -5,7 +5,7 @@
  * others' as they are drawn here this frame (`othersOutside`, written by `Humans.tsx`, read by `Rig.tsx` to get into
  * somebody's car and to go to somebody). The rest is pure: who one could ride with, and where one lands beside someone.
  */
-import type { OutsideAt, OutsidePhase } from '@orchestrator/contracts';
+import type { OutsideAt, OutsidePhase } from '@orchffice/contracts';
 import { STREET_Y, blocked, groundAt, type Solid } from './blocks.ts';
 
 /** Where this window's own character is out in the city; null while it is in the office. */

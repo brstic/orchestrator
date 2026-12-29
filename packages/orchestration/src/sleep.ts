@@ -1,4 +1,4 @@
-import { standsStill, type AgentSession, type Employee } from '@orchestrator/contracts';
+import { standsStill, type AgentSession, type Employee } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 
 /** What a session may be doing and still be put to sleep: between turns with nothing going on. */

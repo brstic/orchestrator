@@ -87,7 +87,7 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
-    // In development the UI talks to a separately running Orchestrator server.
+    // In development the UI talks to a separately running Orchffice server.
     proxy: atDoor
       ? { '/api': atDoor, '/knock': atDoor, '/login': atDoor, '/join': atDoor, '/ws': { ...atDoor, target: door!.replace(/^http/, 'ws'), ws: true } }
       : {

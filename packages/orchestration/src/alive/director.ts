@@ -1,4 +1,4 @@
-import { ALIVE_PACE, familiarity, isFinished, personalityOf, type AliveCue, type AliveIntensity, type Employee, type Task } from '@orchestrator/contracts';
+import { ALIVE_PACE, familiarity, isFinished, personalityOf, type AliveCue, type AliveIntensity, type Employee, type Task } from '@orchffice/contracts';
 import { chatLineOf } from '../office-chat.ts';
 import type { Engine } from '../engine.ts';
 import { choose, pairKey, score, type Candidate } from './attention.ts';

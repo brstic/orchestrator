@@ -177,7 +177,7 @@ test('the owner can review when asked to', async () => {
   assert.equal(res.evidence.review.by, 'owner');
 });
 
-test('an employee asks a teammate for something through Orchestrator and gets a real answer', async () => {
+test('an employee asks a teammate for something through Orchffice and gets a real answer', async () => {
   await employeeIdle('Alex');
   await employeeIdle('Sarah');
   const task = await h.task({ projectId, title: 'Permissions UI', assigneeId: ids.Sarah, description: '@@fake: mcp request_collaboration {"to":"backend","summary":"Need an endpoint exposing the current user\'s permissions","detail":"The UI must hide admin actions."}; write perms.txt ui; commit perms ui; complete perms ui@@' });

@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import type { Employee, Host, Project, Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Employee, Host, Project, Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, reviewPrompt, type AgentLink } from '../src/index.ts';
 import { syntaxCheckScript, syntaxChecked } from '../src/syntax-check.ts';
 

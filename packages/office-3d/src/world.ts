@@ -1,5 +1,5 @@
-import type { Desk, OfficeLayout, RoomDef } from '@orchestrator/contracts';
-import { DESK_SIZE, decorationBox, decorationKind, deskSeat } from '@orchestrator/contracts';
+import type { Desk, OfficeLayout, RoomDef } from '@orchffice/contracts';
+import { DESK_SIZE, decorationBox, decorationKind, deskSeat } from '@orchffice/contracts';
 import type { EffectiveLayout, MemberHall, MemberRoom } from './member-rooms.ts';
 import type { BreakPlace } from './break-room.ts';
 

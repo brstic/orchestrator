@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { PersonPresence } from '@orchestrator/contracts';
+import type { PersonPresence } from '@orchffice/contracts';
 import { onlyMoved } from '../src/lib/people-moves.ts';
 
 const ana = (over: Partial<PersonPresence> = {}): PersonPresence => ({ id: 'a', name: 'Ana', role: 'colleague', x: 1, z: 2, rot: 0, moving: true, at: 5, hue: 10, ...over });

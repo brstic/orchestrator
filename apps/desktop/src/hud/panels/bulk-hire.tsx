@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ROLE_CATALOGUE, type Employee, type Host } from '@orchestrator/contracts';
-import { Badge, Button, Field } from '@orchestrator/ui';
+import { ROLE_CATALOGUE, type Employee, type Host } from '@orchffice/contracts';
+import { Badge, Button, Field } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { isThisComputer, useAccess } from '../../lib/access.ts';

@@ -17,7 +17,7 @@ const HOOK_ASK = `
  │ timeout 60 git push origin master 2>&1 | tail -5
 ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
  │ Hook PreToolUse:Bash requires confirmation for this command:
- │ Orchestrator policy: this command matches a high-risk pattern (\\bgit\\s+push\\b) and needs the owner's approval.
+ │ Orchffice policy: this command matches a high-risk pattern (\\bgit\\s+push\\b) and needs the owner's approval.
  │ [settings]
  settings.json to update hooks
  Do you want to proceed?

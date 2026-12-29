@@ -5,7 +5,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import type { Appearance, ServerToClient } from '@orchestrator/contracts';
+import type { Appearance, ServerToClient } from '@orchffice/contracts';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';

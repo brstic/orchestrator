@@ -4,7 +4,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import type { FullState } from '@orchestrator/contracts';
+import type { FullState } from '@orchffice/contracts';
 import { startServer } from '../../apps/server/src/server.ts';
 
 const [tmp, container] = process.argv.slice(2) as [string, string];

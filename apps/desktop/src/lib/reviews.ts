@@ -1,4 +1,4 @@
-import type { Task } from '@orchestrator/contracts';
+import type { Task } from '@orchffice/contracts';
 
 /** How a review stands, in a word, beside the name of whoever has it. */
 export const REVIEW_WORD: Record<string, string> = { DONE: 'done', IN_PROGRESS: 'reading', ASSIGNED: 'reading', BLOCKED: 'blocked', READY: 'waiting', BACKLOG: 'waiting', REVIEW: 'in review' };

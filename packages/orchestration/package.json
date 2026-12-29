@@ -1,5 +1,5 @@
 {
-  "name": "@orchestrator/orchestration",
+  "name": "@orchffice/orchestration",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
@@ -8,10 +8,10 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@orchestrator/contracts": "workspace:*",
-    "@orchestrator/database": "workspace:*",
-    "@orchestrator/terminal": "workspace:*",
-    "@orchestrator/integrations": "workspace:*",
-    "@orchestrator/game-systems": "workspace:*"
+    "@orchffice/contracts": "workspace:*",
+    "@orchffice/database": "workspace:*",
+    "@orchffice/terminal": "workspace:*",
+    "@orchffice/integrations": "workspace:*",
+    "@orchffice/game-systems": "workspace:*"
   }
 }

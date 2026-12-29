@@ -1,4 +1,4 @@
-import { truncate, type OrchestratorEvent, type Task } from '@orchestrator/contracts';
+import { truncate, type OrchestratorEvent, type Task } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 import { WAITS_FOR_MERGE } from './tasks.ts';
 

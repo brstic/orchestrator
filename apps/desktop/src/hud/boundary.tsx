@@ -39,7 +39,7 @@ export function PageFailed({ error, again }: { error: Error; again: () => void }
   return (
     <div className="login">
       <div className="glass login-card col" style={{ gap: 10, maxWidth: 520 }}>
-        <h1>ORCHESTRATOR</h1>
+        <h1>ORCHFFICE</h1>
         <p>This window ran into a problem and could not be drawn. The office itself is running and nobody's work is affected.</p>
         <p className="muted" style={{ overflowWrap: 'anywhere' }}>
           {errorLine(error)}

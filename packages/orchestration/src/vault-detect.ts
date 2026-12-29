@@ -8,7 +8,7 @@
  * (The patterns and the naming follow the owner's Ahoy project, `backend/ahoyyy/vault.py`, minus its model call.)
  */
 
-import { redactSecrets, stripEnd } from '@orchestrator/contracts';
+import { redactSecrets, stripEnd } from '@orchffice/contracts';
 
 export type SecretKind = 'password' | 'api_key' | 'token' | 'ssh_key' | 'other';
 

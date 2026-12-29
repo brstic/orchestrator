@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Employee, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
-import { Engine, type AgentLink } from '@orchestrator/orchestration';
+import type { Employee, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
+import { Engine, type AgentLink } from '@orchffice/orchestration';
 import { SYSTEM_NOTIFY_LIMIT, SystemInbox } from '../src/system-inbox.ts';
 
 const link: AgentLink = { rpc: () => Promise.reject(new Error('this test host runs nothing')), isOnline: () => true, respondHook: () => false, disconnect: () => undefined };

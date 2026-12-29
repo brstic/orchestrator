@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Badge, timeAgo } from '@orchestrator/ui';
+import { Badge, timeAgo } from '@orchffice/ui';
 import { useOffice } from '../../lib/store.ts';
 import { autonomy, checkHealth } from '../../lib/check-health.ts';
 import { fmtBytes, hostDotClass } from './company-shared.tsx';

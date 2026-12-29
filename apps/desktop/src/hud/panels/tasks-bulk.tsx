@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Task } from '@orchestrator/contracts';
-import { Button } from '@orchestrator/ui';
+import type { Task } from '@orchffice/contracts';
+import { Button } from '@orchffice/ui';
 import { ApiError, api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { atOnce, eachOf, fits, requestOf, type BulkAct, type Refused } from '../../lib/tasks-bulk.ts';

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { AgentSession, Employee, Host } from '@orchestrator/contracts';
-import { hostLacks } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Field, Window, timeAgo } from '@orchestrator/ui';
+import type { AgentSession, Employee, Host } from '@orchffice/contracts';
+import { hostLacks } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Field, Window, timeAgo } from '@orchffice/ui';
 import { useAccess } from '../../lib/access.ts';
 import { api, serverBase } from '../../lib/api.ts';
 import { aboutLine, cpuMeter, memoryMeter, missingOn, onlineLine, systemLine } from '../../lib/machines.ts';
@@ -192,7 +192,7 @@ function Discover({ host, onClose }: { host: Host; onClose: () => void }) {
       <div className="k-text">Attaching restarts nothing and types nothing: you can watch the session and take its keyboard. To give it tasks and hear its questions, make it a full employee afterwards.</div>
       <More summary="What an attached session cannot do">
         <div className="k-text">
-          A session without Orchestrator's hooks is terminal-only: its activity shows as UNKNOWN, and questions, approvals and token usage are not available. To add the hooks to sessions started in a project, run{' '}
+          A session without Orchffice's hooks is terminal-only: its activity shows as UNKNOWN, and questions, approvals and token usage are not available. To add the hooks to sessions started in a project, run{' '}
           <span className="k-mono">orchestrator-agent hooks install --project &lt;dir&gt;</span> on that machine.
         </div>
       </More>

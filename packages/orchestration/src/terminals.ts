@@ -1,4 +1,4 @@
-import { standsStill, truncate, type AgentSession, type Employee } from '@orchestrator/contracts';
+import { standsStill, truncate, type AgentSession, type Employee } from '@orchffice/contracts';
 import { inputBox, menuKeys, permissionPrompt, plainScreen, withoutDim } from './comms.ts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';

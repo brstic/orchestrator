@@ -1,4 +1,4 @@
-import type { OrchestratorEvent } from '@orchestrator/contracts';
+import type { OrchestratorEvent } from '@orchffice/contracts';
 
 /**
  * What the office says happened, put into the window's state together. A busy office says something many times a second;

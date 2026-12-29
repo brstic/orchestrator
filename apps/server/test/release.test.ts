@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
-import { Engine } from '@orchestrator/orchestration';
+import type { Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
+import { Engine } from '@orchffice/orchestration';
 import { cannotRelease, releaseStatus, underWay } from '../src/release.ts';
 
 /** Put live, the office's side (docs/plans/BUILDERS.md, phase 5): who it is refused for, and how a release is read. */

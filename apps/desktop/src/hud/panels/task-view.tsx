@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { REVIEW_WORD, reviewsOf } from '../../lib/reviews.ts';
-import type { Employee, ReviewBy, Task, TaskAttachment, TaskComment, TaskPriority, TaskStatus } from '@orchestrator/contracts';
-import { releaseRulesOf, reviewByOf } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Markdown, Progress, Tabs, timeAgo } from '@orchestrator/ui';
+import type { Employee, ReviewBy, Task, TaskAttachment, TaskComment, TaskPriority, TaskStatus } from '@orchffice/contracts';
+import { releaseRulesOf, reviewByOf } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Markdown, Progress, Tabs, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';

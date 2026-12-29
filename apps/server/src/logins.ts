@@ -10,8 +10,8 @@
  * trying names.
  */
 import crypto from 'node:crypto';
-import { generateToken, type CredentialKind } from '@orchestrator/database';
-import { EngineError, type Engine } from '@orchestrator/orchestration';
+import { generateToken, type CredentialKind } from '@orchffice/database';
+import { EngineError, type Engine } from '@orchffice/orchestration';
 import type { Guest, Guests } from './guests.ts';
 
 /** Whoever signs in with a password: a member (`guests.ts`), or a client of the Rent portal (`rent-door.ts`). */

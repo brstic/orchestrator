@@ -134,7 +134,7 @@ fs.mkdirSync(dmgRoot);
 run('ditto', [app, path.join(dmgRoot, 'Orchestrator.app')]);
 fs.symlinkSync('/Applications', path.join(dmgRoot, 'Applications'));
 fs.rmSync(dmg, { force: true });
-run('hdiutil', ['create', '-volname', 'Orchestrator', '-srcfolder', dmgRoot, '-ov', '-format', 'UDZO', dmg], { stdio: ['ignore', 'ignore', 'inherit'] });
+run('hdiutil', ['create', '-volname', 'Orchffice', '-srcfolder', dmgRoot, '-ov', '-format', 'UDZO', dmg], { stdio: ['ignore', 'ignore', 'inherit'] });
 fs.rmSync(dmgRoot, { recursive: true, force: true });
 run('codesign', ['--force', '--timestamp', '--sign', identity, dmg]);
 submit(dmg);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMOTES, GESTURES } from '@orchestrator/contracts';
+import { EMOTES, GESTURES } from '@orchffice/contracts';
 import { EMOTE_SECONDS, POSE_KEYS, STAND_Y, emote, isEmotePose, newPose, type EmotePose, type Pose } from '../src/character/motion.ts';
 
 /** Someone standing with their arms at their sides: what a gesture is laid over. */

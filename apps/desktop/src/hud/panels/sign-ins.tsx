@@ -1,4 +1,4 @@
-import { Button, timeAgo } from '@orchestrator/ui';
+import { Button, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { leaveHere } from '../../lib/push.ts';
 import { act, ask } from '../core.tsx';

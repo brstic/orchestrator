@@ -7,8 +7,8 @@
  * who holds which version, and exactly what one employee is given.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CONTEXT_BUDGET_CHARS, ROLE_CATALOGUE, type ContextFact, type ContextLayer } from '@orchestrator/contracts';
-import { Button, Window, timeAgo } from '@orchestrator/ui';
+import { CONTEXT_BUDGET_CHARS, ROLE_CATALOGUE, type ContextFact, type ContextLayer } from '@orchffice/contracts';
+import { Button, Window, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';

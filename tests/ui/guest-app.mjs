@@ -257,7 +257,7 @@ try {
   await kStart.until('waiting at the door', `!document.getElementById('knock-wait').hidden && /^\\d{4}$/.test(document.getElementById('knock-code').textContent)`, 20000);
   const kCode = await kStart.js(`document.getElementById('knock-code').textContent`);
   await ownerPage.until('the door bell', `[...document.querySelectorAll('.doorbell-card')].some((c) => /Petar is at the door/.test(c.textContent))`, 10000);
-  const bell = await ownerPage.js(`(() => { const c = document.querySelector('.doorbell-card'); return c.querySelector('.doorbell-code').textContent + ' | ' + [...c.querySelectorAll('button')].map((b) => b.textContent.trim()).join(',') + ' | ' + /with the Orchestrator app/.test(c.textContent); })()`);
+  const bell = await ownerPage.js(`(() => { const c = document.querySelector('.doorbell-card'); return c.querySelector('.doorbell-code').textContent + ' | ' + [...c.querySelectorAll('button')].map((b) => b.textContent.trim()).join(',') + ' | ' + /with the Orchffice app/.test(c.textContent); })()`);
   check('a knock from the app rings inside: the owner sees who, the same code, and chooses as what', bell === `${kCode} | Visitor,Colleague,Owner,Not now | true`, bell);
   check('a visitor inside is not asked', (await guestPage.js(`document.querySelectorAll('.doorbell-card').length + window.__office.getState().knocks.length`)) === 0);
   await ownerPage.js(`[...document.querySelectorAll('.doorbell-card button')].find((b) => b.textContent.trim() === 'Colleague').click()`);

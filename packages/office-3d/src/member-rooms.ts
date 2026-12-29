@@ -1,5 +1,5 @@
-import type { MemberRoomPrefs, Desk, OfficeLayout, RoomDef } from '@orchestrator/contracts';
-import { MEMBER_ROOM_LIMITS } from '@orchestrator/contracts';
+import type { MemberRoomPrefs, Desk, OfficeLayout, RoomDef } from '@orchffice/contracts';
+import { MEMBER_ROOM_LIMITS } from '@orchffice/contracts';
 import { buildWorld, wallFixtures, type Box, type World } from './world.ts';
 import { SITE_DEPTH, siteSolids } from './builders-site.ts';
 

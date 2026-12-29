@@ -1,5 +1,5 @@
 {
-  "name": "@orchestrator/execution",
+  "name": "@orchffice/execution",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
@@ -8,6 +8,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@orchestrator/contracts": "workspace:*"
+    "@orchffice/contracts": "workspace:*"
   }
 }

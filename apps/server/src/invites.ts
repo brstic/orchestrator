@@ -9,7 +9,7 @@
  * Only the hash of a code is stored. Wrong codes are counted per address.
  */
 import crypto from 'node:crypto';
-import { EngineError } from '@orchestrator/orchestration';
+import { EngineError } from '@orchffice/orchestration';
 
 export const INVITE_LIMITS = {
   /** How long a link can be used. */
@@ -166,9 +166,9 @@ export function invitePage(office: string): string {
 <body>
 <main>
   <h1>You are invited to ${esc(office)}</h1>
-  <p>This link is for the Orchestrator app. It works once.</p>
+  <p>This link is for the Orchffice app. It works once.</p>
   <ol>
-    <li>Open <b>Orchestrator</b> on your computer.</li>
+    <li>Open <b>Orchffice</b> on your computer.</li>
     <li>Under <b>Connect to an office</b>, paste this link and press <b>Connect</b>.</li>
   </ol>
   <p>On a phone the app is not needed: ask whoever invited you for a password, open the office’s address and sign in with your name.</p>

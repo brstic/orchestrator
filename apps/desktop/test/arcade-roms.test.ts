@@ -80,7 +80,7 @@ test('what is not a cartridge says why', async () => {
 });
 
 test('a game is named by what its cartridge says, and by its file where the cartridge says nothing', () => {
-  assert.equal(titleOf({ name: 'whatever.md', bytes: rom() }), 'Orchestrator Pad Test');
+  assert.equal(titleOf({ name: 'whatever.md', bytes: rom() }), 'Orchffice Pad Test');
   // No header (a Master System cartridge, or an interleaved dump): the file's name, without what is in brackets.
   const blank = new Uint8Array(4096);
   assert.equal(titleOf({ name: 'Alex_Kidd (Europe) [!].sms', bytes: blank }), 'Alex Kidd');

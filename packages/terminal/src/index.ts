@@ -1,4 +1,4 @@
-import type { AgentRpc, ControlState, ServerToClient, TerminalScreen, TerminalSnapshot } from '@orchestrator/contracts';
+import type { AgentRpc, ControlState, ServerToClient, TerminalScreen, TerminalSnapshot } from '@orchffice/contracts';
 
 export interface GatewayDeps {
   /** Call the host agent that owns a session. */
@@ -87,7 +87,7 @@ export class TerminalGateway {
     return { control: 'AGENT_CONTROLLED', controllerId: null };
   }
 
-  /** True while Orchestrator itself must not type into the terminal. */
+  /** True while Orchffice itself must not type into the terminal. */
   isHumanControlled(sessionId: string): boolean {
     return !!this.sessions.get(sessionId)?.controllerId;
   }

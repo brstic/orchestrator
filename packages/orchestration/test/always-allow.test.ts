@@ -1,8 +1,8 @@
 /** "Always allow" on a held high-risk command (`always-allow.ts`, docs/HELD-REQUESTS.md). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Employee, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Employee, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { DEFAULT_HIGH_RISK_PATTERNS, Engine, HIGH_RISK_LABELS, alwaysAllows, riskPatternsFor, risksOf, type AgentLink } from '../src/index.ts';
 
 const link: AgentLink = { rpc: () => Promise.reject(new Error('this test host runs nothing')), isOnline: () => true, respondHook: () => false, disconnect: () => undefined };

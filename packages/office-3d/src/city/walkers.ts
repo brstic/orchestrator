@@ -8,7 +8,7 @@
  *
  * Nothing is drawn here.
  */
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { rng } from '../surroundings/kit.ts';
 import { KERB, PITCH } from './blocks.ts';
 

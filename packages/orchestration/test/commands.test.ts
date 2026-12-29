@@ -1,6 +1,6 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from '@orchestrator/database';
+import { Store } from '@orchffice/database';
 import { Engine, inferKind, type AgentLink } from '../src/index.ts';
 
 /** An engine with no hosts: enough to exercise planning, validation and queries. */

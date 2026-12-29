@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { Routine } from '@orchestrator/contracts';
-import { ROUTINE_LIMITS } from '@orchestrator/contracts';
-import { Button, clock } from '@orchestrator/ui';
+import type { Routine } from '@orchffice/contracts';
+import { ROUTINE_LIMITS } from '@orchffice/contracts';
+import { Button, clock } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';

@@ -6,7 +6,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { stripEnd } from '@orchestrator/contracts';
+import { stripEnd } from '@orchffice/contracts';
 import { deployCommand, isTestCommand, unquoted } from '../../integrations/src/hooks.ts';
 import { inputToSendKeys } from '../../execution/src/tmux.ts';
 import { permissionPrompt, plainScreen, trustPromptKeys } from '../src/comms.ts';

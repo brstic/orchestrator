@@ -60,7 +60,7 @@ function banner(o) {
   </style>
   <div class="bg"></div><div class="fade"></div><div class="stripes"></div><div class="dots"></div>
   <div class="logo">${LOGO}</div>
-  <h1 class="loud"><span>Orchestrator</span></h1>
+  <h1 class="loud"><span>Orchffice</span></h1>
   <div class="tag">Your code. Your company. Your world.</div>
   <div class="what">A 3D office where real Claude Code sessions sit at desks and work as your employees.</div>
   <div class="chips"><b>Real Claude Code</b><b>Real tmux</b><b>Real git</b><b>Zero NPCs</b></div>
@@ -96,7 +96,7 @@ function card(o) {
   <div class="title loud"><div>${o.title}</div></div>
   <div class="sub">${o.sub}</div>
   <div class="burst loud"><div>${o.sticker}${o.stickerSub ? `<small>${o.stickerSub}</small>` : ''}</div></div>
-  <div class="mark"><div class="logo">${LOGO}</div>ORCHESTRATOR</div>`;
+  <div class="mark"><div class="logo">${LOGO}</div>ORCHFFICE</div>`;
 }
 
 /** Every picture of a folder on one page, small: for choosing. */

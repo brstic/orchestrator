@@ -1,6 +1,6 @@
 /**
  * The Rent portal's 3D (`docs/RENT.md`): the employee a client talks to, at their desk — the same figure and furniture
- * the office draws (`@orchestrator/office-3d/parts`), in a pool of light on the night floor of the entrance page.
+ * the office draws (`@orchffice/office-3d/parts`), in a pool of light on the night floor of the entrance page.
  *
  *   AgentStage  one employee at work: typing or reading while they work on it, resting when they are free, asleep with
  *               their head on their arms when they are away; a thumbs-up when an answer comes; a wave when clicked.
@@ -13,8 +13,8 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import type { Appearance } from '@orchestrator/contracts';
-import { Character, DESK_TOP, Model, desk, deskPlant, lampDome, mug, notebook, taskChair, type PoseName } from '@orchestrator/office-3d/parts';
+import type { Appearance } from '@orchffice/contracts';
+import { Character, DESK_TOP, Model, desk, deskPlant, lampDome, mug, notebook, taskChair, type PoseName } from '@orchffice/office-3d/parts';
 
 export type StageMood = 'working' | 'reading' | 'thinking' | 'available' | 'away' | 'paused';
 export interface StageReaction {

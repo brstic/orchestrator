@@ -7,9 +7,9 @@
  * (read-only), a new link, and ending it all.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Appearance, RentLine, RentPerms } from '@orchestrator/contracts';
-import { RENT_PERMS_DEFAULT, matchesWords, searchWords, snippetOf } from '@orchestrator/contracts';
-import { Avatar, Button, Markdown, clock, timeAgo } from '@orchestrator/ui';
+import type { Appearance, RentLine, RentPerms } from '@orchffice/contracts';
+import { RENT_PERMS_DEFAULT, matchesWords, searchWords, snippetOf } from '@orchffice/contracts';
+import { Avatar, Button, Markdown, clock, timeAgo } from '@orchffice/ui';
 import { api, apiBlob } from '../../lib/api.ts';
 import { Marked, useFoundMarks, useSettled } from '../../lib/found.tsx';
 import { act, ask } from '../core.tsx';
@@ -455,7 +455,7 @@ function EndedRow({ c, focus }: { c: Client; focus: Focus | null }) {
 export function RentTab() {
   const [part, setPart] = useState<'clients' | 'sites'>('clients');
   const [view, setView] = useState<RentView | null>(null);
-  const office = useOffice((s) => s.settings?.companyName) || 'Orchestrator';
+  const office = useOffice((s) => s.settings?.companyName) || 'Orchffice';
   const load = () => api<RentView>('GET', '/rent').then(setView, () => undefined);
   useEffect(() => {
     void load();

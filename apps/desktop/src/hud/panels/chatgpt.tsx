@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChatGPTAccountRow, CodexLogin, Host } from '@orchestrator/contracts';
-import { Avatar, Badge, Button } from '@orchestrator/ui';
+import type { ChatGPTAccountRow, CodexLogin, Host } from '@orchffice/contracts';
+import { Avatar, Badge, Button } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { useAccess } from '../../lib/access.ts';

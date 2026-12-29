@@ -1,5 +1,5 @@
-import { MEMORIAL_LIMITS, newId, nowIso, type Memorial } from '@orchestrator/contracts';
-import type { Storage } from '@orchestrator/database';
+import { MEMORIAL_LIMITS, newId, nowIso, type Memorial } from '@orchffice/contracts';
+import type { Storage } from '@orchffice/database';
 
 const KV = 'memorials';
 const photoKey = (id: string) => `memorial.photo.${id}`;

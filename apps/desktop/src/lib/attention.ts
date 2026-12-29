@@ -1,4 +1,4 @@
-import type { Me, Notification, NotificationKind, Question } from '@orchestrator/contracts';
+import type { Me, Notification, NotificationKind, Question } from '@orchffice/contracts';
 import { forOthers } from './mine.ts';
 
 /** Notification kinds that mean someone is stuck until a person acts — and what an employee wrote to this person (`message`). */

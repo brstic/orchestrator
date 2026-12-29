@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs a real Linux machine (Docker container) as an Orchestrator host against a
+# Runs a real Linux machine (Docker container) as an Orchffice host against a
 # TLS server on this machine, and checks the Linux code paths end to end.
 #   tests/linux/run.sh        (needs Docker; the worker inside is the scripted test fixture)
 set -eu

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AccountInfo, AccountLogin, Host, OrchestratorEvent } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Empty, Progress, Provenance, Stat, clock, timeAgo } from '@orchestrator/ui';
+import type { AccountInfo, AccountLogin, Host, OrchestratorEvent } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Empty, Progress, Provenance, Stat, clock, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { loadAccounts, useOffice } from '../../lib/store.ts';
 import { useAccess } from '../../lib/access.ts';

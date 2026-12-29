@@ -92,7 +92,7 @@ const api = async <T = any>(method: string, p: string, body?: unknown): Promise<
 };
 
 // ── the company ──
-await api('PATCH', '/settings', { companyName: 'Orchestrator Demo', ownerName: 'Boss', surroundings: 'skyline', reviewDefault: 'none' });
+await api('PATCH', '/settings', { companyName: 'Orchffice Demo', ownerName: 'Boss', surroundings: 'skyline', reviewDefault: 'none' });
 await api('POST', '/sharing', { open: true, port: doorPort, ...(address ? { address } : {}) });
 
 /** A small repository whose test fails while any .txt file says BROKEN — the office's verification runs it. */

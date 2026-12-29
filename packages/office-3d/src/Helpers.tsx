@@ -7,7 +7,7 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import type * as THREE from 'three';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { Character, type PoseName } from './Character.tsx';
 import { ENTER_S, HELPER_SCALE, LEAVE_S, helperLabel, helperLook, helperSpot, helperWork, type ShownHelper } from './helpers.ts';
 

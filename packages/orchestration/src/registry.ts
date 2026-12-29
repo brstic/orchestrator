@@ -19,10 +19,10 @@ import type {
   SessionUsage,
   TerminalScreen,
   ActivityState,
-} from '@orchestrator/contracts';
-import type { LentAccount, ServiceProvider } from '@orchestrator/contracts';
-import { standsStill, AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, modelIdOf, modelLabel, modelNeeds, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchestrator/contracts';
-import { generateToken } from '@orchestrator/database';
+} from '@orchffice/contracts';
+import type { LentAccount, ServiceProvider } from '@orchffice/contracts';
+import { standsStill, AUTONOMY_LEVELS, cleanPersonality, EFFORT_CHOICES, FOR_OWNERS, HOOKS_VERSION, hostLacks, isAutonomyLevel, memberSeatOf, modelFamily, modelIdOf, modelLabel, modelNeeds, ROLE_CATALOGUE, matchRole, newId, nowIso, roleByKey, directsOthers, LEAD_ROLE, LEAD_MODEL, LEAD_EFFORT, sanitizeMemberRoom, slugify, truncate, type EffortLevel, stripEnd, MEMBER_ROOM_LIMITS, memberSeatId } from '@orchffice/contracts';
+import { generateToken } from '@orchffice/database';
 import { ACCOUNT_COPY_CONFIRM, accountCopyConfirmKeys, accountCopyKeys, dialogOnScreen, inputBox, menuKeys, OTHER_ACCOUNT, permissionPrompt, plainScreen, trustPromptKeys } from './comms.ts';
 import { EngineError, within } from './core.ts';
 import { pulseScreen, pulseStart } from './pulse.ts';
@@ -345,8 +345,8 @@ export class HostRegistry {
    */
   private olderApp(host: Host): void {
     const lacks = hostLacks(host.info);
-    const title = `${host.name} runs an older Orchestrator`;
-    const mine = (n: { kind: string; hostId?: string | null; title: string }) => n.kind === 'info' && n.hostId === host.id && n.title === title;
+    const title = `${host.name} runs an older Orchffice`;
+    const mine = (n: { kind: string; hostId?: string | null; title: string }) => n.kind === 'info' && n.hostId === host.id && (n.title === title || n.title === `${host.name} runs an older Orchestrator`); // the title before the office was renamed
     if (!lacks.length) return this.eng.comms.resolveNotifications(mine);
     if (this.core.notifications.filter((n) => mine(n) && !n.resolvedAt).length) return;
     this.eng.comms.notify({

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { RoomDef } from '@orchestrator/contracts';
+import type { RoomDef } from '@orchffice/contracts';
 
 /**
  * What the floors are made of. Each kind of room has its own: carpet tiles on the engineering floor, oak

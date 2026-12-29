@@ -1,5 +1,5 @@
-import type { RadioStation } from '@orchestrator/contracts';
-import { hifiLoudnessAt, ownerPosition } from '@orchestrator/office-3d/room';
+import type { RadioStation } from '@orchffice/contracts';
+import { hifiLoudnessAt, ownerPosition } from '@orchffice/office-3d/room';
 import { api } from './api.ts';
 import { setPrefs, usePrefs } from './prefs.ts';
 import { routeOutput } from './sound-devices.ts';

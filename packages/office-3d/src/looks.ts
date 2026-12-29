@@ -1,4 +1,4 @@
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { SHOES, TIES, traitsOf } from './character/look.ts';
 
 /**

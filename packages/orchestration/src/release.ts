@@ -1,4 +1,4 @@
-import { nowIso, redactSecrets, releaseRulesOf, truncate, type Employee, type Project, type ReleaseRules, type Task } from '@orchestrator/contracts';
+import { nowIso, redactSecrets, releaseRulesOf, truncate, type Employee, type Project, type ReleaseRules, type Task } from '@orchffice/contracts';
 import { EngineError, type Core } from './core.ts';
 import type { Engine } from './engine.ts';
 
@@ -83,7 +83,7 @@ export class Release {
    * way; a refusal is told in the feed.
    */
   decide(employee: Employee | null, what: string, why: string): { allow: boolean; reason: string } {
-    if (!employee) return { allow: false, reason: `Orchestrator release gate: ${why}. Only an employee whose work an owner approved releases.` };
+    if (!employee) return { allow: false, reason: `Orchffice release gate: ${why}. Only an employee whose work an owner approved releases.` };
     // A Project Manager releases as the boss would — its own work too (the owner, 2026-12-06: "almost the owner").
     if (employee.roleKey === 'pm' && !employee.archived) {
       this.core.audit('office', 'release.allowed', employee.id, { employee: employee.name, why, what: truncate(redactSecrets(what), 4000), manager: true });
@@ -115,7 +115,7 @@ export class Release {
         : '';
     return {
       allow: false,
-      reason: `Orchestrator release gate: this command releases work (${why}). Nothing goes to ${this.rules().branches.join(' / ')} or to production before an owner approved it; your own branches and the development servers are free. ${instead ? `${instead} ` : ''}${next} ${task?.status === 'REVIEW' ? '' : `${ask} `}Do not try it another way.`,
+      reason: `Orchffice release gate: this command releases work (${why}). Nothing goes to ${this.rules().branches.join(' / ')} or to production before an owner approved it; your own branches and the development servers are free. ${instead ? `${instead} ` : ''}${next} ${task?.status === 'REVIEW' ? '' : `${ask} `}Do not try it another way.`,
     };
   }
 

@@ -12,8 +12,8 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { newId, nowIso, stripEnd } from '@orchestrator/contracts';
-import { EngineError, type Engine } from '@orchestrator/orchestration';
+import { newId, nowIso, stripEnd } from '@orchffice/contracts';
+import { EngineError, type Engine } from '@orchffice/orchestration';
 
 export interface SshProbe {
   os: string;

@@ -5,13 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { Tmux, buildHooksSettings, claudeVersion } from '@orchestrator/execution';
+import { Tmux, buildHooksSettings, claudeVersion } from '@orchffice/execution';
 import { HostAgent, enroll } from './agent.ts';
 import { AGENT_VERSION, agentHome, isLoopback, loadConfig, paths, saveConfig } from './config.ts';
 import { AlreadyRunning, EXIT_ALREADY_RUNNING, LEAVING_WAIT_MS, untilFree } from './one-agent.ts';
 import { SDK_PACKAGE, installSdk, locateSdk } from './sdk.ts';
 
-const HELP = `orchestrator-agent ${AGENT_VERSION} — connects this machine's Claude Code sessions to an Orchestrator office
+const HELP = `orchestrator-agent ${AGENT_VERSION} — connects this machine's Claude Code sessions to an Orchffice office
 
 USAGE
   orchestrator-agent <command> [options]
@@ -32,8 +32,8 @@ COMMANDS
   create    --name <employee-name> --project <dir> [--role <role>] [--model <model>] [--autonomy <level>]
               Create an employee and start a managed Claude Code worker for it in <dir>.
   hooks install --project <dir>
-              Add Orchestrator hooks to <dir>/.claude/settings.local.json so sessions started there
-              report real activity even when they were not launched by Orchestrator.
+              Add Orchffice hooks to <dir>/.claude/settings.local.json so sessions started there
+              report real activity even when they were not launched by Orchffice.
   hooks uninstall --project <dir>
   sdk status | sdk install [--version <v>]
               SDK-managed workers (an optional runtime: prompts, approvals and interrupts go through
@@ -309,7 +309,7 @@ async function cmdHooks(argv: string[]): Promise<void> {
   if (!Object.keys(settings.hooks).length) delete settings.hooks;
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n', { mode: 0o600 });
-  console.log(sub === 'install' ? `Installed Orchestrator hooks in ${file}.\nSessions started in this project from now on will report activity when they run inside a tmux session that is attached to the office.` : `Removed Orchestrator hooks from ${file}.`);
+  console.log(sub === 'install' ? `Installed Orchffice hooks in ${file}.\nSessions started in this project from now on will report activity when they run inside a tmux session that is attached to the office.` : `Removed Orchffice hooks from ${file}.`);
 }
 
 function cmdService(argv: string[]): void {
@@ -356,7 +356,7 @@ function cmdService(argv: string[]): void {
     }
     if (sub !== 'install') die('usage: orchestrator-agent service install|uninstall');
     const text = `[Unit]
-Description=Orchestrator host agent
+Description=Orchffice host agent
 After=network-online.target
 
 [Service]

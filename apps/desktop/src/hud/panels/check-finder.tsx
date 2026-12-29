@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@orchestrator/ui';
+import { Button } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { Glyph } from '../glyph.tsx';

@@ -11,7 +11,7 @@
  *   • interrupt()
  *   • assistant / tool_result / result messages, with a running cost
  *
- * It really edits files, runs commands and calls the Orchestrator MCP server.
+ * It really edits files, runs commands and calls the Orchffice MCP server.
  * What it "does" is scripted by the same directives the fake-claude fixture
  * understands:  @@fake: write a.txt hello; commit add a; complete done@@
  *

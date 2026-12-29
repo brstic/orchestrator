@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { truncate } from '@orchestrator/contracts';
-import type { Engine } from '@orchestrator/orchestration';
+import { truncate } from '@orchffice/contracts';
+import type { Engine } from '@orchffice/orchestration';
 import { maskSecrets } from './script-notes.ts';
 
 /**

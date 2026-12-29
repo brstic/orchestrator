@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Host } from '@orchestrator/contracts';
-import { Badge, Button } from '@orchestrator/ui';
+import type { Host } from '@orchffice/contracts';
+import { Badge, Button } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { isThisComputer } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';

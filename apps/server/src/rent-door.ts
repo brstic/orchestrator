@@ -17,8 +17,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { LEAD_ROLE, type Employee, type RentClient, type RentLine } from '@orchestrator/contracts';
-import { EngineError, type Engine } from '@orchestrator/orchestration';
+import { LEAD_ROLE, type Employee, type RentClient, type RentLine } from '@orchffice/contracts';
+import { EngineError, type Engine } from '@orchffice/orchestration';
 import { Invites } from './invites.ts';
 import { Logins } from './logins.ts';
 import { plainName, type Guests } from './guests.ts';
@@ -56,7 +56,7 @@ export class RentDoor {
   /** Is this name somebody's who signs in at the door — a member, or the office's own names? */
   memberName(name: string): boolean {
     const n = plainName(name);
-    return [this.engine.core.settings.ownerName, 'Owner', 'The boss', 'Boss', 'Orchestrator'].filter(Boolean).some((x) => plainName(String(x)) === n) || this.deps.guests.list().some((g) => !g.revokedAt && plainName(g.name) === n);
+    return [this.engine.core.settings.ownerName, 'Owner', 'The boss', 'Boss', 'Orchffice', 'Orchestrator'].filter(Boolean).some((x) => plainName(String(x)) === n) || this.deps.guests.list().some((g) => !g.revokedAt && plainName(g.name) === n);
   }
 
   /** Is this the name of a client (so that signing in with it is a client's)? */
@@ -123,7 +123,7 @@ export class RentDoor {
     // On a phone the portal can be put on the home screen as an app of its own (`rent/phone.ts`): what it is called
     // there, where it opens, and its icons (`public/rent/`).
     app.get('/rent/manifest.webmanifest', async (_req, reply) => {
-      const office = engine.core.settings.companyName || 'Orchestrator';
+      const office = engine.core.settings.companyName || 'Orchffice';
       void reply.header('cache-control', 'no-cache');
       return reply.type('application/manifest+json').send(
         JSON.stringify({

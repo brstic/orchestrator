@@ -3,7 +3,7 @@
  * so that controls they cannot use are hidden or explained instead of left to fail. The office decides;
  * this only saves a refused click.
  */
-import type { Employee, Host, Me } from '@orchestrator/contracts';
+import type { Employee, Host, Me } from '@orchffice/contracts';
 import { useOffice } from './store.ts';
 
 type Hosts = Record<string, Host>;

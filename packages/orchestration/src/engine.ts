@@ -1,7 +1,7 @@
-import type { Artifact, Employee, FullState, OfficeLayout, Question, Project } from '@orchestrator/contracts';
-import { matchRole, newId, nowIso, roleByKey, directsOthers } from '@orchestrator/contracts';
-import type { McpServerOptions } from '@orchestrator/integrations';
-import { TerminalGateway, type GatewayDeps } from '@orchestrator/terminal';
+import type { Artifact, Employee, FullState, OfficeLayout, Question, Project } from '@orchffice/contracts';
+import { matchRole, newId, nowIso, roleByKey, directsOthers } from '@orchffice/contracts';
+import type { McpServerOptions } from '@orchffice/integrations';
+import { TerminalGateway, type GatewayDeps } from '@orchffice/terminal';
 import { CommandCenter } from './commands.ts';
 import { Comms } from './comms.ts';
 import { OwnerLater } from './owner-later.ts';
@@ -203,7 +203,7 @@ export class Engine {
           this.core.event({ type: 'terminal.control_acquired', source: 'owner', summary: `Boss took control of ${who}'s terminal`, sessionId, employeeId: s.employeeId, hostId: s.hostId, data: { controllerId } });
         } else if (before === 'HUMAN_CONTROLLED') {
           this.core.event({ type: 'terminal.control_released', source: 'owner', summary: `Boss returned control of ${who}'s terminal`, sessionId, employeeId: s.employeeId, hostId: s.hostId, data: {} });
-          // Anything Orchestrator held back while the owner was typing can go out now.
+          // Anything Orchffice held back while the owner was typing can go out now.
           if (emp) this.comms.schedulePump(emp.id, 800);
         }
       },
@@ -358,7 +358,7 @@ export class Engine {
   /**
    * Hire an employee. When they are given a folder and no project, the folder
    * becomes their own project, worked in place — "each employee manages the
-   * project in the folder they live in". Orchestrator still manages them all.
+   * project in the folder they live in". Orchffice still manages them all.
    */
   async hire(input: EmployeeInput & { ownFolderProject?: boolean; verifyCommand?: string | null }, actor = 'owner', by: { hiredBy?: string | null } = {}): Promise<Employee> {
     if (input.model && input.executionMode !== 'codex_managed') await this.sessions.assertModelRuns(input.model, input.hostId ?? this.core.hosts.find((h) => h.local && h.status !== 'revoked')?.id, input.claudeConfigDir);
@@ -641,7 +641,7 @@ export class Engine {
     return { name: project.name, tasks: tasks.length, interrupted, employees };
   }
 
-  /** Answers to questions Orchestrator itself raised (merge conflicts, priority calls). */
+  /** Answers to questions Orchffice itself raised (merge conflicts, priority calls). */
   async onSystemAnswer(q: Question): Promise<void> {
     const answer = (q.answer ?? '').toLowerCase();
     if (q.kind === 'merge_conflict' && q.taskId) {

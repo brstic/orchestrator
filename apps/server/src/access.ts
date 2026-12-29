@@ -19,8 +19,8 @@
  *
  * A route that is not listed here needs an owner: forgetting to list a new route fails closed.
  */
-import { notificationFor, type AgentSession, type Employee, type EntityKind, type FullState, type Host, type Meeting, type Message, type OrchestratorEvent, type OwnerSettings, type Project, type Question, type Routine, type Task } from '@orchestrator/contracts';
-import { type Engine, type OutcomesScope } from '@orchestrator/orchestration';
+import { notificationFor, type AgentSession, type Employee, type EntityKind, type FullState, type Host, type Meeting, type Message, type OrchestratorEvent, type OwnerSettings, type Project, type Question, type Routine, type Task } from '@orchffice/contracts';
+import { type Engine, type OutcomesScope } from '@orchffice/orchestration';
 
 export type Role = 'owner' | 'colleague' | 'visitor';
 

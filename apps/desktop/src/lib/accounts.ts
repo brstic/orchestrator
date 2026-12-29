@@ -1,4 +1,4 @@
-import type { AccountProvider } from '@orchestrator/contracts';
+import type { AccountProvider } from '@orchffice/contracts';
 
 /**
  * How a Claude account is called for people, everywhere it is named: by who is signed in to it — never by the name

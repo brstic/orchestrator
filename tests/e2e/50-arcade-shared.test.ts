@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { ARCADE_BUTTONS, ARCADE_PIECE_BYTES, type ArcadeGame, type ArcadeTable, type ClientToServer, type ServerToClient } from '@orchestrator/contracts';
+import { ARCADE_BUTTONS, ARCADE_PIECE_BYTES, type ArcadeGame, type ArcadeTable, type ClientToServer, type ServerToClient } from '@orchffice/contracts';
 import { buildTestRom } from '../fixtures/md-test-rom.mjs';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 
@@ -39,7 +39,7 @@ const as = async (who: string, method: string, p: string, body?: unknown) => {
   return { status: r.status, body: type.includes('json') ? ((await r.json().catch(() => null)) as any) : Buffer.from(await r.arrayBuffer()), headers: r.headers };
 };
 /** Bring a cartridge the way the window does: say what it is, then its bytes in pieces. */
-async function bring(who: string, file: string, bytes: Buffer, title = 'Orchestrator Pad Test') {
+async function bring(who: string, file: string, bytes: Buffer, title = 'Orchffice Pad Test') {
   const begun = await as(who, 'POST', '/arcade/games', { title, file, size: bytes.length });
   if (begun.status !== 200) return begun;
   let last = begun;
@@ -85,7 +85,7 @@ test('a game brought by one member is on the office\'s shelf for everyone, byte 
   assert.equal(done.status, 200);
   assert.equal(done.body.done, true);
   const game: ArcadeGame = done.body.game;
-  assert.deepEqual([game.id, game.title, game.file, game.size, game.addedBy], [romId, 'Orchestrator Pad Test', 'Pad Test (World).md', rom.length, 'Fenix'], 'named by its bytes; the folder it came from is nobody\'s business');
+  assert.deepEqual([game.id, game.title, game.file, game.size, game.addedBy], [romId, 'Orchffice Pad Test', 'Pad Test (World).md', rom.length, 'Fenix'], 'named by its bytes; the folder it came from is nobody\'s business');
   // Everyone sees it, a visitor too, and gets the same bytes.
   for (const who of ['Branko', 'Mila', 'Vera']) {
     assert.deepEqual((await as(who, 'GET', '/arcade/games')).body.games.map((g: ArcadeGame) => g.id), [romId], who);
@@ -97,7 +97,7 @@ test('a game brought by one member is on the office\'s shelf for everyone, byte 
   }
   // The same cartridge again, under another name: one game.
   const again = await bring('Branko', 'another name.gen', rom, 'Something else');
-  assert.deepEqual([again.body.done, again.body.already, again.body.game.title], [true, true, 'Orchestrator Pad Test']);
+  assert.deepEqual([again.body.done, again.body.already, again.body.game.title], [true, true, 'Orchffice Pad Test']);
   assert.equal((await as('Branko', 'GET', '/arcade/games')).body.games.length, 1);
   // A visitor looks and plays; the shelf is not theirs to change.
   assert.equal((await bring('Mila', 'mine.md', rom)).status, 403);
@@ -129,7 +129,7 @@ test('the shelf is the office\'s: it is there after a restart, and a game taken 
   const second = (await bring('Vera', 'other.md', other, 'Other Game')).body.game as ArcadeGame;
   await h.restartServer();
   const games = (await as('Branko', 'GET', '/arcade/games')).body.games as ArcadeGame[];
-  assert.deepEqual(games.map((g) => g.title).sort(), ['Orchestrator Pad Test', 'Other Game']);
+  assert.deepEqual(games.map((g) => g.title).sort(), ['Orchffice Pad Test', 'Other Game']);
   assert.ok((await as('Mila', 'GET', `/arcade/games/${second.id}/rom`)).body.equals(other));
   // A window that is open hears of the change without asking.
   const mila = windowOf('Mila');
@@ -152,9 +152,9 @@ test('a table: the host\'s picture and sound reach those who sat down and nobody
 
   // Nothing is a table until somebody opens one; then everyone in the office sees it.
   assert.deepEqual(host.arcade()?.tables ?? [], []);
-  host.send({ t: 'arcade.open', title: 'Orchestrator Pad Test', gameId: romId });
+  host.send({ t: 'arcade.open', title: 'Orchffice Pad Test', gameId: romId });
   for (const w of [host, fenix, mila, vera]) await w.until('arcade', (m) => m.tables.length === 1, 'the table is open');
-  assert.deepEqual([table(vera)!.id, table(vera)!.host.name, table(vera)!.title, table(vera)!.gameId, table(vera)!.player2], [hostId, 'Branko', 'Orchestrator Pad Test', romId, null]);
+  assert.deepEqual([table(vera)!.id, table(vera)!.host.name, table(vera)!.title, table(vera)!.gameId, table(vera)!.player2], [hostId, 'Branko', 'Orchffice Pad Test', romId, null]);
 
   // Fenix takes the second pad; Mila asks for it too and looks on instead. The host is asked for a picture that stands by itself, for each.
   fenix.send({ t: 'arcade.join', table: hostId, as: 'player' });

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { EFFORT_CHOICES, type Employee, type Host } from '@orchestrator/contracts';
-import { Avatar, Button } from '@orchestrator/ui';
+import { EFFORT_CHOICES, type Employee, type Host } from '@orchffice/contracts';
+import { Avatar, Button } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { accountChoices, usageNote } from '../../lib/accounts.ts';
 import { useAccess } from '../../lib/access.ts';

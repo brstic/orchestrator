@@ -1,4 +1,4 @@
-import { FOR_OWNERS, newId, nowIso, standsStill, truncate, type AgentSession, type Employee, type Task } from '@orchestrator/contracts';
+import { FOR_OWNERS, newId, nowIso, standsStill, truncate, type AgentSession, type Employee, type Task } from '@orchffice/contracts';
 import { inputBox, plainScreen, withoutDim } from './comms.ts';
 import type { Engine } from './engine.ts';
 

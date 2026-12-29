@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { RadioSettings, RadioStation } from '@orchestrator/contracts';
-import { Badge, Button, Field, Window, clock } from '@orchestrator/ui';
+import type { RadioSettings, RadioStation } from '@orchffice/contracts';
+import { Badge, Button, Field, Window, clock } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { setPrefs, usePrefs } from '../../lib/prefs.ts';

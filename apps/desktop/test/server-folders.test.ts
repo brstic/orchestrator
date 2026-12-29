@@ -22,10 +22,10 @@ test('an app that was started before it could do something says so — the page 
   // Anything else that goes wrong on the way is said in its own words, without Electron's wrapping.
   assert.deepEqual(await nativeCall(() => Promise.reject(new Error("Error invoking remote method 'orch:servers-browse': Error: ssh was not found"))), { error: 'ssh was not found' });
   assert.equal(explainNative('boom'), 'boom');
-  assert.equal(explainNative(undefined), 'The Orchestrator app did not answer.');
+  assert.equal(explainNative(undefined), 'The Orchffice app did not answer.');
   // A call that throws before it returns a promise, and one that answers nothing, are answers too.
   assert.deepEqual(await nativeCall(() => { throw new Error('not there'); }), { error: 'not there' });
-  assert.deepEqual(await nativeCall(() => Promise.resolve(undefined as unknown as object)), { error: 'The Orchestrator app did not answer.' });
+  assert.deepEqual(await nativeCall(() => Promise.resolve(undefined as unknown as object)), { error: 'The Orchffice app did not answer.' });
   // What the app answers is passed on untouched.
   assert.deepEqual(await nativeCall(() => Promise.resolve({ ok: true, roots: ['/srv/app'] })), { ok: true, roots: ['/srv/app'] });
   assert.deepEqual(await nativeCall(() => Promise.resolve({ error: 'Nothing was changed.' })), { error: 'Nothing was changed.' });

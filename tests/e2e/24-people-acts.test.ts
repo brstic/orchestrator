@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ServerToClient } from '@orchestrator/contracts';
+import type { ServerToClient } from '@orchffice/contracts';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 
 // The door's certificate is made on this machine (the tests reach it by its port, not through a domain).

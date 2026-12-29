@@ -39,7 +39,7 @@ export const ROLE_CATALOGUE: RoleProfile[] = [
     specialization: 'User interfaces and client applications',
     skills: ['TypeScript', 'React', 'CSS', 'Accessibility', 'UI Engineering'],
     instructions:
-      'You are the frontend engineer. Own UI code, client state and accessibility. If you need a backend contract that does not exist, request it from the backend engineer through Orchestrator instead of inventing it.',
+      'You are the frontend engineer. Own UI code, client state and accessibility. If you need a backend contract that does not exist, request it from the backend engineer through Orchffice instead of inventing it.',
     disallowedTools: [],
     handles: ['feature', 'bug', 'refactor', 'chore'],
     color: '#ff8c5a',
@@ -86,7 +86,7 @@ export const ROLE_CATALOGUE: RoleProfile[] = [
     specialization: 'Application security review',
     skills: ['Threat Modelling', 'Auth', 'Dependency Audit', 'Secure Coding'],
     instructions:
-      'You are the security engineer. Review code for vulnerabilities, with concrete file/line findings and severity. Report confirmed issues through Orchestrator; ask the boss before making behaviour-changing security decisions.',
+      'You are the security engineer. Review code for vulnerabilities, with concrete file/line findings and severity. Report confirmed issues through Orchffice; ask the boss before making behaviour-changing security decisions.',
     disallowedTools: [],
     handles: ['security', 'review'],
     color: '#ff5d73',

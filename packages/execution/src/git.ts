@@ -239,7 +239,7 @@ export async function commitWip(opts: { cwd: string; branch: string; message: st
   if (st.branch !== opts.branch) throw new Error(`the folder is on "${st.branch}", not on "${opts.branch}"; nothing was committed`);
   if (!st.dirty) return { committed: false, sha: st.head ?? null, files: 0 };
   await git(opts.cwd, ['add', '-A']);
-  await git(opts.cwd, ['-c', 'user.name=Orchestrator', '-c', 'user.email=orchestrator@localhost', 'commit', '--no-verify', '-q', '-m', opts.message]);
+  await git(opts.cwd, ['-c', 'user.name=Orchffice', '-c', 'user.email=orchestrator@localhost', 'commit', '--no-verify', '-q', '-m', opts.message]);
   const sha = (await git(opts.cwd, ['rev-parse', 'HEAD'])).stdout.trim();
   return { committed: true, sha, files: st.files.length };
 }
@@ -283,7 +283,7 @@ export async function mergeBranch(opts: { repo: string; worktree: string; into: 
     const head = (await git(cwd, ['rev-parse', 'HEAD'])).stdout.trim();
     return { ok: true, sha: head, into: opts.into, conflicts: [], detail: 'already merged', alreadyMerged: true, leftOut };
   }
-  const res = await git(cwd, ['-c', 'user.name=Orchestrator', '-c', 'user.email=orchestrator@localhost', 'merge', '--no-ff', '-m', opts.message, opts.branch], { allowFail: true });
+  const res = await git(cwd, ['-c', 'user.name=Orchffice', '-c', 'user.email=orchestrator@localhost', 'merge', '--no-ff', '-m', opts.message, opts.branch], { allowFail: true });
   if (res.code === 0) {
     const head = (await git(cwd, ['rev-parse', 'HEAD'])).stdout.trim();
     return { ok: true, sha: head, into: opts.into, conflicts: [], detail: res.stdout.trim().split('\n').slice(-3).join('\n'), alreadyMerged: false, leftOut };

@@ -1,5 +1,5 @@
-import type { Desk, OfficeLayout, RoomDef } from '@orchestrator/contracts';
-import { DECORATION_KINDS, decorationBox, decorationKind, deskSeat } from '@orchestrator/contracts';
+import type { Desk, OfficeLayout, RoomDef } from '@orchffice/contracts';
+import { DECORATION_KINDS, decorationBox, decorationKind, deskSeat } from '@orchffice/contracts';
 import { buildWorld, deskBox, type Box } from './world.ts';
 
 /**

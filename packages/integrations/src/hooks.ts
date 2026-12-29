@@ -1,9 +1,9 @@
 import path from 'node:path';
-import type { ActivityState, EventType, HookPayload } from '@orchestrator/contracts';
-import { parseCorrelationMarkers, redactSecrets, truncate } from '@orchestrator/contracts';
+import type { ActivityState, EventType, HookPayload } from '@orchffice/contracts';
+import { parseCorrelationMarkers, redactSecrets, truncate } from '@orchffice/contracts';
 
 /**
- * Claude Code hook → normalized Orchestrator events + activity state.
+ * Claude Code hook → normalized Orchffice events + activity state.
  *
  * This is a pure function over the real hook payload. It is the only place
  * where an employee's visible state is derived, so the office can never show
@@ -25,7 +25,7 @@ export interface HookInterpretation {
   /** The end of the thinking before this step (read from the transcript by its machine), secrets hidden. */
   thought?: string;
   toolName: string | null;
-  /** Name of the Orchestrator MCP tool being called, without the mcp__orchestrator__ prefix. */
+  /** Name of the Orchffice MCP tool being called, without the mcp__orchestrator__ prefix. */
   orchestratorTool: string | null;
   isTestCommand: boolean;
   testOutcome: 'passed' | 'failed' | null;
@@ -177,7 +177,7 @@ export function summarizeToolInput(name: string, input: any, cwd?: string): Reco
   return out;
 }
 
-/** An Orchestrator tool call that is held open until a colleague has answered or finished. */
+/** An Orchffice tool call that is held open until a colleague has answered or finished. */
 export function waitsForColleague(tool: string | null, input: any): boolean {
   return tool === 'wait_for_colleague' || ((tool === 'request_collaboration' || tool === 'request_help') && input?.wait === true);
 }
@@ -200,7 +200,7 @@ function toolActivity(name: string, input: any, ctx: HookContext, cwd?: string):
     if (tool === 'ask_boss' || tool === 'wait_for_answer') return { state: 'waiting_answer', detail: 'Waiting for the boss' };
     // (Who and what for is filled in by the office, which knows; this is what shows until it has.)
     if (waitsForColleague(tool, input)) return { state: 'waiting_input', detail: 'Waiting for a colleague' };
-    // Reporting to Orchestrator is bookkeeping, not a change in what the employee is doing.
+    // Reporting to Orchffice is bookkeeping, not a change in what the employee is doing.
     return null;
   }
   if (READ_TOOLS.has(name)) {
@@ -415,7 +415,7 @@ export function interpretHook(payload: HookPayload, ctx: HookContext): HookInter
       out.events.push({ type: 'agent.subagent_finished', summary: `${who}'s subagent finished`, data: { agentType: payload.agent_type ?? null, agentId: payload.agent_id ?? null }, quiet: true });
       break;
     // Claude Code's own task list (its TaskCreate/TaskUpdate tools, and agent teams): steps inside a turn,
-    // not Orchestrator tasks — those are only ever completed through verification.
+    // not Orchffice tasks — those are only ever completed through verification.
     case 'TaskCreated':
       out.events.push({ type: 'agent.step_planned', summary: `${who} planned a step: ${step(payload)}`, data: { stepId: payload.task_id ?? null, subject: step(payload), teammate: payload.teammate_name ?? null }, quiet: true });
       break;

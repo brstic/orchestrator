@@ -3,7 +3,7 @@
  * (in the employee's own frame: +z is toward its desk) and how it looks: a smaller copy of the employee in a shirt of
  * its own, so it reads as theirs. Pure and deterministic: the same in every window.
  */
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 
 /** How big a helper is beside a grown-up. */
 export const HELPER_SCALE = 0.6;

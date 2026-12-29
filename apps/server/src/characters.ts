@@ -1,5 +1,5 @@
-import { DEFAULT_LOOK, cleanAppearance, type Appearance } from '@orchestrator/contracts';
-import type { Engine } from '@orchestrator/orchestration';
+import { DEFAULT_LOOK, cleanAppearance, type Appearance } from '@orchffice/contracts';
+import type { Engine } from '@orchffice/orchestration';
 
 const KV = 'characters';
 

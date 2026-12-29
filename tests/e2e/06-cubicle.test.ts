@@ -1,6 +1,6 @@
 /**
  * The "cubicle" model: an employee lives in a folder and owns the project in
- * it. The owner can walk up and talk to them directly; Orchestrator manages
+ * it. The owner can walk up and talk to them directly; Orchffice manages
  * everyone from above.
  */
 import { test, before, after } from 'node:test';

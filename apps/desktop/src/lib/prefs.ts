@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { OwnerSettings } from '@orchestrator/contracts';
+import type { OwnerSettings } from '@orchffice/contracts';
 import { useOffice } from './store.ts';
 import { setOutputDevice } from './sound-devices.ts';
 import { applyVoiceSettings, voiceHooks } from './voice.ts';

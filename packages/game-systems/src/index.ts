@@ -1,5 +1,5 @@
-import type { CompanyStats, Employee, Milestone, Task, XpEntry, XpReason } from '@orchestrator/contracts';
-import { levelForXp, newId, nowIso } from '@orchestrator/contracts';
+import type { CompanyStats, Employee, Milestone, Task, XpEntry, XpReason } from '@orchffice/contracts';
+import { levelForXp, newId, nowIso } from '@orchffice/contracts';
 
 /**
  * Progression. Every XP entry points at a verified record (a task that passed
@@ -24,7 +24,7 @@ function entry(employeeId: string, reason: XpReason, amount: number, evidenceRef
 }
 
 /**
- * XP for a task that reached DONE. Only called after Orchestrator's own
+ * XP for a task that reached DONE. Only called after Orchffice's own
  * verification — an agent saying "done" is not enough.
  */
 export function xpForCompletedTask(task: Task): XpEntry[] {

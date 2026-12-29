@@ -2,12 +2,12 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Appearance } from '@orchestrator/contracts';
-import { Character, DESK_TOP, Model, arcade, coffeeTable, desk, deskPlant, divider, floorLamp, hifi, lampDome, mug, notebook, plant, rug, sofa, taskChair, trophyCase, type PoseName } from '@orchestrator/office-3d/parts';
+import type { Appearance } from '@orchffice/contracts';
+import { Character, DESK_TOP, Model, arcade, coffeeTable, desk, deskPlant, divider, floorLamp, hifi, lampDome, mug, notebook, plant, rug, sofa, taskChair, trophyCase, type PoseName } from '@orchffice/office-3d/parts';
 import { COS, PITCH, SIN, type Geo, type Slot } from './geometry.ts';
 
 /**
- * The little office drawn on the entrance page: the office's own figure and furniture (`@orchestrator/office-3d/parts`),
+ * The little office drawn on the entrance page: the office's own figure and furniture (`@orchffice/office-3d/parts`),
  * standing on the page as if the page were the floor (`geometry.ts`), and one of them — the intern — keeping up with
  * whoever scrolls.
  *

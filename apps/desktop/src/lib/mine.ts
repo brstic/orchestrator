@@ -7,7 +7,7 @@
  *
  * Pure: no store, no window. The switch between "Mine" and "Everyone" that the lists share is in `hud/mine.tsx`.
  */
-import { FOR_OWNERS, type Employee, type Host, type Me, type Notification, type Project, type Question, type Task } from '@orchestrator/contracts';
+import { FOR_OWNERS, type Employee, type Host, type Me, type Notification, type Project, type Question, type Task } from '@orchffice/contracts';
 
 type Hosts = Record<string, Host>;
 

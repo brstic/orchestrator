@@ -4,7 +4,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
-import type { AgentSession, Employee } from '@orchestrator/contracts';
+import type { AgentSession, Employee } from '@orchffice/contracts';
 import { FAKE_AGENT_SDK, createHarness, waitFor, type Harness } from './harness.ts';
 
 // The isolated test door creates a self-signed certificate.

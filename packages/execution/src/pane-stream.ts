@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { promptBox, stillInTheBox } from './paste-submit.ts';
-import type { TerminalScreen } from '@orchestrator/contracts';
+import type { TerminalScreen } from '@orchffice/contracts';
 import { ControlClient, inputToSendKeys, tmuxQuote, type Tmux } from './tmux.ts';
 
 const META_FORMAT = [

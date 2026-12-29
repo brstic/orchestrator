@@ -1,5 +1,5 @@
-import { TALK_EVENT_TYPES, isTalkEvent, isTalkMessage, matchesWords, searchWords, talkTextOfEvent, talkTextOfMessage, type Message, type OrchestratorEvent } from '@orchestrator/contracts';
-import type { Storage } from '@orchestrator/database';
+import { TALK_EVENT_TYPES, isTalkEvent, isTalkMessage, matchesWords, searchWords, talkTextOfEvent, talkTextOfMessage, type Message, type OrchestratorEvent } from '@orchffice/contracts';
+import type { Storage } from '@orchffice/database';
 
 /**
  * The whole of the boss's conversation with an employee, for Talk (the owner, 2026-11-22: "in Talk I must see the

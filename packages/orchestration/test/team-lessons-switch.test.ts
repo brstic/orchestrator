@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Store } from '@orchestrator/database';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /** Switching "team lessons go in by themselves" on takes in those that were waiting; an office's own guess still waits. */

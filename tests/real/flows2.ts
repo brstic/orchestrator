@@ -6,7 +6,7 @@
  * More paths with the real model instead of the scripted worker:
  *   1. a dependent task waits for its dependency and then builds on its result;
  *   2. an employee who stops without finishing is nudged and then completes;
- *   3. one employee asks another for something through Orchestrator and gets the answer;
+ *   3. one employee asks another for something through Orchffice and gets the answer;
  *   4. a review requests changes, the author reworks, the second review approves, then it merges;
  *   5. the server and then the host agent are restarted in the middle of work, and it carries on.
  *
@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import type { FullState } from '@orchestrator/contracts';
+import type { FullState } from '@orchffice/contracts';
 import { HostAgent, enroll } from '../../apps/host-agent/src/agent.ts';
 import { defaultConfig, saveConfig } from '../../apps/host-agent/src/config.ts';
 import { startServer } from '../../apps/server/src/server.ts';
@@ -126,7 +126,7 @@ try {
     projectId: project.id,
     title: 'Add a changelog',
     assigneeId: alex.id,
-    description: 'Create CHANGELOG.md containing the single line: - first entry\nCommit it. Then END YOUR TURN by replying only "committed" — do NOT call complete_task or any other Orchestrator tool at that point. (This checks what happens when someone stops early.) If you are later told the task is still in progress, follow that instruction.',
+    description: 'Create CHANGELOG.md containing the single line: - first entry\nCommit it. Then END YOUR TURN by replying only "committed" — do NOT call complete_task or any other Orchffice tool at that point. (This checks what happens when someone stops early.) If you are later told the task is still in progress, follow that instruction.',
   });
   const nudged = await until('nudge', (s) => s.events.find((e) => e.taskId === lazy.id && /nudged/.test(e.summary)), 300000).catch(() => null);
   const lazyDone = await doneOrBlocked(lazy.id, 'nudged task done');
@@ -141,7 +141,7 @@ try {
   }
   await api('POST', `/employees/${alex.id}/message`, { body: 'Use the request_collaboration tool to ask Rev (the code reviewer) how test files should be named in this project. When the answer comes back to you, tell me the naming rule in one sentence.' });
   const collab = await until('collaboration answered', (s) => s.collabs.find((c) => c.fromEmployeeId === alex.id && c.status !== 'open'), 300000);
-  check('a request went from one real session to another through Orchestrator and was answered there', collab.toEmployeeId === rev.id && !!collab.response, `"${collab.summary.slice(0, 60)}" → ${collab.status}: ${String(collab.response).replace(/\s+/g, ' ').slice(0, 120)}`);
+  check('a request went from one real session to another through Orchffice and was answered there', collab.toEmployeeId === rev.id && !!collab.response, `"${collab.summary.slice(0, 60)}" → ${collab.status}: ${String(collab.response).replace(/\s+/g, ' ').slice(0, 120)}`);
   const back = await until('answer delivered back', (s) => s.messages.find((m) => m.toEmployeeId === alex.id && m.threadId === collab.id && m.delivery.status === 'confirmed'), 180000).catch(() => null);
   check('the answer was delivered back into the asker\'s session', !!back, back ? `confirmed via ${back.delivery.via}` : 'not confirmed in time');
 
@@ -166,7 +166,7 @@ try {
   // ───────────── 5. restarts in the middle of work ─────────────
   await idle(alex.id);
   const before = (await state()).sessions.find((x) => x.employeeId === alex.id && x.status === 'running')!;
-  const surv = await api('POST', '/tasks', { projectId: project.id, title: 'Survive a restart', assigneeId: alex.id, description: 'Create RECOVERED.md containing the single line: survived\nCommit it and call complete_task. If a tool call to Orchestrator fails, wait a few seconds and try it again.' });
+  const surv = await api('POST', '/tasks', { projectId: project.id, title: 'Survive a restart', assigneeId: alex.id, description: 'Create RECOVERED.md containing the single line: survived\nCommit it and call complete_task. If a tool call to Orchffice fails, wait a few seconds and try it again.' });
   await until('task acknowledged', (s) => s.tasks.find((t) => t.id === surv.id && t.delivery.status === 'confirmed'), 120000);
   await server.close();
   log('server stopped in the middle of the task');

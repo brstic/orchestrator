@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import type { Desk, Employee } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, DESK_SIZE, deskSeat } from '@orchestrator/contracts';
-import { Button, Window } from '@orchestrator/ui';
+import type { Desk, Employee } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, DESK_SIZE, deskSeat } from '@orchffice/contracts';
+import { Button, Window } from '@orchffice/ui';
 import { activityOf, sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { registerPanel } from './index.tsx';
 import { OfficeSvg, attentionOf, byName, isWorking, onActivate, useUnlocked, type PanelProps } from './company-shared.tsx';

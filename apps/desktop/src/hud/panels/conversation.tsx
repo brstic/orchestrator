@@ -6,8 +6,8 @@
  * employee's machine, a piece at a time (`GET /sessions/:id/chat`); secrets are redacted there.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Employee } from '@orchestrator/contracts';
-import { Button, Markdown } from '@orchestrator/ui';
+import type { Employee } from '@orchffice/contracts';
+import { Button, Markdown } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { act } from '../core.tsx';

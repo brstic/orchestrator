@@ -2,9 +2,9 @@ import { DeskPicker, WherePicker, useHirePlaces, type HirePlace } from './hire-w
 import { PermissionSwitches } from './permissions.tsx';
 import { BulkHire } from './bulk-hire.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AgentSession, Appearance, AutonomyLevel, CommunicationStyle, DeliveryStatus, Employee, ExecutionMode, Host, OrchestratorEvent, Project, XpEntry } from '@orchestrator/contracts';
-import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, MODEL_VERSIONS, modelLabel, modelNeeds, ROLE_CATALOGUE, memberSeatOf, personalityOf, PERSONALITY_KEYS, roleByKey } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Empty, Field, Progress, Provenance, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
+import type { AgentSession, Appearance, AutonomyLevel, CommunicationStyle, DeliveryStatus, Employee, ExecutionMode, Host, OrchestratorEvent, Project, XpEntry } from '@orchffice/contracts';
+import { HAIR_STYLES as ALL_HAIR_STYLES, DESK_SIZE, EFFORT_CHOICES, MODEL_CHOICES, MODEL_VERSIONS, modelLabel, modelNeeds, ROLE_CATALOGUE, memberSeatOf, personalityOf, PERSONALITY_KEYS, roleByKey } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Empty, Field, Progress, Provenance, Stat, Tabs, Window, timeAgo, type Tone } from '@orchffice/ui';
 import { api, connection } from '../../lib/api.ts';
 import { autonomySentence } from '../../lib/autonomy.ts';
 import { activityOf, currentTaskOf, loadAccounts, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
@@ -175,7 +175,7 @@ function ModelEffortFields({ model, effort, onModel, onEffort, host, configDir }
   // What that machine can do: its agent reports the levels of its Claude Code. No report: an agent from before this existed.
   const levels = host?.info ? (host.info.claudeEffortLevels ?? null) : undefined;
   const none = levels === null || (Array.isArray(levels) && levels.length === 0);
-  const whyNone = levels === null ? `The Orchestrator app on ${host?.name ?? 'that machine'} is older and cannot set an effort yet; update it there.` : `Claude Code on ${host?.name ?? 'that machine'} has no effort setting yet; update it there to use this.`;
+  const whyNone = levels === null ? `The Orchffice app on ${host?.name ?? 'that machine'} is older and cannot set an effort yet; update it there.` : `Claude Code on ${host?.name ?? 'that machine'} has no effort setting yet; update it there to use this.`;
   return (
     <>
       <Field label="Model" hint={about}>
@@ -1638,7 +1638,7 @@ function SessionTab({ e }: { e: Employee }) {
           }}
         >
           {attached
-            ? 'This session was not started by Orchestrator, so it is only detached: the tmux session keeps running on the machine and the office stops observing it.'
+            ? 'This session was not started by Orchffice, so it is only detached: the tmux session keeps running on the machine and the office stops observing it.'
             : 'The worker and any active turn stop. The conversation can be resumed later.'}
         </ConfirmBox>
       )}

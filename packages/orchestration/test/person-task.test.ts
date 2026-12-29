@@ -1,8 +1,8 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host } from '@orchestrator/contracts';
-import { notificationFor } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Host } from '@orchffice/contracts';
+import { notificationFor } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /**

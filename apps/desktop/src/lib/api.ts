@@ -1,4 +1,4 @@
-import type { ClientToServer, ServerToClient } from '@orchestrator/contracts';
+import type { ClientToServer, ServerToClient } from '@orchffice/contracts';
 import { adoptUrlToken } from './url-token.ts';
 
 declare global {
@@ -11,7 +11,7 @@ declare global {
 function resolveBase(): string {
   if (window.orchestrator?.serverUrl) return window.orchestrator.serverUrl.replace(/\/+$/, '');
   const stored = localStorage.getItem('orch.server');
-  // Served by the Orchestrator server itself (or proxied by Vite in development).
+  // Served by the Orchffice server itself (or proxied by Vite in development).
   return stored ?? '';
 }
 

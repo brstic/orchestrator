@@ -10,7 +10,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { handleMcpPost } from '@orchestrator/integrations';
+import { handleMcpPost } from '@orchffice/integrations';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 let h: Harness;
@@ -197,7 +197,7 @@ test('the office\'s own files on a machine are not for the sessions that run the
   const sBea = (await h.session(ids.Bea!))!;
   const dan = async () => (await h.session(ids.Dan!))!;
   const pane = async () => h.tmux('capture-pane', '-p', '-J', '-S', '-200', '-t', (await dan()).tmuxPane!).replace(/\s+/g, ' ');
-  const refusals = async () => (await pane()).split("denied by hook: Orchestrator policy: that is one of the office's own files").length - 1;
+  const refusals = async () => (await pane()).split("denied by hook: Orchffice policy: that is one of the office's own files").length - 1;
   const rel = async (file: string) => path.relative((await dan()).cwd, file);
   const say = async (script: string, until: RegExp) => {
     await waitFor(async () => (await dan()).inTurn === false, { label: 'Dan between turns', timeout: 30000 });

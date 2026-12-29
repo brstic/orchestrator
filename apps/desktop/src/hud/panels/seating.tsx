@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import type { Employee, OfficeLayout } from '@orchestrator/contracts';
-import { MEMBER_ROOM_LIMITS } from '@orchestrator/contracts';
-import { Avatar } from '@orchestrator/ui';
+import type { Employee, OfficeLayout } from '@orchffice/contracts';
+import { MEMBER_ROOM_LIMITS } from '@orchffice/contracts';
+import { Avatar } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';

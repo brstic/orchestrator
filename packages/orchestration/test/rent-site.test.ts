@@ -5,9 +5,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Host } from '@orchestrator/contracts';
-import { RENT_SITE_PERMS } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AgentSession, Host } from '@orchffice/contracts';
+import { RENT_SITE_PERMS } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { Counter, frameAncestors, originAllowed, originOf, siteFrom, SITE_DEFAULTS } from '../src/rent-site.ts';
 

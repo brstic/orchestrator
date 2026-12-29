@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host, Improvement, Lesson, PerformanceStat, Question, Task, TaskKind } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Host, Improvement, Lesson, PerformanceStat, Question, Task, TaskKind } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import {
   Engine,
   FRICTION_WEIGHTS,
@@ -491,7 +491,7 @@ test('the periodic pass retires a lesson only past the thresholds, never with th
   assert.deepEqual([data.auto, data.area, data.lessonId, data.undo, retired[0]!.employeeId], [true, 'outcomes', 'L-harm', { type: 'lesson.status', lessonId: 'L-harm', status: 'active' }, o.bo]);
   assert.equal(data.why, 'given to 12 tasks: 33% first-pass, against 92% without — harmful');
   assert.deepEqual([data.evidence.verdict, data.evidence.given, data.evidence.firstPass.a, data.evidence.firstPass.b, data.evidence.firstPass.tasksA], ['harmful', 12, 0.333, 0.917, 12]);
-  assert.match(retired[0]!.summary, /^Orchestrator retired a lesson that was making things worse: Skip the local test run/);
+  assert.match(retired[0]!.summary, /^Orchffice retired a lesson that was making things worse: Skip the local test run/);
   const gone = eng.core.lessons.require('L-harm');
   assert.deepEqual([gone.outcomesRetired!.verdict, gone.outcomesRetired!.why, gone.proven], ['harmful', data.why, false]);
   // The report still shows why, and a retired lesson is no longer part of anyone's prompt.

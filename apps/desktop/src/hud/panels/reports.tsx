@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { Artifact } from '@orchestrator/contracts';
-import { Avatar, Button, Markdown, Window, timeAgo } from '@orchestrator/ui';
+import type { Artifact } from '@orchffice/contracts';
+import { Avatar, Button, Markdown, Window, timeAgo } from '@orchffice/ui';
 import { useAccess } from '../../lib/access.ts';
 import { api } from '../../lib/api.ts';
 import { byDay, oneLine } from '../../lib/inbox.ts';

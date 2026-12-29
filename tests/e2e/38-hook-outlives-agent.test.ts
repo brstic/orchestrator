@@ -91,7 +91,7 @@ test('bypass mode: the agent stays away — a command is refused, not run unchec
   await h.stopAgent();
   const from = Date.now();
   await waitFor(() => /after-the-outage/.test(paneOf('Una')), { label: 'the turn went on', timeout: 30000 });
-  assert.match(paneOf('Una'), /denied by hook: Orchestrator: the office's agent on this machine cannot be reached/);
+  assert.match(paneOf('Una'), /denied by hook: Orchffice: the office's agent on this machine cannot be reached/);
   assert.equal(h.git(origin, 'branch', '--list', 'three').trim(), '', 'the push was not run unchecked');
   assert.ok(fs.existsSync(path.join(cwd, 'b.txt')), 'a tool that is not a command went on');
   assert.ok(!fs.existsSync(path.join(cwd, 'second.txt')), 'no command at all is run while nothing can look at it');

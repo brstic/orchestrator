@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { RentLine } from '@orchestrator/contracts';
+import type { RentLine } from '@orchffice/contracts';
 import { isNew, landOn } from '../src/rent/landing.ts';
 
 const line = (id: string, from: RentLine['from'], ts: string): RentLine => ({ id, clientId: 'c', employeeId: 'e', from, text: 'x', ts });

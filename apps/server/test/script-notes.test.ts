@@ -1,9 +1,9 @@
 /** A script's lines on a ticket (`script-notes.ts`, docs/SCRIPT-NOTES.md). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Employee, Host, TaskComment } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
-import { Engine, type AgentLink } from '@orchestrator/orchestration';
+import type { Employee, Host, TaskComment } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
+import { Engine, type AgentLink } from '@orchffice/orchestration';
 import { NOTES_KEPT, NOTE_LINES_AN_HOUR, NOTE_MAX, ScriptNotes, noteLine } from '../src/script-notes.ts';
 
 const link: AgentLink = { rpc: () => Promise.reject(new Error('this test host runs nothing')), isOnline: () => true, respondHook: () => false, disconnect: () => undefined };

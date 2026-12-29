@@ -102,7 +102,7 @@ test('macOS, for real: the new app goes in place from its disk image once the ol
   fs.mkdirSync(path.join(stage, 'Orchestrator.app', 'Contents'), { recursive: true });
   fs.writeFileSync(path.join(stage, 'Orchestrator.app', 'Contents', 'which'), 'new');
   const dmg = path.join(dir, 'new.dmg');
-  assert.equal(spawnSync('hdiutil', ['create', '-quiet', '-srcfolder', stage, '-volname', 'Orchestrator', '-format', 'UDZO', dmg]).status, 0);
+  assert.equal(spawnSync('hdiutil', ['create', '-quiet', '-srcfolder', stage, '-volname', 'Orchffice', '-format', 'UDZO', dmg]).status, 0);
   // "The app": a process that is still there when the script starts.
   // (Not this test's child — a child that ends stays a zombie until reaped, and still "is there" — as the app is not the script's.)
   const pid = Number(spawnSync('/bin/bash', ['-c', 'sleep 1.5 >/dev/null 2>&1 & echo $!'], { encoding: 'utf8' }).stdout.trim());
@@ -173,7 +173,7 @@ test('a download that is not what the office said is thrown away, and nothing is
 function winApp() {
   // (A user's folder with a letter outside the ANSI code page: the script must still be read as it was written.)
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-upd-Đorđe-'));
-  const dir = path.join(root, 'Apps', 'Orchestrator');
+  const dir = path.join(root, 'Apps', 'Orchffice');
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(process.execPath, path.join(dir, 'Orchestrator.exe'));
   fs.writeFileSync(path.join(dir, 'which'), 'old');

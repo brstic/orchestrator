@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
-import type { CodexModel } from '@orchestrator/contracts';
+import type { CodexModel } from '@orchffice/contracts';
 
 /**
  * ChatGPT on this machine, through the Codex CLI (docs/CODEX.md, "Connecting ChatGPT from the office"): where the
@@ -172,6 +172,6 @@ export function listCodexModels(bin: string, agentHome: string, loginHome = code
       } else if (m.id === 2) finish(m.error ? [] : parseCodexModels(m.result));
     });
     child.stdin?.on('error', () => finish([]));
-    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'orchestrator', title: 'Orchestrator', version: '0.1.0' }, capabilities: { experimentalApi: false } } });
+    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'orchestrator', title: 'Orchffice', version: '0.1.0' }, capabilities: { experimentalApi: false } } });
   });
 }

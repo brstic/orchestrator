@@ -1,5 +1,5 @@
 {
-  "name": "@orchestrator/host-agent",
+  "name": "@orchffice/host-agent",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
@@ -8,7 +8,7 @@
     "orchestrator-agent": "./bin/orchestrator-agent.mjs"
   },
   "dependencies": {
-    "@orchestrator/contracts": "workspace:*",
-    "@orchestrator/execution": "workspace:*"
+    "@orchffice/contracts": "workspace:*",
+    "@orchffice/execution": "workspace:*"
   }
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DESK_SIZE } from '@orchestrator/contracts';
+import { DESK_SIZE } from '@orchffice/contracts';
 import { Build, M, at, cyl, lathe, once, slab, softBox, sphere, tube, warp, type Model } from './kit.ts';
 
 /**

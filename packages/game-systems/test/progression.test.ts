@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Employee, Task } from '@orchestrator/contracts';
+import type { Employee, Task } from '@orchffice/contracts';
 import { applyXp, emptyCompanyStats, evaluateMilestones, initialMilestones, xpForCompletedTask, xpForReview } from '../src/index.ts';
 
 function task(over: Partial<Task>): Task {
@@ -16,7 +16,7 @@ test('XP is only granted for verified, completed work', () => {
   assert.deepEqual(xpForCompletedTask(task({ assigneeId: null })), []);
   const plain = xpForCompletedTask(task({}));
   assert.deepEqual(plain.map((x) => [x.reason, x.amount]), [['task_completed', 100]]);
-  // Tests only count when Orchestrator measured them — an agent's claim is not enough.
+  // Tests only count when Orchffice measured them — an agent's claim is not enough.
   const reported = xpForCompletedTask(task({ evidence: { ...task({}).evidence, reportedTests: 'npm test passed', verification: { ts: '', command: null, exitCode: null, passed: null, outputTail: '', durationMs: null, provenance: 'unavailable' } } }));
   assert.ok(!reported.some((x) => x.reason === 'tests_passed'));
   const measured = xpForCompletedTask(task({ kind: 'bug', priority: 'urgent', evidence: { ...task({}).evidence, verification: { ts: '', command: 'npm test', exitCode: 0, passed: true, outputTail: '', durationMs: 1, provenance: 'measured' }, review: { reviewerId: 'r', verdict: 'approved', comments: '', ts: '', by: 'employee' } } }));

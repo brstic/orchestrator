@@ -6,10 +6,10 @@ A computer is restarted, its app is closed, the internet goes away, the office i
 
 ## On Windows: "Start with Windows"
 
-**My room → Start with Windows** (the desktop app on Windows; off until you turn it on). After a restart, Orchestrator opens the office you were in as soon as you **sign in to Windows**, starts WSL, brings this computer in, and your employees go on.
+**My room → Start with Windows** (the desktop app on Windows; off until you turn it on). After a restart, Orchffice opens the office you were in as soon as you **sign in to Windows**, starts WSL, brings this computer in, and your employees go on.
 
 - **Before somebody signs in to Windows nothing starts**: not the app, not WSL, not the employees. A computer that restarts at night (an update, a power cut) waits at the sign-in screen. Letting Windows sign in by itself is a setting of Windows; the office neither changes nor needs it.
-- Turning it on also makes this office the one that opens by itself. Turning it off takes Orchestrator out of Windows' list and leaves that choice as it is.
+- Turning it on also makes this office the one that opens by itself. Turning it off takes Orchffice out of Windows' list and leaves that choice as it is.
 - If it is switched off in **Windows Settings → Apps → Startup**, My room says so: only Windows can switch it back on there.
 - **The network or the office is not there yet**: the app tries for a minute on its starting picture, then on the start screen, every 5 and then every 30 seconds, until it gets in or you click or type there.
 - **WSL is slow or failed**: starting it may take two minutes. After a failure the room tries again after 10 s, 30 s, 1, 2 and 5 minutes, then every 5 minutes, and My room says when. A computer without WSL that was never in an office is not tried again: there *Install WSL* is the way.

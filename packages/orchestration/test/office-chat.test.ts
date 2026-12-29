@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host, Message } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Host, Message } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { BREAK_CHATS_PER_HOUR, BREAK_LINES, chatLineOf, type SaidLine } from '../src/office-chat.ts';
 import { messagePrompt } from '../src/prompts.ts';

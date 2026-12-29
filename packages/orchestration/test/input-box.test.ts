@@ -22,7 +22,7 @@ const STUCK = [
   '  because the dev copy stops at 2026-11-05 and sample@example.com\'s package switch happened…": Approve prod read-only',
   '  (applies this comes up again (first asked by Xenon Server Admin))',
   RULE,
-  '  Orchestrator · Xenon Marketplace',
+  '  Orchffice · Xenon Marketplace',
   '  ⏵⏵ bypass permissions on (shift+tab to cycle)',
 ];
 const PROMPT = `[ORCH:TASK:abc] Review request — T-73: review T-72\n\n…\n\n- Decided by the boss — "Xenon Panel (T-27) needs four read-only SELECTs on the reporting database (staging), because the dev copy stops at 2026-11-05 and sample@example.com's package switch happened…": Approve prod read-only (applies this comes up again (first asked by Xenon Server Admin))`;
@@ -65,7 +65,7 @@ test('a dialog is not a box: Enter there would be an answer', () => {
 test('the line above the box may carry the name of the session', () => {
   // Claude Code writes the session's name (`--name`) into it, near its end.
   const named = `${RULE} Kira Backend ─`;
-  assert.deepEqual(inputBox([' ready', named, '❯ ', RULE, '  Orchestrator · Kira Backend', '  ⏵⏵ bypass permissions on']), { text: '' });
+  assert.deepEqual(inputBox([' ready', named, '❯ ', RULE, '  Orchffice · Kira Backend', '  ⏵⏵ bypass permissions on']), { text: '' });
   assert.deepEqual(inputBox([' ready', `\x1b[37m${RULE}\x1b[39m \x1b[37mKira\x1b[39m \x1b[37m─`, '\x1b[39m❯\u00a0', `\x1b[37m${RULE}`]), { text: '' });
   assert.deepEqual(inputBox([named, '❯ half a wo', RULE]), { text: 'half a wo' });
   // On a narrow terminal little of the line is left before a long name.

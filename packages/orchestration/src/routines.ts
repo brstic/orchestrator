@@ -1,5 +1,5 @@
-import type { Employee, Routine, RoutineOutcome } from '@orchestrator/contracts';
-import { ROUTINE_LIMITS, newId, nowIso, standsStill, truncate } from '@orchestrator/contracts';
+import type { Employee, Routine, RoutineOutcome } from '@orchffice/contracts';
+import { ROUTINE_LIMITS, newId, nowIso, standsStill, truncate } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 

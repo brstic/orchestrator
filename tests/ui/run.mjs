@@ -126,7 +126,7 @@ try {
   // A change for the owner to review by hand: its appointed reviewer is busy with a long task.
   const toReview = await post('/tasks', { projectId: E('Noor').projectId, title: 'Owner-reviewed change', assigneeId: E('Noor').id, reviewBy: 'boss', description: '@@fake: write owner-review.txt please-look; commit owner reviewed change; complete ready for review@@' });
   await waitState('a task waiting for review', (s) => s.tasks.find((t) => t.id === toReview.id && t.status === 'REVIEW'));
-  // Three approvals of the same kind of command: Orchestrator should suggest a rule.
+  // Three approvals of the same kind of command: Orchffice should suggest a rule.
   const pia = await post('/employees', { name: 'Pia', roleKey: 'devops', projectId: E('Noor').projectId, hostId: E('Noor').hostId, autonomy: 'standard' });
   await post(`/employees/${pia.id}/start`, {});
   const piaIdle = () => waitState('Pia idle', (s) => s.sessions.find((x) => x.employeeId === pia.id && x.status === 'running' && x.inTurn === false));
@@ -142,7 +142,7 @@ try {
   // Planning work: while Pia thinks it through she stands at the project board in the office.
   const planning = await post('/tasks', { projectId: E('Noor').projectId, title: 'Plan the release rollout', kind: 'planning', assigneeId: pia.id, description: '@@fake: progress drafting the rollout plan; sleep 600000@@' });
   await waitState('the planning task in progress', (s) => s.tasks.find((t) => t.id === planning.id && t.status === 'IN_PROGRESS'));
-  // A Claude-looking tmux session that Orchestrator did not start, for the attach dialog.
+  // A Claude-looking tmux session that Orchffice did not start, for the attach dialog.
   const devSock = /-L (\S+)/.exec(info.tmux)[1];
   const legacyDir = path.join(fs.realpathSync(info.base), 'legacy');
   fs.mkdirSync(legacyDir);

@@ -16,7 +16,7 @@ The first version (2026-12-26, one evening) was the office's floor plan drawn qu
 | `index.html` is there, the app's code is not | Loading the app | the flight |
 | The app runs, no answer from the office yet | Connecting to the office | the flight |
 | Connected, the 3D room is being built | Setting up the rooms | the flight |
-| No connection | Cannot reach the Orchestrator server. Retrying… | dimmed |
+| No connection | Cannot reach the Orchffice server. Retrying… | dimmed |
 | A file of the app did not arrive | The office could not be loaded. *Try again* (loads the page again) | dimmed |
 
 The words are the only progress there is: no percentage, because nobody knows one.

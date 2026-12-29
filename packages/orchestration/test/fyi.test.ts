@@ -4,8 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Employee, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Employee, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { asksSomething } from '../src/task-talk.ts';
 

@@ -1,5 +1,5 @@
-import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, Lesson, LessonPlaybookMeta, LessonSource, OrchestratorEvent, OwnerSettings, Task, TaskKind } from '@orchestrator/contracts';
-import { newId, nowIso, truncate } from '@orchestrator/contracts';
+import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, Lesson, LessonPlaybookMeta, LessonSource, OrchestratorEvent, OwnerSettings, Task, TaskKind } from '@orchffice/contracts';
+import { newId, nowIso, truncate } from '@orchffice/contracts';
 import { EngineError } from '../core.ts';
 import type { Engine } from '../engine.ts';
 
@@ -401,7 +401,7 @@ export function lessonLine(l: Pick<Lesson, 'text' | 'appliesWhen'>): string {
   return `- ${l.text}${l.appliesWhen ? ` (applies ${l.appliesWhen.replace(/^when\s+/i, 'when ')})` : ''}`;
 }
 
-/** "Applies when" notes Orchestrator writes itself say nothing about a task. */
+/** "Applies when" notes Orchffice writes itself say nothing about a task. */
 const boilerplateWhen = (when: string) => /^(this comes up again|agreed in meeting)\b/i.test(when.trim());
 /** A lesson that says it always applies is never stale for not matching a task's words. */
 const universal = (l: Pick<Lesson, 'appliesWhen'>) => /\b(always|every task|any task|all tasks|everything)\b/i.test(l.appliesWhen);
@@ -831,7 +831,7 @@ export class Playbook {
       source: 'orchestrator',
       evidence: group.reduce<EvidenceRef[]>((acc, l) => unionEvidence(acc, l.evidence).all, []),
       status: auto ? 'active' : 'proposed',
-      authoredBy: { kind: 'orchestrator', id: null, name: 'Orchestrator' },
+      authoredBy: { kind: 'orchestrator', id: null, name: 'Orchffice' },
       appliedCount: 0,
       createdAt: now,
       updatedAt: now,

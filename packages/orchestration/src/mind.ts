@@ -1,4 +1,4 @@
-import { GESTURES as ALL_GESTURES, directsOthers, matchRole, personalityOf, roleByKey, styleWords, type BreakActivity, type Employee, type Task } from '@orchestrator/contracts';
+import { GESTURES as ALL_GESTURES, directsOthers, matchRole, personalityOf, roleByKey, styleWords, type BreakActivity, type Employee, type Task } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 
 /**

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { DECORATION_KINDS, DESK_SIZE } from '@orchestrator/contracts';
+import { DECORATION_KINDS, DESK_SIZE } from '@orchffice/contracts';
 import type { Model } from '../src/models/kit.ts';
 import { DESK_TOP, desk, divider, keyboard, monitor, taskChair } from '../src/models/workplace.ts';
 import { arcade, bookshelf, coffeeTable, deskPlant, floorLamp, mug, notebook, plant, sofa, trophyCase } from '../src/models/decor.ts';

@@ -10,8 +10,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
-import { buildMcpServer } from '@orchestrator/orchestration';
+import { LEAD_HIRE_LIMIT } from '@orchffice/contracts';
+import { buildMcpServer } from '@orchffice/orchestration';
 import { createHarness, type Harness } from './harness.ts';
 
 let h: Harness;

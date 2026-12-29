@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { FullState } from '@orchestrator/contracts';
+import type { FullState } from '@orchffice/contracts';
 import { HostAgent, enroll } from '../../apps/host-agent/src/agent.ts';
 import { defaultConfig, saveConfig } from '../../apps/host-agent/src/config.ts';
 import { startServer } from '../../apps/server/src/server.ts';

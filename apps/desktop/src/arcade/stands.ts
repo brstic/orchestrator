@@ -1,4 +1,4 @@
-import { unlockedUpgrades, type Milestone, type OfficeLayout } from '@orchestrator/contracts';
+import { unlockedUpgrades, type Milestone, type OfficeLayout } from '@orchffice/contracts';
 
 /** Whether an arcade cabinet stands in this office: one is on the floor plan, and what it asks for has been reached. */
 export function arcadeStands(layout: Pick<OfficeLayout, 'decorations'> | null | undefined, milestones: Array<Pick<Milestone, 'key' | 'unlocks' | 'unlockedAt'>>): boolean {

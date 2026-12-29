@@ -66,7 +66,7 @@ apps/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron scr
 | `apps/desktop/src/entrance/Stage.tsx` | the scene: places, people, the intern, the light. Loaded with `lazy()` from the page, after the page is readable and only where WebGL exists and the window is at least 860 px wide |
 | `apps/desktop/src/entrance/geometry.ts` | how a point of the page is a point of the floor (no three.js: the page needs it first) |
 | `apps/desktop/src/entrance/entrance.css` | every style of the page, under `.ent`; leans on nothing in `styles.css` |
-| `packages/office-3d/src/parts.ts` (`@orchestrator/office-3d/parts`) | the office's `Character`, `Model` and furniture, exported without the office |
+| `packages/office-3d/src/parts.ts` (`@orchffice/office-3d/parts`) | the office's `Character`, `Model` and furniture, exported without the office |
 
 ### The page is the floor
 

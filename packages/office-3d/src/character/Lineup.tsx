@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useState } from 'react';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { Character, type CharacterProps, type PoseName } from '../Character.tsx';
 import { markInUse } from '../break-room.ts';
 

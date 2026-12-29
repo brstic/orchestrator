@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AgentSession, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /**
@@ -50,7 +50,7 @@ test('not on a member\'s computer, and not while rented out', () => {
 });
 
 test('a Builder puts a version live itself (`put_live`); nobody else has the tool', async () => {
-  const { handleMcpPost } = await import('@orchestrator/integrations');
+  const { handleMcpPost } = await import('@orchffice/integrations');
   const { eng, make } = office();
   const started: Array<[string, string]> = [];
   eng.release.putLive = (id, actor) => {

@@ -6,7 +6,7 @@ import path from 'node:path';
 export const AGENT_VERSION = '0.1.0';
 
 export interface AgentConfig {
-  /** ws:// or wss:// base URL of the Orchestrator server, e.g. http://127.0.0.1:4600 */
+  /** ws:// or wss:// base URL of the Orchffice server, e.g. http://127.0.0.1:4600 */
   serverUrl: string | null;
   hostId: string | null;
   /** Long-lived host credential issued at enrollment. Revocable server-side. */

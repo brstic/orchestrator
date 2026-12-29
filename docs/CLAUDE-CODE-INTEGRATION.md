@@ -1,6 +1,6 @@
 # Claude Code integration
 
-What Orchestrator uses from Claude Code, how, and what was observed with the real CLI (2.1.321).
+What Orchffice uses from Claude Code, how, and what was observed with the real CLI (2.1.321).
 
 ## Two runtimes, different capabilities
 
@@ -20,7 +20,7 @@ What Orchestrator uses from Claude Code, how, and what was observed with the rea
 
 The runtime is chosen per employee (Team → profile → Runtime). Hosts report which runtimes they can provide; if an employee is configured for the SDK runtime on a host without the SDK, they are started as an interactive worker and the office says so (an event, a notification and a "fallback" badge) rather than pretending.
 
-Capabilities are detected per session and shown in the UI (`terminal`, `hooks`, `mcp`, `structuredApproval`, `structuredMessaging`, `usage`). An **attached** session that was not launched by Orchestrator starts with `terminal` only.
+Capabilities are detected per session and shown in the UI (`terminal`, `hooks`, `mcp`, `structuredApproval`, `structuredMessaging`, `usage`). An **attached** session that was not launched by Orchffice starts with `terminal` only.
 
 The owner can always tell these apart:
 
@@ -50,7 +50,7 @@ The runner (`apps/host-agent/src/managed-runner.ts`) is the process in the pane.
 | `permissionMode`, `allowedTools`, `disallowedTools`, `settings.permissions` | exactly the mode and allow/deny/ask rules an interactive worker would get. Never `bypassPermissions` |
 | `canUseTool` | asks the office (a held `PermissionRequest`, like the hook); if nobody answers within the host's approval wait, asks `Allow this? [y/N]` in the pane |
 | `hooks` | callbacks for `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `Notification`, `Stop`, `SubagentStart`, `SubagentStop`, `SessionEnd`, forwarded to the same hook receiver; the host's high-risk gate and `AskUserQuestion` answering work unchanged |
-| `mcpServers`, `strictMcpConfig` | the Orchestrator MCP server with the session's bearer token; your own connectors only if you turned on inheritance |
+| `mcpServers`, `strictMcpConfig` | the Orchffice MCP server with the session's bearer token; your own connectors only if you turned on inheritance |
 | `settingSources` | `['project']`: the project's `CLAUDE.md` and settings apply; your personal settings do not |
 | `systemPrompt` | the Claude Code preset with the same appended role/standing instructions |
 | `sessionId` / `resume` | a fixed session id, so a stopped worker resumes the same conversation |
@@ -64,7 +64,7 @@ Observed with Agent SDK 0.3.321 and Claude Code 2.1.321 (`pnpm test:real:sdk`):
 - With nobody answering in the office, the runner asked `Allow this? [y/N]` in the pane after the host's approval wait; `y` typed there let the write happen.
 - An interrupt from the office reached the SDK's `interrupt()` in the middle of a long answer; the turn ended, the process (same PID) stayed up.
 - After stop and start, `resume` continued the same conversation: the worker recalled a fact from before the restart without reading any file.
-- A tracked task was delivered as SDK input, done in the folder, committed, and verified by Orchestrator. On the way the model chose a compound `git add … && git commit -m "$(…)"`, which Claude Code's rules do not pre-approve even at standard autonomy — it became an approval in the office. A real model does not always pick the pre-approved form of a command; an unanswered approval is the usual reason a task appears to "hang".
+- A tracked task was delivered as SDK input, done in the folder, committed, and verified by Orchffice. On the way the model chose a compound `git add … && git commit -m "$(…)"`, which Claude Code's rules do not pre-approve even at standard autonomy — it became an approval in the office. A real model does not always pick the pre-approved form of a command; an unanswered approval is the usual reason a task appears to "hang".
 - `total_cost_usd` on the result message is cumulative for the process, so the latest value is shown, not a sum. It restarts when the worker is restarted.
 - The CLI's ask-first mode is called `manual`; the SDK's name for it is `default`. The runner translates.
 - The SDK prints a `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` notice because the office's own MCP tools are pre-approved by an allow rule; that is intended and the notice is silenced.
@@ -89,7 +89,7 @@ Observed with Agent SDK 0.3.321 and Claude Code 2.1.321 (`pnpm test:real:sdk`):
 
 ### Workspace trust prompt
 
-Claude Code asks whether to trust a folder the first time it starts there, before any hook can fire. Orchestrator notices the prompt in the pane's screen capture, raises it as a question, and — if you choose "Trust this folder" — navigates to the "Yes" option based on what the prompt actually shows before pressing Enter (in 2.1.321 the default selection is **"No, exit"**). It never presses keys blind.
+Claude Code asks whether to trust a folder the first time it starts there, before any hook can fire. Orchffice notices the prompt in the pane's screen capture, raises it as a question, and — if you choose "Trust this folder" — navigates to the "Yes" option based on what the prompt actually shows before pressing Enter (in 2.1.321 the default selection is **"No, exit"**). It never presses keys blind.
 
 Since 2026-11-13 the office answers it by itself for whoever was put in the folder (`acceptStartPrompts`, on unless switched off; then only for Auto and Unrestricted), and a person is asked only when it may not. A newer Claude Code asks the same of a folder added to the session ("Adding a new directory: … Is this a directory you created or one you trust?" — the folder of the files said to employees, `--add-dir`), and it is answered the same way. The question can be caught half drawn, its words on the screen before its answers: the office then looks again — at the next screens, and, since a question that stands still sends none, by taking the screen itself (`term.history`) every `terminalPromptMs` (5 s), up to four times — and asks a person only if the answers still cannot be read then; even then it answers by itself once it can read them, taking the person's question back (`tests/e2e/54-start-prompts.test.ts`, `packages/orchestration/test/trust-look-again.test.ts`). Waiting for the next screen alone left a woken session 22 minutes in front of the question, 2026-11-30, until the owner opened its terminal. An answer pressed before the dialog takes keys is lost (Claude Code draws it first): so a moment after it answers, the office takes the screen again, and with the question still there — and no input box — answers again, three times at most, then asks a person (2026-12-01: four hours in front of it, the owner's Telegram messages waiting).
 
@@ -126,7 +126,7 @@ For `PreToolUse`, `PermissionRequest` and `Stop` the same `curl` stands inside a
 | `Notification` | `permission_prompt` (terminal fallback is showing), `idle_prompt` | no |
 | `Stop` | turn ended; queued messages delivered as `{"decision":"block","reason":…}`; a goal sends it on (see "Goals"); bounded nudges (1 on Standard, 3 on Auto and Unrestricted) — spent, and it stops again with the task unfinished: the project manager whose work it is is told once, or else the owner (a `blocked` line) | briefly |
 | `StopFailure`, `SubagentStart`, `SubagentStop` | error state; delegating | no |
-| `TaskCreated`, `TaskCompleted` | a step of Claude Code's own task list was planned / finished (`agent.step_planned`, `agent.step_completed`). These are steps inside a turn: an Orchestrator task is only ever completed by verification | no |
+| `TaskCreated`, `TaskCompleted` | a step of Claude Code's own task list was planned / finished (`agent.step_planned`, `agent.step_completed`). These are steps inside a turn: an Orchffice task is only ever completed by verification | no |
 | `TeammateIdle` | a teammate of a Claude Code agent team went idle (`agent.teammate_idle`) | no |
 
 A finished Bash command that deploys or releases something (`npm publish`, `gh release create`, a version tag, an image push, `kubectl apply`, `terraform apply`, a platform's `deploy`, `npm run deploy`, …) is also recorded as `ops.deployment` with its real outcome, from `PostToolUse` / `PostToolUseFailure`. Quoted text and `--dry-run` do not count.
@@ -141,7 +141,7 @@ Events newer than the installed CLI are left out of the settings file (`HOOK_EVE
 
 ## MCP
 
-The Orchestrator MCP server is an HTTP endpoint on the server (`POST /mcp`, JSON responses). Each session gets its own bearer token in `mcp.json`. Observed handshake from the real client: `server/discover` (answered "method not found", which the client accepts), `initialize`, `notifications/initialized`, a `GET` (answered 405: no server-initiated stream), `tools/list`.
+The Orchffice MCP server is an HTTP endpoint on the server (`POST /mcp`, JSON responses). Each session gets its own bearer token in `mcp.json`. Observed handshake from the real client: `server/discover` (answered "method not found", which the client accepts), `initialize`, `notifications/initialized`, a `GET` (answered 405: no server-initiated stream), `tools/list`.
 
 `ask_boss` holds the tool call open for up to four minutes (`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT` and `MCP_TOOL_TIMEOUT` are raised in the worker's environment). If you answer later, the answer is delivered into the session as a message, and `wait_for_answer` lets the agent keep waiting.
 
@@ -242,11 +242,11 @@ A second kind of employee that directs others, for one member, with seven tools 
 
 Claude Code does not report tokens or cost through hooks. The agent reads the session's transcript file (its path arrives in every hook payload) and sums the `usage` fields Claude Code itself wrote. Shown as **measured**. Sessions without a known transcript show "not available". Cost is not shown at all.
 
-A practical note from the real runs: workers that inherit a large personal MCP/plugin setup carry a large cached prompt on every request. This is why workers load only the Orchestrator MCP server by default.
+A practical note from the real runs: workers that inherit a large personal MCP/plugin setup carry a large cached prompt on every request. This is why workers load only the Orchffice MCP server by default.
 
 ## How much of an account is left
 
-On a subscription plan Claude Code hands its status line command a `rate_limits` object: the percentage used of the 5-hour and the 7-day window, and when each resets. Each worker's per-launch settings carry a `statusLine` command that passes that JSON to the host agent over its local socket (authenticated with the session's own token, like a hook) and prints one line (`Orchestrator · <employee>`) for the terminal. Because it comes from `--settings`, a worker session shows this line instead of your personal status line; sessions the office did not start are not touched.
+On a subscription plan Claude Code hands its status line command a `rate_limits` object: the percentage used of the 5-hour and the 7-day window, and when each resets. Each worker's per-launch settings carry a `statusLine` command that passes that JSON to the host agent over its local socket (authenticated with the session's own token, like a hook) and prints one line (`Orchffice · <employee>`) for the terminal. Because it comes from `--settings`, a worker session shows this line instead of your personal status line; sessions the office did not start are not touched.
 
 The agent keeps only the two windows. It adds who is logged in — `oauthAccount.emailAddress` and `organizationName` from `.claude.json` in that session's Claude config folder — and sends both to the office. The office stores the latest report per account (machine + config folder) and shows it at the CEO desk, on the CEO room wall, and from `GET /api/usage` (owner only).
 
@@ -270,7 +270,7 @@ A session the office puts to sleep is ended with the host's `session.kill` (the 
 
 ## Interrupt and resume
 
-- **Interrupt / Pause** sends Escape to the pane — Claude Code's own interrupt. The process keeps running. Orchestrator does not assume a `Stop` hook follows an interrupt; it marks the session between turns itself and holds deliveries until you resume.
+- **Interrupt / Pause** sends Escape to the pane — Claude Code's own interrupt. The process keeps running. Orchffice does not assume a `Stop` hook follows an interrupt; it marks the session between turns itself and holds deliveries until you resume.
 - **Resume** tells the employee to continue its task and releases the queue.
 - Taking control does **not** interrupt anything. If Claude is mid-turn, what you type is queued by Claude Code like any typing during a turn.
 

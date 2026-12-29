@@ -1,5 +1,5 @@
-import type { Employee, EmployeeOfMonth } from '@orchestrator/contracts';
-import type { AwardView } from '@orchestrator/office-3d';
+import type { Employee, EmployeeOfMonth } from '@orchffice/contracts';
+import type { AwardView } from '@orchffice/office-3d';
 
 /**
  * The employee of the month, as the office's record has it (`CompanyStats.employeeOfMonth`, kept by the server's

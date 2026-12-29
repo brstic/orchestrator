@@ -15,7 +15,7 @@ import {
   type ArcadeMediaKind,
   type ArcadeTable,
   type ServerToClient,
-} from '@orchestrator/contracts';
+} from '@orchffice/contracts';
 
 /**
  * The arcade on the office's side (docs/ARCADE.md): the shelf of games the members brought, kept with the office so

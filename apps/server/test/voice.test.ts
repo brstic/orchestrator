@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout } from '@orchestrator/contracts';
+import { defaultLayout } from '@orchffice/contracts';
 import { VOICE_FRAME_MAX, VOICE_RANGE, hears, soundRoom, validFrame } from '../src/voice.ts';
 
 const layout = defaultLayout();

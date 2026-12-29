@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { AgentSession } from '@orchestrator/contracts';
-import { Avatar, Button, Empty, Window } from '@orchestrator/ui';
+import type { AgentSession } from '@orchffice/contracts';
+import { Avatar, Button, Empty, Window } from '@orchffice/ui';
 import { activityOf, useOffice } from '../../lib/store.ts';
 import { TerminalView } from '../../terminal/TerminalView.tsx';
 import { registerPanel } from './index.tsx';

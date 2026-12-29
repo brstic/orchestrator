@@ -1,4 +1,4 @@
-import type { OutsideAt } from '@orchestrator/contracts';
+import type { OutsideAt } from '@orchffice/contracts';
 import { lookedAt } from './addressee.ts';
 import type { WorkOutcome } from './character/reactions.ts';
 import type { HumanView } from './Humans.tsx';

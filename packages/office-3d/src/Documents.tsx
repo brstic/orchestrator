@@ -2,7 +2,7 @@ import { Html } from '@react-three/drei';
 import { useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { DESK_SIZE } from '@orchestrator/contracts';
+import { DESK_SIZE } from '@orchffice/contracts';
 import type { World } from './world.ts';
 
 /** The documents an employee really has in their folder: how many, and whose they are. */

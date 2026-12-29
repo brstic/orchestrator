@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMOTES, GESTURES } from '@orchestrator/contracts';
+import { EMOTES, GESTURES } from '@orchffice/contracts';
 // (By file, not through the package: its front door brings the 3D scene with it, which only a browser can load.)
 import { EMOTE_SECONDS } from '../../../packages/office-3d/src/character/motion.ts';
 import { VOICE_FAR, VOICE_NEAR, voiceFalloff } from '../../../packages/office-3d/src/voice-sound.ts';

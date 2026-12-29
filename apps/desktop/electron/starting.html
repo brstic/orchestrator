@@ -3,8 +3,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'sha256-OJ41AlL6c7RuDPm3yOZ4Uu1ozYhb99TygX22/F986A0='; worker-src blob:" />
-    <title>ORCHESTRATOR</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'sha256-JdcnptVsoueMyI1Z+EBxPrzMZY45mqiOeOlg72m9IjY='; worker-src blob:" />
+    <title>ORCHFFICE</title>
   </head>
   <body>
     <div id="start"><style>#start{display:none}html[data-start]{background:#07080f!important}html[data-start] #start{color-scheme:dark;display:block;position:fixed;inset:0;z-index:9999;overflow:hidden;contain:strict;pointer-events:none;background:radial-gradient(60% 75% at 50% 44%,#2a2560,#120f2c 45%,#07080f);color:#f5f5f7;font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}#start canvas{position:absolute;inset:0;width:100%;height:100%;transition:opacity .5s}#start[data-off] canvas{opacity:.3}#start .word{position:absolute;top:73%;left:20px;right:20px;text-align:center}#start p{margin:0;font-size:15px;color:#d5d8e6;text-shadow:0 0 12px #07080f,0 0 4px #07080f}#start i{display:inline-block;width:8px;height:2px;margin-left:5px;vertical-align:-1px;background:#ffd166}#start button{pointer-events:auto;margin-top:16px;min-height:44px;padding:0 20px;border:1px solid #5b6ea8;border-radius:10px;background:#12172a;color:#f5f5f7;font:inherit;cursor:pointer}#start button[hidden]{display:none}#start button:hover{background:#1c2440}#start button:focus-visible{outline:2px solid #ffd166;outline-offset:2px}html[data-start=out] #start .word{opacity:0}html[data-start=out] #root{position:relative;z-index:10000;transform-origin:50% 44%;animation:st-office .9s cubic-bezier(.4,0,.55,1) both;box-shadow:0 0 0 12px #ffd166,0 0 160px 40px #4f7dff}@keyframes st-office{from{transform:scale(.02)}to{transform:scale(1)}}html[data-start=fade] #start{opacity:0}@media (prefers-reduced-motion:no-preference){#start i{animation:st-caret 1.1s steps(1) infinite}html[data-start=out] #start .word{transition:opacity .2s}html[data-start=fade] #start{transition:opacity .3s}}@keyframes st-caret{50%{opacity:0}}</style><div class="word"><p role="status"><span id="start-say">Connecting to the office</span><i aria-hidden="true"></i></p><button id="start-other" type="button">Choose another office</button></div></div>
@@ -80,11 +80,11 @@ g.font = '800 ' + size + 'px Inter,-apple-system,"Segoe UI",system-ui,sans-serif
 g.textAlign = 'center';
 g.textBaseline = 'middle';
 g.fillStyle = '#fff';
-'ORCHESTRATOR'.split('').forEach(function (letter, i) {
+'ORCHFFICE'.split('').forEach(function (letter, i) {
 var q = out5(k * 1.9 - i * 0.07);
 if (q <= 0) return;
 g.globalAlpha = q * a;
-g.fillText(letter, W / 2 + (i - 5.5) * size * 1.02, y + (1 - q) * size * 1.4);
+g.fillText(letter, W / 2 + (i - 4) * size * 1.02, y + (1 - q) * size * 1.4);
 });
 g.restore();
 }

@@ -1,6 +1,6 @@
-import type { PersonPresence } from '@orchestrator/contracts';
-import { ownerOutside, ownerPosition, voiceFalloff } from '@orchestrator/office-3d/room';
-import { apart } from '@orchestrator/contracts';
+import type { PersonPresence } from '@orchffice/contracts';
+import { ownerOutside, ownerPosition, voiceFalloff } from '@orchffice/office-3d/room';
+import { apart } from '@orchffice/contracts';
 import { connection } from './api.ts';
 import { routeOutput } from './sound-devices.ts';
 import { VOICE_FRAME, VOICE_RATE, decodeVoice, encodeVoice, fromBase64, loudness, toBase64 } from './voice-codec.ts';
@@ -138,7 +138,7 @@ async function openMic(): Promise<Mic> {
   if (mic) return mic;
   if (opening) return opening;
   opening = (async () => {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('This page cannot use a microphone: it has to be opened over https, or in the Orchestrator app.');
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('This page cannot use a microphone: it has to be opened over https, or in the Orchffice app.');
     const asked = wantedInput;
     const stream = await capture(asked);
     // A context at the rate the office speaks in: the browser does the resampling, well.

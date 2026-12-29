@@ -1,9 +1,9 @@
-import type { AgentSession, Employee, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, FOR_OWNERS, MODEL_CHOICES, MODEL_VERSIONS, modelIdOf, modelLabel, reviewByOf, statusWord, truncate } from '@orchestrator/contracts';
-import type { McpServerOptions, McpToolHandler } from '@orchestrator/integrations';
-import { BOARD_TOOLS, FILE_TOOLS, LEAD_TOOLS, MEMORY_TOOLS, ORCHESTRATOR_TOOLS, VAULT_TOOLS } from '@orchestrator/integrations';
+import type { AgentSession, Employee, Task } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, FOR_OWNERS, MODEL_CHOICES, MODEL_VERSIONS, modelIdOf, modelLabel, reviewByOf, statusWord, truncate } from '@orchffice/contracts';
+import type { McpServerOptions, McpToolHandler } from '@orchffice/integrations';
+import { BOARD_TOOLS, FILE_TOOLS, LEAD_TOOLS, MEMORY_TOOLS, ORCHESTRATOR_TOOLS, VAULT_TOOLS } from '@orchffice/integrations';
 import type { Engine } from './engine.ts';
-import { LEAD_ROLE } from '@orchestrator/contracts';
+import { LEAD_ROLE } from '@orchffice/contracts';
 import { answerLine } from './prompts.ts';
 import { NOTHING_ASKED, asksSomething } from './task-talk.ts';
 import { GOAL_IDLE_TURNS } from './goals.ts';
@@ -55,7 +55,7 @@ function describeTask(eng: Engine, t: Task): string {
 }
 
 /**
- * The Orchestrator MCP server: the structured channel between real Claude Code
+ * The Orchffice MCP server: the structured channel between real Claude Code
  * workers and the office. Every tool here changes real orchestration state.
  */
 export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
@@ -1060,7 +1060,7 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
     name: 'orchestrator',
     version: '0.1.0',
     instructions:
-      'Orchestrator connects you to the virtual office you work in. Use these tools to learn your task, report real progress, ask the boss for decisions, collaborate with teammates and declare work complete. Completion is verified independently, so report honestly.',
+      'Orchffice connects you to the virtual office you work in. Use these tools to learn your task, report real progress, ask the boss for decisions, collaborate with teammates and declare work complete. Completion is verified independently, so report honestly.',
     tools: [...ORCHESTRATOR_TOOLS, ...BOARD_TOOLS, ...FILE_TOOLS, ...VAULT_TOOLS, ...MEMORY_TOOLS, ...LEAD_TOOLS],
     handlers,
     onListed: (names, { session }) => eng.sessions.noteTools(session.id, names),

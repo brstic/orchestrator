@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, type ComponentType, type ReactNode } from 'react';
-import { Button, PanelFrame, Window, WindowIcon } from '@orchestrator/ui';
+import { Button, PanelFrame, Window, WindowIcon } from '@orchffice/ui';
 import { Icon } from '../menu.tsx';
 import { HUE } from '../../lib/menu.ts';
 import { officeWasUpdated } from '../../lib/page-version.ts';

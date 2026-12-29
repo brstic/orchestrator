@@ -4,7 +4,7 @@ import { StringDecoder } from 'node:string_decoder';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { MoveFetchBackParams, MoveFile, MoveFileName, MovePacked, MovePackParams, MoveStage, MoveUnpacked, MoveUnpackParams } from '@orchestrator/contracts';
+import type { MoveFetchBackParams, MoveFile, MoveFileName, MovePacked, MovePackParams, MoveStage, MoveUnpacked, MoveUnpackParams } from '@orchffice/contracts';
 
 /**
  * Moving an employee to another machine, the machine's half (`docs/MOVE.md`): the files of a move are made here

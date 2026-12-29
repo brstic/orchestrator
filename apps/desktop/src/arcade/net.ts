@@ -1,4 +1,4 @@
-import type { ServerToClient } from '@orchestrator/contracts';
+import type { ServerToClient } from '@orchffice/contracts';
 
 /**
  * What the office passes on about a table (docs/ARCADE.md, "Playing with somebody in the office"): the host's

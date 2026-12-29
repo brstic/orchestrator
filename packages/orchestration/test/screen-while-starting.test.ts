@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, AgentSessionReport, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AgentSession, AgentSessionReport, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /**

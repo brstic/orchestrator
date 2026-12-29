@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MODEL_CHOICES, MODEL_VERSIONS, modelNeeds, type Host } from '@orchestrator/contracts';
+import { MODEL_CHOICES, MODEL_VERSIONS, modelNeeds, type Host } from '@orchffice/contracts';
 import { useOffice } from '../lib/store.ts';
 import { Select } from './select.tsx';
 

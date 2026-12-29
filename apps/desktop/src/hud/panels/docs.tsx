@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Badge, Button, Empty, Markdown, Window, timeAgo } from '@orchestrator/ui';
+import { Badge, Button, Empty, Markdown, Window, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { loadDocs, useOffice, type DocFile, type DocListing } from '../../lib/store.ts';
 import { registerPanel } from './index.tsx';

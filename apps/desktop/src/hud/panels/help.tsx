@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Window } from '@orchestrator/ui';
+import { Window } from '@orchffice/ui';
 import { ABOUT, GROUPS, HUE, LABEL, VIEWS } from '../../lib/menu.ts';
 import { usePrefs } from '../../lib/prefs.ts';
 import { mayOpenPanel } from '../../lib/visitor-panels.ts';

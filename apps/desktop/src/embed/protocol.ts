@@ -5,7 +5,7 @@
  * The loader (`public/embed.js`, on the website's page) puts the chat's page in a frame and speaks to it with
  * `postMessage` — only to the frame it made, at the office's origin; the page answers only its parent.
  */
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 
 /** How a website's chat looks and who answers (`GET /embed/v1/:key/config`). */
 export interface ChatConfig {

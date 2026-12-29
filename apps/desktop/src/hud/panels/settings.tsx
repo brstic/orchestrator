@@ -1,7 +1,7 @@
 import { useTick } from './company-shared.tsx';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { RELEASE_RISK_NAMES, releaseRulesOf, SURROUNDINGS, reviewDefaultOf, surroundingsOf, type AuditEntry, type OwnerSettings, type ReviewBy, type SelfImprovementSettings, type Surroundings } from '@orchestrator/contracts';
-import { Badge, Button, Field, Window, timeAgo } from '@orchestrator/ui';
+import { RELEASE_RISK_NAMES, releaseRulesOf, SURROUNDINGS, reviewDefaultOf, surroundingsOf, type AuditEntry, type OwnerSettings, type ReviewBy, type SelfImprovementSettings, type Surroundings } from '@orchffice/contracts';
+import { Badge, Button, Field, Window, timeAgo } from '@orchffice/ui';
 import './panels-work.css';
 import { api } from '../../lib/api.ts';
 import { leaveHere } from '../../lib/push.ts';
@@ -319,7 +319,7 @@ const KEY_ACTIONS: Array<{ id: string; label: string; hint: string }> = [
   { id: 'tasks', label: 'Tasks', hint: 'Toggle the task board' },
   { id: 'projects', label: 'Projects', hint: 'Toggle the projects panel' },
   { id: 'notifications', label: 'Inbox', hint: 'Toggle the inbox' },
-  { id: 'command', label: 'Command bar', hint: 'Tell Orchestrator what to do' },
+  { id: 'command', label: 'Command bar', hint: 'Tell Orchffice what to do' },
   { id: 'exit', label: 'Close / leave', hint: 'Close a panel, stand up from a workstation, deselect' },
 ];
 
@@ -441,7 +441,7 @@ function SoundSection() {
         <div className="section-title" style={{ margin: 0 }}>
           Devices
         </div>
-        <Field label="Sound comes out of" hint={outputs ? 'Everything the office plays here: voices, the hi-fi, the small effects.' : 'This browser plays on the system’s own device only. Choose your headphones in the system’s sound settings, or use the Orchestrator app or a Chromium browser.'}>
+        <Field label="Sound comes out of" hint={outputs ? 'Everything the office plays here: voices, the hi-fi, the small effects.' : 'This browser plays on the system’s own device only. Choose your headphones in the system’s sound settings, or use the Orchffice app or a Chromium browser.'}>
           <Select value={prefs.outputDevice} disabled={!outputs} onChange={(ev) => savePrefs({ outputDevice: ev.target.value }, 'The office’s sound comes out there now')} aria-label="Output device">
             <option value="">System default</option>
             {outs.choices.map((c) => (
@@ -461,7 +461,7 @@ function SoundSection() {
             ))}
           </Select>
         </Field>
-        {!media?.enumerateDevices && <div className="pc-note">This page cannot see sound devices: it has to be opened over https, or in the Orchestrator app.</div>}
+        {!media?.enumerateDevices && <div className="pc-note">This page cannot see sound devices: it has to be opened over https, or in the Orchffice app.</div>}
         {unnamed && (
           <div className="row" style={{ gap: 10 }}>
             <Button onClick={() => void allow()}>Show the devices’ names</Button>
@@ -643,7 +643,7 @@ function ImproveSection({ settings }: { settings: OwnerSettings }) {
           </Choice>
         </div>
         <div className="small faint" style={{ marginTop: 6 }}>
-          A retrospective is a short prompt delivered into the employee's real session, so it uses a few tokens there. It needs a session with the Orchestrator MCP server.
+          A retrospective is a short prompt delivered into the employee's real session, so it uses a few tokens there. It needs a session with the Orchffice MCP server.
         </div>
       </div>
       <Toggle checked={si.autoApproveSharedLessons} onChange={(autoApproveSharedLessons) => set({ autoApproveSharedLessons })} title="Auto-approve shared lessons" disabled={off}>

@@ -4,7 +4,7 @@
  * does not wait; the office puts them on the employee's machine with the message (`said-files.ts` there).
  */
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from 'react';
-import type { SaidFile } from '@orchestrator/contracts';
+import type { SaidFile } from '@orchffice/contracts';
 import { api, apiBlob } from '../../lib/api.ts';
 import { familyOf, isPageFile, playableAs, readableAs } from '../../lib/readable.ts';
 import { PagePreview, PageViewer, TextViewer, VideoViewer } from './file-view.tsx';

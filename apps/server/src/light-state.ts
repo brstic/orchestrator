@@ -1,4 +1,4 @@
-import type { FullState, Task } from '@orchestrator/contracts';
+import type { FullState, Task } from '@orchffice/contracts';
 
 /**
  * What a window is sent of the finished tasks when it comes in. The board keeps every task there ever was, and each with

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout, deskSeat } from '@orchestrator/contracts';
+import { defaultLayout, deskSeat } from '@orchffice/contracts';
 import { withMemberRooms, type MemberHost } from '../src/member-rooms.ts';
 import { BENCH_SEATS, siteLayout, siteSolids } from '../src/builders-site.ts';
 import { buildWorld, deskBox, type Box } from '../src/world.ts';

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { Employee } from '@orchestrator/contracts';
-import { Avatar } from '@orchestrator/ui';
+import type { Employee } from '@orchffice/contracts';
+import { Avatar } from '@orchffice/ui';
 import type { Meter as MeterValue } from '../../lib/machines.ts';
 import { Glyph, type GlyphName } from '../glyph.tsx';
 

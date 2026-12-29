@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout, deskSeat, unlockedUpgrades } from '@orchestrator/contracts';
+import { defaultLayout, deskSeat, unlockedUpgrades } from '@orchffice/contracts';
 import { buildWorld, deskPods, moveWithCollision } from '../src/world.ts';
 import { addDecoration, layoutProblems, movableEdges, moveDecoration, moveDesks, removeDecoration, renameRoom, resizeRoom } from '../src/layout-edit.ts';
 import { parseSgrLine } from '../src/terminal-texture.ts';

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUTONOMY_LEVELS, ROLE_CATALOGUE, isAutonomyLevel, type Employee, type Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import { AUTONOMY_LEVELS, ROLE_CATALOGUE, isAutonomyLevel, type Employee, type Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { permissionsFor } from '../src/prompts.ts';
 

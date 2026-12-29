@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DECORATION_KINDS, isWorking, type AgentSession, type Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import { DECORATION_KINDS, isWorking, type AgentSession, type Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, WorkLog, monthOf, type AgentLink } from '../src/index.ts';
 
 /**

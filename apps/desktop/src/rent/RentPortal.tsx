@@ -11,8 +11,8 @@
  * `orch.rent-token`). The office answers nothing else to it.
  */
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LIVE_WORDS, kiloOf, matchesWords, searchWords, snippetOf, stepWords, stepsNow, tookFor, type Appearance, type ChatLang, type RentLine, type SaidFile } from '@orchestrator/contracts';
-import { Avatar, Markdown } from '@orchestrator/ui';
+import { LIVE_WORDS, kiloOf, matchesWords, searchWords, snippetOf, stepWords, stepsNow, tookFor, type Appearance, type ChatLang, type RentLine, type SaidFile } from '@orchffice/contracts';
+import { Avatar, Markdown } from '@orchffice/ui';
 import { serverBase } from '../lib/api.ts';
 import { Marked, useFoundMarks, useSettled } from '../lib/found.tsx';
 import logo from '../entrance/logo.svg';

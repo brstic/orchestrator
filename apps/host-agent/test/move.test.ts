@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { claudeProjectDir, drop, fetchBack, moveList, pack, readPiece, status, unpack, writePiece, PIECE } from '../src/move.ts';
-import type { MoveStage } from '@orchestrator/contracts';
-import type { MoveFile } from '@orchestrator/contracts';
+import type { MoveStage } from '@orchffice/contracts';
+import type { MoveFile } from '@orchffice/contracts';
 
 /**
  * The machine's half of moving an employee (`move.ts`): what is packed on one machine arrives whole on the other —

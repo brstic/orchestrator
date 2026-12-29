@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import type { Employee, Meeting, MeetingContribution, MeetingStatus } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Empty, Field, Markdown, Window, timeAgo, type Tone } from '@orchestrator/ui';
+import type { Employee, Meeting, MeetingContribution, MeetingStatus } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Empty, Field, Markdown, Window, timeAgo, type Tone } from '@orchffice/ui';
 import { More, PickMany } from './kit.tsx';
 import { api } from '../../lib/api.ts';
 import { sessionOfEmployee, useOffice } from '../../lib/store.ts';
@@ -273,7 +273,7 @@ function MeetingDetail({ meeting }: { meeting: Meeting }) {
           <div className="small muted" style={{ marginBottom: 6 }}>
             {synthesised
               ? 'In the facilitator\'s own words; the office added only the header and the disagreements.'
-              : 'The facilitator did not conclude in time, so Orchestrator stored the unedited contributions as the record.'}
+              : 'The facilitator did not conclude in time, so Orchffice stored the unedited contributions as the record.'}
           </div>
           <div className="pw-doc"><Markdown text={meeting.decisionDoc} /></div>
         </div>

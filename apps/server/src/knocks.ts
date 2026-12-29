@@ -10,8 +10,8 @@
  * What this module holds is in memory only: a restart of the office empties the doorstep.
  */
 import crypto from 'node:crypto';
-import { nowIso } from '@orchestrator/contracts';
-import { EngineError } from '@orchestrator/orchestration';
+import { nowIso } from '@orchffice/contracts';
+import { EngineError } from '@orchffice/orchestration';
 
 export type KnockVia = 'browser' | 'app';
 

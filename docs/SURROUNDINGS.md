@@ -88,7 +88,7 @@ There is no substitute for eyes here. The loop used while building:
 
 ```sh
 node scripts/dev-office.ts --port 4652            # prints the office's address with the owner token
-ORCH_SERVER_URL=http://127.0.0.1:4652 pnpm --filter @orchestrator/desktop exec vite --port 5199   # the UI, reloading as you edit
+ORCH_SERVER_URL=http://127.0.0.1:4652 pnpm --filter @orchffice/desktop exec vite --port 5199   # the UI, reloading as you edit
 curl -X PATCH -H "authorization: Bearer <token>" -H 'content-type: application/json' -d '{"surroundings":"park"}' http://127.0.0.1:4652/api/settings
 ```
 

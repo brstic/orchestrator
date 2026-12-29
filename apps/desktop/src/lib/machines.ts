@@ -1,4 +1,4 @@
-import type { Host, HostInfo, HostResources } from '@orchestrator/contracts';
+import type { Host, HostInfo, HostResources } from '@orchffice/contracts';
 
 /**
  * What the Machines window says about a machine, as plain words and numbers (docs/UI.md): one line that says what

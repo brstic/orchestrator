@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { TAU, clamp01, lerp, smooth, wrapPi } from './motion.ts';
 import { ball, clothUV, curve, finish, fuse, mirrorX, orient, paint, ringGeo, sheet, tube, xf } from './shape.ts';
 

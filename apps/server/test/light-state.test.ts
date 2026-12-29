@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Task } from '@orchestrator/contracts';
+import type { Task } from '@orchffice/contracts';
 import { lightTask } from '../src/light-state.ts';
 
 const long = 'x'.repeat(5000);

@@ -9,11 +9,11 @@
  * What each role may do is decided in `access.ts`. (The store and the API still say "guest" in
  * places — the name these people had before there were three roles.)
  */
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import crypto from 'node:crypto';
-import { newId, nowIso } from '@orchestrator/contracts';
-import { generateToken } from '@orchestrator/database';
-import { EngineError, type Engine } from '@orchestrator/orchestration';
+import { newId, nowIso } from '@orchffice/contracts';
+import { generateToken } from '@orchffice/database';
+import { EngineError, type Engine } from '@orchffice/orchestration';
 
 import type { Who } from './access.ts';
 export type { Who } from './access.ts';
@@ -127,7 +127,7 @@ export class Guests {
    */
   private answeredTo(name: string): boolean {
     const n = plainName(name);
-    return [this.engine.core.settings.ownerName, 'Owner', 'The boss', 'Boss', 'Orchestrator', ...this.engine.core.employees.filter((e) => !e.archived).map((e) => e.name)].filter(Boolean).some((x) => plainName(String(x)) === n);
+    return [this.engine.core.settings.ownerName, 'Owner', 'The boss', 'Boss', 'Orchffice', 'Orchestrator', ...this.engine.core.employees.filter((e) => !e.archived).map((e) => e.name)].filter(Boolean).some((x) => plainName(String(x)) === n);
   }
 
   /** A name nobody in the office has: the one asked for, or that with a number after it. */

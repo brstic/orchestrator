@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { AUTONOMY_LEVELS } from '@orchestrator/contracts';
-import type { Employee, EvidenceRef, Improvement, ImprovementAction, Lesson, LessonSource, OrchestratorEvent, OutcomesReport, Project, SelfImprovementSettings, Task } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Empty, Field, Window, timeAgo, type Tone } from '@orchestrator/ui';
+import { AUTONOMY_LEVELS } from '@orchffice/contracts';
+import type { Employee, EvidenceRef, Improvement, ImprovementAction, Lesson, LessonSource, OrchestratorEvent, OutcomesReport, Project, SelfImprovementSettings, Task } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Empty, Field, Window, timeAgo, type Tone } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { registerPanel } from './index.tsx';

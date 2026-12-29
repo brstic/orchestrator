@@ -1,8 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { surroundingsOf, unlockedUpgrades, type OutsideAt } from '@orchestrator/contracts';
-import { defaultLook, employeesAwayNear, OfficeScene, ownerOutside, ownerPosition, paceView, useSteady } from '@orchestrator/office-3d';
+import { surroundingsOf, unlockedUpgrades, type OutsideAt } from '@orchffice/contracts';
+import { defaultLook, employeesAwayNear, OfficeScene, ownerOutside, ownerPosition, paceView, useSteady } from '@orchffice/office-3d';
 import { PeopleActs, myPlace, personInReach } from './hud/people-acts.tsx';
-import { Button } from '@orchestrator/ui';
+import { Button } from '@orchffice/ui';
 import { api, connection, serverBase, setToken } from './lib/api.ts';
 import { askStateOf, loadAccounts, loadDocs, onScreen, sessionOfEmployee, startConnection, useOffice, type PanelId } from './lib/store.ts';
 import { loadPrefs, usePrefs } from './lib/prefs.ts';
@@ -35,7 +35,7 @@ function Login() {
   return (
     <div className="login">
       <div className="glass login-card col" style={{ gap: 14 }}>
-        <h1>ORCHESTRATOR</h1>
+        <h1>ORCHFFICE</h1>
         <p className="muted">Your code. Your company. Your world.</p>
         <p className="small">
           Enter the owner token to open your office. The server prints a link containing it at startup, and stores it in <span className="mono">~/.orchestrator/server/owner-token</span>.
@@ -95,8 +95,8 @@ function ShowcaseBanner() {
       <span>
         <b>Live demo — try everything.</b> Walk up to someone and press <span className="kbd">F</span> to talk, give tasks, answer the hands that go up, open the menu. The employees are scripted stand-ins (no Claude runs, nothing is spent); what would spoil it for the others is switched off.
       </span>
-      <a href="https://github.com/brstic/orchestrator" target="_blank" rel="noreferrer">
-        Orchestrator on GitHub
+      <a href="https://github.com/brstic/orchffice" target="_blank" rel="noreferrer">
+        Orchffice on GitHub
       </a>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHidden(true)} aria-label="Hide">
         ✕
@@ -476,8 +476,8 @@ export function App() {
       <div className="login">
         {/* (While the picture of the start is in front it says the same: docs/START.md.) */}
         <div className="glass login-card col" style={{ visibility: starting() ? 'hidden' : undefined }}>
-          <h1>ORCHESTRATOR</h1>
-          <p className="muted">{s.conn === 'offline' ? 'Cannot reach the Orchestrator server. Retrying…' : 'Opening your office…'}</p>
+          <h1>ORCHFFICE</h1>
+          <p className="muted">{s.conn === 'offline' ? 'Cannot reach the Orchffice server. Retrying…' : 'Opening your office…'}</p>
         </div>
       </div>
     );

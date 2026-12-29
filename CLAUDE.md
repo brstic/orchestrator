@@ -1,4 +1,4 @@
-# Orchestrator — working notes for Claude
+# Orchffice — working notes for Claude
 
 A 3D office in which real Claude Code CLI sessions (in tmux) are employees. pnpm monorepo, Node ≥ 22.18 runs the TypeScript sources directly.
 

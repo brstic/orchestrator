@@ -10,7 +10,7 @@ export type StartStage = 'connect' | 'rooms' | 'offline';
 const SAYS: Record<StartStage, string> = {
   connect: 'Connecting to the office',
   rooms: 'Setting up the rooms',
-  offline: 'Cannot reach the Orchestrator server. Retrying…',
+  offline: 'Cannot reach the Orchffice server. Retrying…',
 };
 
 /** The way into the office (start.css, `data-start=out`; boot.js tells the canvas the same), ms. */

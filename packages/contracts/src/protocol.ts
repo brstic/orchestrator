@@ -121,7 +121,7 @@ export interface LaunchSpec {
   allowedTools: string[];
   disallowedTools: string[];
   appendSystemPrompt: string;
-  /** Orchestrator MCP endpoint + bearer token scoped to this session. */
+  /** Orchffice MCP endpoint + bearer token scoped to this session. */
   mcp: { url: string; token: string } | null;
   /** Load only the MCP servers given here, ignoring the user's and the project's own. */
   strictMcp: boolean;

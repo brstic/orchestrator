@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Employee, Host } from '@orchestrator/contracts';
-import { Button, Field } from '@orchestrator/ui';
+import type { Employee, Host } from '@orchffice/contracts';
+import { Button, Field } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { elapsedWords } from '../../lib/machines.ts';
 import { useOffice } from '../../lib/store.ts';

@@ -1,5 +1,5 @@
 /**
- * Phase 3 acceptance: assign a task through Orchestrator, observe genuine
+ * Phase 3 acceptance: assign a task through Orchffice, observe genuine
  * activity, receive a real question, answer it, and see the session continue
  * to a verified completion.
  */
@@ -88,7 +88,7 @@ test('a task is delivered to a real session, a question is asked and answered, a
   await waitFor(() => /The boss answered: Yes, after 30 minutes/.test(boss.terminal(session.id)), { label: 'answer visible in the real terminal' });
   boss.send({ t: 'term.close', sessionId: session.id });
 
-  // Evidence is measured by Orchestrator, not taken from the agent's word.
+  // Evidence is measured by Orchffice, not taken from the agent's word.
   assert.equal(done.evidence.commits.length, 2);
   assert.deepEqual(done.evidence.filesChanged.sort(), ['answer.txt', 'feature.txt']);
   assert.equal(done.evidence.verification!.provenance, 'measured');
@@ -261,7 +261,7 @@ test('an employee on Auto who stops mid-task is nudged a bounded number of times
   assert.equal((await h.getTask(task.id)).nudges, 3);
 });
 
-test('Orchestrator never types into a terminal the owner is controlling', async () => {
+test('Orchffice never types into a terminal the owner is controlling', async () => {
   const rita = (await h.state()).employees.find((e) => e.name === 'Rita')!;
   const session = (await h.session(rita.id))!;
   await waitFor(async () => ['idle', 'task_complete'].includes((await h.session(rita.id))!.activity), { label: 'Rita idle' });

@@ -22,10 +22,10 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { EngineError, type Engine } from '@orchestrator/orchestration';
-import type { Message, Notification, Question } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, notificationFor } from '@orchestrator/contracts';
-import type { Storage } from '@orchestrator/database';
+import { EngineError, type Engine } from '@orchffice/orchestration';
+import type { Message, Notification, Question } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, notificationFor } from '@orchffice/contracts';
+import type { Storage } from '@orchffice/database';
 import { chatLanguage, progressHtml, progressPlain, type ChatLang } from './telegram-progress.ts';
 
 /** Who may use an employee's bot is decided as for anything else in the office: by the server (`access.ts`). */

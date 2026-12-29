@@ -4,8 +4,8 @@
  * conversation that is resumed knows nothing of what its employee said, approved or committed in the others. This makes
  * the short list it is given: from the office's own records, never from the other conversation's transcript.
  */
-import type { AgentSession, ContextItem, Employee, OrchestratorEvent, Task } from '@orchestrator/contracts';
-import { redactSecrets, truncate } from '@orchestrator/contracts';
+import type { AgentSession, ContextItem, Employee, OrchestratorEvent, Task } from '@orchffice/contracts';
+import { redactSecrets, truncate } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 
 /** How long the whole list may be. Claude Code puts only the first 2 KB of a long start in front of the model: the list stands first and fits in it. */

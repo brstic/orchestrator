@@ -1,4 +1,4 @@
-import { ARCADE_BUTTONS, type ArcadeButton } from '@orchestrator/contracts';
+import { ARCADE_BUTTONS, type ArcadeButton } from '@orchffice/contracts';
 
 /**
  * What the arcade window and the console say to each other. The console is the emulator, and it runs in a frame of

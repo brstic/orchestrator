@@ -1,7 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
-import type { SessionUsage } from '@orchestrator/contracts';
+import type { SessionUsage } from '@orchffice/contracts';
 import { NESTED_SESSION_ENV } from './claude.ts';
 
 // ───────────────────────── Verification ──────────────────────────

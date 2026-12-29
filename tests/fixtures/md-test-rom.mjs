@@ -85,8 +85,8 @@ export function buildTestRom() {
   const text = (at, s, len) => rom.write(s.padEnd(len, ' ').slice(0, len), at, 'latin1');
   text(0x100, 'SEGA MEGA DRIVE', 16);
   text(0x110, '(C)ORCH 2026.NOV', 16);
-  text(0x120, 'ORCHESTRATOR PAD TEST', 48);
-  text(0x150, 'ORCHESTRATOR PAD TEST', 48);
+  text(0x120, 'ORCHFFICE PAD TEST', 48);
+  text(0x150, 'ORCHFFICE PAD TEST', 48);
   text(0x180, 'GM 00000000-00', 14);
   text(0x190, 'J', 16);
   rom.writeUInt32BE(0, 0x1a0);

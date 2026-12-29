@@ -128,8 +128,8 @@ say(`guest window: ${await where(guest)}`);
 await host.js(`window.__office.getState().openPanel('arcade')`);
 await host.until(`!!document.querySelector('[data-arcade-add]')`);
 await host.js(`(() => { const b = Uint8Array.from(atob(${JSON.stringify(buildTestRom().toString('base64'))}), (c) => c.charCodeAt(0)); const dt = new DataTransfer(); dt.items.add(new File([b], 'Pad Test (World).md')); const i = document.querySelector('[data-arcade-add]'); i.files = dt.files; i.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-await host.until(`!!document.querySelector('[data-arcade-game="Orchestrator Pad Test"]')`, 30000, 'the game on the shelf');
-await host.js(`document.querySelector('[data-arcade-game="Orchestrator Pad Test"] [data-arcade-play]').click()`);
+await host.until(`!!document.querySelector('[data-arcade-game="Orchffice Pad Test"]')`, 30000, 'the game on the shelf');
+await host.js(`document.querySelector('[data-arcade-game="Orchffice Pad Test"] [data-arcade-play]').click()`);
 await host.until(`document.querySelector('[data-arcade-play-view]')?.dataset.arcadePhase === 'running'`, 60000, 'the game running at the host');
 // (Before the build in which a game is open from its start, the host opens it.)
 if (!(await host.until(`document.querySelector('[data-arcade-play-view]').dataset.arcadeOpen === 'true'`, 4000).catch(() => false))) {
@@ -140,7 +140,7 @@ if (!(await host.until(`document.querySelector('[data-arcade-play-view]').datase
 
 // The guest, on the other computer, finds the game on the shelf (it never had the file) and joins.
 await guest.js(`window.__office.getState().openPanel('arcade')`);
-await guest.until(`!!document.querySelector('[data-arcade-game="Orchestrator Pad Test"]') && !!document.querySelector('[data-arcade-table] [data-arcade-join]')`, 30000, 'the shelf and the game to join, at the guest');
+await guest.until(`!!document.querySelector('[data-arcade-game="Orchffice Pad Test"]') && !!document.querySelector('[data-arcade-table] [data-arcade-join]')`, 30000, 'the shelf and the game to join, at the guest');
 say(`guest sees: "${await guest.js(`document.querySelector('[data-arcade-table]').textContent.replace(/\\s+/g, ' ').trim()`)}"`);
 await guest.js(`document.querySelector('[data-arcade-table] [data-arcade-join]').click()`);
 await guest.until(`document.querySelector('[data-arcade-remote]')?.dataset.arcadeRemoteAs === 'player' && Number(document.querySelector('[data-arcade-remote]').dataset.shownV) > 10`, 40000, 'the picture at the guest, with the second pad in hand');
@@ -225,8 +225,8 @@ await host.until(`window.__office.getState().arcade.tables[0] && window.__office
 say('the guest got up: the second pad is free again');
 await host.js(`document.querySelector('[data-arcade-back]').click()`);
 await host.until(`window.__office.getState().arcade.tables.length === 0`, 15000, 'no game to join any more');
-await host.js(`(async () => { const c = document.querySelector('[data-arcade-game="Orchestrator Pad Test"]'); c.querySelector('[data-arcade-remove]').click(); await new Promise((r) => setTimeout(r, 300)); document.querySelector('[data-arcade-remove-sure]').click(); return true; })()`);
-await host.until(`!window.__office.getState().arcade.games.some((g) => g.title === 'Orchestrator Pad Test')`, 10000, 'the test cartridge off the shelf');
+await host.js(`(async () => { const c = document.querySelector('[data-arcade-game="Orchffice Pad Test"]'); c.querySelector('[data-arcade-remove]').click(); await new Promise((r) => setTimeout(r, 300)); document.querySelector('[data-arcade-remove-sure]').click(); return true; })()`);
+await host.until(`!window.__office.getState().arcade.games.some((g) => g.title === 'Orchffice Pad Test')`, 10000, 'the test cartridge off the shelf');
 say('the host left; the test cartridge was taken off the test office\'s shelf');
 
 // ── A real game, if the trial office's shelf has one: ARCADE_TRIAL_GAME="<its title>" ──

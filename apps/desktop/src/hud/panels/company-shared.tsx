@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import type { AgentSession, ControlState, Employee, Host, Notification, OfficeLayout, OrchestratorEvent, Question, RoomDef, SessionCapabilities, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, LEVEL_THRESHOLDS, standsStill, unlockedUpgrades } from '@orchestrator/contracts';
-import { Badge, Button, type Tone } from '@orchestrator/ui';
+import type { AgentSession, ControlState, Employee, Host, Notification, OfficeLayout, OrchestratorEvent, Question, RoomDef, SessionCapabilities, Task } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, LEVEL_THRESHOLDS, standsStill, unlockedUpgrades } from '@orchffice/contracts';
+import { Badge, Button, type Tone } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import './panels-company.css';
@@ -17,8 +17,8 @@ export const NOT_AVAILABLE = 'not available';
 
 const CAPABILITIES: Array<{ key: keyof SessionCapabilities; label: string; tip: string }> = [
   { key: 'terminal', label: 'terminal', tip: 'Live terminal stream and input through tmux' },
-  { key: 'hooks', label: 'hooks', tip: 'Claude Code lifecycle hooks reach Orchestrator, so activity is observed rather than guessed' },
-  { key: 'mcp', label: 'mcp', tip: 'The Orchestrator MCP server is configured for this session (tasks, questions, reports)' },
+  { key: 'hooks', label: 'hooks', tip: 'Claude Code lifecycle hooks reach Orchffice, so activity is observed rather than guessed' },
+  { key: 'mcp', label: 'mcp', tip: 'The Orchffice MCP server is configured for this session (tasks, questions, reports)' },
   { key: 'structuredApproval', label: 'structured approval', tip: 'Permission requests can be answered from the office' },
   { key: 'structuredMessaging', label: 'structured messaging', tip: 'Messages can be delivered without typing into the terminal' },
   { key: 'usage', label: 'usage', tip: 'Token usage can be measured from the session transcript' },
@@ -40,15 +40,15 @@ export function CapabilityBadges({ capabilities }: { capabilities: SessionCapabi
 export const CONTROL_STATES: Array<{ id: ControlState; label: string; text: string }> = [
   { id: 'AGENT_CONTROLLED', label: 'Working on its own', text: 'Nobody is watching the terminal; the Claude Code session works on its own.' },
   { id: 'HUMAN_OBSERVING', label: 'Human observing', text: 'You are watching the live terminal read-only. Keystrokes are dropped by the server; the employee keeps working.' },
-  { id: 'HUMAN_CONTROLLED', label: 'Human controlled', text: 'You hold the keyboard: what you type goes into that exact tmux session. Orchestrator holds back its own deliveries until you return control.' },
+  { id: 'HUMAN_CONTROLLED', label: 'Human controlled', text: 'You hold the keyboard: what you type goes into that exact tmux session. Orchffice holds back its own deliveries until you return control.' },
   { id: 'PAUSED', label: 'Paused', text: 'You interrupted the employee (Escape, or the SDK interrupt for an SDK-managed worker) and have not resumed it. Nothing new is delivered until you do.' },
   { id: 'DISCONNECTED', label: 'Disconnected', text: 'The machine or the session terminal is unreachable. Nothing can be observed or sent.' },
 ];
 
 export function runtimeLabel(session: AgentSession): string {
-  if (session.origin !== 'managed') return 'Attached — an existing tmux session Orchestrator did not start';
+  if (session.origin !== 'managed') return 'Attached — an existing tmux session Orchffice did not start';
   if (session.mode === 'codex_managed') return 'Codex-managed · read-only transcript';
-  return session.mode === 'managed_sdk' ? 'SDK-managed — started by Orchestrator and driven through the Claude Agent SDK' : 'Interactive Claude Code — started by Orchestrator in tmux';
+  return session.mode === 'managed_sdk' ? 'SDK-managed — started by Orchffice and driven through the Claude Agent SDK' : 'Interactive Claude Code — started by Orchffice in tmux';
 }
 
 const NOT_WORKING = new Set(['offline', 'unknown', 'idle', 'waiting_input', 'waiting_command', 'paused']);

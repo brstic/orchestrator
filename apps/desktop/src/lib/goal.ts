@@ -1,4 +1,4 @@
-import type { EmployeeGoal } from '@orchestrator/contracts';
+import type { EmployeeGoal } from '@orchffice/contracts';
 
 /**
  * `/goal` typed in the box one talks to an employee in — as in Claude Code: `/goal <what has to be true>` gives them a

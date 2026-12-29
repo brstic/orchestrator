@@ -66,7 +66,7 @@ flowchart LR
     guest["👀 A visitor"]
   end
   subgraph Server["🖥️ One server — the office, always on"]
-    office["🏢 Orchestrator<br/>tasks · approvals · reviews · merges<br/>events · memory · audit"]
+    office["🏢 Orchffice<br/>tasks · approvals · reviews · merges<br/>events · memory · audit"]
     subgraph Shared["Shared machine"]
       a1["🤖 claude · Alex<br/>tmux + worktree"]
       a2["🤖 claude · Sarah<br/>tmux + worktree"]
@@ -212,7 +212,7 @@ or as a desktop app: `pnpm desktop`. Then **Team → Hire**, walk to the desk an
 
 **Extras.** The **hi-fi** in the break room (or **Menu → Hi-fi**) plays internet radio for the whole office: pick a station, or add any direct stream address; a small player in the top bar shows what is on and stops it. `R` next to an employee cracks a whip — a sound, a flinch and a “jao!”, and nothing else: it sends nothing to their session. The **arcade cabinet** (it arrives after ten delivered tasks) plays Mega Drive cartridge files you bring: *Add games…* and *Play*; a running game shows up for everybody else in the office with **Join** and **Watch** ([docs/ARCADE.md](docs/ARCADE.md)). `Space` at a sofa or a chair sits you down; `Space` on open floor is a jump.
 
-**Let Orchestrator manage a team on a shared project.**
+**Let Orchffice manage a team on a shared project.**
 
 1. **Projects → New project** — point it at a git repository and give it a verification command (e.g. `npm test`). Shared projects give each employee an isolated worktree and merge finished work for you.
 2. **Team → Hire** several roles into that project.
@@ -259,7 +259,7 @@ Three levels per employee — Standard, Auto, Unrestricted — mapped to Claude 
 <details>
 <summary><b>Can I use it at work, change it, sell something built on it?</b></summary>
 
-Yes — anything you like, commercial too ([Apache License 2.0](LICENSE)). One condition: keep the [NOTICE](NOTICE) with every copy and everything you build from it, and show its line where such credits normally go: *Built with Orchestrator — https://github.com/brstic/orchestrator*. (The arcade's emulator has its own non-commercial licence: leave it out of anything you sell.)
+Yes — anything you like, commercial too ([Apache License 2.0](LICENSE)). One condition: keep the [NOTICE](NOTICE) with every copy and everything you build from it, and show its line where such credits normally go: *Built with Orchffice — https://github.com/brstic/orchffice*. (The arcade's emulator has its own non-commercial licence: leave it out of anything you sell.)
 
 </details>
 
@@ -280,11 +280,11 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
 | Walk up to a desk, press `F` and say what you need | Your words are pasted into that employee's real session; the reply shown is the final message of the turn, as reported by Claude Code's `Stop` hook |
 | Walk up to a desk, press `Space` | Your client subscribes to that pane's output through tmux control mode; you see the live terminal, read-only |
 | **Take the keyboard** | The server grants you exclusive input ownership; your keystrokes go to that same tmux session with `send-keys`. The Claude process is never replaced |
-| **Give it back** | Ownership is released; anything Orchestrator held back while you typed is delivered |
+| **Give it back** | Ownership is released; anything Orchffice held back while you typed is delivered |
 | Assign a task | A worktree and task branch are created, the session is started if needed, the prompt is pasted into the terminal, and delivery is confirmed by Claude Code's `UserPromptSubmit` hook |
 | An employee raises a hand | The agent called `ask_boss`, or Claude Code raised a `PermissionRequest` / `AskUserQuestion` — the real request is held open until you answer |
 | Answer from the office | The answer is returned as the tool result or hook decision; it is marked confirmed only when the runtime acts on it |
-| A task turns DONE | Orchestrator itself checked a clean tree, real commits, ran your verification command on the host, got review approval if required, and merged without conflict |
+| A task turns DONE | Orchffice itself checked a clean tree, real commits, ran your verification command on the host, got review approval if required, and merged without conflict |
 | An employee walks to a colleague | A real `request_collaboration` was sent through the MCP server and delivered into the colleague's session |
 | The start screen: **Connect to an office** / **An office on this computer** | Connecting needs an invitation link (or the office's address, to ask at the door): the app talks only to a computer whose certificate it can check, and sends nothing before checking it. An office on this computer starts a server and agent here |
 | Menu → **Access** → **Open**, **Invite** | You get a short link that works once (`https://your.office/join/K7QF-M2XP-9TRD`); the person pastes it into the app, and the app exchanges the code at the office's door for a credential of its own. A second, TLS listener forwards the page, the API, the client socket, and what a member's own computer needs (agent socket for personal hosts only, worker endpoint). Each member has a role — visitor, colleague, owner — enforced by the office for every request and terminal message ([docs/ACCESS.md](docs/ACCESS.md)) |
@@ -323,7 +323,7 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
 | Menu → **My work** → *Hire a team lead* | One more session on your own computer with tools held to your own employees: you tell it what you want, it hands it to the one whose it is and asks you what is yours to decide ([docs/TEAM-LEAD.md](docs/TEAM-LEAD.md)) |
 | Projects → **Delete project…** | The project and its tasks are removed from the office, work in progress is interrupted first, its people stay. Nothing on disk is touched |
 | Meeting room | Each participant's session writes a proposal and a response; the facilitator's session writes the decision document and follow-up tasks |
-| Growth | Workers record lessons after real friction; Orchestrator proposes policy and process changes from its own history |
+| Growth | Workers record lessons after real friction; Orchffice proposes policy and process changes from its own history |
 
 </details>
 
@@ -342,7 +342,7 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
 <summary><b>Self-improvement</b></summary>
 
 - **Workers**: after a task that hit real friction (failed verification, rejected review, merge conflict, a question, a denial), the employee's own session is shown the recorded facts and asked what it would do differently. Lessons are stored with their evidence, fed back into that employee's future prompts, and counted. Your answers to questions become project knowledge so nobody asks twice.
-- **Orchestrator**: routes unassigned work using measured first-pass rates per employee and task kind, and proposes changes from its record — pre-approve a command you keep approving, require review where work keeps failing, sequence tasks that keep colliding. Anything that widens what agents may do waits for you.
+- **Orchffice**: routes unassigned work using measured first-pass rates per employee and task kind, and proposes changes from its record — pre-approve a command you keep approving, require review where work keeps failing, sequence tasks that keep colliding. Anything that widens what agents may do waits for you.
 
 </details>
 
@@ -355,7 +355,7 @@ Verified on macOS (Apple silicon) and Linux; in daily use as an always-on office
  └───────────────▲───────────────────────────────▲────────────────┘
         entities, events, monitor frames      terminal stream + input
                  │            WebSocket + REST  │
- ┌───────────────┴────────── Orchestrator server ─────────────────┐
+ ┌───────────────┴────────── Orchffice server ─────────────────┐
  │ hosts · sessions · employees · terminal gateway (ownership)    │
  │ hook receiver · tasks/scheduler · approvals · collaboration    │
  │ meetings · progression · self-improvement · MCP endpoint       │
@@ -441,17 +441,17 @@ Verified on macOS (Apple silicon) with Claude Code 2.1.321–2.1.323 and tmux 3.
 
 ## 📜 License
 
-**[Apache License 2.0](LICENSE)** — use it, change it, ship it, sell it, for anything. Just keep the **[NOTICE](NOTICE)** with it, and say where credits normally go: **"Built with Orchestrator — https://github.com/brstic/orchestrator"**. The arcade's emulator core (`apps/desktop/src/arcade/core/`) keeps its own licence: free to pass on, never to be sold.
+**[Apache License 2.0](LICENSE)** — use it, change it, ship it, sell it, for anything. Just keep the **[NOTICE](NOTICE)** with it, and say where credits normally go: **"Built with Orchffice — https://github.com/brstic/orchffice"**. The arcade's emulator core (`apps/desktop/src/arcade/core/`) keeps its own licence: free to pass on, never to be sold.
 
 ---
 
 <p align="center">
-  <a href="https://www.facebook.com/groups/orchestrator"><img height="64" src="https://img.shields.io/badge/Join%20the%20community-Facebook%20group-1877F2?style=for-the-badge&logo=facebook&logoColor=white" alt="Join the Orchestrator community on Facebook"></a>
+  <a href="https://www.facebook.com/groups/orchestrator"><img height="64" src="https://img.shields.io/badge/Join%20the%20community-Facebook%20group-1877F2?style=for-the-badge&logo=facebook&logoColor=white" alt="Join the Orchffice community on Facebook"></a>
 </p>
-<p align="center"><b>Questions, ideas, what your office built, help with setting one up — it all happens in the <a href="https://www.facebook.com/groups/orchestrator">Orchestrator community</a>.</b><br>Come in and say hello.</p>
+<p align="center"><b>Questions, ideas, what your office built, help with setting one up — it all happens in the <a href="https://www.facebook.com/groups/orchestrator">Orchffice community</a>.</b><br>Come in and say hello.</p>
 
 <p align="center">
-  <img src="docs/assets/logo.svg" width="72" alt="The Orchestrator logo: a conductor's baton over a terminal prompt"><br>
-  <sub><b>ORCHESTRATOR</b> — the baton conducts, the prompt plays.<br>No employees were harmed by the whip. It only wakes the sleepers.</sub>
+  <img src="docs/assets/logo.svg" width="72" alt="The Orchffice logo: a conductor's baton over a terminal prompt"><br>
+  <sub><b>ORCHFFICE</b> — the baton conducts, the prompt plays.<br>No employees were harmed by the whip. It only wakes the sleepers.</sub>
 </p>
 <p align="center">Made by <a href="https://www.linkedin.com/in/marko-jevtic-75247368/"><b>Marko Jevtić</b></a> and <a href="https://www.linkedin.com/in/bste/"><b>Branko</b></a> · <sub>LinkedIn</sub></p>

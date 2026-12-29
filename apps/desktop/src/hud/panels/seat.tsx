@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { memberSeatOf } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Window } from '@orchestrator/ui';
+import { memberSeatOf } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Window } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { useOffice } from '../../lib/store.ts';

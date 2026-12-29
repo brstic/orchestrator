@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { defaultDataDir, startServer } from './server.ts';
 
-const HELP = `orchestrator-server — the Orchestrator control server
+const HELP = `orchestrator-server — the Orchffice control server
 
 USAGE
   orchestrator-server [options]

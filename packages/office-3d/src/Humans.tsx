@@ -3,7 +3,7 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type * as THREE from 'three';
-import type { Appearance, OutsideAt } from '@orchestrator/contracts';
+import type { Appearance, OutsideAt } from '@orchffice/contracts';
 import { Character, type Motion } from './Character.tsx';
 import { reportPlaces, reports } from './places.ts';
 import { RemoteTrack } from './remote-motion.ts';

@@ -1,7 +1,7 @@
 /**
  * Keeping this computer's room in an office online while the app is closed (docs/MY-ROOM-BACKGROUND.md; the owner,
- * 2026-12-13: "one should not have to be in the office through Orchestrator for the room's service to keep running in
- * the background — when leaving Orchestrator, ask: do you want to keep your room online?").
+ * 2026-12-13: "one should not have to be in the office through Orchffice for the room's service to keep running in
+ * the background — when leaving Orchffice, ask: do you want to keep your room online?").
  *
  * The room is the personal host (personal-host.cjs: the relay and the agent that runs this computer's employees). On
  * leaving, when the person says so, the app hands it to a process of its own — `node personal-host-cli.cjs

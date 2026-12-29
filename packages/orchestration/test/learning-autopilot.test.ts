@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AutonomyLevel, Employee, Host, Improvement, ImprovementAction, ImprovementKind, Question, Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AutonomyLevel, Employee, Host, Improvement, ImprovementAction, ImprovementKind, Question, Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, sanitizeAutopilot, type AgentLink, type Timings } from '../src/index.ts';
 import { AUTOPILOT_TABLE, classify, commandShape } from '../src/learning/autopilot.ts';
 

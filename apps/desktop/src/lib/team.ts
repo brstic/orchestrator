@@ -43,4 +43,4 @@ export function levelLine(level: number, xp: number, next: number | null): strin
 
 /** Their style in words (Alive's four values, `personalityOf`; docs/ALIVE-V2.md "Personality"): only what stands out either way. */
 /** (Now in contracts, the office says it to the employee in the same words.) */
-export { styleWords } from '@orchestrator/contracts';
+export { styleWords } from '@orchffice/contracts';

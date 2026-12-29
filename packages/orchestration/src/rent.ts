@@ -20,8 +20,8 @@
  * Which turn is a client's: the office notes what started each turn (`turnStarted`, from the prompt's marker or the
  * Stop-hook delivery), and the end of that turn carries the client (`clientOfTurn`).
  */
-import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, shortId, truncate, type Employee, type OrchestratorEvent, type RentClient, type RentFence, type RentLine, type RentPerms, type RentSite, type RentVisitor, type Rental, type SaidFile, type SessionPulse } from '@orchestrator/contracts';
-import { LEAD_ROLE, LIVE_WORDS, answerInLanguage, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchestrator/contracts';
+import { RENT_PERMS_DEFAULT, RENT_PERM_KEYS, RENT_SITE_PERMS, newId, nowIso, shortId, truncate, type Employee, type OrchestratorEvent, type RentClient, type RentFence, type RentLine, type RentPerms, type RentSite, type RentVisitor, type Rental, type SaidFile, type SessionPulse } from '@orchffice/contracts';
+import { LEAD_ROLE, LIVE_WORDS, answerInLanguage, chatLanguage, matchesWords, searchWords, type ChatLang } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { GOAL_RULES } from './goals.ts';
@@ -323,7 +323,7 @@ export class Rent {
     const member = this.eng.hosts.memberOfHost(e.hostId);
     // Their machine must be able to keep them to their folders; one that says nothing is an agent from before Rent.
     const info = this.core.hosts.get(e.hostId ?? '')?.info;
-    if (member && info && !info.rentFence) return `${e.name}'s computer runs an Orchestrator too old to keep a rented employee to their folders: update the app there first.`;
+    if (member && info && !info.rentFence) return `${e.name}'s computer runs an Orchffice too old to keep a rented employee to their folders: update the app there first.`;
     if (e.selfDriven) return `${e.name} is somebody's own session, not an employee the office runs.`;
     // Several clients may rent the same employee at once; one client rents them once.
     if (clientId && this.rentalBy(clientId, e.id)) return `${e.name} is rented to ${this.get(clientId)?.name ?? 'this client'} already.`;
@@ -1107,7 +1107,7 @@ export class Rent {
       launcher: site.launcher,
       paused: site.paused,
       agent: e && view ? { name: e.name, title: e.title, appearance: e.appearance, state: view.state, busy: view.busy, doing: view.doing, rest: view.rest } : null,
-      office: this.core.settings.companyName || 'Orchestrator',
+      office: this.core.settings.companyName || 'Orchffice',
     };
   }
 

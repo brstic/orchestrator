@@ -1,4 +1,4 @@
-import type { Employee, Project } from '@orchestrator/contracts';
+import type { Employee, Project } from '@orchffice/contracts';
 import { DEFAULT_HIGH_RISK_PATTERNS } from './prompts.ts';
 
 /**

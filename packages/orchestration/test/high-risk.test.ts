@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Employee } from '@orchestrator/contracts';
+import type { Employee } from '@orchffice/contracts';
 import { DEFAULT_HIGH_RISK_PATTERNS, asksHighRisk, systemPromptFor } from '../src/prompts.ts';
 
 /** As the machine's agent and the office apply them. */

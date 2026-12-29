@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Badge, Button, Field, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
+import { Badge, Button, Field, Tabs, Window, timeAgo, type Tone } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { act, ask } from '../core.tsx';
@@ -226,7 +226,7 @@ function OwnerAccess({ here }: { here: Set<string> }) {
           {made && (
             <div className="card col access-made" style={{ gap: 8 }}>
               <div className="strong">
-                {made.link ? `Send this link to ${made.guest.name}.` : `Send this to ${made.guest.name}.`} In the Orchestrator app they choose “Connect to an office” and paste it.
+                {made.link ? `Send this link to ${made.guest.name}.` : `Send this to ${made.guest.name}.`} In the Orchffice app they choose “Connect to an office” and paste it.
               </div>
               <div className="small muted">{made.link && made.expiresAt ? `It works once, until ${day(made.expiresAt)}.` : `Anyone who has it can come in as ${made.guest.name}.`}</div>
               <div className="row">

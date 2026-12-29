@@ -13,7 +13,7 @@ import path from 'node:path';
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir().length > 40 ? '/tmp' : os.tmpdir(), 'orch-home-')));
 process.env.HOME = home;
 const { createHarness, waitFor } = await import('./harness.ts');
-const { handleMcpPost } = await import('@orchestrator/integrations');
+const { handleMcpPost } = await import('@orchffice/integrations');
 type Harness = Awaited<ReturnType<typeof createHarness>>;
 
 let h: Harness;

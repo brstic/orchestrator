@@ -1,14 +1,14 @@
 /** The Builder sees colleagues' terminals and gets them going on an owner's word (docs/TERMINALS.md). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Employee, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AgentSession, Employee, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 const RULE = '─'.repeat(80);
 const BOX = ['  Done.', RULE, '❯ ', RULE, '  ⏵⏵ bypass permissions on'].join('\n');
 // As it stands in a real terminal: under the last answer, over the prompt line with Claude Code's own proposal.
-const DIALOG = ['● The drafts are done.', '', RULE, '  Teach auto mode about your environment?', '', '  Auto mode works better when it knows your environment. Takes about a minute.', '', '  ❯ 1. Yes', '    2. Not now', "    3. Don't show again", '', '  enter to confirm · esc to cancel', `${'─'.repeat(74)} Mo ─`, '❯ make the pictures too', RULE, '  Orchestrator · Mo', '  ⏵⏵ auto mode on (shift+tab to cycle)'].join('\n');
+const DIALOG = ['● The drafts are done.', '', RULE, '  Teach auto mode about your environment?', '', '  Auto mode works better when it knows your environment. Takes about a minute.', '', '  ❯ 1. Yes', '    2. Not now', "    3. Don't show again", '', '  enter to confirm · esc to cancel', `${'─'.repeat(74)} Mo ─`, '❯ make the pictures too', RULE, '  Orchffice · Mo', '  ⏵⏵ auto mode on (shift+tab to cycle)'].join('\n');
 const OTHER = ['  Use the new renderer?', '', '  ❯ 1. Yes', '    2. Not now', ''].join('\n');
 const PERMISSION = ['  rm -r build', '', '  Do you want to proceed?', '  ❯ 1. Yes', '    2. No', ''].join('\n');
 const now = () => new Date().toISOString();

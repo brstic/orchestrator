@@ -4,8 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REVIEW_SEND_BACKS, type Employee, type Host, type Project, type Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import { REVIEW_SEND_BACKS, type Employee, type Host, type Project, type Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, reviewPrompt, type AgentLink } from '../src/index.ts';
 
 const link: AgentLink = { rpc: () => Promise.reject(new Error('this test host runs nothing')), isOnline: () => true, respondHook: () => false, disconnect: () => undefined };

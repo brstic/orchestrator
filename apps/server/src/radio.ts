@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
-import type { RadioNow, RadioStation } from '@orchestrator/contracts';
+import type { RadioNow, RadioStation } from '@orchffice/contracts';
 
 /**
  * The office's hi-fi: which station is on, since when and who switched it. It is the office's, not a window's —

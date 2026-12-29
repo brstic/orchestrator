@@ -6,8 +6,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
-import type { Employee } from '@orchestrator/contracts';
-import { Button } from '@orchestrator/ui';
+import type { Employee } from '@orchffice/contracts';
+import { Button } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { act, ask } from '../core.tsx';
 import { More } from './kit.tsx';

@@ -11,7 +11,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { CollabRequest } from '@orchestrator/contracts';
+import type { CollabRequest } from '@orchffice/contracts';
 import { createHarness, waitFor, type Harness } from './harness.ts';
 
 let h: Harness; // a wait is long enough for the colleague to get there

@@ -15,7 +15,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FullState } from '@orchestrator/contracts';
+import type { FullState } from '@orchffice/contracts';
 import { HostAgent, enroll } from '../../apps/host-agent/src/agent.ts';
 import { defaultConfig, saveConfig } from '../../apps/host-agent/src/config.ts';
 import { startServer } from '../../apps/server/src/server.ts';
@@ -137,7 +137,7 @@ try {
   const recalled = (await api<any[]>('GET', `/events?employeeId=${mira.id}&limit=400`)).filter((e) => e.type === 'agent.turn_finished' && e.data.lastMessage).pop();
   check('after a restart the same conversation is resumed (it remembers)', again.id === session.id && again.mode === 'managed_sdk' && /\(resumed\)/.test(pane(paneId)) && /PINEAPPLE/i.test(recalled?.data?.lastMessage ?? ''), JSON.stringify(recalled?.data?.lastMessage ?? '').slice(0, 120));
 
-  // A tracked task: delivered through the SDK, done in the folder, verified by Orchestrator.
+  // A tracked task: delivered through the SDK, done in the folder, verified by Orchffice.
   const task = await api('POST', '/tasks', {
     projectId: mira.projectId,
     title: 'Add a version file',
@@ -165,7 +165,7 @@ try {
     clearInterval(approver);
   }
   check(
-    'a task was delivered through the SDK, done in the folder and verified by Orchestrator',
+    'a task was delivered through the SDK, done in the folder and verified by Orchffice',
     done.status === 'DONE' && done.delivery.via === 'sdk' && done.evidence.verification?.passed === true && done.evidence.verification?.provenance === 'measured' && done.evidence.commits.length > 0,
     `${done.key} ${done.status}${done.blockedReason ? ` (${done.blockedReason})` : ''}; ${done.evidence.commits.map((c: any) => c.subject).join('; ')}${approved.length ? `; approved on the way: ${approved.join(' | ')}` : ''}`,
   );

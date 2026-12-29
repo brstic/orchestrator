@@ -1,5 +1,5 @@
 /*!
- * Orchestrator — a website's chat with an AI employee (External Rent, docs/EMBED.md).
+ * Orchffice — a website's chat with an AI employee (External Rent, docs/EMBED.md).
  *
  *   <script src="https://<the office>/embed.js" data-key="orch_pk_…" async></script>
  *
@@ -328,7 +328,7 @@
   };
 
   function warn(msg) {
-    if (w.console && console.warn) console.warn('[Orchestrator chat] ' + msg);
+    if (w.console && console.warn) console.warn('[Orchffice chat] ' + msg);
   }
 
   function mount(opts) {

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 async function office(t: { after: (f: () => void) => void }) {

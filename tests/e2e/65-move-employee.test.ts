@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import type { Employee } from '@orchestrator/contracts';
-import { memberSeatOf } from '@orchestrator/contracts';
+import type { Employee } from '@orchffice/contracts';
+import { memberSeatOf } from '@orchffice/contracts';
 import { createHarness, startedWith, waitFor, type Harness } from './harness.ts';
 
 /**

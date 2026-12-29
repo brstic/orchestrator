@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { EmployeeMoving, MoveStage } from '@orchestrator/contracts';
+import type { EmployeeMoving, MoveStage } from '@orchffice/contracts';
 import { moveLine, movePercent, moveSteps, stageDetail } from '../src/lib/move.ts';
 
 const m = (over: Partial<EmployeeMoving>): EmployeeMoving => ({ id: 'm1', fromHostId: 'a', toHostId: 'b', phase: 'sending', sent: 0, total: 0, startedAt: '', by: 'owner', error: null, ...over });

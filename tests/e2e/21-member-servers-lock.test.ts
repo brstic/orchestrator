@@ -15,7 +15,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import type { ServerToClient } from '@orchestrator/contracts';
+import type { ServerToClient } from '@orchffice/contracts';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 
 // The door's certificate is made on this machine (the tests reach it by its port, not through a domain).

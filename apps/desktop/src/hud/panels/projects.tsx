@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
-import { gatherSecOf, reviewDefaultOf, reviewUsualOf, type Project, type ReviewBy, type Task, type TaskStatus } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Empty, Field, Stat, Tabs, Window, timeAgo, type Tone } from '@orchestrator/ui';
+import { gatherSecOf, reviewDefaultOf, reviewUsualOf, type Project, type ReviewBy, type Task, type TaskStatus } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Empty, Field, Stat, Tabs, Window, timeAgo, type Tone } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useAccess } from '../../lib/access.ts';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';
@@ -607,7 +607,7 @@ function ProjectCreate({ onCreated }: { onCreated: (id: string) => void }) {
       <Field label="Repository path" hint="Checked on the host when you create the project. Leave empty for a project without a repository.">
         <input className="mono" value={form.repoPath} onChange={(e) => set({ repoPath: e.target.value })} placeholder="/home/you/code/app" spellCheck={false} />
       </Field>
-      <Field label="Verification command" hint="Orchestrator runs it on the host to check completed work." wide>
+      <Field label="Verification command" hint="Orchffice runs it on the host to check completed work." wide>
         <input className="mono" value={form.verifyCommand} onChange={(e) => set({ verifyCommand: e.target.value })} placeholder="npm test" spellCheck={false} />
       </Field>
       <Field label="Requirements" wide>

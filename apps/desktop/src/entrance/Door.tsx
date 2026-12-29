@@ -38,7 +38,7 @@ function DemoDoor({ office, folded }: { office: string; folded: boolean }) {
       <div className="ent-door-head">
         <span className={`ent-door-lamp ${walk.busy ? 'is-waiting' : ''}`} aria-hidden />
         <div className="ent-door-titles">
-          <div className="knock-kicker">ORCHESTRATOR · LIVE DEMO</div>
+          <div className="knock-kicker">ORCHFFICE · LIVE DEMO</div>
           <h2 className="knock-office">{office}</h2>
         </div>
       </div>
@@ -101,7 +101,7 @@ function OfficeDoor({ office, onOwnToken, folded, onWaiting }: { office: string;
       <div className="ent-door-head">
         <span className={`ent-door-lamp ${waiting ? 'is-waiting' : ''}`} aria-hidden />
         <div className="ent-door-titles">
-          <div className="knock-kicker">ORCHESTRATOR · THE DOOR OF</div>
+          <div className="knock-kicker">ORCHFFICE · THE DOOR OF</div>
           <h2 className="knock-office">{office}</h2>
         </div>
       </div>
@@ -197,7 +197,7 @@ function OfficeDoor({ office, onOwnToken, folded, onWaiting }: { office: string;
                 </button>
               </form>
               <p className="ent-door-foot">
-                Working here every day? The Orchestrator desktop app lets you in with your own computer.{' '}
+                Working here every day? The Orchffice desktop app lets you in with your own computer.{' '}
                 <button type="button" className="ent-link" onClick={onOwnToken}>
                   I have an owner token
                 </button>

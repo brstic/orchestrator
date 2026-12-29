@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Employee, EmployeeGoal } from '@orchestrator/contracts';
-import { Button, timeAgo } from '@orchestrator/ui';
+import type { Employee, EmployeeGoal } from '@orchffice/contracts';
+import { Button, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { goalStillShown, goalWords } from '../../lib/goal.ts';
 import { act } from '../core.tsx';

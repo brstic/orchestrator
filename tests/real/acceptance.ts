@@ -8,7 +8,7 @@
  *   1. a real Claude Code session is started in tmux for an employee
  *   2. Claude Code's own trust prompt is surfaced and answered from the office
  *   3. a task is delivered and acknowledged by a real UserPromptSubmit hook
- *   4. the agent asks the boss a real question through the Orchestrator MCP tool
+ *   4. the agent asks the boss a real question through the Orchffice MCP tool
  *   5. the answer reaches the same session and it continues
  *   6. completion is verified independently (commits, test command) and merged
  *   7. the owner observes the terminal, takes control of that exact session,
@@ -17,8 +17,8 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FullState, ServerToClient } from '@orchestrator/contracts';
-import { b64decode } from '@orchestrator/contracts';
+import type { FullState, ServerToClient } from '@orchffice/contracts';
+import { b64decode } from '@orchffice/contracts';
 import { HostAgent, enroll } from '../../apps/host-agent/src/agent.ts';
 import { defaultConfig, saveConfig } from '../../apps/host-agent/src/config.ts';
 import { startServer } from '../../apps/server/src/server.ts';
@@ -126,7 +126,7 @@ try {
   check('task prompt was typed into the terminal and acknowledged by a real UserPromptSubmit hook', true, `branch ${delivered.branch}`);
 
   const q = await until('question from ask_boss', (s) => s.questions.find((x) => x.employeeId === alex.id && x.channel === 'mcp_tool' && x.status === 'open'), 240000);
-  check('the agent asked the boss through the Orchestrator MCP tool', true, `"${q.text}" options: ${q.options.map((o) => o.label).join(' | ') || '(none)'}`);
+  check('the agent asked the boss through the Orchffice MCP tool', true, `"${q.text}" options: ${q.options.map((o) => o.label).join(' | ') || '(none)'}`);
   const during = (await state()).sessions.find((x) => x.id === session.id)!;
   check('the employee is shown as waiting for a decision', during.activity === 'waiting_answer', during.activity);
   check('no implementation exists before the answer', !fs.existsSync(path.join(session.cwd, 'greet.js')));
@@ -136,7 +136,7 @@ try {
 
   const done = await until('task verified and done', (s) => s.tasks.find((t) => t.id === task.id && (t.status === 'DONE' || t.status === 'BLOCKED')), 420000);
   check('task reached DONE after independent verification', done.status === 'DONE', done.status === 'DONE' ? '' : (done.blockedReason ?? ''));
-  check('verification was measured by Orchestrator on the host', done.evidence.verification?.provenance === 'measured' && done.evidence.verification?.passed === true, `${done.evidence.verification?.command} → exit ${done.evidence.verification?.exitCode}: ${done.evidence.verification?.outputTail.trim().split('\n').pop()}`);
+  check('verification was measured by Orchffice on the host', done.evidence.verification?.provenance === 'measured' && done.evidence.verification?.passed === true, `${done.evidence.verification?.command} → exit ${done.evidence.verification?.exitCode}: ${done.evidence.verification?.outputTail.trim().split('\n').pop()}`);
   check('real commits exist on the task branch', done.evidence.commits.length > 0, done.evidence.commits.map((c) => `${c.sha.slice(0, 7)} ${c.subject}`).join('; '));
   check('the work was merged into the integration branch', done.evidence.merge?.ok === true, git(repo, 'log', '--oneline', '-1', 'orchestrator/integration'));
   const merged = git(repo, 'show', 'orchestrator/integration:greet.js');
@@ -203,7 +203,7 @@ try {
   check('control was returned and the process is the same one', after.pid === pidBefore && after.status === 'running' && after.control !== 'HUMAN_CONTROLLED', `pid ${after.pid}, control ${after.control}`);
   ws.close();
 
-  // ── Self-improvement: what did the worker and Orchestrator learn? ──
+  // ── Self-improvement: what did the worker and Orchffice learn? ──
   const lessons = (await state()).lessons;
   check('the boss\'s decision was kept as project knowledge', lessons.some((l) => l.source === 'owner_answer'), lessons.map((l) => `[${l.scope}] ${l.text}`).join(' || ').slice(0, 200));
 

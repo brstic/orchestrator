@@ -1,4 +1,4 @@
-import type { EmployeeMoving, MoveStage } from '@orchestrator/contracts';
+import type { EmployeeMoving, MoveStage } from '@orchffice/contracts';
 
 /** How far the step at hand is, 0..1 (0 when it is not known how much there is). */
 const fraction = (s: MoveStage | null | undefined): number => (s && s.of > 0 ? Math.min(1, Math.max(0, s.done / s.of)) : 0);

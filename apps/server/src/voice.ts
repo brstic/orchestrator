@@ -14,7 +14,7 @@
  *
  * The office keeps no sound: a frame is passed on and forgotten.
  */
-import { apart, type OfficeLayout } from '@orchestrator/contracts';
+import { apart, type OfficeLayout } from '@orchffice/contracts';
 
 /** Beyond this many metres a voice is not passed on. (Windows fade it out a little before that.) */
 export const VOICE_RANGE = 26;

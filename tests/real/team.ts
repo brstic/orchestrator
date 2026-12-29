@@ -6,7 +6,7 @@
  * One employee implements a task; a second, read-only employee reviews the real
  * diff and gives the verdict; the work is merged only after that. Then both sit
  * in a meeting and the facilitator records a decision. Everything they say
- * arrives through the Orchestrator MCP tools from their own sessions.
+ * arrives through the Orchffice MCP tools from their own sessions.
  *
  * The script plays the owner: it trusts the folders, approves permission
  * requests and answers questions, logging each one.
@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FullState } from '@orchestrator/contracts';
+import type { FullState } from '@orchffice/contracts';
 import { HostAgent, enroll } from '../../apps/host-agent/src/agent.ts';
 import { defaultConfig, saveConfig } from '../../apps/host-agent/src/config.ts';
 import { startServer } from '../../apps/server/src/server.ts';
@@ -112,7 +112,7 @@ try {
   log(`task ${task.key} for Alex, to be reviewed by Rev (${rev.autonomy} autonomy)`);
 
   const inReview = await until('implementation verified and sent to review', (s) => s.tasks.find((t) => t.id === task.id && (t.status === 'REVIEW' || t.status === 'DONE' || t.status === 'BLOCKED')), 360000);
-  check('the implementer finished and Orchestrator verified it before any review', inReview.status !== 'BLOCKED' && inReview.evidence.verification?.passed === true && inReview.evidence.verification?.provenance === 'measured', `${inReview.status}; ${inReview.evidence.commits.map((c) => c.subject).join('; ')}`);
+  check('the implementer finished and Orchffice verified it before any review', inReview.status !== 'BLOCKED' && inReview.evidence.verification?.passed === true && inReview.evidence.verification?.provenance === 'measured', `${inReview.status}; ${inReview.evidence.commits.map((c) => c.subject).join('; ')}`);
   const reviewTask = await until('review task for Rev', (s) => s.tasks.find((t) => t.kind === 'review' && t.reviewOf === task.id), 60000);
   check('a review task went to the second employee, in their own session', reviewTask.assigneeId === rev.id, `${reviewTask.key} → Rev`);
   const done = await until('reviewed and done', (s) => s.tasks.find((t) => t.id === task.id && (t.status === 'DONE' || t.status === 'BLOCKED' || (t.status === 'IN_PROGRESS' && !!t.evidence.review))), 420000);

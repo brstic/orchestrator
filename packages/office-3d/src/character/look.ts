@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 import { textures } from '../models/kit.ts';
 import type { Outfit } from './body.ts';
 import { BROW_COUNT, BROWS_MADE_UP, FACE_COUNT, IRIS } from './head.ts';

@@ -1,4 +1,4 @@
-import type { ArcadeMediaKind, ClientToServer } from '@orchestrator/contracts';
+import type { ArcadeMediaKind, ClientToServer } from '@orchffice/contracts';
 import { fromBase64, toBase64 } from './net.ts';
 import { CAST_HEIGHT, CAST_WIDTH } from './protocol.ts';
 

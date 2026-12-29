@@ -1,5 +1,5 @@
-import type { AgentSession, Employee, EmployeeOfMonth } from '@orchestrator/contracts';
-import { directsOthers, isWorking } from '@orchestrator/contracts';
+import type { AgentSession, Employee, EmployeeOfMonth } from '@orchffice/contracts';
+import { directsOthers, isWorking } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 
 /**

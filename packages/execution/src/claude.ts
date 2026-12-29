@@ -2,7 +2,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { OWN_SERVERS, type LaunchSpec } from '@orchestrator/contracts';
+import { OWN_SERVERS, type LaunchSpec } from '@orchffice/contracts';
 
 /**
  * Environment variables that mark a process as running *inside* another Claude
@@ -65,12 +65,12 @@ interface HookEventDef {
   min: string;
   /** Tool events take a matcher; "*" matches every tool. */
   tool?: boolean;
-  /** Orchestrator may hold this hook open while a human decides. */
+  /** Orchffice may hold this hook open while a human decides. */
   blocking?: boolean;
 }
 
 /**
- * Hook events Orchestrator subscribes to. Claude Code rejects settings that
+ * Hook events Orchffice subscribes to. Claude Code rejects settings that
  * name an event it does not know, so newer events are version-gated rather
  * than assumed to exist.
  */
@@ -115,7 +115,7 @@ function shellSingleQuote(s: string): string {
  * own permission checks: the command is refused, because nobody could look at it. (No answer at all would mean "run it".)
  */
 export const AGENT_UNREACHABLE_REASON =
-  "Orchestrator: the office's agent on this machine cannot be reached, so this could not be checked against what the office holds for an owner, and was not run. Wait a minute and try once more; if it is refused again, stop and wait — do not look for another way to run it.";
+  "Orchffice: the office's agent on this machine cannot be reached, so this could not be checked against what the office holds for an owner, and was not run. Wait a minute and try once more; if it is refused again, stop and wait — do not look for another way to run it.";
 
 /**
  * The command Claude Code runs for a hook: the event (JSON on standard input) is handed to the machine's agent over
@@ -326,7 +326,7 @@ export function shellQuote(arg: string): string {
  * 128 KB for one argument on Linux), and tmux is given a path.
  */
 export function launcherScript(argv: string[]): string {
-  return ['#!/bin/sh', '# Written by Orchestrator for this start of the session, and written again at every start.', '# The command is here and not on tmux\'s command line: tmux takes about 16 KB, and the instructions alone can be longer.', `exec ${argv.map(shellQuote).join(' ')}`, ''].join('\n');
+  return ['#!/bin/sh', '# Written by Orchffice for this start of the session, and written again at every start.', '# The command is here and not on tmux\'s command line: tmux takes about 16 KB, and the instructions alone can be longer.', `exec ${argv.map(shellQuote).join(' ')}`, ''].join('\n');
 }
 
 /**
@@ -451,7 +451,7 @@ export function planClaudeLaunch(opts: {
     // account's plugins to its trash, away from the owner's own sessions.
     ...(spec.noSyncedPlugins && opts.syncedPlugins?.length ? { enabledPlugins: Object.fromEntries(opts.syncedPlugins.map((n) => [`${n}@synced`, false])) } : {}),
     // Refreshed after each answer, and once a minute while idle.
-    statusLine: { type: 'command', command: statusLineCommand({ socketPath: opts.hookSocket, token: opts.hookToken, sessionId: opts.sessionId, label: `Orchestrator · ${spec.displayName}` }), refreshInterval: 60 },
+    statusLine: { type: 'command', command: statusLineCommand({ socketPath: opts.hookSocket, token: opts.hookToken, sessionId: opts.sessionId, label: `Orchffice · ${spec.displayName}` }), refreshInterval: 60 },
   };
   const files: ClaudeLaunchPlan['files'] = [{ path: settingsPath, content: JSON.stringify(settings, null, 2) }];
 

@@ -1,5 +1,5 @@
-import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, OrchestratorEvent, OwnerSettings, Project, Question, Task, TaskKind, TaskStatus } from '@orchestrator/contracts';
-import { matchRole, nowIso, roleByKey, truncate, stripEnd, isFinished } from '@orchestrator/contracts';
+import type { Employee, EvidenceRef, Improvement, ImprovementAction, ImprovementKind, OrchestratorEvent, OwnerSettings, Project, Question, Task, TaskKind, TaskStatus } from '@orchffice/contracts';
+import { matchRole, nowIso, roleByKey, truncate, stripEnd, isFinished } from '@orchffice/contracts';
 import { EngineError } from '../core.ts';
 import type { Engine } from '../engine.ts';
 

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { mayOpenPanel } from '../lib/visitor-panels.ts';
-import type { AgentSession, CommandPlan, CommandResult, OrchestratorEvent, Question, Task } from '@orchestrator/contracts';
-import { ACTIVITY_LABEL, standsStill } from '@orchestrator/contracts';
-import { Avatar, Badge, Button, Markdown, Progress, clock, timeAgo } from '@orchestrator/ui';
+import type { AgentSession, CommandPlan, CommandResult, OrchestratorEvent, Question, Task } from '@orchffice/contracts';
+import { ACTIVITY_LABEL, standsStill } from '@orchffice/contracts';
+import { Avatar, Badge, Button, Markdown, Progress, clock, timeAgo } from '@orchffice/ui';
 import { onAPhone } from '../phone/on-a-phone.ts';
 import { TerminalKeys } from '../phone/TerminalKeys.tsx';
 import { api, connection } from '../lib/api.ts';
@@ -10,7 +10,7 @@ import { setPrefs, usePrefs } from '../lib/prefs.ts';
 import { Icon } from './menu.tsx';
 import { ABOUT, GROUPS, LABEL, VIEWS, search, type Command, type Found, type SearchIn } from '../lib/menu.ts';
 import { RadioPillButtons } from './radio-bits.tsx';
-import { employeeLookedAt, employeesAwayNear } from '@orchestrator/office-3d/room';
+import { employeeLookedAt, employeesAwayNear } from '@orchffice/office-3d/room';
 import { myPlace } from './people-acts.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, type Ask, type CameraMode, type PanelId, machineOffline } from '../lib/store.ts';
 import { may, memberOfEmployee, whyNot } from '../lib/access.ts';
@@ -158,7 +158,7 @@ export function TopBar() {
       <div className="bar-left">
         <div ref={menuRef} className="menu-anchor" data-esc-first={menu || undefined}>
           <button ref={nameRef} className="bar-office brand-btn" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu" title="Menu — everything else, and search" data-top="menu">
-            <b>{s.settings?.companyName || 'Orchestrator'}</b>
+            <b>{s.settings?.companyName || 'Orchffice'}</b>
             <svg className="bar-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d={menu ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
             </svg>
@@ -590,7 +590,7 @@ export function DoorBell() {
                 <b>{k.name}</b> is at the door
               </div>
               <div className="small muted">
-                {k.via === 'browser' ? 'from a browser — can only look around' : 'with the Orchestrator app'} · code <span className="doorbell-code">{k.code}</span>
+                {k.via === 'browser' ? 'from a browser — can only look around' : 'with the Orchffice app'} · code <span className="doorbell-code">{k.code}</span>
               </div>
             </div>
           </div>
@@ -832,7 +832,7 @@ function UpdatePill() {
       </span>
     );
   return (
-    <button className="pill pill-alert" data-top="update" title={`A newer Orchestrator (${u.build ?? u.version ?? ''}) is downloaded. It goes in place by itself when you close the app, or after ten minutes nobody is at this computer; Restart puts it in place now.`} onClick={() => void updatesBridge()?.restart()}>
+    <button className="pill pill-alert" data-top="update" title={`A newer Orchffice (${u.build ?? u.version ?? ''}) is downloaded. It goes in place by itself when you close the app, or after ten minutes nobody is at this computer; Restart puts it in place now.`} onClick={() => void updatesBridge()?.restart()}>
       <Glyph name="sparkle" /> Update ready · Restart
     </button>
   );
@@ -1285,7 +1285,7 @@ export function CommandBar() {
         <input
           ref={ref}
           value={input}
-          placeholder="Tell Orchestrator what to do…"
+          placeholder="Tell Orchffice what to do…"
           onChange={(e) => {
             setInput(e.target.value);
             setPlan(null);
@@ -1469,7 +1469,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
       <div className="row q-who">
         {e && <Avatar appearance={e.appearance} size={36} />}
         <div className="grow" style={{ minWidth: 0 }}>
-          <div className="strong">{e ? `${e.name} · ${e.title}` : 'Orchestrator'}</div>
+          <div className="strong">{e ? `${e.name} · ${e.title}` : 'Orchffice'}</div>
           <div className="small muted">asked {timeAgo(q.createdAt)}</div>
         </div>
       </div>
@@ -1644,7 +1644,7 @@ export function QuestionBody({ q, onDone }: { q: Question; onDone?: () => void }
 const CONTROL_TIP: Record<string, string> = {
   AGENT_CONTROLLED: 'The session works by itself. You are watching; what you type here goes nowhere until you take the keyboard.',
   HUMAN_OBSERVING: 'The session works by itself while people watch.',
-  HUMAN_CONTROLLED: 'A person is typing into this terminal. Orchestrator sends the session nothing meanwhile.',
+  HUMAN_CONTROLLED: 'A person is typing into this terminal. Orchffice sends the session nothing meanwhile.',
   PAUSED: 'Paused: they do nothing until resumed.',
   DISCONNECTED: 'No session is running.',
 };
@@ -1703,7 +1703,7 @@ export function Workstation() {
           </span>
           {session && live && !mine && !mayTakeKeyboard && <span className="small muted">{codex ? 'Read-only transcript' : 'watching only'}</span>}
           {session && live && !mine && mayTakeKeyboard && words.mayTake && (
-            <Button variant="primary" small onClick={() => connection.send({ t: 'control.acquire', sessionId: session.id })} title="Type into their terminal yourself. Orchestrator sends them nothing while you do.">
+            <Button variant="primary" small onClick={() => connection.send({ t: 'control.acquire', sessionId: session.id })} title="Type into their terminal yourself. Orchffice sends them nothing while you do.">
               Take the keyboard
             </Button>
           )}
@@ -1732,7 +1732,7 @@ export function Workstation() {
             <div className="term-overlay">
               {e.name} has no session yet.
               <br />
-              Start one, or assign a task and Orchestrator will start it.
+              Start one, or assign a task and Orchffice will start it.
             </div>
           </div>
         )}

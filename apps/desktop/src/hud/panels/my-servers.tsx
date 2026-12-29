@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Host } from '@orchestrator/contracts';
-import { Button, Field } from '@orchestrator/ui';
+import type { Host } from '@orchffice/contracts';
+import { Button, Field } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { nativeCall } from '../../lib/native-call.ts';
 import { useOffice } from '../../lib/store.ts';
@@ -180,7 +180,7 @@ export function MyServers({ memberId }: { memberId: string }) {
           Servers only you can reach, brought in over SSH with the keys on this computer. They are yours like your computer, and stay in the office when you leave. Share one and it becomes a machine of the office that colleagues work on.
         </div>
         {!adding && (
-          <Button small disabled={!native} title={native ? undefined : 'Open this office in the Orchestrator desktop app: bringing a server in uses the SSH keys on your computer'} onClick={() => setAdding(true)}>
+          <Button small disabled={!native} title={native ? undefined : 'Open this office in the Orchffice desktop app: bringing a server in uses the SSH keys on your computer'} onClick={() => setAdding(true)}>
             Bring a server in…
           </Button>
         )}

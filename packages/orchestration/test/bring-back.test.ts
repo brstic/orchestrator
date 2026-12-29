@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FOR_OWNERS } from '@orchestrator/contracts';
-import type { AgentSession, Employee, Host, Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import { FOR_OWNERS } from '@orchffice/contracts';
+import type { AgentSession, Employee, Host, Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /**

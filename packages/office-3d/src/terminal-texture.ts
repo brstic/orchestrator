@@ -1,4 +1,4 @@
-import type { TerminalScreen } from '@orchestrator/contracts';
+import type { TerminalScreen } from '@orchffice/contracts';
 
 /**
  * Draws a real terminal frame (tmux capture with SGR colours) onto a canvas,

@@ -627,7 +627,7 @@ async function scenario() {
     };
     const keys = (type, ...codes) => codes.forEach((keyCode) => win.webContents.sendInputEvent({ type, keyCode }));
     const running = () => waitFor(`document.querySelector('[data-arcade-play-view]')?.dataset.arcadePhase === 'running'`, 40000);
-    const card = `document.querySelector('[data-arcade-game="Orchestrator Pad Test"]')`;
+    const card = `document.querySelector('[data-arcade-game="Orchffice Pad Test"]')`;
 
     await js(`window.__t.store().openPanel('arcade')`);
     await waitFor(`!!document.querySelector('[data-arcade-add]')`, 10000);
@@ -689,7 +689,7 @@ async function scenario() {
 
     // ── With somebody in the office, each at their own computer: a second window of the office sits down at this game. ──
     const shelf = await js(`window.__t.store().arcade.games.map((g) => g.title)`);
-    if (!shelf.includes('Orchestrator Pad Test')) throw new Error(`the game is not on the office's shelf: ${JSON.stringify(shelf)}`);
+    if (!shelf.includes('Orchffice Pad Test')) throw new Error(`the game is not on the office's shelf: ${JSON.stringify(shelf)}`);
     // (A game is open to the office from its start: nothing to press.)
     await waitFor(`document.querySelector('[data-arcade-play-view]').dataset.arcadeOpen === 'true' && window.__t.store().arcade.tables.length === 1`, 8000);
     const guest = new BrowserWindow({ width: 1300, height: 900, show: false, webPreferences: { backgroundThrottling: false } });
@@ -715,7 +715,7 @@ async function scenario() {
       await gwait(`window.__office && window.__office.getState().ready`, 30000, 'the office in the second window');
       // The game somebody else brought is on this window's shelf too, and the game being played is offered.
       await gjs(`window.__office.getState().openPanel('arcade')`);
-      await gwait(`!!document.querySelector('[data-arcade-game="Orchestrator Pad Test"]') && !!document.querySelector('[data-arcade-table] [data-arcade-join]')`, 15000, 'the shelf and the table');
+      await gwait(`!!document.querySelector('[data-arcade-game="Orchffice Pad Test"]') && !!document.querySelector('[data-arcade-table] [data-arcade-join]')`, 15000, 'the shelf and the table');
       await gclick(`document.querySelector('[data-arcade-table] [data-arcade-join]')`);
       await gwait(`document.querySelector('[data-arcade-remote]')?.dataset.arcadeRemoteAs === 'player' && Number(document.querySelector('[data-arcade-remote]').dataset.shownV) > 10`, 20000, 'the picture, with the second pad in hand');
       // What the second window is shown: the middle of its picture, read as the test cartridge's colours.

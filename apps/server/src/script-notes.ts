@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
-import { hideSecrets, type Engine } from '@orchestrator/orchestration';
-import { newId, nowIso, truncate, type Task } from '@orchestrator/contracts';
+import { hideSecrets, type Engine } from '@orchffice/orchestration';
+import { newId, nowIso, truncate, type Task } from '@orchffice/contracts';
 
 /**
  * A script's lines on a ticket (docs/SCRIPT-NOTES.md): a cron job on the office's own machine posts one line of text

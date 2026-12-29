@@ -111,7 +111,7 @@ function winScript({ pid, zip, dir, reopen, log }) {
     `  [System.IO.Compression.ZipFile]::ExtractToDirectory(${pq(zip)}, $tmp)`,
     // The zip holds one folder (orchestrator-desktop-<version>-windows-<arch>) with Orchestrator.exe in it.
     `  $src = (Get-ChildItem -LiteralPath $tmp -Directory | Select-Object -First 1).FullName`,
-    `  if (-not (Test-Path (Join-Path $src 'Orchestrator.exe'))) { throw 'not an Orchestrator app' }`,
+    `  if (-not (Test-Path (Join-Path $src 'Orchestrator.exe'))) { throw 'not an Orchffice app' }`,
     `  robocopy $src ${pq(dir)} /E /R:30 /W:2 /NFL /NDL /NJH /NJS | Out-Null`,
     `  if ($LASTEXITCODE -ge 8) { throw "copy failed: $LASTEXITCODE" }`,
     `  Remove-Item -LiteralPath ${pq(zip)} -Force`,
@@ -250,7 +250,7 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
     try {
       const asset = pickAsset(await getJson(`${office.url}/download`, office.pin));
       if (!needsUpdate(asset, ownBuild)) return;
-      if (!writable) return set({ state: 'error', version: asset.version, build: commitOf(asset.build), reason: `A newer Orchestrator is out, but this app cannot replace itself where it is (${at}). Download it from the office's front page.` });
+      if (!writable) return set({ state: 'error', version: asset.version, build: commitOf(asset.build), reason: `A newer Orchffice is out, but this app cannot replace itself where it is (${at}). Download it from the office's front page.` });
       fs.mkdirSync(dir, { recursive: true });
       for (const f of fs.readdirSync(dir)) if (f !== asset.file && f !== 'update.log') fs.rmSync(path.join(dir, f), { force: true, recursive: true });
       const file = path.join(dir, asset.file);

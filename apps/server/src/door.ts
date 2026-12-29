@@ -75,7 +75,7 @@ export class Door {
     const certFile = path.join(this.opts.dataDir, 'door-cert.pem');
     if (!fs.existsSync(keyFile) || !fs.existsSync(certFile)) {
       await new Promise<void>((resolve, reject) =>
-        execFile('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '3650', '-keyout', keyFile, '-out', certFile, '-subj', '/CN=Orchestrator office'], { timeout: 60_000 }, (err, _out, stderr) =>
+        execFile('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '3650', '-keyout', keyFile, '-out', certFile, '-subj', '/CN=Orchffice office'], { timeout: 60_000 }, (err, _out, stderr) =>
           err ? reject(new Error(`could not create a certificate for the guest door (openssl is needed): ${String(stderr || err.message).trim().split('\n').pop()}`)) : resolve(),
         ),
       );

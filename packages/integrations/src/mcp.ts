@@ -7,7 +7,7 @@
  * parsed JSON-RPC body into a JSON-RPC response.
  */
 
-import { GESTURES } from '@orchestrator/contracts';
+import { GESTURES } from '@orchffice/contracts';
 
 export interface McpToolSpec {
   name: string;
@@ -254,7 +254,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'complete_task',
     description:
-      'Declare your current task complete. Commit your work first. Orchestrator then independently verifies it (clean working tree, commits on your branch, the project verification command) and tells you the result — if verification fails you must fix the problem and call this again.',
+      'Declare your current task complete. Commit your work first. Orchffice then independently verifies it (clean working tree, commits on your branch, the project verification command) and tells you the result — if verification fails you must fix the problem and call this again.',
     inputSchema: {
       type: 'object',
       properties: {

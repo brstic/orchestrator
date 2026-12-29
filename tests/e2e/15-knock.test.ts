@@ -6,7 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import type { ServerToClient } from '@orchestrator/contracts';
+import type { ServerToClient } from '@orchffice/contracts';
 import { KNOCK_LIMITS } from '../../apps/server/src/knocks.ts';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 

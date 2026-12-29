@@ -83,10 +83,10 @@ const member = async (name) => {
 function printInvite(made) {
   console.log(`\n${made.guest.name} is invited as ${made.guest.role} (${WHAT[made.guest.role]}).`);
   if (made.link) {
-    console.log('Send them this link. In the Orchestrator app they choose "Connect to an office" and paste it.');
+    console.log('Send them this link. In the Orchffice app they choose "Connect to an office" and paste it.');
     console.log(`It works once, until ${String(made.expiresAt).slice(0, 10)}. It is shown only now.\n`);
   } else {
-    console.log('Send them this. In the Orchestrator app they choose "Connect to an office" and paste it.');
+    console.log('Send them this. In the Orchffice app they choose "Connect to an office" and paste it.');
     console.log('Whoever has it can come in as them, so send it privately. It is shown only now.');
     console.log('(With the office\'s address set — pnpm office open --address https://… — an invitation is a short link instead.)\n');
   }
@@ -163,7 +163,7 @@ switch (command) {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const door = opts.door === true || opts.door === undefined ? '4610' : String(opts.door);
     const unit = `[Unit]
-Description=Orchestrator office
+Description=Orchffice office
 After=network-online.target
 Wants=network-online.target
 

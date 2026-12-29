@@ -1,5 +1,5 @@
 import { mayOpenPanel } from '../lib/visitor-panels.ts';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 
 /**
  * The team as the office's chat lists it (docs/CHAT-VIEW.md): everyone not archived, with their state. Nothing here touches

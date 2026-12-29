@@ -162,7 +162,7 @@ export async function runManaged(specPath: string): Promise<void> {
     }
     if (decision?.behavior === 'deny') {
       say(dim(`  ⎿ denied from the office: ${decision.message ?? ''}`));
-      return { behavior: 'deny', message: decision.message ?? 'Denied by the boss in Orchestrator.' };
+      return { behavior: 'deny', message: decision.message ?? 'Denied by the boss in Orchffice.' };
     }
     // Nobody answered in the office (or it is unreachable): ask at the workstation, like the CLI does.
     void call('POST', '/hook', { hook_event_name: 'Notification', notification_type: 'permission_prompt', message: `Waiting at the terminal for permission to use ${toolName}`, session_id: spec.claudeSessionId, cwd: spec.cwd, orch_runtime: 'sdk' }, 5000);
@@ -175,7 +175,7 @@ export async function runManaged(specPath: string): Promise<void> {
     return key.toLowerCase() === 'y' ? { behavior: 'allow', updatedInput: toolInput } : { behavior: 'deny', message: 'Denied at the workstation.' };
   };
 
-  say(`\x1b[1m◆ ${spec.displayName}\x1b[0m — SDK-managed Claude worker (Orchestrator)`);
+  say(`\x1b[1m◆ ${spec.displayName}\x1b[0m — SDK-managed Claude worker (Orchffice)`);
   say(dim(`  cwd: ${spec.cwd}`));
   say(dim(`  session: ${spec.claudeSessionId}${spec.resume ? ' (resumed)' : ''} · mode: ${spec.permissionMode}`));
   say(dim('  Prompts arrive from the office. With control of this terminal you can also type one and press Enter; Esc interrupts.'));

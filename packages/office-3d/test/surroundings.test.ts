@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SURROUNDINGS, defaultLayout, surroundingsOf } from '@orchestrator/contracts';
+import { SURROUNDINGS, defaultLayout, surroundingsOf } from '@orchffice/contracts';
 import { withMemberRooms, type MemberHost } from '../src/member-rooms.ts';
 import { buildWorld, moveWithCollision, wallFixtures, type Box, type Wall } from '../src/world.ts';
 import { fbm2, noise2, rng } from '../src/surroundings/kit.ts';

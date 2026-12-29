@@ -8,7 +8,7 @@ import { promptBox, stillInTheBox } from '../src/paste-submit.ts';
  * files stood in an employee's box until the next message pushed it out.) So after Enter the box is looked at.
  */
 const BORDER = '─'.repeat(80);
-const real = (box: string[], above: string[] = ['● Done.', '']) => [...above, BORDER, ...box, BORDER, '  Orchestrator · Andra Events Lj', '  ⏵⏵ bypass permissions on (shift+tab to cycle)'];
+const real = (box: string[], above: string[] = ['● Done.', '']) => [...above, BORDER, ...box, BORDER, '  Orchffice · Andra Events Lj', '  ⏵⏵ bypass permissions on (shift+tab to cycle)'];
 
 test('the input box of Claude Code is what stands between its two rules, after the prompt sign', () => {
   assert.equal(promptBox(real(['❯ ']), 0), '');

@@ -296,7 +296,7 @@ export interface ControlClientEvents {
 /**
  * A tmux control-mode client (`tmux -C attach`) for one session.
  *
- * This is how Orchestrator observes a pane: tmux itself pushes every byte the
+ * This is how Orchffice observes a pane: tmux itself pushes every byte the
  * pane produces as `%output` notifications, and we send input with send-keys.
  * The Claude Code process is never wrapped, replaced or restarted — we are just
  * one more tmux client.

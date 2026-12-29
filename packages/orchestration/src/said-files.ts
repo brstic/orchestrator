@@ -13,7 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { newId, type Employee, type SaidFile } from '@orchestrator/contracts';
+import { newId, type Employee, type SaidFile } from '@orchffice/contracts';
 import { MAX_FILE_BYTES, isImage, mimeOf, safeName, type Attachments } from './attachments.ts';
 import { EngineError, type Core } from './core.ts';
 

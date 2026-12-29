@@ -8,7 +8,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Routine } from '@orchestrator/contracts';
+import type { Routine } from '@orchffice/contracts';
 import { createHarness, waitFor, sleep, type Harness } from './harness.ts';
 
 let h: Harness; // routines: "a minute" is a second and a half; nobody is put to sleep

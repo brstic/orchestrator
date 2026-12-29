@@ -1,4 +1,4 @@
-import { ACTIVITY_LABEL, standsStill, type Question, type Task } from '@orchestrator/contracts';
+import { ACTIVITY_LABEL, standsStill, type Question, type Task } from '@orchffice/contracts';
 
 /**
  * The words of the My work window (docs/UI.md): how an employee is, in one word and one dot; the phrase under their

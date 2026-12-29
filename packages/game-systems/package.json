@@ -1,5 +1,5 @@
 {
-  "name": "@orchestrator/game-systems",
+  "name": "@orchffice/game-systems",
   "version": "0.1.0",
   "license": "Apache-2.0",
   "private": true,
@@ -8,6 +8,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@orchestrator/contracts": "workspace:*"
+    "@orchffice/contracts": "workspace:*"
   }
 }

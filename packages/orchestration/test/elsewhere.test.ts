@@ -6,9 +6,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Employee, Host, LaunchSpec, Project, Task } from '@orchestrator/contracts';
-import { renderContext, renderContextChange } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AgentSession, Employee, Host, LaunchSpec, Project, Task } from '@orchffice/contracts';
+import { renderContext, renderContextChange } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 const now = () => new Date().toISOString();

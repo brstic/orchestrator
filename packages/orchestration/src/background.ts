@@ -1,5 +1,5 @@
-import type { ActivityState, AgentSession, BackgroundCommand, HookPayload } from '@orchestrator/contracts';
-import { redactSecrets, truncate } from '@orchestrator/contracts';
+import type { ActivityState, AgentSession, BackgroundCommand, HookPayload } from '@orchffice/contracts';
+import { redactSecrets, truncate } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
 
 /**

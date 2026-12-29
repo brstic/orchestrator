@@ -1,4 +1,4 @@
-import type { Task } from '@orchestrator/contracts';
+import type { Task } from '@orchffice/contracts';
 
 export interface WorkOutcome {
   id: string;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AgentSession, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { HELPER_STALE_MS, MAX_HELPERS, nextHelpers, type HelperState } from '../src/helpers.ts';
 

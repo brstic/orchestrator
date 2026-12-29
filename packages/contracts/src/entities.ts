@@ -625,9 +625,9 @@ export type SessionOrigin = 'managed' | 'attached';
 export interface SessionCapabilities {
   /** Live terminal stream + input through tmux. */
   terminal: boolean;
-  /** Claude Code lifecycle hooks reach Orchestrator. */
+  /** Claude Code lifecycle hooks reach Orchffice. */
   hooks: boolean;
-  /** The Orchestrator MCP server is configured for this session. */
+  /** The Orchffice MCP server is configured for this session. */
   mcp: boolean;
   /** Permission requests can be answered structurally (hook / SDK callback). */
   structuredApproval: boolean;
@@ -947,7 +947,7 @@ export interface TaskEvidence {
   /** The agent's own completion report (provenance: reported). */
   summary: string | null;
   reportedTests: string | null;
-  /** Measured on the host by Orchestrator, independent of the agent's claims. */
+  /** Measured on the host by Orchffice, independent of the agent's claims. */
   commits: Array<{ sha: string; subject: string; author: string; ts: string }>;
   /** The commit the task's branch stood at when the work was handed in and checked: what is reviewed, and what is merged — not whatever the branch points at later. */
   headSha?: string | null;
@@ -1177,7 +1177,7 @@ export interface Task {
    * Unreleased tasks (e.g. proposed by an agent) wait for the owner's go-ahead.
    */
   released: boolean;
-  /** How many times Orchestrator nudged the agent to continue this task. */
+  /** How many times Orchffice nudged the agent to continue this task. */
   nudges: number;
   /** The nudges were spent and it stopped again: somebody was told (once; cleared with `nudges`). */
   stalledReported?: boolean;
@@ -1930,7 +1930,7 @@ export type ImprovementAction =
   | { type: 'project.notes.append'; projectId: ID; text: string };
 
 /**
- * A change Orchestrator proposes to its own way of working, derived from its
+ * A change Orchffice proposes to its own way of working, derived from its
  * recorded history. Whether the office may apply one by itself is decided by
  * the autopilot dial (`SelfImprovementSettings.autopilot`): anything that widens
  * what agents may do without asking waits for the owner unless the dial is on
@@ -2035,7 +2035,7 @@ export interface TaskOutcome {
   completedAt: ISODate | null;
   /** Done with no failed verification and no review rejection. */
   firstPass: boolean;
-  /** Orchestrator ran a verification command itself and it passed (not only the employee's word). */
+  /** Orchffice ran a verification command itself and it passed (not only the employee's word). */
   verified: boolean;
   failedVerifications: number;
   reviewRejections: number;
@@ -2439,7 +2439,7 @@ export interface OwnerSettings {
   nlFallback: boolean;
   selfImprovement: SelfImprovementSettings;
   /**
-   * false (default): workers load only the Orchestrator MCP server. true: they also load the
+   * false (default): workers load only the Orchffice MCP server. true: they also load the
    * owner's own MCP servers and connectors — more tools, more tokens per request, and autonomous
    * agents gain whatever those connectors can reach.
    */

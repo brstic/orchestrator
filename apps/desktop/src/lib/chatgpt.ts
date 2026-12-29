@@ -1,4 +1,4 @@
-import type { CodexAccount, CodexAccountLogin, Host } from '@orchestrator/contracts';
+import type { CodexAccount, CodexAccountLogin, Host } from '@orchffice/contracts';
 
 /**
  * What Codex's device-code sign-in shows, read from its terminal: the page to open and the one-time code to enter

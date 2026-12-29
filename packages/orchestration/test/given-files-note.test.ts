@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /** Files an employee gives the boss one after another are one line in the Inbox until the boss looked (89 in a week, one each). */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Task } from '@orchestrator/contracts';
+import type { Task } from '@orchffice/contracts';
 import { between, eachOf, fits, requestOf } from '../src/lib/tasks-bulk.ts';
 
 const task = (id: string, over: Partial<Task> = {}) => ({ id, key: `T-${id}`, title: id, kind: 'feature', status: 'BACKLOG', released: true, personId: null, ...over }) as Task;

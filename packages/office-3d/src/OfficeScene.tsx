@@ -2,7 +2,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Appearance, Desk, OfficeLayout, Surroundings as SurroundingsKind } from '@orchestrator/contracts';
+import type { Appearance, Desk, OfficeLayout, Surroundings as SurroundingsKind } from '@orchffice/contracts';
 import type { EffectiveLayout } from './member-rooms.ts';
 import { Documents as DocumentsPart, type DocsView } from './Documents.tsx';
 import { HiFi as HiFiPart } from './HiFi.tsx';

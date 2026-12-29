@@ -20,7 +20,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { newId, nowIso } from '@orchestrator/contracts';
+import { newId, nowIso } from '@orchffice/contracts';
 import { EngineError, type Core } from './core.ts';
 import { PLACEHOLDER, capturedName, detectSecrets, nameFor, placeholder, slug, uniqueName, type FoundSecret, type SecretKind } from './vault-detect.ts';
 

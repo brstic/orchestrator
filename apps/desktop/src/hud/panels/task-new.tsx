@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { ReviewBy, Task, TaskKind, TaskPriority } from '@orchestrator/contracts';
-import { ROLE_CATALOGUE, reviewUsualOf } from '@orchestrator/contracts';
-import { Avatar, Button, Empty, Field } from '@orchestrator/ui';
+import type { ReviewBy, Task, TaskKind, TaskPriority } from '@orchffice/contracts';
+import { ROLE_CATALOGUE, reviewUsualOf } from '@orchffice/contracts';
+import { Avatar, Button, Empty, Field } from '@orchffice/ui';
 import { PickMany } from './kit.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { LAST_PROJECT_KEY, destinationLine, madeSince, startProject } from '../../lib/task-form.ts';
@@ -11,7 +11,7 @@ import { REVIEW_CHOICES, STATUS_META, activeEmployees, useAction } from './task-
 import { AssigneePicker, patchOf, useAssignablePeople } from './assignee-picker.tsx';
 import { Select } from '../select.tsx';
 
-/** Review tasks are created by Orchestrator for a specific task under review, never by hand. */
+/** Review tasks are created by Orchffice for a specific task under review, never by hand. */
 const CREATABLE_KINDS: TaskKind[] = ['feature', 'bug', 'test', 'research', 'planning', 'security', 'docs', 'ops', 'refactor', 'chore'];
 const PRIORITIES: TaskPriority[] = ['urgent', 'high', 'normal', 'low'];
 /** Who reviews it, in the words of the line above Create task. */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultLayout, deskSeat } from '@orchestrator/contracts';
+import { defaultLayout, deskSeat } from '@orchffice/contracts';
 import { WALK_STOP_MS, walkStopAt, walkStops } from '../src/walker-route.ts';
 import { withMemberRooms, type MemberHost } from '../src/member-rooms.ts';
 import { buildWorld } from '../src/world.ts';

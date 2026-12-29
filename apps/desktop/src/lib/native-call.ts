@@ -7,19 +7,19 @@
  * ever, with no word of why. Every question to the app goes through here: a refusal comes back as `{ error }`,
  * in words that say what to do.
  */
-export const RESTART_THE_APP = 'The Orchestrator app on this computer was started before this was added to it. Close the app, start it again, and try once more.';
+export const RESTART_THE_APP = 'The Orchffice app on this computer was started before this was added to it. Close the app, start it again, and try once more.';
 
 export function explainNative(e: unknown): string {
   const text = e instanceof Error ? e.message : String(e ?? '');
   // Electron's words for "the app has nobody who answers this".
   if (/No handler registered/i.test(text)) return RESTART_THE_APP;
-  return text.replace(/^Error invoking remote method '[^']*':\s*(Error:\s*)?/, '') || 'The Orchestrator app did not answer.';
+  return text.replace(/^Error invoking remote method '[^']*':\s*(Error:\s*)?/, '') || 'The Orchffice app did not answer.';
 }
 
 export async function nativeCall<T extends object>(call: () => Promise<T> | T): Promise<T | { error: string }> {
   try {
     const res = await call();
-    return res ?? { error: 'The Orchestrator app did not answer.' };
+    return res ?? { error: 'The Orchffice app did not answer.' };
   } catch (e) {
     return { error: explainNative(e) };
   }

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { NamedFiles } from '@orchestrator/contracts';
+import type { NamedFiles } from '@orchffice/contracts';
 import { withoutPlainReads } from './plain-reads.ts';
 
 const MAX_FILES = 40;

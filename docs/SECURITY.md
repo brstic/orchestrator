@@ -1,6 +1,6 @@
 # Security model
 
-Orchestrator drives tools that edit files and run commands. These are the boundaries it enforces and the ones it leaves to you.
+Orchffice drives tools that edit files and run commands. These are the boundaries it enforces and the ones it leaves to you.
 
 ## Who can do what
 
@@ -8,7 +8,7 @@ Orchestrator drives tools that edit files and run commands. These are the bounda
 | --- | --- | --- |
 | Owner (the office UI) | owner token — random, stored hashed; plaintext only in `~/.orchestrator/server/owner-token` (0600) | everything in the REST API and client WebSocket |
 | Host agent | host credential issued at enrollment — stored hashed on the server, plaintext only in the agent's `config.json` (0600) | report its own sessions and hooks, answer RPCs. It cannot read or change other hosts' sessions: every message is checked against the connection's host id |
-| Worker (a Claude Code session) | MCP bearer token — per launch, revoked when the session is relaunched | call the Orchestrator MCP tools **as its own employee**. Identity comes from the token, never from tool arguments |
+| Worker (a Claude Code session) | MCP bearer token — per launch, revoked when the session is relaunched | call the Orchffice MCP tools **as its own employee**. Identity comes from the token, never from tool arguments |
 | Hook process | per-session hook token over a 0600 unix socket | post hook events for its own session |
 
 Unauthenticated requests get `401`; a client WebSocket without the owner token is closed (`4003`; a member whose role changed is closed with `4009` and comes back in as the new role, through the same check); an agent with an unknown or revoked credential is rejected.
@@ -101,7 +101,7 @@ What is gone in this mode: every permission prompt; auto mode's safety check (so
 
 **SDK-managed workers get the same rules.** An employee on the SDK runtime is given the same permission mode and allow/deny/ask rules through the Agent SDK's options; the bypass mode is never used there (an *unrestricted* employee on the SDK runtime runs as *auto*). A tool call that is not pre-approved goes to the office through the SDK's permission callback and is held exactly like a hook; if nobody answers in time it is asked in the worker's pane, where the default is *no*. The host's high-risk gate runs as an SDK `PreToolUse` callback and escalates the same commands. The runner authenticates to the host agent with that session's own token over the agent's private unix socket.
 
-**Workers do not inherit your MCP connectors** by default (`--strict-mcp-config`): they get the Orchestrator server only. Turning on *Settings → Employees → Employees also get your MCP servers, connectors and plugins* gives every worker whatever those connectors can reach. With it on, a connector's tool that sends, posts or pays is held for an owner by its name (`HELD-REQUESTS.md`, "A connector's tools too"); what it can read, the employee can read. The same switch rules the plugins of the Claude account on the office's machines; on a member's own computer the plugins of their account stay.
+**Workers do not inherit your MCP connectors** by default (`--strict-mcp-config`): they get the Orchffice server only. Turning on *Settings → Employees → Employees also get your MCP servers, connectors and plugins* gives every worker whatever those connectors can reach. With it on, a connector's tool that sends, posts or pays is held for an owner by its name (`HELD-REQUESTS.md`, "A connector's tools too"); what it can read, the employee can read. The same switch rules the plugins of the Claude account on the office's machines; on a member's own computer the plugins of their account stay.
 
 **Changes that widen permissions are yours — unless you hand some of that over.** Suggestions such as "pre-approve `docker build`" or "give Dana standard autonomy" are proposals; applying one is an owner action, recorded in the audit log, and takes effect for sessions started afterwards. What the office may apply by itself is set by one dial, *the autopilot* (`settings.selfImprovement.autopilot`; details and limits in [learning/autopilot.md](learning/autopilot.md)):
 
@@ -117,11 +117,11 @@ With the gate on (Settings → Employees), an employee's machine holds every com
 
 ## Repository safety
 
-- Each employee works in its own git worktree on its own branch. Orchestrator refuses to switch branches over uncommitted work.
+- Each employee works in its own git worktree on its own branch. Orchffice refuses to switch branches over uncommitted work.
 - Two employees are never given code tasks in the same plain (non-git) directory.
 - When an employee works **in place** in your own folder, whatever was already uncommitted there when the task started is recorded as yours: it never blocks the task, the employee is told not to commit, change or delete it, and completion only looks at what changed during the task.
 - Merges happen in a separate integration worktree, `--no-ff`, into `orchestrator/integration`. A conflicting merge is aborted and reported. Your checkout and your `main` are never modified.
-- Orchestrator never pushes, and `git push` is on the high-risk list.
+- Orchffice never pushes, and `git push` is on the high-risk list.
 
 ## The desktop app as a client
 
@@ -375,7 +375,7 @@ Text reaches the office from people and programs that do not run it: what an emp
 - **A credential in the address** (`?token=`) is adopted only by a browser that holds none, or on a loopback address (`adoptUrlToken`); it is always removed from the address bar.
 - **Lengths.** A task, a project and an employee have a longest length per field at creation and at every change (`shaped`, `within`, `EMPLOYEE_SIZES`); a question is cut to 4,000 characters however it was asked; an instruction at the command bar and a recorded lesson to 4,000. A machine's screen frame is taken only as lines of text of a screen's size.
 - **What a shared project lets its employees run** (`policy.allow`, `policy.deny`, `policy.highRiskPatterns`) changes only at an owner's hand; a colleague's save of the project window with those three unchanged goes through (`mayCall`).
-- **Names at the door** are normalised (NFKC), stripped of invisible characters, and — for somebody who knocks — never the owner's, "Owner"/"Boss"/"Orchestrator", or an employee's (`Guests.answeredTo`); an owner's own invitation may name anybody. Look-alike letters of other alphabets are not folded: the code on the card is still what tells a person from a pretender.
+- **Names at the door** are normalised (NFKC), stripped of invisible characters, and — for somebody who knocks — never the owner's, "Owner"/"Boss"/"Orchffice", or an employee's (`Guests.answeredTo`); an owner's own invitation may name anybody. Look-alike letters of other alphabets are not folded: the code on the card is still what tells a person from a pretender.
 - **The office does not fetch for anybody.** The one address the server fetches on a person's say-so ("now playing" of a saved station — saving one is an owner's act) is refused when it is, or resolves to, this machine or a private network while the door is open, and redirects are followed by hand with the same check (`radio.ts`). The name is resolved once for the check and again by the request: a name that changes its answer in between is not caught.
 - **The installer script** (`/install-agent.sh`, not behind the door) carries the office's address only when it is a plain web address (`safeServerUrl`).
 
@@ -385,7 +385,7 @@ Six reviews by a second reader, each given code and no conclusions, found some s
 ## What this does not protect against
 
 - **A compromised host.** The agent runs as your user; anyone with that account has the same access.
-- **A malicious repository.** Claude Code's own trust prompt appears before an interactive session starts in a new folder; Orchestrator surfaces it as a question rather than accepting it for you. **SDK-managed workers do not get that prompt** (the SDK runs non-interactively) and load the project's own `CLAUDE.md` and settings: only use that runtime in folders you already trust.
+- **A malicious repository.** Claude Code's own trust prompt appears before an interactive session starts in a new folder; Orchffice surfaces it as a question rather than accepting it for you. **SDK-managed workers do not get that prompt** (the SDK runs non-interactively) and load the project's own `CLAUDE.md` and settings: only use that runtime in folders you already trust.
 - **The packaged macOS app's origin.** It is ad-hoc signed, not notarized; Gatekeeper cannot vouch for a copy you did not build yourself.
 - **The verification command.** It is your shell command, executed on the host. Treat project settings as code.
 - **Prompt injection through project content.** Agents read repositories and web pages. The permission system, the high-risk gate and worktree isolation limit the damage; they do not make an agent immune.

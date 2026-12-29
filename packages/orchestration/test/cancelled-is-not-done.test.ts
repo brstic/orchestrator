@@ -1,8 +1,8 @@
 /** A cancelled ticket is closed (DONE) but its work was not done: nobody is told otherwise, and nothing is learned from it (docs/TASKS.md). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Task } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Task } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 import { promiseLine, watch, type Commitment } from '../src/alive/commitments.ts';
 import { measurable } from '../src/learning/outcomes.ts';

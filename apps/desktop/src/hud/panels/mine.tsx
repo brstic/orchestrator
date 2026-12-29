@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import type { Employee, Host } from '@orchestrator/contracts';
-import { LEAD_HIRE_LIMIT } from '@orchestrator/contracts';
-import { Avatar, Button, Window, timeAgo } from '@orchestrator/ui';
+import type { Employee, Host } from '@orchffice/contracts';
+import { LEAD_HIRE_LIMIT } from '@orchffice/contracts';
+import { Avatar, Button, Window, timeAgo } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { act } from '../core.tsx';
 import { activityOf, currentTaskOf, openQuestionsOf, sessionOfEmployee, useOffice, machineOffline } from '../../lib/store.ts';

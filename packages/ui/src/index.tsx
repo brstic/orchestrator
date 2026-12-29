@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, type CSSProperties, type ReactNode } from 'react';
-import type { Appearance } from '@orchestrator/contracts';
+import type { Appearance } from '@orchffice/contracts';
 
 /** Small, dependency-free UI primitives shared by every panel. Styling lives in the app stylesheet. */
 
@@ -201,7 +201,7 @@ export function clock(iso: string): string {
 /** How a number was obtained. The UI always says which. */
 export function Provenance({ kind }: { kind: 'measured' | 'reported' | 'unavailable' | 'estimate' }) {
   const tone: Tone = kind === 'measured' ? 'good' : kind === 'reported' ? 'warn' : 'muted';
-  const tip = kind === 'measured' ? 'Measured by Orchestrator on the host' : kind === 'reported' ? "Reported by the agent; not independently verified" : kind === 'estimate' ? 'An estimate, not a measurement' : 'Not available for this session';
+  const tip = kind === 'measured' ? 'Measured by Orchffice on the host' : kind === 'reported' ? "Reported by the agent; not independently verified" : kind === 'estimate' ? 'An estimate, not a measurement' : 'Not available for this session';
   return (
     <Badge tone={tone} title={tip}>
       {kind}

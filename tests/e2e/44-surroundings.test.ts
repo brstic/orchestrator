@@ -5,7 +5,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { SURROUNDINGS, type AuditEntry } from '@orchestrator/contracts';
+import { SURROUNDINGS, type AuditEntry } from '@orchffice/contracts';
 import { mayCall } from '../../apps/server/src/access.ts';
 import { createHarness, type Harness } from './harness.ts';
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { Host, SessionUsage, TaskStatus } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { Host, SessionUsage, TaskStatus } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /** What a task cost: the usage a session reports, given to the task it was spent on (docs/EFFICIENCY.md). */

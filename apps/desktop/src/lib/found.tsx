@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
-import { matchRanges } from '@orchestrator/contracts';
+import { matchRanges } from '@orchffice/contracts';
 
 /**
  * Showing what a search found (the Rent portal and the office's Rent tab, `docs/RENT.md`, "Search"): the words marked
- * where they are, by the rule of `@orchestrator/contracts` `search.ts` (any case, any accent).
+ * where they are, by the rule of `@orchffice/contracts` `search.ts` (any case, any accent).
  */
 
 /** A short text with the words marked (`<mark>`): a hit under a search box. */

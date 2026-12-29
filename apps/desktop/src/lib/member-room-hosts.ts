@@ -1,4 +1,4 @@
-import type { Host } from '@orchestrator/contracts';
+import type { Host } from '@orchffice/contracts';
 
 /**
  * The machine each member's room stands for. A room is a member's computer; servers they brought in and keep to

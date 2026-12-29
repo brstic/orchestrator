@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { redactSecrets } from '@orchestrator/contracts';
+import { redactSecrets } from '@orchffice/contracts';
 import { claudeProjectDir } from './move.ts';
 
 export interface FolderConversation {

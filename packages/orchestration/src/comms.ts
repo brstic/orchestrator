@@ -1,6 +1,6 @@
-import type { AgentSession, ChatLang, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchestrator/contracts';
-import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, redactDeep, standsStill, truncate } from '@orchestrator/contracts';
-import { xpForAssist } from '@orchestrator/game-systems';
+import type { AgentSession, ChatLang, CollabRequest, Employee, Message, MessageKind, Notification, NotificationKind, Question, QuestionOption, Task } from '@orchffice/contracts';
+import { chatLanguage, correlationMarker, gatherSecOf, matchRole, newId, nowIso, optionsIn, redactDeep, standsStill, truncate } from '@orchffice/contracts';
+import { xpForAssist } from '@orchffice/game-systems';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { answerPrompt, messagePrompt } from './prompts.ts';
@@ -337,7 +337,7 @@ interface HookPending {
 
 /**
  * Questions, approvals, messages, collaboration requests, notifications and
- * the delivery queue that carries Orchestrator's words into real sessions.
+ * the delivery queue that carries Orchffice's words into real sessions.
  *
  * Nothing here reports success early: a delivery is `sent` when it was handed
  * to the runtime and `confirmed` only when the runtime acknowledged it.
@@ -445,7 +445,7 @@ export class Comms {
     // on the session's screen and asked anew (SessionRegistry.onScreen).
     for (const q of this.core.questions.filter((x) => standsStill(x) && (x.channel === 'permission_hook' || x.channel === 'ask_user_question_hook'))) {
       if (q.hookEventId) this.awaitingRejoin.add(q.id);
-      else this.supersede(q.id, 'Orchestrator restarted while this request was pending; Claude Code falls back to its own prompt in the terminal.');
+      else this.supersede(q.id, 'Orchffice restarted while this request was pending; Claude Code falls back to its own prompt in the terminal.');
     }
     // Answered, and the office was restarted before it knew the answer had arrived: if the machine still holds the
     // hook it sends it again and gets the answer (again); if not, the question is closed when the wait for it ends.
@@ -697,7 +697,7 @@ export class Comms {
         this.core.put('task', t);
       }
     }
-    const who = q.employee?.name ?? 'Orchestrator';
+    const who = q.employee?.name ?? 'Orchffice';
     const isPermission = q.kind === 'permission';
     if (manager) {
       const task = question.taskId ? this.core.tasks.get(question.taskId) : undefined;
@@ -906,17 +906,17 @@ export class Comms {
       return this.setStatus(q, 'failed', q.channel === 'permission_hook' ? 'The permission hook is no longer waiting; answer the prompt in the terminal instead.' : 'Claude Code is no longer waiting on this question; answer it in the terminal instead.');
     }
     if (q.channel === 'permission_hook') {
-      const decision = q.decision === 'allow' ? { behavior: 'allow' } : { behavior: 'deny', message: q.answer || 'Denied by the boss in Orchestrator.' };
+      const decision = q.decision === 'allow' ? { behavior: 'allow' } : { behavior: 'deny', message: q.answer || 'Denied by the boss in Orchffice.' };
       const output =
         pending.kind === 'pretool'
-          ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: q.decision === 'allow' ? 'allow' : 'deny', permissionDecisionReason: q.decision === 'allow' ? 'Allowed by the boss in Orchestrator.' : q.answer || 'Denied by the boss in Orchestrator.' } }
+          ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: q.decision === 'allow' ? 'allow' : 'deny', permissionDecisionReason: q.decision === 'allow' ? 'Allowed by the boss in Orchffice.' : q.answer || 'Denied by the boss in Orchffice.' } }
           : { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } };
       if (!this.core.agents.respondHook(pending.hostId, pending.requestId, output)) this.keepForRejoin(q, pending);
       return;
     }
     const answers = q.answers ?? (q.parts[0] ? { [q.parts[0].question]: q.answer ?? '' } : {});
     const ok = this.core.agents.respondHook(pending.hostId, pending.requestId, {
-      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: q.answeredBy?.kind === 'foreman' ? `Answered by ${q.answeredBy.name} (the foreman) on the boss's behalf` : 'Answered by the boss in Orchestrator', updatedInput: { ...(pending.toolInput ?? {}), answers } },
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: q.answeredBy?.kind === 'foreman' ? `Answered by ${q.answeredBy.name} (the foreman) on the boss's behalf` : 'Answered by the boss in Orchffice', updatedInput: { ...(pending.toolInput ?? {}), answers } },
     });
     if (!ok) this.keepForRejoin(q, pending);
   }
@@ -1397,7 +1397,7 @@ export class Comms {
       }
       case 'system':
         await this.eng.onSystemAnswer(q);
-        if (q.status === 'answered') this.setStatus(q, 'confirmed', 'Handled by Orchestrator');
+        if (q.status === 'answered') this.setStatus(q, 'confirmed', 'Handled by Orchffice');
         break;
     }
     return q;
@@ -1864,7 +1864,7 @@ export class Comms {
     this.pumpTimers.set(employeeId, { timer, due });
   }
 
-  /** Why (if at all) Orchestrator must not type into this session right now. */
+  /** Why (if at all) Orchffice must not type into this session right now. */
   private blockedReason(session: AgentSession | undefined): string | null {
     if (!session) return 'no running session';
     if (session.status !== 'running') return `session is ${session.status}`;

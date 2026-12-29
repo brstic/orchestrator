@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { AgentSession, Host } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { AgentSession, Host } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, emptyBox, withoutDim, type AgentLink } from '../src/index.ts';
 
 /** A summary at rest (docs/EFFICIENCY.md): a long conversation is summarised before the provider's cache of it runs out. */

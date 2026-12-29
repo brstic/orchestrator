@@ -6,7 +6,7 @@
  * whether the turn is its own (`answering`).
  */
 import { useEffect, useState } from 'react';
-import { LIVE_WORDS, kiloOf, stepWords, stepsNow, tookFor, type PulseStep } from '@orchestrator/contracts';
+import { LIVE_WORDS, kiloOf, stepWords, stepsNow, tookFor, type PulseStep } from '@orchffice/contracts';
 import { sessionOfEmployee, useOffice } from '../../lib/store.ts';
 import { Glyph } from '../glyph.tsx';
 

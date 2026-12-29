@@ -18,7 +18,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { FullState } from '@orchestrator/contracts';
+import type { FullState } from '@orchffice/contracts';
 import { HostAgent, enroll } from '../../apps/host-agent/src/agent.ts';
 import { defaultConfig, saveConfig } from '../../apps/host-agent/src/config.ts';
 import { startServer } from '../../apps/server/src/server.ts';
@@ -157,7 +157,7 @@ try {
   gitIn(repo, 'commit', '-q', '-m', 'initial commit');
   // A check outside the repository whose first *independent* run fails: it passes when the employee
   // runs it inside their own session (which sets ORCH_SESSION_ID), and fails exactly once when
-  // Orchestrator runs it on the host — "it worked for me" meeting a real failed verification.
+  // Orchffice runs it on the host — "it worked for me" meeting a real failed verification.
   const marker = path.join(real, 'checked-once');
   const flaky = path.join(real, 'check.sh');
   fs.writeFileSync(flaky, `#!/bin/sh\nif [ -n "$ORCH_SESSION_ID" ]; then echo "all checks passed"; exit 0; fi\nif [ ! -f "${marker}" ]; then touch "${marker}"; echo "check failed: the link checker could not reach its cache (transient); run the check again"; exit 1; fi\necho "all checks passed"\n`, { mode: 0o755 });

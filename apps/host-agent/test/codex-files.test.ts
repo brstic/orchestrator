@@ -173,7 +173,7 @@ test("a terminal's command naming the office's own files or a credential file is
 });
 
 test("a terminal follows the project's Bash deny rules and the machine's gate", async () => {
-  const t = workspaceTools({ cwd: work, officeRoots: [office], shell: true, fileDeny: ['Bash(git push:*)', 'Bash(rm -rf *)'] }, async (command) => (/curl/.test(command) ? 'Orchestrator policy: this command matches a high-risk pattern and the owner said no.' : null));
+  const t = workspaceTools({ cwd: work, officeRoots: [office], shell: true, fileDeny: ['Bash(git push:*)', 'Bash(rm -rf *)'] }, async (command) => (/curl/.test(command) ? 'Orchffice policy: this command matches a high-risk pattern and the owner said no.' : null));
   await assert.rejects(t.run({ command: 'git status && git push origin main' }), /deny rule.*git push/);
   await assert.rejects(t.run({ command: 'rm -rf build' }), /deny rule/);
   await assert.rejects(t.run({ command: 'curl https://example.com' }), /owner said no/);

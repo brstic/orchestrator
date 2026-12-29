@@ -1,6 +1,6 @@
 # The workspace redesign
 
-_Started 2026-12-16 from the owner's specification ("Orchestrator · Redesign of the workspace", kept outside the repository), with: "don't stop until everything in the UI Redesign Plan is done". Its aim: give work, see who waits for you and check a result from the office without looking for commands; keep the 3D world's character; controls quiet like a good macOS app. When nothing waits, the office looks like a place where people work; when something does, who and why is seen at once._
+_Started 2026-12-16 from the owner's specification ("Orchffice · Redesign of the workspace", kept outside the repository), with: "don't stop until everything in the UI Redesign Plan is done". Its aim: give work, see who waits for you and check a result from the office without looking for commands; keep the 3D world's character; controls quiet like a good macOS app. When nothing waits, the office looks like a place where people work; when something does, who and why is seen at once._
 
 This page is the rule the office's chrome follows now and the record of the plan's phases. `docs/UI.md` stays the rule for what is *inside* a window (the kit); this page is about what is around the windows, and how windows open.
 

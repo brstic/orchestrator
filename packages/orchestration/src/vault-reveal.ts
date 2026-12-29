@@ -10,7 +10,7 @@
  * Tickets live in memory (a restart of the office drops them: the owner asks again), keyed by a hash of the ticket.
  */
 import crypto from 'node:crypto';
-import { FOR_OWNERS, type Employee, type Message } from '@orchestrator/contracts';
+import { FOR_OWNERS, type Employee, type Message } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 

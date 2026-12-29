@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { DeliveryState, EvidenceProvenance, OrchestratorEvent, Task } from '@orchestrator/contracts';
-import { formatDuration } from '@orchestrator/contracts';
-import { Badge, Button, Empty, Markdown, Provenance, Stat, Window, clock, timeAgo, type Tone } from '@orchestrator/ui';
+import type { DeliveryState, EvidenceProvenance, OrchestratorEvent, Task } from '@orchffice/contracts';
+import { formatDuration } from '@orchffice/contracts';
+import { Badge, Button, Empty, Markdown, Provenance, Stat, Window, clock, timeAgo, type Tone } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 import { Person, STATUS_META, plural, stamp } from './task-shared.tsx';
@@ -219,7 +219,7 @@ export function GitChanges({ path }: { path: string }) {
     return (
       <div className="col" style={{ alignItems: 'center' }}>
         <Empty title="The changes cannot be read right now">
-          Orchestrator reads them live from the employee's machine, and it answered: {q.error.message}.
+          Orchffice reads them live from the employee's machine, and it answered: {q.error.message}.
         </Empty>
         <Button onClick={() => q.refetch()} disabled={q.isFetching}>
           {q.isFetching ? 'Trying…' : 'Try again'}

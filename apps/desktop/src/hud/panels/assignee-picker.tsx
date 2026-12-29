@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Appearance, Employee, Task } from '@orchestrator/contracts';
-import { Avatar } from '@orchestrator/ui';
+import type { Appearance, Employee, Task } from '@orchffice/contracts';
+import { Avatar } from '@orchffice/ui';
 import { api } from '../../lib/api.ts';
 import { useOffice } from '../../lib/store.ts';
 

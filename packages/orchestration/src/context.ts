@@ -17,7 +17,7 @@
  * their project, through a person for the rest.
  */
 import crypto from 'node:crypto';
-import { CONTEXT_HARD_CAP_CHARS, inHandWithin, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchestrator/contracts';
+import { CONTEXT_HARD_CAP_CHARS, inHandWithin, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import { elsewhereFor } from './elsewhere.ts';
 import type { Engine } from './engine.ts';

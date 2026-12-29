@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ContextGiven, ContextPack, Host } from '@orchestrator/contracts';
-import { CONTEXT_HARD_CAP_CHARS, CONTEXT_PART_CHARS, nextContextPart, renderContext, renderContextChange } from '@orchestrator/contracts';
-import { Store } from '@orchestrator/database';
+import type { ContextGiven, ContextPack, Host } from '@orchffice/contracts';
+import { CONTEXT_HARD_CAP_CHARS, CONTEXT_PART_CHARS, nextContextPart, renderContext, renderContextChange } from '@orchffice/contracts';
+import { Store } from '@orchffice/database';
 import { Engine, type AgentLink } from '../src/index.ts';
 
 /**
