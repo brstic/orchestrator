@@ -4,7 +4,7 @@ _Last updated: 2026-12-29. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**The project is called Orchffice** (2026-12-29, asked for by an owner; [DECISIONS.md](DECISIONS.md), "Orchestrator is called Orchffice"): built, not live yet. The desktop app's file is still `Orchestrator.exe` / `Orchestrator.app`, and data folders, commands and tools keep the old name on purpose. All unit tests, e2e 04, 28, 38, 41, 50 and the start picture at 1440 and 390 px. Not tried: a packaged app.
+**The project is called Orchffice** (2026-12-29, asked for by an owner; [DECISIONS.md](DECISIONS.md), "Orchestrator is called Orchffice"): live since 2026.1229.33. The repository on GitHub is not renamed yet (an owner of that account has to); its address in the files changes after that. The desktop app's file is still `Orchestrator.exe` / `Orchestrator.app`, and data folders, commands and tools keep the old name on purpose. All unit tests, e2e 04, 28, 38, 41, 50 and the start picture at 1440 and 390 px. Not tried: a packaged app.
 
 **One host agent to a data folder** (2026-12-28, T-2534; [ARCHITECTURE.md](ARCHITECTURE.md), "One agent to a folder"): tested on Linux, live since 2026.1228.1046; members' Windows computers get it when their app updates itself. Not tried: macOS, a real WSL on Windows (the same Linux code runs there), the packaged app's self-update, the launchd and systemd services, and servers linked over SSH. Known: after the desktop app itself crashes on macOS or Linux, its agent can live on; the reopened app then says that one is already running and does not look again.
 
