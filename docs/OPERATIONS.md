@@ -57,7 +57,7 @@ There is one office and it lives on the server. Desktop apps are clients; the pa
 | Old local office (owner's Mac) | `~/.orchestrator-local-office-backup-2026-11-10/` — set aside, not used. Safe to delete |
 
 ### The code
-`https://github.com/brstic/orchffice` (private), branch `main`. Collaborators: `brstic`, `fenixf4`, `nikolajanko`. The owner's Mac pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
+`https://github.com/brstic/orchestrator` (private), branch `main`. Collaborators: `brstic`, `fenixf4`, `nikolajanko`. The owner's Mac pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
 
 ## Updating
 

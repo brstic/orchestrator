@@ -4,7 +4,7 @@ Newest first. Each entry: what was decided, why, and what was rejected. Add one 
 
 ## 2026-12-29 — Orchestrator is called Orchffice, and what is wired to the old name keeps it
 
-An owner asked for the project and its repository to be renamed. Changed: every text a person reads, the packages (`@orchffice/…`), the README and its pictures, the licence's NOTICE, the repository's address. Older entries here, in the changelog and in `plans/` keep the name they were written with.
+An owner asked for the project and its repository to be renamed. Changed: every text a person reads, the packages (`@orchffice/…`), the README and its pictures, the licence's NOTICE. The repository's address in these files stays the old one until the repository itself is renamed on GitHub: the old address works before and after that, the new one only after. Older entries here, in the changelog and in `plans/` keep the name they were written with.
 
 **Kept on purpose, because something outside this repository depends on it:**
 - `Orchestrator.exe`, `Orchestrator.app`, the names of the zip and the disk image: an app already installed looks for exactly these when it updates itself.
@@ -1774,7 +1774,7 @@ The owner: "you must track the weekly limit for Fable, we do not track that"; "g
 
 ## Apache-2.0 with a NOTICE: anybody may use it, the credit must stay (2026-11-15)
 The owner: "a licence so that anybody can use it however they want, but must keep the attribution to us — so it is known it was made from Orchestrator".
-- **Apache License 2.0** is the standard licence that does exactly that: use, change, sell, any purpose — and section 4(d) obliges every redistribution and derived work to carry the `NOTICE` file and show its attribution where such notices normally appear. The `NOTICE` says "Built with Orchestrator — https://github.com/brstic/orchffice". A home-made "MIT plus a credit clause" was not chosen: a licence people do not recognise keeps companies away. Apache also carries a patent grant, which MIT does not.
+- **Apache License 2.0** is the standard licence that does exactly that: use, change, sell, any purpose — and section 4(d) obliges every redistribution and derived work to carry the `NOTICE` file and show its attribution where such notices normally appear. The `NOTICE` says "Built with Orchestrator — https://github.com/brstic/orchestrator". A home-made "MIT plus a credit clause" was not chosen: a licence people do not recognise keeps companies away. Apache also carries a patent grant, which MIT does not.
 - **The arcade's emulator keeps its licence** (RetroArch GPLv3 with the non-commercial Genesis Plus GX core): the `NOTICE` says it may not be part of anything sold and has to be taken out first.
 - **The copyright line is "The Orchestrator Authors"**: the collaborator's commits are part of it too, and what they wrote is theirs to license; they should agree to Apache-2.0 for their past contributions.
 

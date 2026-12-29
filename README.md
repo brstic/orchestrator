@@ -259,7 +259,7 @@ Three levels per employee — Standard, Auto, Unrestricted — mapped to Claude 
 <details>
 <summary><b>Can I use it at work, change it, sell something built on it?</b></summary>
 
-Yes — anything you like, commercial too ([Apache License 2.0](LICENSE)). One condition: keep the [NOTICE](NOTICE) with every copy and everything you build from it, and show its line where such credits normally go: *Built with Orchffice — https://github.com/brstic/orchffice*. (The arcade's emulator has its own non-commercial licence: leave it out of anything you sell.)
+Yes — anything you like, commercial too ([Apache License 2.0](LICENSE)). One condition: keep the [NOTICE](NOTICE) with every copy and everything you build from it, and show its line where such credits normally go: *Built with Orchffice — https://github.com/brstic/orchestrator*. (The arcade's emulator has its own non-commercial licence: leave it out of anything you sell.)
 
 </details>
 
@@ -441,7 +441,7 @@ Verified on macOS (Apple silicon) with Claude Code 2.1.321–2.1.323 and tmux 3.
 
 ## 📜 License
 
-**[Apache License 2.0](LICENSE)** — use it, change it, ship it, sell it, for anything. Just keep the **[NOTICE](NOTICE)** with it, and say where credits normally go: **"Built with Orchffice — https://github.com/brstic/orchffice"**. The arcade's emulator core (`apps/desktop/src/arcade/core/`) keeps its own licence: free to pass on, never to be sold.
+**[Apache License 2.0](LICENSE)** — use it, change it, ship it, sell it, for anything. Just keep the **[NOTICE](NOTICE)** with it, and say where credits normally go: **"Built with Orchffice — https://github.com/brstic/orchestrator"**. The arcade's emulator core (`apps/desktop/src/arcade/core/`) keeps its own licence: free to pass on, never to be sold.
 
 ---
 

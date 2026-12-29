@@ -95,7 +95,7 @@ function ShowcaseBanner() {
       <span>
         <b>Live demo — try everything.</b> Walk up to someone and press <span className="kbd">F</span> to talk, give tasks, answer the hands that go up, open the menu. The employees are scripted stand-ins (no Claude runs, nothing is spent); what would spoil it for the others is switched off.
       </span>
-      <a href="https://github.com/brstic/orchffice" target="_blank" rel="noreferrer">
+      <a href="https://github.com/brstic/orchestrator" target="_blank" rel="noreferrer">
         Orchffice on GitHub
       </a>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHidden(true)} aria-label="Hide">

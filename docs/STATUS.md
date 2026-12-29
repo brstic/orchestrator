@@ -858,7 +858,7 @@ Next steps:
 - SSH links and usage reporting: scripted worker only (parts tried with the real CLI at zero tokens).
 - A team lead's walk through members' open rooms (passing locked ones) is unit-tested (`packages/office-3d/test/walker-route.test.ts`), not looked at on screen.
 - Windows and Linux desktop bundles and the `.dmg` are stale; Windows never ran on a real machine; no notarisation. A Windows client can connect; since `a3aa698` it hosts sessions in WSL2 (tried up to the computer being online in a test office).
-- GitHub: `brstic/orchffice` (public since 2026-11-15); collaborators: `fenixf4`, `nikolajanko`. This machine pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
+- GitHub: `brstic/orchestrator` (public since 2026-11-15); collaborators: `fenixf4`, `nikolajanko`. This machine pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
 
 ## How the owner runs it today
 The packaged app `release/Orchestrator.app` (Desktop shortcut is a symlink to it) as a **client of the office on Sparkcan**; the Mac's own state is only `~/.orchestrator/offices/<id>/agent` (its personal host) and the app's data folder. Shipping procedure: `DEVELOPMENT.md`.
