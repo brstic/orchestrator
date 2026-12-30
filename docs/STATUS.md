@@ -4,7 +4,7 @@ _Last updated: 2026-12-29. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**The project is called Orchffice** (2026-12-29, asked for by an owner; [DECISIONS.md](DECISIONS.md), "Orchestrator is called Orchffice"): live since 2026.1229.33. The repository on GitHub is not renamed yet (an owner of that account has to); its address in the files changes after that. The desktop app's file is still `Orchestrator.exe` / `Orchestrator.app`, and data folders, commands and tools keep the old name on purpose. All unit tests, e2e 04, 28, 38, 41, 50 and the start picture at 1440 and 390 px. Not tried: a packaged app.
+**The project is called Orchffice** (2026-12-29, asked for by an owner; [DECISIONS.md](DECISIONS.md), "Orchestrator is called Orchffice"): live since 2026.1229.33. The repository on GitHub is `brstic/orchffice` too (seen 2026-12-30); old links are forwarded. The desktop app's file is still `Orchestrator.exe` / `Orchestrator.app`, and data folders, commands and tools keep the old name on purpose. All unit tests, e2e 04, 28, 38, 41, 50 and the start picture at 1440 and 390 px. Not tried: a packaged app.
 
 **One script passed on to Project Managers** (2026-12-28, T-2573; [HELD-REQUESTS.md](HELD-REQUESTS.md), "One script passed on"): live since 30 December 2026, 09:40 UTC (2026.1230.938); no script is passed on until an owner does it. Unit tests, e2e 99 with a scripted worker and a stand-in for Telegram; the card and the employee's window looked at in a browser. An owner has to press the button once on a held request before it does anything. Not tried with a real Telegram chat.
 
@@ -860,7 +860,7 @@ Next steps:
 - SSH links and usage reporting: scripted worker only (parts tried with the real CLI at zero tokens).
 - A team lead's walk through members' open rooms (passing locked ones) is unit-tested (`packages/office-3d/test/walker-route.test.ts`), not looked at on screen.
 - Windows and Linux desktop bundles and the `.dmg` are stale; Windows never ran on a real machine; no notarisation. A Windows client can connect; since `a3aa698` it hosts sessions in WSL2 (tried up to the computer being online in a test office).
-- GitHub: `brstic/orchestrator` (public since 2026-11-15); collaborators: `fenixf4`, `nikolajanko`. This machine pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
+- GitHub: `brstic/orchffice` (renamed from `brstic/orchestrator` by 2026-12-30, old links are forwarded; public since 2026-11-15); collaborators: `fenixf4`, `nikolajanko`. This machine pushes over HTTPS through `gh` (its SSH key is a deploy key for another repository).
 
 ## How the owner runs it today
 The packaged app `release/Orchestrator.app` (Desktop shortcut is a symlink to it) as a **client of the office on Sparkcan**; the Mac's own state is only `~/.orchestrator/offices/<id>/agent` (its personal host) and the app's data folder. Shipping procedure: `DEVELOPMENT.md`.

@@ -54,7 +54,7 @@ A restart of the service does not stop anyone's work: employees' tmux sessions k
 **Without an installer (from the repository):** on macOS or Linux with Node.js 22.18+ and pnpm:
 
 ```sh
-git clone https://github.com/brstic/orchestrator orchffice && cd orchffice
+git clone https://github.com/brstic/orchffice && cd orchffice
 pnpm install && pnpm build
 pnpm desktop            # opens the start screen: Connect to an office → paste the invitation link
 ```

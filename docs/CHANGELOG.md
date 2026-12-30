@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2026-12-30
+- **The repository is `github.com/brstic/orchffice` now**; the old address is forwarded. An existing clone follows with `git remote set-url origin …`.
+
 ## 2026-12-29
 - **The project is called Orchffice** (until now Orchestrator): the windows, the messages, the start, the README and its pictures, and the code's packages (`@orchffice/…`). The desktop app's file and folder, the data folders, the commands and the `mcp__orchestrator__` tools keep the old name, so that updates, sign-ins and running sessions go on (`DECISIONS.md`).
 

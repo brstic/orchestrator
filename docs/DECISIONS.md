@@ -4,7 +4,7 @@ Newest first. Each entry: what was decided, why, and what was rejected. Add one 
 
 ## 2026-12-29 — Orchestrator is called Orchffice, and what is wired to the old name keeps it
 
-An owner asked for the project and its repository to be renamed. Changed: every text a person reads, the packages (`@orchffice/…`), the README and its pictures, the licence's NOTICE. The repository's address in these files stays the old one until the repository itself is renamed on GitHub: the old address works before and after that, the new one only after. Older entries here, in the changelog and in `plans/` keep the name they were written with.
+An owner asked for the project and its repository to be renamed. Changed: every text a person reads, the packages (`@orchffice/…`), the README and its pictures, the licence's NOTICE. The repository on GitHub followed (seen on 2026-12-30) and its address in these files is the new one; GitHub forwards the old one. Older entries here, in the changelog and in `plans/` keep the name they were written with.
 
 **Kept on purpose, because something outside this repository depends on it:**
 - `Orchestrator.exe`, `Orchestrator.app`, the names of the zip and the disk image: an app already installed looks for exactly these when it updates itself.
