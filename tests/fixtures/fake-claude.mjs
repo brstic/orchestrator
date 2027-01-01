@@ -28,6 +28,7 @@
 import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const argv = process.argv.slice(2);
 if (argv.includes('--version')) {
@@ -625,6 +626,16 @@ async function demoBehaviour(text) {
 let interrupted = false;
 let busy = false;
 
+/**
+ * `ORCH_FAKE_LINES=<module>` (scripts/dev-office.ts --lines): a staged office. The module's default export is given a prompt
+ * without a script of its own and the employee's name, and returns the steps to take (as in `@@fake: …@@`), or null.
+ */
+const staged = process.env.ORCH_FAKE_LINES ? (await import(pathToFileURL(process.env.ORCH_FAKE_LINES).href)).default : null;
+const stageSteps = (text) => {
+  const steps = staged && !hasScript(text) ? staged(text, process.env.ORCH_EMPLOYEE ?? '') : null;
+  return steps ? `@@fake: ${steps}@@` : null;
+};
+
 async function handlePrompt(text, viaStopHook = false) {
   busy = true;
   interrupted = false;
@@ -635,7 +646,8 @@ async function handlePrompt(text, viaStopHook = false) {
   say('');
   // A review request quotes the author's task text; a reviewer reviews, it does not replay that script.
   const scripted = hasScript(text) && !/Review request —/.test(text);
-  let last = scripted ? await runDirectives(text) : ((await defaultBehaviour(text)) ?? (FAKE_KEY ? await demoBehaviour(text) : 'Understood.'));
+  const stage = stageSteps(text);
+  let last = stage ? await runDirectives(stage) : scripted ? await runDirectives(text) : ((await defaultBehaviour(text)) ?? (FAKE_KEY ? await demoBehaviour(text) : 'Understood.'));
   while (midTurnScripts.length && !turnFailed) last = await runDirectives(midTurnScripts.shift());
   transcript({ type: 'assistant', message: { id: `msg_fake_${Date.now()}`, role: 'assistant', content: [{ type: 'text', text: last }], usage: { input_tokens: 120, output_tokens: 45, cache_read_input_tokens: 1000, cache_creation_input_tokens: 10 } } });
   say(`\x1b[2m${String(last).split('\n')[0].slice(0, 160)}\x1b[0m`);
@@ -657,8 +669,9 @@ async function handlePrompt(text, viaStopHook = false) {
     say(`\x1b[35m⎿ Stop hook feedback:\x1b[0m ${String(stop.reason).split('\n')[0].slice(0, 140)}`);
     // What comes back from the Stop hook is new input: an interrupt of the work before it does not carry over.
     interrupted = false;
-    last = await runDirectives(stop.reason);
-    if (!hasScript(stop.reason)) last = (await defaultBehaviour(stop.reason)) ?? (FAKE_KEY ? await demoBehaviour(stop.reason) : 'Continuing.');
+    const next = stageSteps(stop.reason);
+    last = await runDirectives(next ?? stop.reason);
+    if (!next && !hasScript(stop.reason)) last = (await defaultBehaviour(stop.reason)) ?? (FAKE_KEY ? await demoBehaviour(stop.reason) : 'Continuing.');
   }
   await statusLine();
   busy = false;

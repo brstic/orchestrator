@@ -10,6 +10,7 @@
 | [OPERATIONS.md](OPERATIONS.md) | Where the server and the clients are, how each is updated, backup, day-to-day commands, troubleshooting | Anything about deployment changes |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Build, test, ship; tools for measuring; rules | The workflow changes |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Processes, packages, protocols, data | Structure changes |
+| [WHAT-HAPPENS.md](WHAT-HAPPENS.md) | What you press in the office and what really happens on the machine, control by control | A control is added or does something else |
 | [ACCESS.md](ACCESS.md) | Members, roles, shared vs personal: who may do what | A permission changes |
 | [MEN.md](MEN.md) | MEN, a machine's persistent memory for Claude Code, in the sessions of the office's own employees: who gets it (never rented, a website's or a member's), how a session gets it (hooks beside the office's, tools, one fenced store per machine, no MEN vault), what it costs, installing it, tests | Anything about MEN in sessions changes |
 | [MEMORY.md](MEMORY.md) | The long memory (MemPalace): what is remembered, how employees ask it, how the program is run, installed, tested and extended | Anything about the memory changes |

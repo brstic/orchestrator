@@ -2,6 +2,9 @@
 
 Newest first. One line per change that someone using or developing the office would notice.
 
+## 2027-01-01
+- **A new README**: what Orchffice is today, in plain words: agents that work on their own and with each other, the Project Manager, memory, the Rent portal, the chat portal, phone and Telegram; new pictures, no video. The long table of what each control really does moved to `WHAT-HAPPENS.md`.
+
 ## 2026-12-30
 - **The repository is `github.com/brstic/orchffice` now**; the old address is forwarded. An existing clone follows with `git remote set-url origin …`.
 

@@ -21,6 +21,7 @@
  * their desktop app. `kill -USR1 <pid>` disconnects/reconnects all of these hosts, `kill -USR2 <pid>` only the
  * last one — to watch rooms disappear and come back. Each such member is a real member of this office, and the line
  * printed at the end gives the address that opens the office as them — to see what a member sees of their own things.
+ * `--lines <module>` stages what employees answer to plain words (`ORCH_FAKE_LINES`; the README's pictures: `readme-lines.mjs`).
  * `--builder` adds a Builder (role `builder`) whose session runs: the Builders' room with someone in it.
  * `--show-move` plays a move of the first employee (the profile's Moving part, the box over their head), nothing moved.
  * `--visitor "<name>"` (may be repeated) adds a visitor and prints the address that opens the office as them.
@@ -61,7 +62,8 @@ if (codexBin) process.env.CODEX_HOME = process.env.CODEX_HOME ?? path.join(proce
 process.env.HOME = home;
 
 const wrapper = path.join(base, 'fake-claude');
-fs.writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "${path.join(here, '..', 'tests', 'fixtures', 'fake-claude.mjs')}" "$@"\n`, { mode: 0o755 });
+const lines = process.argv.includes('--lines') ? path.resolve(process.argv[process.argv.indexOf('--lines') + 1]!) : null;
+fs.writeFileSync(wrapper, `#!/bin/sh\n${lines ? `ORCH_FAKE_LINES="${lines}"; export ORCH_FAKE_LINES\n` : ''}exec "${process.execPath}" "${path.join(here, '..', 'tests', 'fixtures', 'fake-claude.mjs')}" "$@"\n`, { mode: 0o755 });
 const server = await startServer({ dataDir: path.join(base, 'server'), host: '127.0.0.1', port, quiet: true, uiDir, timings: { askBossWaitMs: 3600_000, meetingRoundMs: 600_000 } });
 {
   const review = process.argv.includes('--review') ? process.argv[process.argv.indexOf('--review') + 1] : 'none';
