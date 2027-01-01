@@ -15,7 +15,7 @@ A computer is restarted, its app is closed, the internet goes away, the office i
 - **WSL is slow or failed**: starting it may take two minutes. After a failure the room tries again after 10 s, 30 s, 1, 2 and 5 minutes, then every 5 minutes, and My room says when. A computer without WSL that was never in an office is not tried again: there *Install WSL* is the way.
 - Opened a second time, the app that is already there comes to the front. (Two would fight over the room.)
 
-On a Mac and Linux there is no such switch; the room can stay online with the app closed instead ([MY-ROOM-BACKGROUND.md](MY-ROOM-BACKGROUND.md)).
+With the app only closed, not restarted, the room can stay online: on Windows, a Mac and Linux ([MY-ROOM-BACKGROUND.md](MY-ROOM-BACKGROUND.md)). On a Mac and Linux there is no *Start with Windows*.
 
 ## Who goes on, and who is left alone
 

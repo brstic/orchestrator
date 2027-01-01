@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2027-01-01 — On Windows a room kept online stays with the app, as an icon by the clock
+
+An owner asked for the Mac's "Keep my room online" on Windows. On a Mac the room goes to a process of its own. On Windows the app stays instead, without a window.
+
+**Why:** the room's host runs in WSL at the other end of the app's pipes, and WSL shuts down shortly after the last Windows program using it is gone. Something on the Windows side has to stay anyway. When that is the app, the room is not stopped and started on closing and opening, there cannot be two agents, no console window is needed, updates go on as they do, and the icon is the place to see the room and to stop it.
+
+**Rejected:** a detached process that holds `wsl.exe` (a handover both ways, no sign of it on the screen, a second thing that updates must stop and start, and a console window to hide); a Windows service or a scheduled task (WSL belongs to the signed-in person's session, and both change the system); a daemon inside WSL with systemd (not on in every distribution, and it does not keep WSL awake by itself).
+
 ## 2026-12-29 — Orchestrator is called Orchffice, and what is wired to the old name keeps it
 
 An owner asked for the project and its repository to be renamed. Changed: every text a person reads, the packages (`@orchffice/…`), the README and its pictures, the licence's NOTICE. The repository on GitHub followed (seen on 2026-12-30) and its address in these files is the new one; GitHub forwards the old one. Older entries here, in the changelog and in `plans/` keep the name they were written with.

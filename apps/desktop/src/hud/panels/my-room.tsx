@@ -109,13 +109,14 @@ type WithWindows = { on: boolean; blocked: boolean; office: string | null };
 const hostBridge = () =>
   (window as unknown as { orchestrator?: { myHost?: { installWsl?: () => Promise<boolean>; retry?: () => Promise<boolean>; roomChoice?: () => Promise<OnLeave | null>; setRoomChoice?: (c: OnLeave) => Promise<boolean>; startWithWindows?: () => Promise<WithWindows | null>; setStartWithWindows?: (on: boolean) => Promise<WithWindows | null> } } }).orchestrator?.myHost;
 
-/** What is done with this computer's room when the app is closed (docs/MY-ROOM-BACKGROUND.md). Only in the desktop app, not on Windows yet. */
+/** What is done with this computer's room when the app is closed (docs/MY-ROOM-BACKGROUND.md). Only in the desktop app. */
 function RoomOnLeave() {
   const [choice, setChoice] = useState<OnLeave | null>(null);
   useEffect(() => {
     void hostBridge()?.roomChoice?.().then(setChoice, () => undefined);
   }, []);
   if (!choice) return null;
+  const onWindows = /Windows/.test(navigator.userAgent);
   return (
     <div className="k-note" data-room-on-leave>
       <div style={{ marginBottom: 6 }}>When you close Orchffice, your room:</div>
@@ -123,7 +124,7 @@ function RoomOnLeave() {
         name="room-on-leave"
         options={[
           { id: 'ask', label: 'Ask me', note: 'Asked each time you leave the office' },
-          { id: 'keep', label: 'Stays online', note: 'Your employees here go on working and the office can reach them while the app is closed' },
+          { id: 'keep', label: 'Stays online', note: `Your employees here go on working and the office can reach them while the app is closed${onWindows ? '. Orchffice stays as an icon by the clock: click it to open the office, right-click it to take your room offline' : ''}` },
           { id: 'stop', label: 'Goes offline', note: 'Nobody can reach your employees here until you open the office again' },
         ]}
         value={[choice]}

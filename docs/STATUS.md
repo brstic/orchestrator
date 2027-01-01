@@ -1,8 +1,10 @@
 # Status
 
-_Last updated: 2026-12-29. Update this file with every piece of work (see `CLAUDE.md`)._
+_Last updated: 2027-01-01. Update this file with every piece of work (see `CLAUDE.md`)._
 
 ## Now
+
+**Windows: the room stays online after Orchffice is closed** (2027-01-01, T-2767, asked for by an owner; [MY-ROOM-BACKGROUND.md](MY-ROOM-BACKGROUND.md), "On Windows"): built, not live yet. The app stays as an icon by the clock. Unit tests, and the whole round with the packaged app on a Windows 10 computer with stand-ins for WSL and Claude Code, an update while closed included. Not tried: a real WSL, sleep, signing out, Windows 11. Found on the way and fixed: an update could be put in place twice, and open the app twice.
 
 **The project is called Orchffice** (2026-12-29, asked for by an owner; [DECISIONS.md](DECISIONS.md), "Orchestrator is called Orchffice"): live since 2026.1229.33. The repository on GitHub is `brstic/orchffice` too (seen 2026-12-30); old links are forwarded. The desktop app's file is still `Orchestrator.exe` / `Orchestrator.app`, and data folders, commands and tools keep the old name on purpose. All unit tests, e2e 04, 28, 38, 41, 50 and the start picture at 1440 and 390 px. Not tried: a packaged app.
 
@@ -164,7 +166,7 @@ _Last updated: 2026-12-29. Update this file with every piece of work (see `CLAUD
 
 **The app updates itself** (2026-12-13, `DOWNLOADS.md` "Updating by itself"): from its office, asked on every reconnect; on close, after ten idle minutes, or Restart. Every release a version of its own (`2026.1213.1042`). The whole round watched on the owner's Mac (61f7118 → 64a4605 by itself), and on a real Windows 10 laptop on 2026-12-16 (2026.1216.841 → .843 by itself, after two fixes: the script's unzip, and how it is started — before them no Windows app had ever updated itself). Apps built before this one do not have it: they need one manual install.
 
-**Room online with the app closed** (2026-12-13, `MY-ROOM-BACKGROUND.md`): asked on leaving; a background process until the app takes it back. Tested with a stand-in; the real handover not watched yet; not on Windows.
+**Room online with the app closed** (2026-12-13, `MY-ROOM-BACKGROUND.md`): asked on leaving; a background process until the app takes it back. Tested with a stand-in; the real handover not watched yet. Windows: since 2027-01-01, see above.
 
 **Codex (ChatGPT) workers work end to end** (2026-12-14, `CODEX.md` "Tried for real"): first real runs on the owner's Mac found two faults, both fixed — the office's tools refused by Codex's automatic review, and no way to commit (new `commit` workspace tool), so a task could never be finished. `tests/real/codex.ts` 9/9 with Codex 0.155.1 and 0.174-alpha; hired, talked to and given a task through the UI. Not tried: Codex on a member's computer or on Linux, a Codex team lead.
 

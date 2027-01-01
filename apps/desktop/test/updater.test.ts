@@ -60,6 +60,15 @@ test('Windows: the app comes back even when putting the update in place fails, a
   assert.ok(s.indexOf('Start-Process') > fin, 'and only there');
 });
 
+test('Windows: an app closed with its room online comes back to that room alone, and WSL is held awake meanwhile', () => {
+  const o = { pid: 4242, zip: 'C:\\u.zip', dir: 'C:\\Apps\\Orchestrator', reopen: true, log: 'C:\\l.log' };
+  const s = up.winScript({ ...o, args: ['--room-only=abc-1'], holdWsl: ['-d', 'Ubuntu'] });
+  assert.match(s, /Start-Process -FilePath 'C:\\Apps\\Orchestrator\\Orchestrator\.exe' -ArgumentList '--room-only=abc-1'/);
+  const hold = s.indexOf("Start-Process -FilePath 'wsl.exe' -ArgumentList '-d','Ubuntu','-e','sleep','600' -WindowStyle Hidden");
+  assert.ok(hold > 0 && hold < s.indexOf('Wait-Process'), 'held before the app is gone');
+  assert.doesNotMatch(up.winScript(o), /wsl\.exe|ArgumentList/, 'neither without a room');
+});
+
 test('Windows: the script is ASCII of its own, and written with a byte-order mark (Windows PowerShell 5 reads it as ANSI otherwise)', () => {
   const s = up.winScript({ pid: 1, zip: 'C:\\u.zip', dir: 'C:\\Apps\\Orchestrator', reopen: true, log: 'C:\\l.log' });
   assert.match(s, /^[\x00-\x7f]*$/, 'no letter outside ASCII in its own text');
@@ -163,6 +172,38 @@ test('a download that is not what the office said is thrown away, and nothing is
   assert.deepEqual(states, ['downloading', 'none']);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'updates')), [], 'nothing kept');
   assert.equal(u.applyOnQuit(false), false, 'nothing to put in place');
+});
+
+/**
+ * Seen on Windows, 2027-01-01: closing the last window while the app quits makes Electron quit once more, `before-quit`
+ * came twice, and so did the script: the second one opened the app again, with the window its person had closed.
+ */
+test('an app that is asked to quit twice puts the update in place once', async () => {
+  const file = Buffer.from('the new app');
+  const sum = crypto.createHash('sha256').update(file).digest('hex');
+  const server = http.createServer((req, res) => res.end(req.url === '/download' ? JSON.stringify({ windows: [{ ...listing.windows[0], build: 'fff0000 t', sha256: sum }] }) : file));
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orch-upd-'));
+  const cp = require('node:child_process');
+  const was = { spawn: cp.spawn, platform: process.platform, arch: process.arch };
+  const started: string[] = [];
+  const as = (platform: string, arch: string) => (Object.defineProperty(process, 'platform', { value: platform }), Object.defineProperty(process, 'arch', { value: arch }));
+  const at = require.resolve('../electron/updater.cjs');
+  try {
+    cp.spawn = (command: string) => (started.push(command), { unref() {}, on() {} });
+    delete require.cache[at];
+    as('win32', 'x64');
+    const ready = new Promise<void>((ok) => {
+      const u = require(at).startUpdates({ office: { url: `http://127.0.0.1:${(server.address() as any).port}`, pin: null }, ownBuild: 'abc1234', dir: path.join(dir, 'updates'), packaged: true, at: dir, onState: (s: any) => s.state === 'ready' && setImmediate(() => (u.stop(), u.applyOnQuit(true), u.applyOnQuit(true), ok())) });
+    });
+    await ready;
+  } finally {
+    cp.spawn = was.spawn;
+    as(was.platform, was.arch);
+    delete require.cache[at];
+    server.close();
+  }
+  assert.equal(started.length, 1);
 });
 
 /**

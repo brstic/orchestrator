@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2027-01-01
+- **Windows: your room can stay online when you close Orchffice**, as on a Mac (`MY-ROOM-BACKGROUND.md`): closing asks, and My room has the choice. Kept online, Orchffice stays as an icon by the clock without a window: click it to open the office, right-click it to take your room offline. Updates go in meanwhile and the room comes back by itself. After an update put in while the office was open, the app comes back to that office.
+- **An update is put in place once.** An app restarting into an update could be asked to quit twice, and then started the replacement twice and opened twice.
 - **A new README**: what Orchffice is today, in plain words: agents that work on their own and with each other, the Project Manager, memory, the Rent portal, the chat portal, phone and Telegram; new pictures, no video. The long table of what each control really does moved to `WHAT-HAPPENS.md`.
 
 ## 2026-12-30

@@ -93,14 +93,17 @@ function macScript({ pid, dmg, app, reopen, log }) {
  * helpers from its folder (its office, its agent), which can hold files a moment longer. Unzipped with .NET, not
  * Expand-Archive (minutes over a 170 MB zip on Windows PowerShell 5: the app looked dead meanwhile). An app that is to
  * come back is started in `finally`: a failure leaves the old app — running, not closed (the owner, 2026-12-16).
+ * `args`: what it is started with. `holdWsl`: this computer's room runs in WSL, which shuts down a little after the last
+ * Windows program using it is gone, with every session in it: held awake (ten minutes at most) until the app is back.
  */
-function winScript({ pid, zip, dir, reopen, log }) {
+function winScript({ pid, zip, dir, reopen, log, args = [], holdWsl = null }) {
   const exe = path.win32.join(dir, 'Orchestrator.exe');
   return [
     `$ErrorActionPreference = 'Stop'`,
     `Start-Transcript -Append -Path ${pq(log)} | Out-Null`,
     `$tmp = $null`,
     `try {`,
+    holdWsl ? `  try { Start-Process -FilePath 'wsl.exe' -ArgumentList ${[...holdWsl, '-e', 'sleep', '600'].map(pq).join(',')} -WindowStyle Hidden } catch {}` : '',
     `  try { Wait-Process -Id ${Number(pid)} -Timeout 300 -ErrorAction SilentlyContinue } catch {}`,
     `  $own = { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like (${pq(dir)} + '\*') }) }`,
     `  for ($i = 0; $i -lt 30 -and (& $own).Count -gt 0; $i++) { Start-Sleep -Seconds 1 }`,
@@ -121,7 +124,7 @@ function winScript({ pid, zip, dir, reopen, log }) {
     `} finally {`,
     `  if ($tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }`,
     reopen ? `  Write-Output "update: starting the app"` : '',
-    reopen ? `  Start-Process -FilePath ${pq(exe)}` : '',
+    reopen ? `  Start-Process -FilePath ${pq(exe)}${args.length ? ` -ArgumentList ${args.map(pq).join(',')}` : ''}` : '',
     `  Stop-Transcript | Out-Null`,
     `}`,
   ]
@@ -226,6 +229,8 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
   let state = { state: 'none', version: null, build: null, reason: null };
   let ready = null;
   let busy = false;
+  // (Closing the last window while the app quits makes it quit once more: in place once, and opened once.)
+  let applied = false;
   const set = (next) => {
     state = { ...state, ...next };
     try {
@@ -276,8 +281,9 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
     },
     stop: () => clearInterval(timer),
     /** The app is closing: put the downloaded update in place once it is gone (and open it again when `reopen`). */
-    applyOnQuit(reopen = false) {
-      if (!ready || !at) return false;
+    applyOnQuit(reopen = false, { args = [], holdWsl = null } = {}) {
+      if (!ready || !at || applied) return false;
+      applied = true;
       const logFile = path.join(dir, 'update.log');
       if (process.platform === 'darwin') {
         const script = path.join(dir, 'apply-update.sh');
@@ -287,7 +293,7 @@ function startUpdates({ office, ownBuild, dir, onState, log = () => undefined, p
       }
       if (process.platform === 'win32') {
         const script = path.join(dir, 'apply-update.ps1');
-        writeWinScript(script, { pid: process.pid, zip: ready.file, dir: at, reopen, log: logFile });
+        writeWinScript(script, { pid: process.pid, zip: ready.file, dir: at, reopen, log: logFile, args, holdWsl: reopen ? holdWsl : null });
         startWinScript(script);
         return true;
       }

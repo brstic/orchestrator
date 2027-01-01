@@ -12,7 +12,7 @@
  * is newer than the Node inside Electron, so it runs as a normal `node`
  * process next to the app rather than inside it.
  */
-const { app, BrowserWindow, shell, dialog, Menu, ipcMain, safeStorage, session, powerMonitor, nativeTheme } = require('electron');
+const { app, BrowserWindow, shell, dialog, Menu, Tray, ipcMain, safeStorage, session, powerMonitor, nativeTheme } = require('electron');
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -237,8 +237,8 @@ const ICONS = path.join(__dirname, 'icons');
 const WINDOW_ICON = process.platform === 'win32' ? path.join(ICONS, 'icon.ico') : process.platform === 'darwin' ? undefined : path.join(ICONS, 'icon.png');
 let myHost = null;
 let myHostState = { state: 'none', reason: null, hostId: null };
-// The room kept online after the app closes (room-background.cjs, docs/MY-ROOM-BACKGROUND.md). Not on Windows yet:
-// there the room runs inside WSL, through the app's own pipes (wsl-host.cjs).
+// The room kept online after the app closes (room-background.cjs, docs/MY-ROOM-BACKGROUND.md). On Windows the room runs
+// inside WSL, through the app's own pipes (wsl-host.cjs): there the app stays, as an icon by the clock (room-in-tray.cjs).
 const room = require('./room-background.cjs');
 const ROOM_DIR = () => app.getPath('userData');
 const ROOM_BACKGROUND = process.platform !== 'win32';
@@ -246,11 +246,30 @@ const ROOM_BACKGROUND = process.platform !== 'win32';
 let myHostSpec = null;
 /** Said "keep my room online" on leaving: the room goes on in a process of its own once the app lets go of it. */
 let keepRoomOnLeave = false;
-const roomUp = () => ROOM_BACKGROUND && !!myHost && !!myHostSpec && (myHostState.state === 'online' || myHostState.state === 'starting');
+const roomUp = () => !!myHost && (!ROOM_BACKGROUND || !!myHostSpec) && (myHostState.state === 'online' || myHostState.state === 'starting');
+
+/** Windows: the app is closed and its room stays: { id, office, invite } of that office, as saved here. Null while a window is open. */
+let behind = null;
+/** The window that shows this computer's room. */
+let hostWindow = null;
+const { roomOnly, openAt, ROOM_ONLY, OPEN_AT, roomInTray } = require('./room-in-tray.cjs');
+const roomTray = roomInTray({ Tray, Menu, icon: WINDOW_ICON, open: () => openFromTray(), offline: () => app.quit() });
+const sameOffice = (t) => !!t && !!myHostTarget && t.fingerprint === myHostTarget.fingerprint && t.token === myHostTarget.token;
+/** The window goes, the room stays (Windows). `told`: say so beside the clock. */
+function stayBehind(id, office, invite, told) {
+  roomTray.show({ name: office, state: myHostState, told });
+  behind = { id, office, invite };
+}
 
 function leaveWithThisComputer() {
+  behind = null;
+  roomTray.hide();
+  stopThisComputer();
+}
+
+function stopThisComputer() {
   if (retryRoom) retryRoom.stop();
-  const handOver = keepRoomOnLeave && roomUp() ? myHostSpec : null;
+  const handOver = ROOM_BACKGROUND && keepRoomOnLeave && roomUp() ? myHostSpec : null;
   keepRoomOnLeave = false;
   if (myHost) myHost.stop();
   if (handOver) {
@@ -270,6 +289,8 @@ function leaveWithThisComputer() {
 const { startUpdates } = require('./updater.cjs');
 let updates = null;
 let restartForUpdate = false;
+/** What the restarted app is started with, and WSL held awake meanwhile (Windows). */
+let restartWith = {};
 /** The commit this app was built from (package.mjs writes it); absent when run from the repository: no updates then. */
 function ownBuild() {
   try {
@@ -296,7 +317,12 @@ ipcMain.handle('orch:update', () => (updates ? updates.state : { state: 'none' }
 ipcMain.handle('orch:update-check', () => void (updates && updates.check()));
 function restartIntoUpdate() {
   if (!updates || updates.state.state !== 'ready') return false;
+  // (An office not saved here could not be found again by the new app: put in when this one closes.)
+  if (behind && !behind.id) return false;
   restartForUpdate = true;
+  // (Closed with its room online: it comes back the same way, without a window. Open: in the office it was in.)
+  const here = process.platform === 'win32' && !behind && myHost ? readJoined().find((j) => sameOffice({ fingerprint: j.fingerprint, token: tokenOfJoined(j) })) : null;
+  if (process.platform === 'win32') restartWith = { args: behind ? [`${ROOM_ONLY}${behind.id}`] : here ? [`${OPEN_AT}${here.id}`] : [], holdWsl: myHost ? require('./wsl-host.cjs').wslArgs() : null };
   app.isQuitting = 'confirmed';
   // (Back in a moment: the room is kept online meanwhile only for someone who chose that for every time.)
   keepRoomOnLeave = ROOM_BACKGROUND && room.roomChoice(ROOM_DIR()) === 'keep';
@@ -324,17 +350,33 @@ let myHostTarget = null;
 // Windows: opened when the person signs in, and a room that did not come up tried again (docs/BACK-TO-WORK.md).
 const { AT_LOGIN, loginItem, roomRetry } = require('./start-with-windows.cjs');
 const atLogin = loginItem(app);
-const retryRoom = process.platform === 'win32' ? roomRetry({ dir: app.getPath('userData'), again: () => myHostTarget && myHostState.state === 'unavailable' && bringThisComputer(myHostTarget) }) : null;
-function bringThisComputer(target) {
-  leaveWithThisComputer();
+const retryRoom = process.platform === 'win32' ? roomRetry({ dir: app.getPath('userData'), again: () => myHostTarget && myHostState.state === 'unavailable' && bringThisComputer(myHostTarget, true) }) : null;
+function bringThisComputer(target, again = false) {
+  const tellWindow = (state) => hostWindow && !hostWindow.isDestroyed() && hostWindow.webContents.send('orch:my-host-state', state);
+  // The office opened again with its room still running: the same room, nothing stopped and nothing started.
+  if (!again && behind && sameOffice(target) && roomUp()) {
+    // (That window was closed again while it loaded: the room stays behind the icon.)
+    if (!win) return;
+    behind = null;
+    roomTray.hide();
+    hostWindow = win;
+    if (myServers) myServers.forWindow = win;
+    tellWindow(myHostState);
+    return;
+  }
+  // (Tried again by itself while the app is closed: it stays closed.)
+  if (again) stopThisComputer();
+  else {
+    leaveWithThisComputer();
+    hostWindow = win;
+  }
   myHostTarget = target;
   if (process.env.ORCH_NO_PERSONAL_HOST) return;
   const agentEntry = [path.join(root, 'apps/host-agent/dist/orchestrator-agent.mjs'), path.join(root, 'apps/host-agent/src/cli.ts')].find((p) => fs.existsSync(p));
   const PATH = toolPath();
-  const forWindow = win;
   // A room of this computer left running in the background when the app last closed: the app takes it back.
   if (ROOM_BACKGROUND) room.stopBackground(ROOM_DIR());
-  myServers = { office: new URL(target.address).host, forWindow, servers: memberServers({ office: target, file: path.join(app.getPath('userData'), 'servers.json'), agentBundle: agentEntry && /\.mjs$/.test(agentEntry) ? agentEntry : null }) };
+  myServers = { office: new URL(target.address).host, forWindow: hostWindow, servers: memberServers({ office: target, file: path.join(app.getPath('userData'), 'servers.json'), agentBundle: agentEntry && /\.mjs$/.test(agentEntry) ? agentEntry : null }) };
   const node = findNode();
   const allowedRoots = process.platform === 'darwin' && !process.env.ORCH_ALLOW_ROOT ? macRoots() : undefined;
   myHostSpec =
@@ -356,15 +398,16 @@ function bringThisComputer(target) {
     onState: (said) => {
       const state = retryRoom ? retryRoom.seen(said) : said;
       myHostState = state;
-      if (forWindow && !forWindow.isDestroyed()) forWindow.webContents.send('orch:my-host-state', state);
+      tellWindow(state);
+      if (behind) roomTray.say(state);
     },
   });
 }
 ipcMain.handle('orch:my-host', () => myHostState);
-// What is done with the room on leaving (My room): 'ask', 'keep' or 'stop'; null where it cannot be kept (Windows).
-ipcMain.handle('orch:room-choice', () => (ROOM_BACKGROUND ? room.roomChoice(ROOM_DIR()) : null));
+// What is done with the room on leaving (My room): 'ask', 'keep' or 'stop'.
+ipcMain.handle('orch:room-choice', () => room.roomChoice(ROOM_DIR()));
 ipcMain.handle('orch:room-choice-set', (_e, onLeave) => {
-  if (!ROOM_BACKGROUND || !['ask', 'keep', 'stop'].includes(onLeave)) return false;
+  if (!['ask', 'keep', 'stop'].includes(onLeave)) return false;
   room.setRoomChoice(ROOM_DIR(), onLeave);
   return true;
 });
@@ -526,6 +569,7 @@ async function joinOffice(invite, remember, wanted = () => true) {
       await openOffice({ url: address, token: invite.token, pin: invite.fingerprint });
       // A colleague or an owner brings their own computer along: its sessions sit in their room while they are here.
       if (res.me.role !== 'visitor') bringThisComputer({ address, token: invite.token, fingerprint: invite.fingerprint });
+      else if (behind) leaveWithThisComputer();
       return { ok: true };
     }
     problems.push(res.error);
@@ -950,13 +994,13 @@ async function openOffice(target) {
   for (const ev of ['minimize', 'restore', 'hide', 'show']) next.on(ev, shown);
   // The new window exists before the old ones close, so the app does not quit in between.
   const old = [win, connectWin].filter(Boolean);
-  // Leaving an office takes this computer out of it.
-  leaveWithThisComputer();
+  // Leaving an office takes this computer out of it (not when it is the one whose room stayed: it is taken back as it is).
+  if (!behind || !sameOffice({ fingerprint: target.pin, token: target.token })) leaveWithThisComputer();
   win = next;
   win.on('closed', () => {
     if (win === next) {
       win = null;
-      leaveWithThisComputer();
+      if (!behind) leaveWithThisComputer();
     }
   });
   for (const w of old) w.destroy();
@@ -1010,23 +1054,27 @@ async function openOffice(target) {
   win.webContents.session.setCertificateVerifyProc(pinned ? (request, done) => done(request.hostname === pinned.host && request.certificate.fingerprint === pinned.print ? 0 : -3) : null);
   // Closing the window stops the office on this computer; it is easy to do by accident.
   win.on('close', (e) => {
-    if (next.forceClose || app.isQuitting === 'confirmed' || !closeNeedsConfirming()) return;
+    if (next.forceClose || behind || app.isQuitting === 'confirmed' || !closeNeedsConfirming()) return;
     e.preventDefault();
     const own = !target.pin;
     // This computer's room in the office: keep it online after the app closes, or take it offline (asked, or as chosen).
     if (!own && roomUp()) {
       const chosen = room.roomChoice(ROOM_DIR());
+      if (chosen === 'keep' && !ROOM_BACKGROUND) return closeButStay(next);
       if (chosen !== 'ask') keepRoomOnLeave = chosen === 'keep';
       else {
         const r = dialog.showMessageBoxSync(next, {
+              // (Windows shows the app's own name otherwise, which is still the old one.)
+              title: 'Orchffice',
               type: 'question',
               buttons: ['Keep my room online', 'Take my room offline', 'Cancel'],
               defaultId: 0,
               cancelId: 2,
               message: 'Leave this office — and your room?',
-              detail: 'Keep your room online: your employees on this computer go on working, and the office can reach them and give them tasks while Orchffice is closed. It is taken back when you open the office again. Take it offline: they stop being reachable until you come back (their tmux sessions stay).',
+              detail: `Keep your room online: your employees on this computer go on working, and the office can reach them and give them tasks while Orchffice is closed.${ROOM_BACKGROUND ? '' : ' Orchffice stays as an icon by the clock.'} It is taken back when you open the office again. Take it offline: they stop being reachable until you come back (their tmux sessions stay).`,
             });
         if (r === 2) return;
+        if (r === 0 && !ROOM_BACKGROUND) return closeButStay(next);
         keepRoomOnLeave = r === 0;
         next.forceClose = true;
         app.isQuitting = 'confirmed';
@@ -1035,6 +1083,7 @@ async function openOffice(target) {
       }
     }
     const choice = dialog.showMessageBoxSync(next, {
+      title: 'Orchffice',
       type: 'question',
       buttons: [own ? 'Close the office' : 'Leave', 'Cancel'],
       defaultId: 1,
@@ -1083,6 +1132,59 @@ async function openOffice(target) {
       fs.writeFileSync(process.env.ORCH_SMOKE_SCREENSHOT, image.toPNG());
       app.quit();
     }, Number(process.env.ORCH_SMOKE_WAIT_MS || 7000));
+  }
+}
+
+/** Windows: this window closes, and the room goes on behind the icon by the clock. An update that waits is put in now. */
+function closeButStay(w) {
+  const t = myHostTarget;
+  const j = readJoined().find((x) => x.fingerprint === t.fingerprint && tokenOfJoined(x) === t.token);
+  try {
+    stayBehind(j ? j.id : null, j ? j.office : '', j ? null : { office: '', addresses: [t.address], fingerprint: t.fingerprint, token: t.token }, true);
+  } catch (e) {
+    // (No icon, no way to see the room or to stop it: the window stays.)
+    dialog.showErrorBox('Your room could not be kept online', `Orchffice could not put its icon by the clock: ${e.message}`);
+    return;
+  }
+  if (j && restartIntoUpdate()) return;
+  w.forceClose = true;
+  w.close();
+}
+
+/** The icon by the clock: the office again (the window that is there, if one is opening already). */
+function openFromTray() {
+  const w = [win, connectWin, startWin].find((x) => x && !x.isDestroyed());
+  if (w) return w.focus();
+  if (!behind) return;
+  const j = readJoined().find((x) => x.id === behind.id);
+  const token = j ? tokenOfJoined(j) : null;
+  startClosed = false;
+  const opening = j && token ? openSaved(j, token) : behind.invite ? joinOffice(behind.invite, false).then((res) => res.error && openConnect(res.error)) : Promise.resolve(openConnect('That invitation is no longer stored on this computer; paste it again.'));
+  opening.catch((e) => startClosed || openConnect(`The office could not be opened.\n${e.message}`));
+}
+
+/** Started with `--room-only` (after an update that was put in while the app was closed): the room, and no window. */
+async function startBehind(id) {
+  const j = readJoined().find((x) => x.id === id);
+  const token = j ? tokenOfJoined(j) : null;
+  if (!j || !token) return start();
+  stayBehind(j.id, j.office, null, false);
+  const mine = behind;
+  for (let n = 0; behind === mine; n++) {
+    for (const address of j.addresses) {
+      const res = await askAsGuest(address, token, j.fingerprint);
+      if (behind !== mine) return;
+      if (res.me) {
+        if (res.me.role === 'visitor') return app.quit();
+        keepUpdated({ url: address, pin: j.fingerprint }, null);
+        return bringThisComputer({ address, token, fingerprint: j.fingerprint }, true);
+      }
+      if (res.final) {
+        openConnect(`${j.office} could not be opened.\n${res.error}`);
+        return leaveWithThisComputer();
+      }
+    }
+    await new Promise((r) => setTimeout(r, n < 12 ? 5000 : 30_000));
   }
 }
 
@@ -1252,29 +1354,34 @@ async function keepEntering(screen, enter) {
   }
 }
 
+/** Open an office saved on this computer, with the starting picture until it is there. */
+async function openSaved(usual, token) {
+  const starting = openStarting(usual.office);
+  const enter = async (wanted) => {
+    const res = await joinOffice({ office: usual.office, guest: usual.guest, role: usual.role, token, addresses: usual.addresses, fingerprint: usual.fingerprint }, false, wanted);
+    if (res.ok) writeJoined(readJoined().map((x) => (x.id === usual.id ? { ...x, lastUsedAt: new Date().toISOString() } : x)));
+    return res;
+  };
+  const here = () => startWin === starting;
+  let res = await enter(here);
+  // Opened by Windows: the network may take a moment longer than the app.
+  for (const until = Date.now() + (process.argv.includes(AT_LOGIN) ? 60_000 : 0); res.error && !res.final && Date.now() < until; ) {
+    await new Promise((r) => setTimeout(r, 3000));
+    res = here() ? await enter(here) : { dropped: true };
+  }
+  if (res.dropped || res.ok) return;
+  if (res.final) return openConnect(`${usual.office} could not be opened.\n${res.error}`);
+  return keepEntering(openConnect(`${usual.office} could not be opened; trying again by itself every few seconds.\n${res.error}`), enter);
+}
+
 async function start() {
   if (scripted()) return startOwn();
   // The office this person chose to open at start (Office → Switch office… still leads to the start screen).
-  const usual = readJoined().find((j) => j.atStart === true);
+  // (After an update that was put in while an office was open: that one.)
+  const last = openAt(process.argv);
+  const usual = readJoined().find((j) => j.id === last) || readJoined().find((j) => j.atStart === true);
   const token = usual ? tokenOfJoined(usual) : null;
-  if (usual && token) {
-    const starting = openStarting(usual.office);
-    const enter = async (wanted) => {
-      const res = await joinOffice({ office: usual.office, guest: usual.guest, role: usual.role, token, addresses: usual.addresses, fingerprint: usual.fingerprint }, false, wanted);
-      if (res.ok) writeJoined(readJoined().map((x) => (x.id === usual.id ? { ...x, lastUsedAt: new Date().toISOString() } : x)));
-      return res;
-    };
-    const here = () => startWin === starting;
-    let res = await enter(here);
-    // Opened by Windows: the network may take a moment longer than the app.
-    for (const until = Date.now() + (process.argv.includes(AT_LOGIN) ? 60_000 : 0); res.error && !res.final && Date.now() < until; ) {
-      await new Promise((r) => setTimeout(r, 3000));
-      res = here() ? await enter(here) : { dropped: true };
-    }
-    if (res.dropped || res.ok) return;
-    if (res.final) return openConnect(`${usual.office} could not be opened.\n${res.error}`);
-    return keepEntering(openConnect(`${usual.office} could not be opened; trying again by itself every few seconds.\n${res.error}`), enter);
-  }
+  if (usual && token) return openSaved(usual, token);
   return openConnect('');
 }
 
@@ -1313,7 +1420,8 @@ if (process.platform === 'win32') app.setAppUserModelId('local.orchestrator.desk
 const second = process.platform === 'win32' && !scripted() && !app.requestSingleInstanceLock();
 app.on('second-instance', () => {
   const w = [win, connectWin, startWin].find((x) => x && !x.isDestroyed());
-  if (!w) return;
+  // (Closed, with its room online: opening the app takes it back.)
+  if (!w) return openFromTray();
   if (w.isMinimized()) w.restore();
   w.show();
   w.focus();
@@ -1321,7 +1429,7 @@ app.on('second-instance', () => {
 
 if (second) app.quit();
 else app.whenReady().then(() =>
-  start().catch((e) => {
+  (process.platform === 'win32' && roomOnly(process.argv) ? startBehind(roomOnly(process.argv)) : start()).catch((e) => {
     // (Closed by the person while the office was still loading: nothing went wrong.)
     if (startClosed) return;
     dialog.showErrorBox('Orchffice could not start', e.message);
@@ -1340,9 +1448,10 @@ app.on('before-quit', (e) => {
   leaveWithThisComputer();
   stopBackend();
   // A newer app downloaded meanwhile: put in place once this one is gone (opened again only for "Restart").
-  if (updates && updates.applyOnQuit(restartForUpdate)) console.log('[update] the new app goes in place as this one closes');
+  if (updates && updates.applyOnQuit(restartForUpdate, restartWith)) console.log('[update] the new app goes in place as this one closes');
 });
-app.on('window-all-closed', () => app.quit());
+// (Windows, the room kept online: the app stays behind its icon by the clock.)
+app.on('window-all-closed', () => behind || app.quit());
 
 // Closed to be replaced by a newer build (`scripts/update-mac-app.mjs`, run by the person whose app this is, or at
 // their word): SIGUSR2 quits the app the way "Leave" does, without the question — there is nobody at the dialog to

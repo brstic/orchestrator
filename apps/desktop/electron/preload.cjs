@@ -46,7 +46,7 @@ contextBridge.exposeInMainWorld(
       installWsl: () => ipcRenderer.invoke('orch:my-host-install-wsl'),
       /** Try to bring this computer in again (after setting something up). */
       retry: () => ipcRenderer.invoke('orch:my-host-retry'),
-      /** What is done with the room when the app is closed: 'ask', 'keep' (stays online in the background) or 'stop'; null: not here (Windows). */
+      /** What is done with the room when the app is closed: 'ask', 'keep' (stays online: in the background, on Windows behind an icon by the clock) or 'stop'. */
       roomChoice: () => ipcRenderer.invoke('orch:room-choice'),
       setRoomChoice: (onLeave) => ipcRenderer.invoke('orch:room-choice-set', onLeave),
       /** Windows: does the app open when this person signs in? { on, blocked, office }; null: not here. */

@@ -269,4 +269,4 @@ function wslInstallCommand() {
   return { file: 'cmd.exe', args: ['/d', '/k', 'wsl.exe', '--install'] };
 }
 
-module.exports = { startPersonalHostInWsl, toWslPath, windowsRoots, bootstrap, installWsl, wslInstallCommand };
+module.exports = { wslArgs, startPersonalHostInWsl, toWslPath, windowsRoots, bootstrap, installWsl, wslInstallCommand };
