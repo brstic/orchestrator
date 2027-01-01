@@ -5,7 +5,7 @@ is counted. _Written 2026-12-21, on the owner's goal: spend less, get more done,
 
 ## Where the usage goes (measured)
 
-`nice -n 19 node scripts/measure-usage.mjs [--hours 24] [--until <ISO>]` reads the transcripts Claude Code keeps on
+(For the cost of a finished task on every computer, before and after a date: `scripts/measure-tasks.mjs`.) `nice -n 19 node scripts/measure-usage.mjs [--hours 24] [--until <ISO>]` reads the transcripts Claude Code keeps on
 this machine and prints numbers only. The office's server, the 24 hours to 2026-12-21 21:36 UTC, **before** any of
 this was live:
 
@@ -312,4 +312,22 @@ The plan was to compare one ordinary working day with the days before. From 2026
 
 First hand-ins judged by a colleague (all machines): 42 of 47 passed (89.4%); 87.1% of 673 from 8 to 25 December, 87.3% of 150 in the last 72 hours of it. Two points on 47 is one task: no difference shown.
 
-To be measured again on a day on which the server's own employees work.
+The days to 1 January were no better (0 to 18 tasks a day started on the server), so the comparison was made another way: below.
+
+## Before and after 25 December, on every computer: a typical task costs the same (measured 2027-01-01)
+
+`node --no-warnings scripts/measure-tasks.mjs --cut 2026-12-25T21:15Z` compares finished tasks by the tokens the office recorded on each (`Task.spent`, weighted as `TOKEN_WEIGHTS`), so members' own computers count too. Tasks started from 19 December, when that record began, to 1 January 21:00 UTC:
+
+| | before | after | 95% range of the change |
+|---|---|---|---|
+| finished tasks with a measured cost | 330 | 370 | |
+| median, million weighted tokens | 0.66 | 0.78 | -7% to +40% |
+| mean | 2.03 | 1.38 | -49% to -7% |
+| share of the dearest tenth | 63% | 37% | |
+| sent back by a reviewer | 7.0% | 5.1% | |
+| blocked at least once | 12.1% | 3.8% | |
+
+- **No saving on a typical task.** The 11 employees with five or more tasks on both sides: 5 cheaper, 6 dearer, on average the same (+0.5%).
+- **The mean fell because there were fewer very dear tasks.** Whether the changes did that is not shown: most work moved from the server to members' computers in the same days, and the tasks were others.
+- Of the weighted cost after 25 December, 45% is writing to the cache, 39% reading from it and 15% output. All cache writes are weighted as one-hour ones.
+- A task's history shows many `IN_PROGRESS` lines; they are notes (evidence added, lessons carried), not interruptions. Do not read them as restarts.
