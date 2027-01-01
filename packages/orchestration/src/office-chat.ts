@@ -1,5 +1,6 @@
 import type { Employee } from '@orchffice/contracts';
 import type { Engine } from './engine.ts';
+import { NOTHING_ASKED } from './task-talk.ts';
 
 /**
  * Employees in the office chat (docs/OFFICE-CHAT.md). The owner, 2026-12-13: "when agents are away from their desks,
@@ -20,6 +21,9 @@ import type { Engine } from './engine.ts';
 
 /** Lines in one break chat, both of them together; then the break is over. */
 export const BREAK_LINES = 8;
+/** A visitor who asked something stays this long for the answer, and this long once it has been said. */
+export const ANSWER_WAIT_MS = 30_000;
+const ANSWER_READ_MS = 5000;
 /**
  * What a break chat is for (the owner, 2026-12-13: "the point of their chat among themselves is that they learn new
  * things through it, exchange experience, and generally talk"): what is worth keeping, they keep.
@@ -58,6 +62,8 @@ interface Conversation {
   person?: boolean;
   /** The person who walked up to the employee (mind.ts `approached`): what it says to them is remembered for next time. */
   personName?: string;
+  /** One question put to a colleague at their desk (`visited`): who asked. One answer, and it is over. */
+  askedBy?: string;
   lines: number;
   at: number;
 }
@@ -131,6 +137,8 @@ export class OfficeChat {
   private lastIn = new Map<string, number>();
   /** Whom each person spoke to last, and when: a next line naming nobody goes on with them (`addressees`). */
   private talkingWith = new Map<string, { ids: string[]; at: number }>();
+  /** Who asked a colleague something at their desk (`visited`), when, and when it was answered. */
+  private askedAt = new Map<string, { at: number; answered: number | null }>();
   private n = 0;
   private readonly eng: Engine;
 
@@ -280,11 +288,42 @@ export class OfficeChat {
     this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString(), among: opts.among ?? false });
   }
 
+  /**
+   * `a` came over to `b` (Alive v2) and said `line`: `b` hears it. Until 2027-01-01 only the people watching did, so an
+   * offered hand was never answered. `answer`: `b` is asked for one answer, out loud, and `a` is told it; otherwise it
+   * is read in a turn `b` has anyway.
+   */
+  visited(a: Employee, b: Employee, line: string, answer: boolean, now = Date.now()): void {
+    if (!answer) return this.quietly(a, b, line);
+    const c = this.begin(null, now);
+    c.askedBy = a.id;
+    this.askedAt.set(a.id, { at: now, answered: null });
+    this.eng.comms.sendMessage({ from: { kind: 'employee', id: a.id, name: a.name }, toEmployeeId: b.id, channel: 'office', chat: c.id, said: line, body: line });
+    this.lastIn.set(b.id, now);
+  }
+
+  /** Does `askerId`, at a colleague's desk, still wait for the answer to what it asked (or is the answer just being read)? */
+  awaitsAnswer(askerId: string, now = Date.now()): boolean {
+    const q = this.askedAt.get(askerId);
+    return !!q && (q.answered === null ? now - q.at < ANSWER_WAIT_MS : now - q.answered < ANSWER_READ_MS);
+  }
+
+  /** What `from` said to `to` in person, for `to`'s next turn: it wakes nobody. */
+  private quietly(from: Employee, to: Employee, line: string): void {
+    this.eng.comms.sendMessage({ from: { kind: 'employee', id: from.id, name: from.name }, toEmployeeId: to.id, fyi: true, said: line, body: `Said to you in person, in the office: "${line}"\n${NOTHING_ASKED}` });
+  }
+
   /** A turn of the office chat ended: what it ended with is said out loud — and, in a break chat, handed to the other. */
   private answered(employeeId: string, conversationId: string, last: string, now = Date.now()): void {
     const e = this.eng.core.employees.get(employeeId);
     const line = chatLineOf(last);
     const c = this.conversations.get(conversationId);
+    if (c?.askedBy) {
+      this.conversations.delete(c.id);
+      // (Nothing to say: nobody stands there waiting for it.)
+      if (line) this.askedAt.set(c.askedBy, { at: c.at, answered: now });
+      else this.askedAt.delete(c.askedBy);
+    }
     // Its own free time (not a person walking up to it): whether it did anything with it — asked less often if not.
     if (e && c?.mind === e.id && !c.person && !c.pair) this.eng.mind.freeTimeOver(e.id, line);
     // What it said to a person who walked up to it: told back to it next time, as what it said in its free time is.
@@ -294,6 +333,11 @@ export class OfficeChat {
     // Among themselves, unless a person is a party: one spoke or walked up, or it went up to one (or came over to one).
     const among = !!c && !c.person && e.doing?.kind !== 'person' && !e.callingOn;
     this.onSaid?.({ employeeId: e.id, name: e.name, text: line, ts: new Date(now).toISOString(), among });
+    if (c?.askedBy) {
+      const asker = this.live(c.askedBy);
+      if (asker) this.quietly(e, asker, line);
+      return;
+    }
     // Said on its own free time, standing at a colleague's desk: the colleague hears it — and, if free, they talk.
     if (c && !c.pair && c.mind === e.id && e.doing?.kind === 'visit' && e.doing.targetId) {
       const b = this.live(e.doing.targetId);

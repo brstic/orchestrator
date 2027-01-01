@@ -1,5 +1,6 @@
 import { ALIVE_PACE, familiarity, isFinished, personalityOf, type AliveCue, type AliveIntensity, type Employee, type Task } from '@orchffice/contracts';
 import { chatLineOf } from '../office-chat.ts';
+import { asksSomething } from '../task-talk.ts';
 import type { Engine } from '../engine.ts';
 import { choose, pairKey, score, type Candidate } from './attention.ts';
 import { ACTIVE, isOver, propose, step, type Intent, type IntentEvent } from './intent.ts';
@@ -638,7 +639,14 @@ export class AliveDirector {
     const fa = this.facts(a, now);
     const fb = this.targetFacts(b, i.causeId, now);
     // (Speaking, the line it said itself makes it "in a conversation": that is this visit, not an interruption.)
-    if (i.phase === 'speaking') fa.chatting = fb.chatting = false;
+    if (i.phase === 'speaking') {
+      fa.chatting = fb.chatting = false;
+      // Asked something: the question on its way to the colleague, and the turn they answer in, is no interruption either, and the visitor stays for it.
+      if (this.eng.officeChat.awaitsAnswer(a.id, now)) {
+        fb.busy = fb.waiting = false;
+        i.expiresAt = Math.max(i.expiresAt, now + 1000);
+      }
+    }
     if (ACTIVE.has(i.phase)) {
       const cut = interruption(fa, fb);
       // (Not yet set off — the actor may be in the very turn that decides it: only a lost right ends it then.)
@@ -659,6 +667,13 @@ export class AliveDirector {
       // It stays while the line is read (about as long as it takes to read it), then goes on its way.
       i = this.move(i, { kind: 'speak', now, holdMs: speakHold(i.line) });
       this.eng.officeChat.say(a, i.line, now, { among: true });
+      // The colleague hears it. A question costs them one turn, out of the same budget; a coffee is answered with a nod.
+      if (!i.causeId.startsWith('pause:')) {
+        this.asks = this.asks.filter((t) => now - t < 3600_000);
+        const answer = asksSomething(i.line) && this.asks.length < this.pace.turnsPerHour && !this.eng.mind.tooDear(b, now);
+        if (answer) this.asks.push(now);
+        this.eng.officeChat.visited(a, b, i.line, answer, now);
+      }
       this.delivered.set(`${i.causeId}|${i.targetId}`, now);
       const promise = this.commitmentOf(i);
       if (promise) this.commitments.set(promise.id, deliveredC(promise));

@@ -37,6 +37,11 @@ any text (`GET /api/alive`), and changes nothing in the office.
    - **speaking**: the office checks once more that both are still free, then says the line in the office chat
      (`officeChat.say`) and remembers it was said (cause + colleague: said once). The speaker stays while the line is
      read (`speakHold`, 4–9 s), then goes on its way. Interrupted now, it is over — never said a second time.
+   - **heard** (2027-01-01): the colleague gets what was said at their desk (`officeChat.visited`). A question (a line
+     with a question mark) is answered out loud in one turn of theirs, taken from the same hourly budget; the visitor
+     stays up to 30 s for it and is told the answer in its next turn. News, and a question past the budget, on *Calm*, or
+     to somebody whose long conversation is no longer cached, is read in a turn they have anyway (`fyi`). A coffee is
+     answered with a nod. Before, only the people watching saw the line: an offered hand was never answered.
    - **deferred**: either got work (or anything in point 2) on the way. The visit is kept (45 min at most, 4 tries at
      most) and taken up again no sooner than a minute later, when both are free — the same visit, the same sentence, a
      new revision and a new lease. A right that is gone (let go, switched off, different rooms) cancels it.

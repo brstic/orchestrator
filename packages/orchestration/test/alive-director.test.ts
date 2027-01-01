@@ -341,6 +341,55 @@ test('reasons besides news: a hand offered to a stuck teammate, small talk, and 
   for (const who of [walker, other]) assert.deepEqual([eng.core.employees.require(id[who]!).doing?.kind, eng.core.employees.require(id[who]!).doing?.act], ['break', 'coffee']);
 });
 
+/** Ava, asked by the office, goes over to Bo and says `line`; what Bo is brought by it. */
+const avaSays = (line: string) => {
+  const ask = eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && m.channel === 'office').at(-1)!;
+  eng.core.bus.emit('event', { type: 'agent.turn_finished', employeeId: id.Ava, data: { turnParty: `office:${ask.chat}`, lastMessage: `GO: ${line}` } } as any);
+  eng.alive.tick(T + 2000);
+  const w = cue('Ava')!;
+  eng.alive.arrived('w1', w.id, w.revision, w.leaseId!, T + 6000);
+  return eng.core.messages.filter((m) => m.toEmployeeId === id.Bo);
+};
+
+test('the colleague hears what is said at their desk: a question is answered out loud, once, and the one who asked learns the answer', () => {
+  eng.core.updateSettings({ aliveV2: true });
+  eng.alive.tick(T);
+  const [heard, ...more] = avaSays('Bo, checkout is in. Do you still need the old form?');
+  assert.deepEqual([heard?.from.id, heard?.body, heard?.channel, heard?.fyi, more.length], [id.Ava, 'Bo, checkout is in. Do you still need the old form?', 'office', undefined, 0]);
+  // Ava stays while Bo thinks of the answer (longer than her own line takes to read).
+  session('Bo', 'working', true);
+  eng.alive.tick(T + 20_000);
+  assert.equal(cue('Ava')?.action, 'speak');
+  eng.core.bus.emit('event', { type: 'agent.turn_finished', employeeId: id.Bo, data: { turnParty: `office:${heard!.chat}`, lastMessage: 'No, take it out.' } } as any);
+  assert.deepEqual(said.map((l) => [l.name, l.text, l.among]).at(-1), ['Bo', 'No, take it out.', true]);
+  const back = eng.core.messages.filter((m) => m.toEmployeeId === id.Ava && m.from.id === id.Bo);
+  assert.equal(back.length, 1);
+  assert.equal(back[0]!.fyi, true, 'it wakes nobody: the talk ends there');
+  assert.match(back[0]!.body, /No, take it out\./);
+  session('Bo');
+  eng.alive.tick(T + 60_000);
+  assert.equal(cue('Ava'), null, 'and then she goes');
+});
+
+test('the colleague hears what is said at their desk: news that asks nothing wakes nobody', () => {
+  eng.core.updateSettings({ aliveV2: true });
+  eng.alive.tick(T);
+  const heard = avaSays('Bo, checkout is in.');
+  assert.deepEqual([heard.length, heard[0]?.fyi, heard[0]?.channel], [1, true, undefined]);
+  assert.match(heard[0]!.body, /"Bo, checkout is in\."/);
+});
+
+test('calm: the colleague hears the office\'s sentence without a turn of its own', () => {
+  eng.core.updateSettings({ aliveV2: true, aliveIntensity: 'calm' });
+  task('t1', 'Ava', 'DONE', T - 3 * 3600_000);
+  task('t2', 'Bo', 'BLOCKED', T - 60_000);
+  eng.alive.tick(T);
+  const w = cue('Ava')!;
+  eng.alive.arrived('w1', w.id, w.revision, w.leaseId!, T + 3000);
+  const heard = eng.core.messages.filter((m) => m.toEmployeeId === id.Bo);
+  assert.deepEqual([heard.length, heard[0]?.fyi], [1, true], 'want a hand? — but no turn is spent on it');
+});
+
 test('natural, a session without the tool: the decision as the last line of its turn — GO: words, LATER, SKIP', async () => {
   const { decisionIn } = await import('../src/alive/director.ts');
   assert.deepEqual(decisionIn('Sure.\nGO: Bo, checkout is in!'), { action: 'go', line: 'Bo, checkout is in!' });
