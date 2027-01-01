@@ -4,9 +4,9 @@ _Last updated: 2027-01-01. Update this file with every piece of work (see `CLAUD
 
 ## Now
 
-**What an employee always knows** (2027-01-01; [CONTEXT.md](CONTEXT.md), "Which facts fit"): on main, **not live yet**. Every employee gets the office's rules again (computed on the live facts: 16 missed some before, none after). Not seen yet in a real session.
+**What an employee always knows** (2027-01-01; [CONTEXT.md](CONTEXT.md), "Which facts fit"): **live since 2027-01-01** (2027.101.2114). Every employee gets the office's rules again: 16 missed some before; asked of the live office after the release, none of 67 does. Not seen yet: an employee writing over an old note.
 
-**The Artifact tool off with the connectors** (2027-01-01; [EFFICIENCY.md](EFFICIENCY.md), "Where the cache writes come from"): on main, **not live**, goes with the next release. To be seen then: that a new session lists no `claude-artifacts` server.
+**The Artifact tool off with the connectors** (2027-01-01; [EFFICIENCY.md](EFFICIENCY.md), "Where the cache writes come from"): live since 2027-01-01 (2027.101.2114). Not seen yet: that a new session lists no `claude-artifacts` server.
 
 **Windows: the room stays online after Orchffice is closed** (2027-01-01, T-2767, asked for by an owner; [MY-ROOM-BACKGROUND.md](MY-ROOM-BACKGROUND.md), "On Windows"): live since 2027-01-01 (2027.101.1817; the Windows x64 app is offered, arm64 stays at 2026.1217.1117). The app stays as an icon by the clock. Unit tests, and the whole round with the packaged app on a Windows 10 computer with stand-ins for WSL and Claude Code, an update while closed included. On a member's computer with a real WSL: updated itself (about 13 s away) and closed once with *Keep my room online*, all eight running sessions stayed connected. Not tried: hours without the app, sleep, signing out, Windows 11 knowingly. Found on the way and fixed: an update could be put in place twice, and open the app twice.
 
