@@ -1,7 +1,7 @@
 import type { CaptureOrigin, Employee, EvidenceRef, Lesson, MeasuredSkill, Message, Project, Question, Task } from '@orchffice/contracts';
 import { correlationMarker, redactSecrets, truncate, stripEnd, isFinished } from '@orchffice/contracts';
 import { EngineError } from '../core.ts';
-import { givenOnce } from './playbook.ts';
+import { APPLIES_WHEN_CHARS, LESSON_CHARS, givenOnce } from './playbook.ts';
 import type { Engine } from '../engine.ts';
 
 /**
@@ -115,8 +115,11 @@ export function checkLesson(args: LessonArgs): LessonCheck {
   if (why.split(' ').length < 4) {
     return { ok: false, field: 'why', message: `why is ${why ? 'too short' : 'missing'}: say in one sentence what happened that taught you this — the evidence — for example "verification failed twice on this task because I ran only the test file I changed".` };
   }
+  // (Never cut in silence: what falls off is the end, and the end is often what to do.)
+  if (rule.length > LESSON_CHARS) return { ok: false, field: 'lesson', message: `The lesson is ${rule.length} characters; at most ${LESSON_CHARS} are kept. Nothing was recorded: say only what to do (what happened belongs in why), or record two lessons.` };
+  if (when.length > APPLIES_WHEN_CHARS) return { ok: false, field: 'applies_when', message: `applies_when is ${when.length} characters; at most ${APPLIES_WHEN_CHARS} are kept. Nothing was recorded: name only the trigger.` };
   const scope = /^(company|office|everyone)$/i.test(args.scope ?? '') ? 'company' : /^(project|team)$/i.test(args.scope ?? '') ? 'project' : 'employee';
-  return { ok: true, none: false, rule: truncate(rule, 400), when: truncate(when, 160), why: truncate(why, 300), scope };
+  return { ok: true, none: false, rule, when, why: truncate(why, 300), scope };
 }
 
 // ─────────────────────────── corrections ─────────────────────────
@@ -679,7 +682,7 @@ export class Capture {
         // Seen once more: the same record gains the task, unless the owner already turned it down or reworded it.
         if (known.status === 'retired' || known.evidence.some((e) => e.kind === 'task' && e.id === task.id)) return known;
         const cited = known.evidence.filter((e) => e.kind === 'task').map((e) => this.core.tasks.get(e.id)).filter((t): t is Task => !!t);
-        if (/ — seen in [A-Z0-9, -]+\.$/.test(known.text)) known.text = truncate(known.text.replace(/ — seen in [^—]*$/, ` — seen in ${[...cited, task].map((t) => t.key).join(', ')}.`), 400);
+        if (/ — seen in [A-Z0-9, -]+\.$/.test(known.text)) known.text = truncate(known.text.replace(/ — seen in [^—]*$/, ` — seen in ${[...cited, task].map((t) => t.key).join(', ')}.`), LESSON_CHARS);
         known.evidence.push({ kind: 'task', id: task.id, note: `${task.key} ${task.title}` });
         known.updatedAt = new Date().toISOString();
         this.core.put('lesson', known);

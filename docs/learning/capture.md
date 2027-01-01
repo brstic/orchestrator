@@ -13,6 +13,8 @@ Before this, the office learned from two things: a retrospective after a task wi
 
 A refused lesson costs the session one more tool call inside the same turn, not a new turn.
 
+**A lesson is kept whole** (2027-01-01): up to 600 characters, its trigger up to 300 (`LESSON_CHARS`, `APPLIES_WHEN_CHARS` in `learning/playbook.ts`); a longer one is sent back with its length and nothing is recorded. Before, both were cut without a word, at 400 and 160: 233 of 1,034 active lessons on the live office had lost their end. Of the lessons recorded in two weeks 18% were longer than 400 and 1% longer than 600. Those already cut stay cut; the same lesson recorded again in full takes their place. A budget of 2,400 characters for a task is unchanged, so longer lessons may leave room for fewer.
+
 ## What it does
 
 ### 1. Better retrospectives
@@ -140,7 +142,7 @@ Events (all `data: { auto, area: 'capture', what, why, evidence, undo, … }`):
 | `learning.retro_skipped` | a retrospective was not sent: a lesson about this already exists | — |
 | `learning.lesson_revised` | a lesson was retired in favour of its author's sharper version | `{ lessonId, status: 'active' }` |
 | `learning.onboarded` | the digest was added to a first task prompt | `{ employeeId, captureOnboarded: <before> }` |
-| `learning.lesson_refused` | `record_lesson` sent a vague lesson back | — |
+| `learning.lesson_refused` | `record_lesson` sent a lesson back (vague, or longer than is kept) | — |
 | `learning.nothing_to_learn` | the session answered `none=true` with a reason (`auto: false`) | — |
 
 The undo data is recorded; nothing in this branch *performs* an undo from it (retiring a lesson is already possible through `PATCH /lessons/:id`).

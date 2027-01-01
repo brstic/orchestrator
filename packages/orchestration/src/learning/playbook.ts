@@ -23,6 +23,13 @@ import type { Engine } from '../engine.ts';
 
 /** Characters of lessons a task prompt may carry, unless the owner's settings say otherwise. */
 export const DEFAULT_BUDGET_CHARS = 2400;
+
+/**
+ * How long a lesson and its "applies when" may be. Until 2027-01-01 they were cut at 400 and 160 without a word, and 233
+ * of the live office's 1,034 lessons had lost their end. One in a hundred is longer than this: it is sent back.
+ */
+export const LESSON_CHARS = 600;
+export const APPLIES_WHEN_CHARS = 300;
 const MIN_BUDGET_CHARS = 400;
 const MAX_BUDGET_CHARS = 8000;
 /** The employee's newest lessons that get a place whatever they score, so a fresh lesson is tried before it has matched anything. */
@@ -738,8 +745,8 @@ export class Playbook {
     // The very same lesson again with nothing new to cite (a repeated call): nothing to record.
     if (sameWords && !other.id && !evidence.added.length && (kept.status === 'active' || other.status !== 'active')) return kept;
     const absorbed = other.id ? this.core.lessons.get(other.id) : undefined;
-    kept.text = truncate(wording.text, 400);
-    kept.appliesWhen = truncate(wording.appliesWhen || kept.appliesWhen || (mayReword ? other.appliesWhen : ''), 160);
+    kept.text = truncate(wording.text, LESSON_CHARS);
+    kept.appliesWhen = truncate(wording.appliesWhen || kept.appliesWhen || (mayReword ? other.appliesWhen : ''), APPLIES_WHEN_CHARS);
     kept.evidence = evidence.all;
     if (other.createdAt < kept.createdAt) kept.createdAt = other.createdAt;
     if (other.status === 'active') kept.status = 'active';
@@ -1004,7 +1011,7 @@ export class Playbook {
       const a = undo.absorbed as IncomingLesson & { id: string | null; appliedCount: number; createdAt: string; previousStatus: Lesson['status'] | null };
       const added = (undo.addedEvidence ?? []) as EvidenceRef[];
       // Only what this merge brought is taken back: a wording, date or status that came from a later merge or from the owner stays.
-      if (lesson.text === truncate(a.text, 400)) Object.assign(lesson, { text: undo.before.text, appliesWhen: undo.before.appliesWhen });
+      if (lesson.text === truncate(a.text, LESSON_CHARS)) Object.assign(lesson, { text: undo.before.text, appliesWhen: undo.before.appliesWhen });
       if (lesson.createdAt === a.createdAt) lesson.createdAt = undo.before.createdAt;
       if (lesson.status === 'active' && a.status === 'active' && undo.before.status === 'proposed') lesson.status = 'proposed';
       lesson.appliedCount = Math.max(0, lesson.appliedCount - a.appliedCount);
@@ -1019,7 +1026,7 @@ export class Playbook {
         other.status = a.previousStatus ?? 'active';
         metaOf(other).mergedInto = null;
       } else {
-        other = { id: newId().slice(0, 8), scope: a.scope, employeeId: a.employeeId, projectId: a.projectId, text: truncate(a.text, 400), appliesWhen: truncate(a.appliesWhen ?? '', 160), source: a.source, evidence: a.evidence ?? [], status: a.status, authoredBy: a.authoredBy, appliedCount: 0, createdAt: a.createdAt, updatedAt: nowIso(), playbook: emptyMeta() };
+        other = { id: newId().slice(0, 8), scope: a.scope, employeeId: a.employeeId, projectId: a.projectId, text: truncate(a.text, LESSON_CHARS), appliesWhen: truncate(a.appliesWhen ?? '', APPLIES_WHEN_CHARS), source: a.source, evidence: a.evidence ?? [], status: a.status, authoredBy: a.authoredBy, appliedCount: 0, createdAt: a.createdAt, updatedAt: nowIso(), playbook: emptyMeta() };
       }
       other.updatedAt = nowIso();
       metaOf(other).distinctFrom = [...new Set([...(metaOf(other).distinctFrom ?? []), lesson.id])];

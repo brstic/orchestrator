@@ -98,6 +98,24 @@ test('a vague lesson is refused, and the refusal says what is missing', () => {
   assert.match((noWhy as any).message, /why is missing: say in one sentence what happened/);
 });
 
+test('a lesson is kept whole or sent back to be made shorter, never cut in silence', async () => {
+  const words = (n: number, end: string) => `${'Check the parked folder answers 403 after the swap. '.repeat(40).slice(0, n - end.length)}${end}`;
+  const ask = (rule: string, when = 'when a site is swapped into another folder') => checkLesson({ lesson: rule, applies_when: when, why: 'Verification failed once on this task' }) as any;
+  const long = words(560, ' Never call unblock_task first.');
+  assert.equal(ask(long).rule, long);
+  const when = `when a site is swapped ${'into another folder '.repeat(20)}`.slice(0, 280).trim();
+  assert.equal(ask(long, when).when, when);
+  const over = ask(words(900, ' the end'));
+  assert.deepEqual([over.ok, over.field], [false, 'lesson']);
+  assert.match(over.message, /900 characters[\s\S]*at most 600[\s\S]*Nothing was recorded/);
+  assert.deepEqual([ask(long, 'when a site is swapped '.repeat(30)).field], ['applies_when']);
+  session(id.Alex!);
+  await call('Alex', 'record_lesson', { lesson: long, applies_when: when, why: 'Verification failed once on this task' });
+  const kept = eng.core.lessons.find((l) => l.text.endsWith('unblock_task first.'))!;
+  assert.deepEqual([kept?.text, kept?.appliesWhen], [long, when]);
+  eng.core.lessons.delete(kept.id);
+});
+
 test('"nothing to learn" is accepted with a reason, and asked for one without', () => {
   assert.deepEqual(checkLesson({ none: true, reason: 'The failure was a typo I caught on the second run' }), { ok: true, none: true, reason: 'The failure was a typo I caught on the second run' });
   const r = checkLesson({ none: true });

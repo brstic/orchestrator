@@ -687,15 +687,16 @@ export function buildMcpServer(eng: Engine): McpServerOptions<McpContext> {
       const text = eng.meetings.conclude(employee, String(a.meeting_id), String(a.decision_doc), Array.isArray(a.tasks) ? a.tasks : []);
       // Lessons a team agrees on in a meeting are proposed as shared knowledge.
       let recorded = 0;
+      const not: string[] = [];
       for (const lesson of Array.isArray(a.lessons) ? a.lessons.slice(0, 5) : []) {
         try {
           eng.improver.recordFromAgent(employee, { lesson: String(lesson), applies_when: `agreed in meeting ${a.meeting_id}`, why: `The team agreed on this in meeting ${a.meeting_id}`, scope: 'project' });
           recorded++;
-        } catch {
-          /* skip malformed entries */
+        } catch (e) {
+          not.push(`"${truncate(String(lesson), 60)}": ${(e as Error).message}`);
         }
       }
-      return recorded ? `${text} ${recorded} team lesson${recorded === 1 ? '' : 's'} recorded.` : text;
+      return [text, recorded ? `${recorded} team lesson${recorded === 1 ? '' : 's'} recorded.` : '', not.length ? `Not recorded (record_lesson takes them, made right):\n${not.join('\n')}` : ''].filter(Boolean).join(' ');
     },
 
     // ── The board in the employees' hands (the office setting "Employees manage the task board themselves") ──

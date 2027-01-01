@@ -609,7 +609,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        lesson: str('The rule, as an instruction to your future self: what to do, and to what. E.g. "Run the full test script before complete_task, not just the file you changed"'),
+        lesson: str('The rule, as an instruction to your future self: what to do, and to what. E.g. "Run the full test script before complete_task, not just the file you changed". At most 600 characters'),
         applies_when: str('The concrete trigger: a kind of file, a kind of task, a tool or a moment. E.g. "when editing *.sql migrations", "on bug tasks that touch the API", "before calling complete_task"'),
         why: str('The evidence, in one sentence: what happened that taught you this'),
         scope: { type: 'string', enum: ['self', 'project', 'company'], description: 'self = your own playbook (default); project = propose as knowledge for everyone on this project; company = propose for every project' },

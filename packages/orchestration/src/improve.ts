@@ -4,7 +4,7 @@ import { EngineError } from './core.ts';
 import type { Engine } from './engine.ts';
 import { Autopilot, AUTOPILOT_ACTOR, commandShape } from './learning/autopilot.ts';
 import { DEFAULT_HIGH_RISK_PATTERNS } from './prompts.ts';
-import { Playbook, givenOnce } from './learning/playbook.ts';
+import { APPLIES_WHEN_CHARS, LESSON_CHARS, Playbook, givenOnce } from './learning/playbook.ts';
 import { Capture, type LessonArgs } from './learning/capture.ts';
 import { Outcomes, routingEvidence } from './learning/outcomes.ts';
 import { applyDetectAction, detectInSteps, mayPropose } from './learning/detect.ts';
@@ -161,8 +161,8 @@ export class Improver {
       scope: input.scope,
       employeeId: input.employeeId,
       projectId: input.projectId,
-      text: truncate(text, 400),
-      appliesWhen: truncate(input.appliesWhen.trim(), 160),
+      text: truncate(text, LESSON_CHARS),
+      appliesWhen: truncate(input.appliesWhen.trim(), APPLIES_WHEN_CHARS),
       source: input.source,
       evidence: input.evidence,
       status: input.status,
@@ -248,9 +248,9 @@ export class Improver {
     const l = this.core.lessons.require(id);
     if (patch.text !== undefined) {
       if (patch.text.trim().length < 8) throw new EngineError('a lesson needs to be a full sentence');
-      l.text = truncate(patch.text.trim(), 400);
+      l.text = truncate(patch.text.trim(), LESSON_CHARS);
     }
-    if (patch.appliesWhen !== undefined) l.appliesWhen = truncate(patch.appliesWhen.trim(), 160);
+    if (patch.appliesWhen !== undefined) l.appliesWhen = truncate(patch.appliesWhen.trim(), APPLIES_WHEN_CHARS);
     if (patch.status !== undefined) {
       if (!['proposed', 'active', 'retired'].includes(patch.status)) throw new EngineError('invalid status');
       l.status = patch.status;
