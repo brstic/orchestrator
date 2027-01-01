@@ -126,6 +126,27 @@ most), and keeping the office's most used tools loaded. Employees look tools up 
 its own (43M); but a description that always stands there is read in every step: the ten most asked would cost 13M and save 8M,
 and the best choice of tools gains 2.4M.
 
+## Where the cache writes come from (measured 2027-01-01)
+
+The office's server, seven days, 9,761 steps, 42.3M tokens written:
+
+| | times | share of what was written | each |
+|---|---|---|---|
+| the first step after a summary | 187 | 27% | 60k |
+| a step that grew by less than 5k | 8,418 | 23% | 1.2k |
+| the cache gone after more than an hour | 81 | 22% | 115k |
+| a step that grew by 5k to 20k | 976 | 21% | 9k |
+| a step that grew by more than 20k | 90 | 6% | 27k |
+
+(The rest, under 1%: new conversations and one shorter pause.) After Claude Code's own summaries about 32k of the conversation is left and about 64k is written (medians): the other half is what every conversation is given again, such as
+instructions, the office's context, lists of tools and skills. Of 69 summaries begun by hand or by the office (at rest), 10 were never used.
+
+**Found on the way: the Artifact tool was never off.** The owner switched the account's connectors off for employees on 24 December.
+Mail and documents went; the tool that publishes pages on claude.ai stayed, with its server's instructions and some 45 tool names, because
+`--strict-mcp-config` does not cover it. A session's settings now say `enableArtifact: false` under the same switch. Worth little: about
+5,000 characters a conversation. **Not live yet, and not seen in a real session**: Claude Code's documentation names the tool, not the server.
+The account's synced skills stay listed: the setting that stops them can move them to the trash of the owner's own account.
+
 ## A summary at rest (2026-12-24)
 
 The provider keeps a conversation in its cache for an hour after its last step. Reading it from there costs a tenth of an

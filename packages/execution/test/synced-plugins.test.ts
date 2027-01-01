@@ -30,3 +30,9 @@ test('switched off by name in the session’s own settings, only when the office
   assert.equal(settings({ noSyncedPlugins: true }, []).enabledPlugins, undefined);
   assert.equal(settings({ noSyncedPlugins: true }, null).enabledPlugins, undefined);
 });
+
+test('the Artifact tool goes with them: Claude Code adds it, and its server, in spite of --strict-mcp-config', () => {
+  assert.equal(settings({ noSyncedPlugins: true }, []).enableArtifact, false, 'also for an account without plugins');
+  assert.equal(settings({ noSyncedPlugins: true }, null).enableArtifact, false);
+  assert.equal('enableArtifact' in settings({}, ['figma']), false, 'left to the account where the office does not say so');
+});

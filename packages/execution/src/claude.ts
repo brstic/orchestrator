@@ -450,6 +450,9 @@ export function planClaudeLaunch(opts: {
     // By name, in this session's own settings. Not `syncClaudeAiPlugins: false`: with that Claude Code also moves the
     // account's plugins to its trash, away from the owner's own sessions.
     ...(spec.noSyncedPlugins && opts.syncedPlugins?.length ? { enabledPlugins: Object.fromEntries(opts.syncedPlugins.map((n) => [`${n}@synced`, false])) } : {}),
+    // The same for publishing pages on the account's claude.ai: it is no server of a configuration, so `--strict-mcp-config`
+    // leaves it in. The account's synced skills stay: `syncClaudeAiSkills: false` can move them to its trash.
+    ...(spec.noSyncedPlugins ? { enableArtifact: false } : {}),
     // Refreshed after each answer, and once a minute while idle.
     statusLine: { type: 'command', command: statusLineCommand({ socketPath: opts.hookSocket, token: opts.hookToken, sessionId: opts.sessionId, label: `Orchffice · ${spec.displayName}` }), refreshInterval: 60 },
   };
