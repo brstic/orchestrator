@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what was decided, why, and what was rejected. Add one whenever a later reader would otherwise have to guess.
 
+## 2027-01-01 — One's own notes have a share of the context, and those about finished tickets wait
+
+An employee's pack is capped at 24,000 characters, and their own notes came first, the oldest first. Most of those notes say where a ticket stands, and nobody took them out when it was done, so they pushed out the office's rules and the project's facts for the very people who work the most.
+
+- **A share, not a higher cap.** A higher cap makes every start and every summary dearer for everybody, and the notes would fill it again.
+- **Newest first.** The newest note says what one is in the middle of; that is what notes are for.
+- **Finished tickets: on demand, not deleted.** Only for a note the employee wrote, when every ticket it names is done and three days have passed. A note that names no ticket, an open one, or one the office does not know stays, and so does what a person wrote.
+- **Writing over instead of only adding** (`propose_context`, the same title or `replaces`): the cause of the pile was that a note could not be corrected. Only one's own; a project's facts are everybody's.
+
 ## 2027-01-01 — On Windows a room kept online stays with the app, as an icon by the clock
 
 An owner asked for the Mac's "Keep my room online" on Windows. On a Mac the room goes to a process of its own. On Windows the app stays instead, without a window.

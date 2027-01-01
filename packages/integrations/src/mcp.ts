@@ -628,7 +628,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
   {
     name: 'propose_context',
     description:
-      'Propose a fact for the central context — something everybody concerned should know from now on and not have to be told again: how something is done here, a decision, where something is, what a client wants, how a person of the office works. Short and standing on its own. layer: "self" (your own notes: what you are in the middle of — goes in at once), "project" (your project\'s state or how it works — goes in at once), "person" (how one of the office\'s people works or what they want — a preference, a correction; given to every colleague they talk to; goes in at once), "office", "role" or "client" (wait for a person). Never put a credential in it: name the vault entry.',
+      'Propose a fact for the central context — something everybody concerned should know from now on and not have to be told again: how something is done here, a decision, where something is, what a client wants, how a person of the office works. Short and standing on its own. layer: "self" (your own notes: what you are in the middle of — goes in at once; the same title, or "replaces", writes over your old note: do that instead of adding another), "project" (your project\'s state or how it works — goes in at once), "person" (how one of the office\'s people works or what they want — a preference, a correction; given to every colleague they talk to; goes in at once), "office", "role" or "client" (wait for a person). Never put a credential in it: name the vault entry.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -637,6 +637,7 @@ export const ORCHESTRATOR_TOOLS: McpToolSpec[] = [
         text: { type: 'string', description: 'The fact, short.' },
         project: { type: 'string', description: 'For layer "project": which project, when not your own.' },
         person: { type: 'string', description: 'For layer "person": who, by name; without it, the person who last talked to you.' },
+        replaces: { type: 'string', description: 'For layer "self": the title of the note of yours this one takes the place of.' },
       },
       required: ['layer', 'title', 'text'],
     },

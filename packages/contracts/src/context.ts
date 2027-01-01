@@ -49,6 +49,8 @@ export interface ContextPack {
   items: ContextItem[];
   /** How many facts there are beyond these, on demand. */
   onDemand: number;
+  /** Facts that still hold but are not in `items` for want of room or because their tickets are finished: leaving the pack, they are not said to be gone. */
+  aside?: string[];
   /**
    * The task in hand and the goal, in words — given only after a compaction (or /clear), when the prompt that brought
    * the task is gone. Not a fact: it does not change `rev`, and is never said as a change.
@@ -59,6 +61,10 @@ export interface ContextPack {
 /** About 4,000 tokens: what every employee has in front of them always. Past it the window warns; past the hard cap the rest is on demand. */
 export const CONTEXT_BUDGET_CHARS = 16_000;
 export const CONTEXT_HARD_CAP_CHARS = 24_000;
+/** The share of it one's own notes may take: the office's rules and the project's facts need room too. */
+export const CONTEXT_OWN_CHARS = 8_000;
+/** So long after it was last written, a note of an employee's that is only about finished tickets waits on demand. */
+export const CONTEXT_FINISHED_DAYS = 3;
 
 /**
  * How much of the context is put in front of a Claude model at once. Claude Code measures every text a hook gives and,
@@ -117,7 +123,8 @@ export function renderContextChange(before: ContextPack | null, after: ContextPa
     if (!old) lines.push(`- New (${it.section}): **${it.title}** — ${it.text.trim()}`);
     else if (old.text !== it.text || old.title !== it.title || old.section !== it.section) lines.push(`- Changed (${it.section}): **${it.title}** — ${it.text.trim()}`);
   }
-  for (const it of before.items) if (!now.has(it.id)) lines.push(`- No longer holds (${it.section}): **${it.title}**`);
+  const aside = new Set(after.aside ?? []);
+  for (const it of before.items) if (!now.has(it.id) && !aside.has(it.id)) lines.push(`- No longer holds (${it.section}): **${it.title}**`);
   if (!lines.length) return null;
   return [`# The office's central context changed (version ${before.rev} → ${after.rev})`, 'This replaces what you were told before about these:', ...lines].join('\n');
 }
@@ -129,10 +136,12 @@ export function renderContextChange(before: ContextPack | null, after: ContextPa
  */
 export function nextContextPart(given: ContextGiven | null, now: ContextPack, inHand = false, limit = CONTEXT_PART_CHARS): { text: string; given: ContextGiven } | null {
   if (given && given.rev === now.rev && !given.owed) return null;
-  const was = new Map((given?.items ?? []).map((i) => [i.id, i]));
+  const aside = new Set(now.aside ?? []);
+  const had = (given?.items ?? []).filter((i) => !aside.has(i.id));
+  const was = new Map(had.map((i) => [i.id, i]));
   const ids = new Set(now.items.map((i) => i.id));
   const differs = (a: ContextItem, b: ContextItem) => a.text !== b.text || a.title !== b.title || a.section !== b.section;
-  const gone = (given?.items ?? []).filter((i) => !ids.has(i.id));
+  const gone = had.filter((i) => !ids.has(i.id));
   const todo = now.items.filter((i) => !was.has(i.id) || differs(was.get(i.id)!, i));
   if (given && !todo.length && !gone.length) return null;
   // Only the rest of what was begun: it goes on under the same headings. Otherwise every line says what happened to it.

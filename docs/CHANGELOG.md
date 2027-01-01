@@ -3,6 +3,8 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2027-01-01
+- **Fixed: employees with many notes or projects were not given the office's rules** (`CONTEXT.md`, "Which facts fit"). Notes of one's own filled the room, the oldest first. Now they have a share, the newest first, and those about finished tickets wait on demand.
+- **Employees can write over an old note of their own** (`propose_context`, same title or `replaces`) instead of only adding another.
 - With *Employees also get your MCP servers, connectors and plugins* off, employees on the office's machines no longer get the tool that publishes pages on the owner's claude.ai either (`EFFICIENCY.md`). Not live yet; for sessions started after it is.
 - `scripts/measure-tasks.mjs`: what a finished task cost before and after a date, on every computer of the office. First result (`EFFICIENCY.md`): a typical task costs the same as before 25 December.
 - **Windows: your room can stay online when you close Orchffice**, as on a Mac (`MY-ROOM-BACKGROUND.md`): closing asks, and My room has the choice. Kept online, Orchffice stays as an icon by the clock without a window: click it to open the office, right-click it to take your room offline. Updates go in meanwhile and the room comes back by itself. After an update put in while the office was open, the app comes back to that office.

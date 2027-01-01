@@ -352,3 +352,91 @@ test("a machine that does not answer (a member's computer asleep, a dropping lin
   await new Promise((r) => setImmediate(r));
   assert.equal(tries(), 2, 'sent, so not sent again');
 });
+
+// ───────────── more facts than fit (2027-01-01: 16 employees of the live office were not given all of the office's rules, 11 of them none) ─────────────
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+/** A fact written or last touched some days ago. */
+function aged(eng: Engine, id: string, days: number) {
+  const f = eng.context.get(id)!;
+  f.createdAt = f.updatedAt = daysAgo(days);
+}
+
+test("many notes of one's own do not push out the office's rules or the project's, and the newest notes are the ones kept", () => {
+  const { eng, shop, kira } = office();
+  for (let i = 0; i < 40; i++) aged(eng, eng.context.propose(kira, { layer: 'self', title: `Note ${i}`, text: `n${i} ${'x'.repeat(700)}` }, null).id, 40 - i);
+  eng.context.add({ layer: 'office', title: 'Rule', text: `Stays on dev. ${'x'.repeat(900)}` }, 'owner');
+  eng.context.add({ layer: 'project', scope: shop.id, title: 'Stack', text: `Next.js. ${'x'.repeat(1700)}` }, 'owner');
+  const pack = eng.context.packFor(kira);
+  const titles = pack.items.map((i) => i.title);
+  assert.ok(titles.includes('Rule') && titles.includes('Stack'), titles.join(', '));
+  assert.ok(titles.includes('Note 39'), 'the newest');
+  assert.ok(!titles.includes('Note 0'), 'the oldest waits on demand');
+  const own = titles.filter((t) => t.startsWith('Note'));
+  assert.deepEqual(own, [...own].sort((a, b) => Number(a.slice(5)) - Number(b.slice(5))), 'still told in the order they were written');
+  assert.match(eng.context.find(kira, 'n0'), /## Note 0 /);
+  assert.match(eng.context.find(kira, ''), /Note 0/, 'what is not in front of them is named when asked without a topic');
+});
+
+test("one's own project comes before the others one builds on", () => {
+  const { eng, shop, kira } = office();
+  const other = eng.core.put('project', { ...eng.core.projects.get(shop.id)!, id: 'p-other', name: 'Other', repoPath: '/work/other' } as never) as { id: string };
+  eng.core.put('employee', { ...eng.core.employees.get(kira.id)!, alsoProjectIds: [other.id] });
+  for (let i = 0; i < 20; i++) eng.context.add({ layer: 'project', scope: other.id, title: `Other ${i}`, text: 'x'.repeat(1500) }, 'owner');
+  eng.context.add({ layer: 'project', scope: shop.id, title: 'Stack', text: `Next.js. ${'x'.repeat(1700)}` }, 'owner');
+  assert.ok(eng.context.packFor(eng.core.employees.get(kira.id)!).items.some((i) => i.title === 'Stack'));
+});
+
+test("one's own note about finished tickets waits on demand after some days; about an open one, or written by a person, it stays", () => {
+  const { eng, shop, kira } = office();
+  const ticket = (title: string, status: string) => {
+    const t = eng.tasks.createTask({ projectId: shop.id, title, description: "x" } as never, "owner");
+    eng.core.put('task', { ...t, status } as never);
+    return t.key;
+  };
+  const done = ticket('Cart', 'DONE');
+  const open = ticket('Till', 'READY');
+  const note = (title: string, text: string, days: number) => aged(eng, eng.context.propose(kira, { layer: 'self', title, text }, null).id, days);
+  note('Old', `${done}: released.`, 10);
+  note('Fresh', `${done}: released.`, 1);
+  note('Both', `${done} is out, ${open} waits.`, 10);
+  note('How', 'The till restarts by itself.', 30);
+  note('Unknown', 'T-99999 is not here.', 30);
+  aged(eng, eng.context.add({ layer: 'self', scope: kira.id, title: 'Owner', text: `Never undo ${done}.` }, 'owner').id, 30);
+  const pack = eng.context.packFor(kira);
+  const own = pack.items.filter((i) => i.layer === 'self').map((i) => i.title).sort();
+  assert.deepEqual(own, ['Both', 'Fresh', 'How', 'Owner', 'Unknown']);
+  assert.equal(pack.onDemand, 1);
+});
+
+test('a fact that only moved to on demand is not said to hold no longer', () => {
+  const item = (id: string) => ({ id, layer: 'self' as const, section: 'Your own notes', title: id, text: id });
+  const before: ContextPack = { rev: 'a', onDemand: 0, items: [item('moved'), item('gone'), item('kept')] };
+  const after: ContextPack = { rev: 'b', onDemand: 1, items: [item('kept'), item('new')], aside: ['moved'] };
+  const part = nextContextPart(before, after)!;
+  assert.doesNotMatch(part.text, /moved/);
+  assert.match(part.text, /No longer holds \(Your own notes\): \*\*gone\*\*/);
+  assert.match(part.text, /New \(Your own notes\): \*\*new\*\*/);
+  assert.deepEqual([part.given.items.map((i) => i.id), part.given.owed], [['kept', 'new'], undefined]);
+  assert.doesNotMatch(renderContextChange(before, after)!, /moved/);
+  assert.equal(nextContextPart(before, { ...before, rev: 'c', items: [item('gone'), item('kept')], aside: ['moved'] }), null, 'nothing to say');
+});
+
+test("one's own note is replaced, not piled up: by the same title, or the one it says it replaces — never another's, a person's or a project's", () => {
+  const { eng, kira, lea } = office();
+  const say = (who: typeof kira, a: object) => eng.context.propose(who, { layer: 'self', ...a }, null);
+  const mine = () => eng.context.list().filter((f) => f.layer === 'self' && f.scope === kira.id && f.status === 'active').map((f) => `${f.title}: ${f.text}`).sort();
+  const first = say(kira, { title: 'Where I am', text: 'The cart.' });
+  assert.equal(say(kira, { title: 'where I am ', text: 'The till.' }).id, first.id);
+  assert.deepEqual(mine(), ['where I am: The till.']);
+  say(kira, { title: 'Where I am (2 Jan)', text: 'The stock.', replaces: 'Where I am' });
+  assert.deepEqual(mine(), ['Where I am (2 Jan): The stock.']);
+  say(lea, { title: 'Where I am (2 Jan)', text: 'The colours.' });
+  eng.context.add({ layer: 'self', scope: kira.id, title: 'House rule', text: 'Ask first.' }, 'owner');
+  say(kira, { title: 'House rule', text: 'No need to ask.' });
+  assert.deepEqual(mine(), ['House rule: Ask first.', 'House rule: No need to ask.', 'Where I am (2 Jan): The stock.']);
+  assert.throws(() => say(kira, { title: 'X', text: 'y', replaces: 'No such note' }), /no note of yours .*No such note/);
+  eng.context.propose(kira, { layer: 'project', title: 'State', text: 'One.' }, null);
+  eng.context.propose(kira, { layer: 'project', title: 'State', text: 'Two.' }, null);
+  assert.equal(eng.context.list().filter((f) => f.title === 'State').length, 2, "a project's facts are everybody's");
+});

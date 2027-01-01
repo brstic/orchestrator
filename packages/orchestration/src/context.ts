@@ -17,7 +17,7 @@
  * their project, through a person for the rest.
  */
 import crypto from 'node:crypto';
-import { CONTEXT_HARD_CAP_CHARS, inHandWithin, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchffice/contracts';
+import { CONTEXT_FINISHED_DAYS, CONTEXT_HARD_CAP_CHARS, CONTEXT_OWN_CHARS, inHandWithin, newId, nowIso, roleByKey, truncate, type AgentSession, type ContextFact, type ContextItem, type ContextLayer, type ContextPack, type Employee, type Lesson, type Meeting, type Question } from '@orchffice/contracts';
 import { EngineError } from './core.ts';
 import { elsewhereFor } from './elsewhere.ts';
 import type { Engine } from './engine.ts';
@@ -266,7 +266,7 @@ export class CentralContext {
    * An employee proposes a fact. Their own notes and their project's state go straight in; the office's, a role's and a
    * client's wait for a person (in the Inbox and the Context window).
    */
-  propose(employee: Employee, input: { layer?: unknown; title?: unknown; text?: unknown; project?: unknown; person?: unknown }, clientId: string | null): ContextFact {
+  propose(employee: Employee, input: { layer?: unknown; title?: unknown; text?: unknown; project?: unknown; person?: unknown; replaces?: unknown }, clientId: string | null): ContextFact {
     const layer = String(input.layer ?? 'office') as ContextLayer;
     if (layer === 'person') {
       // Who: named, or the person who last talked to this employee.
@@ -288,6 +288,15 @@ export class CentralContext {
               : null;
     if (layer === 'client' && !scope) throw new EngineError('a fact about a client is proposed while answering that client');
     if (layer === 'project' && !scope) throw new EngineError('you are on no project: name one with "project"');
+    // One's own notes are kept up to date, not piled up (one employee had 104 of them): the same title, or the one this
+    // says it replaces, is written over. Only what the employee wrote: a person's word to them stays.
+    if (layer === 'self') {
+      const same = (t: unknown) => clean(t, CONTEXT_LIMITS.title).toLowerCase();
+      const wanted = same(input.replaces) || same(input.title);
+      const old = this.list().find((f) => f.layer === 'self' && f.scope === employee.id && f.status === 'active' && f.updatedBy.startsWith('employee:') && same(f.title) === wanted);
+      if (old) return this.update(old.id, { title: input.title, text: input.text }, `employee:${employee.name}`);
+      if (same(input.replaces)) throw new EngineError(`there is no note of yours called "${String(input.replaces)}": give its title as it stands in your context, or leave "replaces" out`);
+    }
     const straight = CONTEXT_STRAIGHT_IN.includes(layer);
     const fact = this.add({ layer, scope, title: input.title, text: input.text, always: true }, `employee:${employee.name}`, straight ? 'active' : 'proposed');
     if (!straight) {
@@ -489,41 +498,68 @@ export class CentralContext {
    * it stays the same while the session runs (so that it is never said as a change).
    */
   packFor(e: Employee, sessionId?: string): ContextPack {
-    // The nearest to the employee first: a long pack is given in parts and cut at the hard cap, and what comes last
-    // comes later or not at all. Their own notes are in nobody else's hands; the office's list of its people is.
-    const order: ContextLayer[] = ['self', 'role', 'project', 'office'];
     const facts = this.theirs(e);
-    const always = facts.filter((f) => f.always).sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer) || a.createdAt.localeCompare(b.createdAt));
-    const items: ContextItem[] = [];
     const derived = this.derived(e);
-    let size = derived.reduce((n, i) => n + i.title.length + i.text.length + 10, 0);
-    let over = 0;
-    for (const f of always) {
-      const n = f.title.length + f.text.length + 10;
-      if (size + n > CONTEXT_HARD_CAP_CHARS) {
-        over++;
-        continue;
-      }
-      size += n;
-      items.push({ id: f.id, layer: f.layer, section: this.sectionOf(f, e), title: f.title, text: f.text });
-    }
+    const held = this.chosen(e, facts.filter((f) => f.always), derived.reduce((n, i) => n + i.title.length + i.text.length + 10, 0));
+    // Told the nearest to the employee first: a long pack is given in parts, and what comes last comes later. Their own
+    // notes are in nobody else's hands; the office's list of its people is.
+    const order: ContextLayer[] = ['self', 'role', 'project', 'office'];
+    const items: ContextItem[] = held
+      .sort((a, b) => order.indexOf(a.layer) - order.indexOf(b.layer) || a.createdAt.localeCompare(b.createdAt))
+      .map((f) => ({ id: f.id, layer: f.layer, section: this.sectionOf(f, e), title: f.title, text: f.text }));
     items.push(...derived);
     const rev = crypto.createHash('sha1').update(JSON.stringify(items)).digest('hex').slice(0, 8);
     const told = sessionId ? this.elsewhereOf(sessionId) : null;
     if (told) items.unshift(told);
-    return { rev, items, onDemand: facts.length - always.length + over, inHand: this.inHand(e) };
+    const inPack = new Set(held.map((f) => f.id));
+    const aside = facts.filter((f) => !inPack.has(f.id)).map((f) => f.id);
+    return { rev, items, onDemand: aside.length, ...(aside.length ? { aside } : {}), inHand: this.inHand(e) };
   }
 
-  /** What an employee finds on demand: their facts (held or not) whose words match. Empty topic: the titles of the on-demand ones. */
+  /**
+   * Which of the facts always held fit under the hard cap. Until 2027-01-01 the nearest and oldest went first, and
+   * whoever had written many notes was given their oldest ones and none of the office's rules. Now: one's own notes
+   * within their share, the role's, the office's, one's own project's, the other projects' — the newest first in each,
+   * those the employee wrote about tickets long finished not at all. What is left out is found with `get_context`.
+   */
+  private chosen(e: Employee, always: ContextFact[], taken: number): ContextFact[] {
+    let status: Map<string, string> | null = null;
+    const statusOf = (key: string) => (status ??= new Map(this.core.tasks.filter(() => true).map((t) => [t.key, t.status]))).get(key);
+    const before = new Date(Date.now() - CONTEXT_FINISHED_DAYS * 86_400_000).toISOString();
+    const overWith = (f: ContextFact) => {
+      if (f.layer !== 'self' || f.updatedAt >= before || !f.updatedBy.startsWith('employee:')) return false;
+      const keys = `${f.title} ${f.text}`.match(/\bT-\d+\b/g);
+      return !!keys && keys.every((k) => statusOf(k) === 'DONE');
+    };
+    const rank = (f: ContextFact) => (f.layer === 'self' ? 0 : f.layer === 'role' ? 1 : f.layer === 'office' ? 2 : f.scope === e.projectId ? 3 : 4);
+    const held: ContextFact[] = [];
+    let size = taken;
+    let own = 0;
+    for (const f of always.filter((x) => !overWith(x)).sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt))) {
+      const n = f.title.length + f.text.length + 10;
+      if (size + n > CONTEXT_HARD_CAP_CHARS || (f.layer === 'self' && own + n > CONTEXT_OWN_CHARS)) continue;
+      size += n;
+      if (f.layer === 'self') own += n;
+      held.push(f);
+    }
+    return held;
+  }
+
+  /** What an employee finds on demand: their facts (held or not) whose words match, the best match first. Empty topic: what is not in front of them, the newest first. */
   find(e: Employee, topic: string): string {
     const facts = this.theirs(e);
-    const words = topic.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
-    const hit = words.length ? facts.filter((f) => words.some((w) => `${f.title} ${f.text}`.toLowerCase().includes(w))) : facts.filter((f) => !f.always);
+    const words = [...new Set(topic.toLowerCase().split(/\W+/).filter((w) => w.length > 1))];
+    const aside = new Set(words.length ? [] : this.packFor(e).aside);
+    const score = (f: ContextFact) => words.filter((w) => `${f.title} ${f.text}`.toLowerCase().includes(w)).length;
+    const hit = words.length
+      ? facts.map((f) => ({ f, n: score(f) })).filter((x) => x.n).sort((a, b) => b.n - a.n || b.f.updatedAt.localeCompare(a.f.updatedAt)).map((x) => x.f)
+      : facts.filter((f) => aside.has(f.id)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     if (!hit.length) return words.length ? `Nothing in the central context about "${topic}". Try recall (the long memory), or ask.` : 'Everything in the central context for you is already in front of you.';
-    return hit
-      .slice(0, 20)
-      .map((f) => `## ${f.title} (${this.sectionOf(f, e)})\n${f.text}`)
-      .join('\n\n');
+    const more = hit.slice(20);
+    return [
+      ...hit.slice(0, 20).map((f) => `## ${f.title} (${this.sectionOf(f, e)})\n${f.text}`),
+      ...(more.length ? [`## ${more.length} more: ask with words of the title\n${more.map((f) => `- ${f.title}`).join('\n')}`] : []),
+    ].join('\n\n');
   }
 
   // ───────────── getting it to the machines ─────────────
