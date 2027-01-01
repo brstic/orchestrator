@@ -65,6 +65,29 @@ test('the manager is told once that a colleague waits for an owner: who, which t
   assert.equal(o.told(o.mia).length, 2);
 });
 
+test('what an owner decided does not wait any more: word of it that the manager has not read is taken back, and who has read it is told the decision', async () => {
+  const o = await office();
+  o.working(o.alex, 'Charge in EUR');
+  const notes = () => o.eng.core.messages.filter((m) => m.toEmployeeId === o.mia.id && m.from.kind === 'system');
+  const decide = (id: string, decision: 'allow' | 'deny') => o.eng.comms.answer(id, { decision }, 'member:Ola', undefined, { owner: true, person: 'p-1', via: 'telegram' } as never);
+  // Still in the queue (the manager is at work): never said.
+  const first = o.asks(o.alex, PAYS, true);
+  assert.equal(notes()[0]!.delivery.status, 'queued');
+  await decide(first.id, 'allow');
+  assert.equal(notes().length, 1);
+  assert.equal(notes()[0]!.delivery.status, 'none');
+  assert.ok(!o.eng.comms.queued(o.mia.id).some((d) => /waits for an owner/.test(d.text)));
+  // Read already: the decision follows, as something that asks nothing.
+  const second = o.asks(o.alex, 'curl https://api.sendgrid.com/v3/mail/send -d @m.json', true);
+  const said = notes().at(-1)!;
+  o.eng.comms.cancelFor({ kind: 'message', id: said.id });
+  o.eng.core.put('message', { ...said, delivery: { ...said.delivery, status: 'confirmed' } });
+  await decide(second.id, 'deny');
+  assert.equal(notes().length, 3);
+  assert.match(notes().at(-1)!.body, /Alex.*no longer waits.*Ola refused it at \d\d:\d\d UTC/s);
+  assert.equal(notes().at(-1)!.fyi, true);
+});
+
 test("let approve in the boss's place, the manager is given what waits: what it may decide whole and with ids, what is an owner's apart", async () => {
   const o = await office();
   o.eng.comms.managerWaits = () => undefined; // (told as they come: another test)

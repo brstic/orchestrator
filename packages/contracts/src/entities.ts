@@ -1285,6 +1285,8 @@ export interface Question {
   passable?: Pick<PassedScript, 'script' | 'shas' | 'patterns'> & { form: string };
   /** An owner passed exactly this on: a Project Manager may decide it, although it is `ownerOnly`. Who passed it on, and when. */
   passed?: { by: string; at: ISODate } | null;
+  /** The message that told a manager this waits for an owner: taken back, or followed by the decision, once it is decided. */
+  managerToldId?: string;
   /** Allowed with "Let Project Managers decide this script": from then on they do. */
   passedOn?: boolean;
   /**
@@ -1433,7 +1435,7 @@ export interface Message {
   delivery: DeliveryState;
   createdAt: ISODate;
   readAt: ISODate | null;
-  /** A colleague's word that asks nothing: it wakes nobody, it is read in the turn they are in or the next they have. */
+  /** A colleague's or the office's word that asks nothing: it wakes nobody, it is read in the turn they are in or the next they have. */
   fyi?: boolean;
   /** Set when the office sent this as one run of a routine (see `Routine`). */
   routineId?: ID | null;

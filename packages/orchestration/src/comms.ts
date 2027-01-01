@@ -1078,13 +1078,40 @@ export class Comms {
     // (The same request asked again within the hour is the one it was told of.)
     const same = JSON.stringify(question.tool?.input ?? question.text);
     const since = new Date(Date.now() - 3600_000).toISOString();
-    if (this.core.questions.filter((q) => q.id !== question.id && !!q.ownerOnly && q.employeeId === question.employeeId && q.createdAt >= since && JSON.stringify(q.tool?.input ?? q.text) === same).length) return;
-    this.sendMessage({
+    const before = this.core.questions.filter((q) => q.id !== question.id && !!q.ownerOnly && q.employeeId === question.employeeId && q.createdAt >= since && JSON.stringify(q.tool?.input ?? q.text) === same);
+    if (before.length) {
+      const told = before.find((q) => q.managerToldId && q.status === 'open')?.managerToldId;
+      if (told) question.managerToldId = told;
+      if (told) this.core.put('question', question);
+      return;
+    }
+    const told = this.sendMessage({
       from: { kind: 'system', id: null, name: 'the office' },
       toEmployeeId: manager.id,
       kind: 'system',
       taskId: question.taskId,
       body: `A colleague waits for an owner: ${this.ownersLine(question)}\n\nThis is for you to know. Only an owner decides it, in their Inbox; you cannot answer it, also not in the boss's place. If other work depends on it, plan around it.`,
+    });
+    question.managerToldId = told.id;
+    this.core.put('question', question);
+  }
+
+  /** What a manager was told waits for an owner is decided: not said at all where it was not read yet, else the decision follows. */
+  private managerWaitsNoMore(q: Question, actor: string): void {
+    const m = q.managerToldId ? this.core.messages.get(q.managerToldId) : undefined;
+    if (!m) return;
+    if (m.delivery.status === 'queued') return this.withdraw(m.id, 'decided before it was read');
+    if (m.delivery.status === 'none') return;
+    const who = actor === 'owner' ? 'the boss' : actor.replace(/^[a-z]+:/, '');
+    const task = q.taskId ? this.core.tasks.get(q.taskId) : undefined;
+    this.sendMessage({
+      from: { kind: 'system', id: null, name: 'the office' },
+      toEmployeeId: m.toEmployeeId!,
+      kind: 'system',
+      fyi: true,
+      wake: false,
+      taskId: q.taskId,
+      body: `${this.core.employees.get(q.employeeId)?.name ?? 'A colleague'}${task ? ` (${task.key})` : ''} no longer waits for an owner: ${who} ${q.decision === 'allow' ? 'allowed' : 'refused'} it at ${q.answeredAt!.slice(11, 16)} UTC. Nothing is asked of you.`,
     });
   }
 
@@ -1323,6 +1350,11 @@ export class Comms {
     }
     if (q.ownerOnly && by) this.core.audit(actor, 'owner_only.manager_decided', q.id, { decision: q.decision, by: by.name, employee: employee?.name, script: q.passable?.script, form: q.passable?.form, shas: q.passable?.shas, passedOnBy: q.passed?.by, task: this.core.tasks.get(q.taskId)?.key });
     this.core.put('question', q);
+    try {
+      this.managerWaitsNoMore(q, actor);
+    } catch (e) {
+      this.core.log('warn', `the manager was not told that request ${q.id} is decided: ${(e as Error).message}`);
+    }
     this.core.audit(actor, q.kind === 'permission' ? 'approval.decide' : 'question.answer', q.id, { decision: q.decision, employee: employee?.name, ...(by ? { onBehalfOfOwner: true } : {}) });
     this.core.company.questionsAnswered++;
     this.core.saveCompany();
@@ -1583,7 +1615,7 @@ export class Comms {
       delivery: input.returned ? { status: 'sent', via: 'mcp_pull', ts: nowIso(), detail: RETURNED } : { status: 'queued', via: null, ts: nowIso(), detail: null },
       createdAt: nowIso(),
       readAt: input.returned ? nowIso() : null,
-      ...(input.fyi && input.from.kind === 'employee' ? { fyi: true } : {}),
+      ...(input.fyi && (input.from.kind === 'employee' || input.from.kind === 'system') ? { fyi: true } : {}),
       ...(input.routineId ? { routineId: input.routineId } : {}),
       // What the person said, as a window shows it, where the prompt the employee is given says more (files, a chat's context).
       ...(input.files?.length ? { files: input.files, said: input.said ?? input.body } : input.said !== undefined && input.said !== input.body ? { said: input.said } : {}),
