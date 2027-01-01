@@ -3,7 +3,7 @@
 Newest first. One line per change that someone using or developing the office would notice.
 
 ## 2027-01-01
-- **Fixed: lessons lost their end** (`learning/capture.md`, "A lesson is kept whole"). Nearly a quarter of what employees had learned was cut in the middle of a sentence. On main, not live yet.
+- **Fixed: lessons lost their end** (`learning/capture.md`, "A lesson is kept whole"). Nearly a quarter of what employees had learned was cut in the middle of a sentence. Live since 2027-01-01 (2027.101.2322); not seen yet on a lesson an employee recorded.
 - **Fixed: a manager was told that a colleague waits for an owner after the owner had decided, and never heard the decision** (`HELD-REQUESTS.md`, "The manager knows what waits"). Live since 2027-01-01 (2027.101.2203); not seen yet on a real request.
 - **Fixed: employees with many notes or projects were not given the office's rules** (`CONTEXT.md`, "Which facts fit"). Notes of one's own filled the room, the oldest first. Now they have a share, the newest first, and those about finished tickets wait on demand.
 - **Employees can write over an old note of their own** (`propose_context`, same title or `replaces`) instead of only adding another.
